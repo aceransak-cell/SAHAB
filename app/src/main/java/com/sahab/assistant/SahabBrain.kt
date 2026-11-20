@@ -132,8 +132,5 @@ object SahabBrain {
         return "https://$candidate"
     }
 
-    private fun normalize(raw: String): String = raw.lowercase()
-        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "").replace("ـ", "")
-        .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ى", "ي")
-        .replace(Regex("[،؛.!؟?,:]"), " ").replace(Regex("\\s+"), " ").trim()
+    private fun normalize(raw: String): String = ArabicTextNormalizer.forMatching(raw)
 }
