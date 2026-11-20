@@ -151,9 +151,11 @@ object AppCatalog {
             ?: prefs.getString("choice_$query", null)
         if (preferred != null) {
             val selected = bestMatches.filter { app ->
-                preferred == componentChoiceKey(app)
+                val currentKey = componentChoiceKey(app)
+                val legacyKey = app.packageName + "|" + app.launchIntent.component?.className
+                preferred == currentKey || preferred == legacyKey
             }
-            if (selected.isNotEmpty()) return selected
+            if (selected.size == 1) return selected
         }
         return bestMatches
     }
