@@ -434,11 +434,11 @@ class SahabAccessibilityService : AccessibilityService() {
                 .addStroke(GestureDescription.StrokeDescription(path, 0L, 260L))
                 .build()
             val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription?) {
+                override fun onCompleted(gestureDescription: GestureDescription) {
                     if (instance === this@SahabAccessibilityService) observeStep(true)
                 }
 
-                override fun onCancelled(gestureDescription: GestureDescription?) {
+                override fun onCancelled(gestureDescription: GestureDescription) {
                     if (instance === this@SahabAccessibilityService) fallbackScrollable(root)
                 }
             }, null)
