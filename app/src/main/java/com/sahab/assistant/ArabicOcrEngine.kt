@@ -36,7 +36,7 @@ object ArabicOcrEngine {
                         error("تعذر تهيئة محرك OCR العربي")
                     }
                     tess.setImage(bitmap)
-                    tess.getUTF8Text()?.trim().orEmpty()
+                    normalizeDigits(tess.getUTF8Text()?.trim().orEmpty())
                 } finally {
                     tess.recycle()
                 }
@@ -48,6 +48,14 @@ object ArabicOcrEngine {
             mainHandler.post { callback(result) }
         }
     }
+
+    private fun normalizeDigits(value: String): String = value.map { character ->
+        when (character) {
+            in '٠'..'٩' -> ('0'.code + (character.code - '٠'.code)).toChar()
+            in '۰'..'۹' -> ('0'.code + (character.code - '۰'.code)).toChar()
+            else -> character
+        }
+    }.joinToString("")
 
     private fun downloadArabicModel(destination: File) {
         val temporary = File(destination.parentFile, destination.name + ".download")
