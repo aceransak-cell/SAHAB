@@ -25,6 +25,7 @@ class SahabVoiceService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var active = false
     private var dictationMode = false
+    private var taskRunning = false
     private val restartRecognition = Runnable { if (active) startRecognition() }
 
     override fun onCreate() {
@@ -89,7 +90,12 @@ class SahabVoiceService : Service() {
                             ?.firstOrNull().orEmpty()
                         if (spoken.isNotBlank()) {
                             saveStatus("سمعت: " + spoken)
-                            executeCommand(VoiceCommandParser.parse(spoken), spoken)
+                            val simpleCommand = VoiceCommandParser.parse(spoken)
+                            if (!taskRunning || simpleCommand == SahabCommand.StopListening) {
+                                val plan = SahabBrain.plan(spoken)
+                                if (plan != null) executePlan(plan)
+                                else executeCommand(simpleCommand, spoken)
+                            }
                         }
                         if (active) handler.postDelayed(restartRecognition, 350)
                     }
@@ -112,6 +118,69 @@ class SahabVoiceService : Service() {
         } catch (_: Exception) {
             if (active) handler.postDelayed(restartRecognition, 1200)
         }
+    }
+
+    private fun executePlan(plan: SahabTaskPlan) {
+        if (taskRunning) return
+        taskRunning = true
+        val token = System.identityHashCode(plan) + System.currentTimeMillis().toInt()
+        var lastTypedText = ""
+        saveStatus("فهمت طلبك: ${plan.description}. أنفذ الخطوات الآن.")
+
+        fun finish(message: String) {
+            if (!taskRunning) return
+            taskRunning = false
+            saveStatus(message)
+        }
+
+        fun runStep(index: Int) {
+            if (!active || !taskRunning) {
+                finish("توقفت المهمة لأن الاستماع لم يعد نشطاً.")
+                return
+            }
+            if (index >= plan.actions.size) {
+                finish("انتهيت من تنفيذ خطوات المهمة.")
+                return
+            }
+            when (val action = plan.actions[index]) {
+                SahabTaskAction.OpenChatGPT -> {
+                    val opened = SahabAccessibilityService.launchApp("com.openai.chatgpt")
+                    if (!opened) {
+                        finish("تعذر فتح ChatGPT. افتحه يدوياً ثم أعد الطلب.")
+                    } else {
+                        saveStatus("فتحت ChatGPT. أنتظر حتى تظهر خانة الرسالة...")
+                        handler.postDelayed({ runStep(index + 1) }, 1600L)
+                    }
+                }
+                is SahabTaskAction.TypeText -> {
+                    val typed = SahabAccessibilityService.typeIntoMessageField(action.text)
+                    if (!typed) {
+                        finish("وصلت إلى خطوة الكتابة، لكن لم أتعرف بأمان على خانة الرسالة. لم أرسل شيئاً.")
+                    } else {
+                        lastTypedText = action.text
+                        saveStatus("كتبت النص. أنتقل إلى الخطوة التالية...")
+                        handler.postDelayed({ runStep(index + 1) }, 500L)
+                    }
+                }
+                SahabTaskAction.SendMessage -> {
+                    val sent = SahabAccessibilityService.sendMessage()
+                    if (!sent) {
+                        finish("كتبت النص، لكن لم أجد زر الإرسال. بقي النص دون إرسال.")
+                    } else {
+                        saveStatus("ضغطت زر الإرسال. أتحقق من ظهور النص في المحادثة...")
+                        handler.postDelayed({
+                            val verified = lastTypedText.isNotBlank() &&
+                                SahabAccessibilityService.screenContainsText(lastTypedText)
+                            finish(
+                                if (verified) "تم إرسال السؤال وظهر نصه في المحادثة."
+                                else "ضغطت زر الإرسال، لكن تعذر التأكد من ظهور الرسالة. راجع المحادثة."
+                            )
+                        }, 900L)
+                    }
+                }
+            }
+        }
+        runStep(0)
     }
 
     private fun executeCommand(command: SahabCommand, spoken: String) {
@@ -239,6 +308,7 @@ class SahabVoiceService : Service() {
     private fun stopListening() {
         active = false
         dictationMode = false
+        taskRunning = false
         handler.removeCallbacksAndMessages(null)
         recognizer?.cancel()
         recognizer?.destroy()
@@ -284,6 +354,7 @@ class SahabVoiceService : Service() {
     override fun onDestroy() {
         active = false
         dictationMode = false
+        taskRunning = false
         handler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         recognizer = null
