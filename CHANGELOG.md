@@ -2,7 +2,7 @@
 
 ## 0.14.0 (versionCode 18)
 
-- Group Accessibility descendant text under its clickable result-row/card ancestor, so a title, subtitle, and preview can be read as one result item.
+- Group Accessibility descendant text under its clickable result-row/card ancestor, so a title, subtitle, and preview can be read as one result item; keep ordinal selection aligned with the grouped label and reject ambiguous matches.
 - Keep app-specific semantic ranking, now applied to grouped result candidates rather than isolated descendant labels.
 - Expand Arabic task phrasing for current-app search, app search, and writing a question to ChatGPT.
 - Make skill learning evidence-based: task success is recorded only when the relevant external effect is explicitly verified; search submission without readable results is not counted as verified success.
