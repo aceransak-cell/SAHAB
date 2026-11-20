@@ -1,3 +1,15 @@
+## 0.39.0 (versionCode 43)
+
+- Discover launchable apps across the user profiles Android exposes through LauncherApps, including managed/work and cloned profiles where supported by the OS.
+- Label app instances as personal, work, cloned, private, or an additional profile when Android exposes the type.
+- Include profile identity in remembered app choices so a personal and work copy of the same app are not conflated.
+- Launch a selected non-current profile through LauncherApps.startMainActivity; never fall back to launching the same package in the wrong profile.
+- Keep the existing PackageManager discovery as a conservative fallback and continue avoiding QUERY_ALL_PACKAGES.
+- Update the installed-app picker to show the profile next to duplicate app names.
+- Correct the stale UI note that still claimed brightness was capped at 10%; it now documents the full 1–100% range.
+- Add profile-label policy tests. Actual profile discovery and launch still require a device with a configured work/clone profile.
+- No build, tests, lint, Actions, or device verification were run.
+
 ## 0.38.0 (versionCode 42)
 
 - Harden unit-conversion parsing for natural Arabic phrasing such as «حوّل لي ... بالمتر», including definite-article unit aliases.
