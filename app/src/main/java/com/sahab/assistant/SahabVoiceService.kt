@@ -324,7 +324,7 @@ class SahabVoiceService : Service() {
                                 interpretation, currentPackage,
                                 SahabAccessibilityService.currentScreenSignature()
                             )
-                            executeCommand(interpretation.command, spoken)
+                            executeCommand(interpretation.command, commandInput)
                         }
                     }
                 }
