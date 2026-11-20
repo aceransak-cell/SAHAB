@@ -1,3 +1,12 @@
+## 0.31.0 (versionCode 35)
+
+- Group OCR words into right-to-left-safe text lines while preserving Tesseract's iterator reading order.
+- Map high-confidence OCR text lines to live clickable Accessibility containers by screen coordinates; use the OCR match only when it resolves uniquely.
+- Never tap an arbitrary OCR coordinate: a matching line must fall inside a visible, enabled clickable node, and normal Accessibility matching remains the primary path.
+- Scale OCR image coordinates to current display coordinates and require a fresh package/screen-scoped OCR snapshot.
+- Capture package and screen identity before asynchronous screenshot processing to prevent associating an old screenshot with a newly opened app.
+- Add line grouping regression tests; no build, tests, lint, Actions, or device verification were run.
+
 ## 0.30.0 (versionCode 34)
 
 - Extend local Arabic OCR results with per-word bounding boxes and confidence scores using the Tesseract4Android result iterator API.
