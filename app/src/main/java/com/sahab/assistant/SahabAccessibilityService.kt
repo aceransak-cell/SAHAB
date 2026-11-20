@@ -237,7 +237,7 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun readInteractiveResults(): List<String> {
         val root = rootInActiveWindow ?: return emptyList()
-        val candidates = linkedMapOf<String, Pair<Int, String>>()
+        val candidates = linkedMapOf<String, Triple<Int, Int, String>>()
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 30 || candidates.size >= 80 || !node.isVisibleToUser || node.isPassword) return
             val label = (node.text?.toString().orEmpty() + " " +
@@ -259,7 +259,7 @@ class SahabAccessibilityService : AccessibilityService() {
                         val key = "${bounds.top}:${bounds.left}:${bounds.right}:${bounds.bottom}"
                         val existing = candidates[key]
                         if (existing == null || label.length > existing.second.length) {
-                            candidates[key] = bounds.top to label.replace(Regex("\\s+"), " ").take(180)
+                            candidates[key] = Triple(bounds.top, bounds.left, label.replace(Regex("\\s+"), " ").take(180))
                         }
                     }
                 }
@@ -270,7 +270,8 @@ class SahabAccessibilityService : AccessibilityService() {
             }
         }
         collect(root, 0)
-        val results = candidates.values.sortedBy { it.first }.map { it.second }.distinct().take(12)
+        val results = candidates.values.sortedWith(compareBy<Triple<Int, Int, String>> { it.first }.thenBy { it.second })
+            .map { it.third }.distinct().take(12)
         ScreenResultMemory.update(root.packageName?.toString().orEmpty(), screenFingerprint(), results)
         return results
     }
