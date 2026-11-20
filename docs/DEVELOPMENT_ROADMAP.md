@@ -151,7 +151,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Verify named clicks, ordinal clicks, and scroll movement with fresh screen fingerprints; never blindly retry when verification is inconclusive.
 - [x] Add verification callbacks for long press, drag, and Home/Back/Recents navigation.
 - [x] Add a short-lived, memory-only SHA-256 duplicate-send guard across recognition sessions and remove automatic retries for compound sends.
-- [ ] Extend verified outcomes and idempotency protection to every task action and cross-app transition.
+- [ ] Complete per-action verified-outcome modeling for every task action and cross-app transition; duplicate-action fingerprints now guard each non-send task step in-process, while SendMessage retains its dedicated payload-aware guard.
 - [x] Add local diagnostic log with privacy filtering and bounded retention.
 - [x] Add unit tests for Arabic app-name normalization and screen candidate ranking.
 - [ ] Add instrumented tests for installed-app ambiguity, managed-profile discovery, and actual Android launcher resolution.
