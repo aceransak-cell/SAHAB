@@ -157,6 +157,8 @@ class SahabVoiceService : Service() {
                     val partial = parseVoskText(hypothesis, "partial")
                     if (partial.isNotBlank() && partial != lastPartialTranscript) {
                         lastPartialTranscript = partial
+                        handler.removeCallbacks(recognitionWatchdog)
+                        handler.postDelayed(recognitionWatchdog, 60000L)
                         handler.post { if (isCurrentSession()) saveStatusQuietly("أستمع: $partial") }
                     }
                 }
@@ -168,6 +170,7 @@ class SahabVoiceService : Service() {
                         recognitionResultHandled = true
                         recognitionInProgress = false
                         recognitionLifecycle.markCompleted()
+                        handler.removeCallbacks(recognitionWatchdog)
                         lastPartialTranscript = ""
                         if (spoken.isNotBlank()) handleRecognizedText(spoken)
                         else saveStatus("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
@@ -182,6 +185,7 @@ class SahabVoiceService : Service() {
                         recognitionResultHandled = true
                         recognitionInProgress = false
                         recognitionLifecycle.markCompleted()
+                        handler.removeCallbacks(recognitionWatchdog)
                         handleRecognizedText(spoken)
                         scheduleRecognitionRestart(350L)
                     }
