@@ -3,6 +3,9 @@ package com.sahab.assistant
 sealed class SahabCommand {
     data class Scroll(val direction: Direction, val steps: Int) : SahabCommand()
     data class Brightness(val percent: Int) : SahabCommand()
+    data class BrightnessAdjust(val delta: Int) : SahabCommand()
+    data class Tap(val target: String) : SahabCommand()
+    data object ReadScreen : SahabCommand()
     data object BrightnessUp : SahabCommand()
     data object BrightnessDown : SahabCommand()
     data object OpenChatGPT : SahabCommand()
@@ -14,22 +17,33 @@ sealed class SahabCommand {
 }
 
 object VoiceCommandParser {
+    private val numberWords = mapOf(
+        "واحد" to 1, "واحدة" to 1, "احد" to 1, "احدى" to 1,
+        "اثنين" to 2, "اثنان" to 2, "ثنين" to 2,
+        "ثلاثة" to 3, "ثلاث" to 3,
+        "اربعة" to 4, "اربع" to 4,
+        "خمسة" to 5, "خمس" to 5,
+        "ستة" to 6, "ست" to 6,
+        "سبعة" to 7, "سبع" to 7,
+        "ثمانية" to 8, "ثمان" to 8,
+        "تسعة" to 9, "تسع" to 9,
+        "عشرة" to 10, "عشر" to 10
+    )
+
     fun parse(raw: String): SahabCommand {
         val text = normalize(raw)
+        if (text.isBlank()) return SahabCommand.Unknown
 
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع").any(text::contains)) {
             return SahabCommand.StopListening
         }
 
-        // ChatGPT aliases: "افتح شات"، "افتح جي بي تي"، "افتح يا سمسم"، etc.
-        val openVerb = listOf("افتح", "فتح", "شغل", "شغل لي", "روح", "اذهب", "ودني", "انتقل").any(text::contains)
+        val openVerb = listOf("افتح", "فتح", "شغل", "روح", "اذهب", "ودني", "انتقل").any(text::contains)
         val chatAliases = listOf(
             "chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي", "شات جيب تي",
             "جي بي تي", "جيبتي", "جيبيتي", "شات", "الشات", "يا سمسم", "ياسمسم"
         )
-        if (openVerb && chatAliases.any(text::contains)) {
-            return SahabCommand.OpenChatGPT
-        }
+        if (openVerb && chatAliases.any(text::contains)) return SahabCommand.OpenChatGPT
 
         val callMatch = Regex("(?:اتصل|كلم|دق)\\s+(?:على|علي|ب|بال)?\\s*(.+)").find(text)
         if (callMatch != null) {
@@ -37,37 +51,64 @@ object VoiceCommandParser {
             if (contactName.isNotBlank()) return SahabCommand.CallContact(contactName)
         }
 
-        val percent = Regex("(?:اضاءة|الاضاءة|سطوع|السطوع)\\s*(?:الى|ل)?\\s*(\\d{1,3})\\s*%?")
-            .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        if (percent != null) return SahabCommand.Brightness(percent.coerceIn(0, 10))
+        if (listOf("اقرا الشاشة", "اقرأ الشاشة", "اقرا لي الشاشة", "ماذا على الشاشة", "اقرا الصفحة").any(text::contains)) {
+            return SahabCommand.ReadScreen
+        }
 
-        if (text.contains("ارفع") && (text.contains("اضاءة") || text.contains("سطوع"))) return SahabCommand.BrightnessUp
-        if ((text.contains("خفف") || text.contains("خفض") || text.contains("قلل") || text.contains("وطي")) &&
-            (text.contains("اضاءة") || text.contains("سطوع") || text.contains("النور"))) return SahabCommand.BrightnessDown
+        val tapMatch = Regex("(?:اضغط|اكبس|انقر)(?:\\s+على)?\\s+(.+)").find(text)
+        if (tapMatch != null) {
+            val target = tapMatch.groupValues[1]
+                .replace(Regex("^(زر|كلمة|عنصر)\\s+"), "")
+                .trim()
+            if (target.isNotBlank()) return SahabCommand.Tap(target)
+        }
 
-        val up = listOf("اطلع", "اصعد", "فوق", "للاعلي", "ارفع الصفحة", "اسحب فوق").any(text::contains)
-        val down = listOf("انزل", "انزل الصفحة", "تحت", "للاسفل", "اسحب تحت", "مرر لاسفل").any(text::contains)
+        val brightnessMentioned = listOf("اضاءة", "الاضاءة", "سطوع", "السطوع", "النور").any(text::contains)
+        if (brightnessMentioned) {
+            val number = extractNumber(text)
+            if (number != null) return SahabCommand.Brightness(number.coerceIn(1, 10))
+            if (listOf("ارفع", "زيد", "علي", "زود").any(text::contains)) return SahabCommand.BrightnessAdjust(1)
+            if (listOf("قلل", "خفف", "خفض", "وطي", "نزل").any(text::contains)) return SahabCommand.BrightnessAdjust(-1)
+        }
+
+        val up = listOf("اطلع", "اصعد", "فوق", "للاعلي", "للاعلي", "ارفع الصفحة", "ارفع صفحه", "اسحب فوق", "مرر فوق", "اصعد صفحة", "اصعد صفحه").any(text::contains)
+        val down = listOf("انزل", "نزل", "انزل الصفحة", "انزل صفحه", "تحت", "للاسفل", "اسحب تحت", "مرر لاسفل", "انزل صفحة", "انزل صفحه").any(text::contains)
         if (up || down) {
-            val steps = when {
-                text.contains("كثير") || text.contains("بعيد") || text.contains("عدة مرات") -> 5
+            val amount = extractNumber(text) ?: when {
                 text.contains("شوي") || text.contains("قليلا") || text.contains("قليل") -> 1
-                else -> 2
+                text.contains("صفحة") || text.contains("صفحه") -> 1
+                text.contains("كثير") || text.contains("بعيد") || text.contains("عدة مرات") -> 5
+                else -> 1
             }
-            return SahabCommand.Scroll(if (up) SahabCommand.Direction.UP else SahabCommand.Direction.DOWN, steps)
+            return SahabCommand.Scroll(
+                if (up) SahabCommand.Direction.UP else SahabCommand.Direction.DOWN,
+                amount.coerceIn(1, 10)
+            )
         }
 
         return SahabCommand.Unknown
     }
 
+    private fun extractNumber(text: String): Int? {
+        Regex("\\d{1,3}").find(text)?.value?.toIntOrNull()?.let { return it }
+        val tokens = text.split(' ')
+        return tokens.firstNotNullOfOrNull { numberWords[it] }
+    }
+
     private fun normalize(raw: String): String {
-        return raw.lowercase()
+        val digits = raw.map { ch ->
+            when (ch) {
+                '٠' -> '0'; '١' -> '1'; '٢' -> '2'; '٣' -> '3'; '٤' -> '4'
+                '٥' -> '5'; '٦' -> '6'; '٧' -> '7'; '٨' -> '8'; '٩' -> '9'
+                else -> ch
+            }
+        }.joinToString("")
+        return digits.lowercase()
             .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
             .replace("ـ", "")
-            .replace("أ", "ا")
-            .replace("إ", "ا")
-            .replace("آ", "ا")
+            .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
             .replace("ى", "ي")
-            .replace(Regex("[،؛.!؟?,]"), " ")
+            .replace(Regex("[،؛.!؟?,%]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
     }
