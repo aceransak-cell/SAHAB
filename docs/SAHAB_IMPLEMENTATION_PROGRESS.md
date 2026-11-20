@@ -7,7 +7,7 @@
 - Added regression coverage for «اطلع شوي»، «انزل شوي»، «ارجع»، «الرئيسية»، and «افتح التطبيقات».
 - No build, test, Actions run, APK installation, or physical-device verification has been performed.
 
-## Build 11 correction in 0.43.3
+## Build 11 correction baseline (0.43.2)
 
 - Build 11 ran on commit 5bc898f34df67c67c0ae011bc23ee3fce1b7f373. Kotlin compilation, APK assembly and lint succeeded; unit tests completed 155 with 9 failures.
 - Brightness: corrected 1..100 ↔ 1..255 conversion with endpoint-preserving integer arithmetic and full percentage round-trip tests.
@@ -26,7 +26,7 @@
 
 # SAHAB Implementation Progress
 
-**Current source version:** 0.43.2  
+**Current source version:** 0.43.3  
 **versionCode:** 50  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
