@@ -249,15 +249,6 @@ object VoiceCommandParser {
         return text.split(' ').firstNotNullOfOrNull { numberWords[it] }
     }
 
-    private fun normalize(raw: String): String {
-        val digits = raw.map { ch -> when (ch) {
-            '٠' -> '0'; '١' -> '1'; '٢' -> '2'; '٣' -> '3'; '٤' -> '4'
-            '٥' -> '5'; '٦' -> '6'; '٧' -> '7'; '٨' -> '8'; '٩' -> '9'
-            else -> ch
-        }}.joinToString("")
-        return digits.lowercase().replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
-            .replace("%", " بالمية ").replace("ـ", "")
-            .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ى", "ي")
-            .replace(Regex("[،؛.!؟?,%]"), " ").replace(Regex("\\s+"), " ").trim()
-    }
+    private fun normalize(raw: String): String =
+        ArabicTextNormalizer.forMatching(raw).replace("%", " بالمية ")
 }
