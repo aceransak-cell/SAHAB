@@ -1087,8 +1087,6 @@ class SahabVoiceService : Service() {
             }
             else -> {
                 PendingContactMemory.store(matches)
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString(KEY_PENDING_CONTACT, name).apply()
                 saveStatus("وجدت عدة أرقام مطابقة. قل: اتصل بالأول أو اتصل بالثاني لاختيار الرقم.")
             }
         }
