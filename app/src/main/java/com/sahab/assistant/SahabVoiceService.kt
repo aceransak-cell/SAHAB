@@ -400,8 +400,13 @@ class SahabVoiceService : Service() {
         taskRunning = true
         val generation = ++taskGeneration
         val learningSkillId = SkillMemory.skillId(plan.actions)
+        val now = System.currentTimeMillis()
         val priorOutcome = SkillMemory.outcomes(this).firstOrNull { it.skillId == learningSkillId }
-        val adaptiveRetryBudget = SkillLearningPolicy.retryBudget(priorOutcome?.successes ?: 0, priorOutcome?.failures ?: 0)
+            ?.takeIf { SkillLearningPolicy.isEvidenceFresh(it.updatedAt, now) }
+        val adaptiveRetryBudget = SkillLearningPolicy.retryBudget(
+            priorOutcome?.successes ?: 0,
+            priorOutcome?.failures ?: 0
+        )
         SahabDiagnostics.record(this, "TASK_STARTED")
         var lastTypedText = ""
         var fieldAttempts = 0
@@ -512,7 +517,7 @@ class SahabVoiceService : Service() {
                                 if (!taskRunning || generation != taskGeneration) return
                                 val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(action.query)
                                 if (!typed) {
-                                    if (!taskState.retry(12)) {
+                                    if (!taskState.retry(adaptiveRetryBudget)) {
                                         finish("بلغت المهمة حد إعادة المحاولة الآمن.")
                                         return
                                     }
@@ -544,7 +549,7 @@ class SahabVoiceService : Service() {
                                 handler.postDelayed({ typeAndSubmit() }, 650L)
                             } else if (SahabAccessibilityService.typeSearchText(action.query)) {
                                 typeAndSubmit(true)
-                            } else if (taskState.retry(12)) {
+                            } else if (taskState.retry(adaptiveRetryBudget)) {
                                 taskState.waiting()
                                 handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
                             } else {
@@ -572,7 +577,7 @@ class SahabVoiceService : Service() {
                     }
                     if (!typed && fieldAttempts < 4) {
                         fieldAttempts++
-                        if (!taskState.retry(12)) {
+                        if (!taskState.retry(adaptiveRetryBudget)) {
                             finish("بلغت المهمة حد إعادة المحاولة الآمن.")
                             return
                         }
@@ -625,7 +630,7 @@ class SahabVoiceService : Service() {
                 if (!taskRunning || generation != taskGeneration) return
                 val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(query)
                 if (!typed) {
-                    if (!taskState.retry(12)) {
+                    if (!taskState.retry(adaptiveRetryBudget)) {
                         completion("بلغ البحث حد إعادة المحاولة الآمن.", false)
                         return
                     }
@@ -655,7 +660,7 @@ class SahabVoiceService : Service() {
             )
             if (opened) handler.postDelayed({ typeAndSubmit() }, 550L)
             else if (SahabAccessibilityService.typeSearchText(query)) typeAndSubmit(true)
-            else if (taskState.retry(12)) {
+            else if (taskState.retry(adaptiveRetryBudget)) {
                 taskState.waiting()
                 handler.postDelayed({ attempt(number + 1) }, 600L)
             } else completion("بلغ البحث حد إعادة المحاولة الآمن.", false)
