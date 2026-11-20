@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0 (versionCode 19)
+
+- Add local battery percentage/charging-state and current-time responses through natural voice commands; no notification or persona buttons are added.
+- Enforce silent output when the phone ringer is silent/vibrate or media volume is below 10; commands and system actions continue, while TTS feedback is suppressed.
+- Select speech pitch/rate automatically from the request context: technical/academic explanations use a measured style, warnings use a restrained urgent style, explicit humor requests use a lighter style, and ordinary responses stay balanced.
+- Add a local arithmetic evaluator with operator precedence, parentheses, Arabic-Indic digits, percentages, divide-by-zero rejection, and bounded exponent/result sizes.
+- Add curated local chemistry and physics explanations, including the general saponification equation, speed of light, Newton's second law, kinetic energy, and density; add selected mathematics formulas.
+- Refuse requests for dangerous chemical preparations, poisons, explosives, weapons, and related harmful materials; unsupported questions are not answered with invented equations.
+- Add regression tests for parser routing, arithmetic, academic answers, and automatic voice styles.
+- No Gradle build, tests, or GitHub Actions were run; device behavior remains to be checked manually.
+
+# Changelog
+
 ## 0.14.0 (versionCode 18)
 
 - Group Accessibility descendant text under its clickable result-row/card ancestor, so a title, subtitle, and preview can be read as one result item; keep ordinal selection aligned with the grouped label and reject ambiguous matches.
