@@ -461,8 +461,9 @@ class SahabVoiceService : Service() {
                         else "كتبت عبارة البحث، لكن تعذر تنفيذ البحث تلقائياً.")
                 }, 450L)
             }
+            val currentPackage = SahabAccessibilityService.currentPackage().orEmpty()
             val opened = SahabAccessibilityService.clickAnyScreenElement(
-                listOf("بحث", "Search", "ابحث", "البحث")
+                AppInteractionProfiles.searchLabels(currentPackage)
             )
             if (opened) handler.postDelayed({ typeAndSubmit() }, 550L)
             else if (SahabAccessibilityService.typeSearchText(query)) typeAndSubmit(true)
