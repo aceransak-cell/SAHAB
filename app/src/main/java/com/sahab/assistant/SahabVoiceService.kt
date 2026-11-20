@@ -57,6 +57,9 @@ class SahabVoiceService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // Remove legacy persisted screen labels from releases that cached
+        // interactive text for cross-session target matching.
+        getSharedPreferences("app_learning_memory", MODE_PRIVATE).edit().clear().apply()
         createNotificationChannel()
     }
 
