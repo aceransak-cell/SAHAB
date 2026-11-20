@@ -21,6 +21,8 @@ sealed class SahabCommand {
     data object BrightnessUp : SahabCommand()
     data object BrightnessDown : SahabCommand()
     data object OpenChatGPT : SahabCommand()
+    data object StartQuestionCapture : SahabCommand()
+    data object StopQuestionCapture : SahabCommand()
     data class MediaControl(val action: MediaAction) : SahabCommand()
     enum class MediaAction { PLAY, PAUSE, MUTE, UNMUTE }
     data class CallContact(val name: String) : SahabCommand()
@@ -49,6 +51,9 @@ object VoiceCommandParser {
     fun parse(raw: String): SahabCommand {
         val text = normalize(raw)
         if (text.isBlank()) return SahabCommand.Unknown
+
+        if (listOf("انهاء وضع الاسئلة", "انهاء وضع التصوير", "اوقف وضع الاسئلة", "اغلق وضع الكاميرا", "انهاء وضع الغش").any(text::contains)) return SahabCommand.StopQuestionCapture
+        if (listOf("وضعية الغش", "وضع الغش", "افتح الكاميرا", "شغل الكاميرا", "انسخ الاسئلة", "انسخ الاسئله", "صور الاسئلة", "صور الاسئله", "السؤال التالي", "الصفحة التالية").any(text::contains)) return SahabCommand.StartQuestionCapture
 
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع", "وقف سحاب").any(text::contains)) return SahabCommand.StopListening
         if (listOf("الغ المهمة", "الغ الطلب", "وقف المهمة", "اوقف المهمة", "تراجع عن المهمة", "الغ الامر").any(text::contains)) return SahabCommand.CancelTask
