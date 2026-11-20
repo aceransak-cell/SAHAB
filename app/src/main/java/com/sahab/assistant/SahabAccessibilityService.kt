@@ -176,6 +176,44 @@ class SahabAccessibilityService : AccessibilityService() {
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L)).build(), null, null)
     }
 
+    fun readInteractiveResults(): List<String> {
+        val root = rootInActiveWindow ?: return emptyList()
+        val candidates = linkedMapOf<String, Pair<Int, String>>()
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 30 || candidates.size >= 80 || !node.isVisibleToUser || node.isPassword) return
+            val label = (node.text?.toString().orEmpty() + " " +
+                node.contentDescription?.toString().orEmpty()).trim()
+            if (label.length >= 3) {
+                var target: AccessibilityNodeInfo? = node
+                var levels = 0
+                while (target != null && levels < 8 && !target.isClickable) {
+                    target = target.parent
+                    levels++
+                }
+                val clickable = target
+                if (clickable != null && clickable.isClickable && clickable.isEnabled) {
+                    val bounds = Rect()
+                    clickable.getBoundsInScreen(bounds)
+                    val minWidth = (90f * resources.displayMetrics.density).toInt()
+                    val minHeight = (36f * resources.displayMetrics.density).toInt()
+                    if (bounds.width() >= minWidth && bounds.height() >= minHeight) {
+                        val key = "${bounds.top}:${bounds.left}:${bounds.right}:${bounds.bottom}"
+                        val existing = candidates[key]
+                        if (existing == null || label.length > existing.second.length) {
+                            candidates[key] = bounds.top to label.replace(Regex("\\s+"), " ").take(180)
+                        }
+                    }
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child, depth + 1)
+            }
+        }
+        collect(root, 0)
+        return candidates.values.sortedBy { it.first }.map { it.second }.distinct().take(12)
+    }
+
     private fun screenFingerprint(): String {
         val root = rootInActiveWindow ?: return ""
         val parts = ArrayList<String>()
@@ -692,6 +730,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
         fun submitSearch(): Boolean = instance?.submitSearch() ?: false
         fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
+        fun readInteractiveResults(): List<String> = instance?.readInteractiveResults() ?: emptyList()
         fun readScreenWithOcr(callback: (String) -> Unit) {
             val service = instance
             if (service == null) callback("خدمة إمكانية الوصول غير مفعلة.")
