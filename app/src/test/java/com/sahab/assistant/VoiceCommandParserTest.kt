@@ -1,0 +1,50 @@
+package com.sahab.assistant
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VoiceCommandParserTest {
+    @Test
+    fun recognizesQuarterSwipeUp() {
+        val command = VoiceCommandParser.parse("اسحب فوق ربع سحبة")
+        assertTrue(command is SahabCommand.Scroll)
+        command as SahabCommand.Scroll
+        assertEquals(SahabCommand.Direction.UP, command.direction)
+        assertEquals(0.25f, command.fraction)
+    }
+
+    @Test
+    fun recognizesHalfSwipeDown() {
+        val command = VoiceCommandParser.parse("اسحب تحت نص سحبة")
+        assertTrue(command is SahabCommand.Scroll)
+        command as SahabCommand.Scroll
+        assertEquals(SahabCommand.Direction.DOWN, command.direction)
+        assertEquals(0.50f, command.fraction)
+    }
+
+    @Test
+    fun recognizesOrdinalResultSelection() {
+        assertEquals(SahabCommand.TapOrdinal(1), VoiceCommandParser.parse("اضغط على النتيجة الثانية"))
+    }
+
+    @Test
+    fun recognizesHomeNavigation() {
+        assertEquals(
+            SahabCommand.Navigate(SahabCommand.Navigation.HOME),
+            VoiceCommandParser.parse("افتح الشاشة الرئيسية")
+        )
+    }
+
+    @Test
+    fun recognizesExplicitSendOnly() {
+        assertEquals(SahabCommand.SendMessage, VoiceCommandParser.parse("ارسل الرسالة"))
+    }
+
+    @Test
+    fun recognizesContactCallIntent() {
+        val command = VoiceCommandParser.parse("اتصل بأحمد")
+        assertTrue(command is SahabCommand.CallContact)
+        assertEquals("احمد", (command as SahabCommand.CallContact).name)
+    }
+}
