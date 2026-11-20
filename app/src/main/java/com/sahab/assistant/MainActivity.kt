@@ -52,7 +52,7 @@ class MainActivity : Activity() {
             setPadding(28, 36, 28, 28)
             setBackgroundColor(0xFFF5F2FA.toInt())
         }
-        val logo = TextView(this).apply { text = "🌩️"; textSize = 64f; gravity = Gravity.CENTER }
+        val logo = TextView(this).apply { text = "س"; textSize = 64f; gravity = Gravity.CENTER }
         val title = TextView(this).apply {
             text = "سحاب"; textSize = 32f; setTextColor(0xFF34245E.toInt()); gravity = Gravity.CENTER
         }
