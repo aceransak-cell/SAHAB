@@ -100,7 +100,7 @@ val prepareArabicVoskModel by tasks.registering {
         // StorageService.unpack requires this marker even though the upstream model ZIP omits it.
         // Tie it to the verified archive so it changes only when the model changes.
         val modelUuid = UUID.nameUUIDFromBytes(actualSha256.toByteArray(Charsets.UTF_8)).toString()
-        File(modelDir, "uuid").writeText("$modelUuid\\n")
+        File(modelDir, "uuid").writeText("$modelUuid\n")
 
         modelComplete.writeText("vosk-model-ar-mgb2-0.4 sha256=$actualSha256 uuid=$modelUuid")
         archive.delete()
