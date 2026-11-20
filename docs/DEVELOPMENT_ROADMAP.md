@@ -37,7 +37,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Dynamic launcher discovery without QUERY_ALL_PACKAGES.
 - [x] Arabic aliases for common apps.
 - [x] Add a user-visible installed-app index and disambiguation when multiple labels match.
-- [ ] Handle work profiles, cloned apps, dual-app environments, and launchers with multiple activities.
+- [x] Retain multiple launcher activities for the same package when Android exposes them.\n- [ ] Handle separate work profiles and cloned-app profiles when Android exposes their package visibility and launch context.
 - [ ] Verify foreground package after every launch and expose a precise failure reason.
 
 ## Stage 2 — Screen interaction and navigation
