@@ -56,7 +56,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Generic app launch and generic app-search task skeleton.
 - [x] YouTube in-app search path.
 - [ ] Validate YouTube UI labels and keyboard behavior on real devices and app versions.
-- [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, and TikTok.\n- [ ] Add deeper app-specific flows beyond search-label discovery.
+- [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, and TikTok.
+- [ ] Add deeper app-specific flows beyond search-label discovery.
 - [ ] Support search result reading and contextual ordinal selection with app-specific result containers.
 - [ ] Add safe multi-step navigation, tab handling, and return-to-previous-app behavior.
 
@@ -94,7 +95,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] No screen upload or screenshot persistence.
 - [ ] Add action-level verification and duplicate-action suppression across app transitions.
 - [x] Add local diagnostic log with privacy filtering and bounded retention.
-- [ ] Expand unit tests to app matching and task state transitions.\n- [x] Add initial parser tests for scrolling, navigation, ordinal selection, explicit send, and contact commands.
+- [ ] Expand unit tests to app matching and task state transitions.
+- [x] Add initial parser tests for scrolling, navigation, ordinal selection, explicit send, and contact commands.
 - [ ] Complete manual device test matrix on Android 16 / OxygenOS before claiming release readiness.
 
 ## Release discipline
