@@ -24,6 +24,7 @@ class SahabVoiceService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private val handler = Handler(Looper.getMainLooper())
     private var active = false
+    private var dictationMode = false
     private val restartRecognition = Runnable { if (active) startRecognition() }
 
     override fun onCreate() {
@@ -88,7 +89,7 @@ class SahabVoiceService : Service() {
                             ?.firstOrNull().orEmpty()
                         if (spoken.isNotBlank()) {
                             saveStatus("سمعت: " + spoken)
-                            executeCommand(VoiceCommandParser.parse(spoken))
+                            executeCommand(VoiceCommandParser.parse(spoken), spoken)
                         }
                         if (active) handler.postDelayed(restartRecognition, 350)
                     }
@@ -113,7 +114,7 @@ class SahabVoiceService : Service() {
         }
     }
 
-    private fun executeCommand(command: SahabCommand) {
+    private fun executeCommand(command: SahabCommand, spoken: String) {
         when (command) {
             is SahabCommand.Scroll -> {
                 val ok = SahabAccessibilityService.scrollCurrentScreen(command.direction, command.steps)
@@ -128,7 +129,11 @@ class SahabVoiceService : Service() {
                 saveStatus(if (ok) "ضغطت على " + command.target else "لم أجد عنصراً قابلاً للضغط باسم " + command.target)
             }
             is SahabCommand.TypeText -> {
-                val ok = SahabAccessibilityService.typeText(command.text)
+                val ok = if (dictationMode) {
+                    SahabAccessibilityService.appendText(command.text)
+                } else {
+                    SahabAccessibilityService.typeText(command.text)
+                }
                 saveStatus(if (ok) "أدخلت النص في الحقل النشط" else "افتح حقل الكتابة واضغط عليه أولاً")
             }
             SahabCommand.SendMessage -> {
@@ -144,8 +149,30 @@ class SahabVoiceService : Service() {
                 saveStatus(if (ok) "طلبت فتح ChatGPT" else "تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
             }
             is SahabCommand.CallContact -> callContact(command.name)
+            SahabCommand.StartDictation -> {
+                if (SahabAccessibilityService.hasFocusedTextField()) {
+                    dictationMode = true
+                    saveStatus("وضع الإملاء مستمر. تكلم بشكل طبيعي، وسأضيف كلامك إلى الحقل. قل: إنهاء الإملاء لإيقافه.")
+                } else {
+                    saveStatus("اضغط أولاً على حقل الكتابة، ثم قل: ابدأ الإملاء.")
+                }
+            }
+            SahabCommand.StopDictation -> {
+                dictationMode = false
+                saveStatus("انتهى وضع الإملاء. لن أكتب الكلام العادي بعد الآن.")
+            }
             SahabCommand.StopListening -> stopListening()
-            SahabCommand.Unknown -> Unit
+            SahabCommand.Unknown -> {
+                if (dictationMode) {
+                    val ok = SahabAccessibilityService.appendText(spoken)
+                    if (!ok) {
+                        dictationMode = false
+                        saveStatus("توقف الإملاء لأن حقل الكتابة لم يعد نشطاً.")
+                    } else {
+                        saveStatus("تمت إضافة الكلام إلى النص.")
+                    }
+                }
+            }
         }
     }
 
@@ -202,6 +229,7 @@ class SahabVoiceService : Service() {
 
     private fun stopListening() {
         active = false
+        dictationMode = false
         handler.removeCallbacksAndMessages(null)
         recognizer?.cancel()
         recognizer?.destroy()
@@ -246,6 +274,7 @@ class SahabVoiceService : Service() {
 
     override fun onDestroy() {
         active = false
+        dictationMode = false
         handler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         recognizer = null
