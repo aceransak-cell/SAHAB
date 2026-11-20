@@ -45,6 +45,7 @@ class SahabVoiceService : Service() {
     private var dictationMode = false
     private var taskRunning = false
     private var taskGeneration = 0L
+    private var interruptedTaskNotice: String? = null
     private val taskState = TaskExecutionState()
     private val recognitionLifecycle = RecognitionLifecycle()
     private var recognizerGeneration = 0L
@@ -74,6 +75,10 @@ class SahabVoiceService : Service() {
         // Remove legacy persisted screen labels from releases that cached
         // interactive text for cross-session target matching.
         getSharedPreferences("app_learning_memory", MODE_PRIVATE).edit().clear().apply()
+        TaskCheckpointStore.consumeInterrupted(this)?.let { interrupted ->
+            interruptedTaskNotice = "انقطعت مهمة سابقة عند الخطوة ${interrupted.step} من ${interrupted.totalSteps}. لم أعد تنفيذ أي خطوة تلقائياً؛ أعد طلب المهمة من البداية بعد مراجعة التطبيق المفتوح."
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, interruptedTaskNotice).apply()
+        }
         createNotificationChannel()
     }
 
@@ -107,6 +112,10 @@ class SahabVoiceService : Service() {
             saveListening(true)
             saveStatus("سحاب يستمع في الخلفية")
             startRecognition()
+            interruptedTaskNotice?.let { notice ->
+                handler.postDelayed({ if (active) saveStatus(notice) }, 1400L)
+                interruptedTaskNotice = null
+            }
         } catch (_: SecurityException) {
             saveStatus("منع Android تشغيل الميكروفون في الخلفية. افتح سحاب وابدأ الاستماع من جديد.")
             stopSelf()
@@ -510,6 +519,7 @@ class SahabVoiceService : Service() {
         if (taskRunning || !taskState.start(plan.actions.size)) return
         taskRunning = true
         val generation = ++taskGeneration
+        TaskCheckpointStore.begin(this, plan.actions.size, SahabAccessibilityService.currentPackage())
         val learningSkillId = SkillMemory.skillId(plan.actions)
         val now = System.currentTimeMillis()
         val priorOutcome = SkillMemory.outcomes(this).firstOrNull { it.skillId == learningSkillId }
@@ -527,6 +537,7 @@ class SahabVoiceService : Service() {
             if (!taskRunning || generation != taskGeneration) return
             taskRunning = false
             taskState.complete()
+            TaskCheckpointStore.clear(this)
             // Only explicit verified outcomes train a skill. Cancellation,
             // ambiguity, missing permissions and unattempted steps are unknown,
             // not evidence that the underlying skill itself failed.
@@ -554,6 +565,7 @@ class SahabVoiceService : Service() {
                 return
             }
             taskState.checkpoint(index + 1)
+            TaskCheckpointStore.update(this, index + 1, plan.actions.size, SahabAccessibilityService.currentPackage())
             when (val action = plan.actions[index]) {
                 SahabTaskAction.OpenChatGPT -> {
                     val matches = AppCatalog.findMatches(this, "شات جي بي تي")
@@ -1118,10 +1130,11 @@ class SahabVoiceService : Service() {
                             val verified = after.isNotBlank() && after != before
                             SahabDiagnostics.record(this, "BROWSER_TAB_ACTION", verified)
                             saveStatus(if (verified) {
-                                if (command.action == SahabCommand.BrowserTabAction.OPEN_NEW) {
-                                    "تم فتح علامة تبويب جديدة."
-                                } else {
-                                    "تم إغلاق علامة التبويب الحالية."
+                                when (command.action) {
+                                    SahabCommand.BrowserTabAction.OPEN_NEW -> "تم فتح علامة تبويب جديدة."
+                                    SahabCommand.BrowserTabAction.CLOSE_CURRENT -> "تم إغلاق علامة التبويب الحالية."
+                                    SahabCommand.BrowserTabAction.NEXT -> "انتقلت إلى علامة التبويب التالية."
+                                    SahabCommand.BrowserTabAction.PREVIOUS -> "عدت إلى علامة التبويب السابقة."
                                 }
                             } else {
                                 "قبل المتصفح طلب التبويب، لكن لم أتحقق من تغير الشاشة. افحص المتصفح."
@@ -1212,6 +1225,7 @@ class SahabVoiceService : Service() {
                 taskRunning = false
                 taskGeneration++
                 taskState.cancel()
+                TaskCheckpointStore.clear(this)
                 SahabDiagnostics.record(this, "TASK_CANCELLED")
                 saveStatus("ألغيت المهمة الحالية بناءً على طلبك.")
             }
@@ -1319,6 +1333,7 @@ class SahabVoiceService : Service() {
         taskRunning = false
         taskGeneration++
         taskState.cancel()
+        TaskCheckpointStore.clear(this)
         recognitionInProgress = false
         handler.removeCallbacks(restoreRecognitionBeeps)
         restoreSystemVolume()
