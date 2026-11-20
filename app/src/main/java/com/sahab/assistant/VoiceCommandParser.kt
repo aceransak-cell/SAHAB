@@ -16,6 +16,7 @@ sealed class SahabCommand {
     data class TypeText(val text: String) : SahabCommand()
     data object SendMessage : SahabCommand()
     data object ReadScreen : SahabCommand()
+    data object ReadResults : SahabCommand()
     data object BrightnessUp : SahabCommand()
     data object BrightnessDown : SahabCommand()
     data object OpenChatGPT : SahabCommand()
@@ -80,6 +81,7 @@ object VoiceCommandParser {
             if (name.isNotBlank()) return SahabCommand.CallContact(name)
         }
 
+        if (listOf("اقرا النتائج", "اقرأ النتائج", "اقرا عناصر النتائج", "ما هي النتائج", "اقرأ الخيارات").any(text::contains)) return SahabCommand.ReadResults
         if (listOf("اقرا الشاشة", "اقرا لي الشاشة", "ماذا على الشاشة", "اقرا الصفحة").any(text::contains)) return SahabCommand.ReadScreen
         val typeMatch = Regex("^(?:اكتب(?: لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
         if (typeMatch != null && typeMatch.groupValues[1].isNotBlank()) return SahabCommand.TypeText(typeMatch.groupValues[1].trim())
