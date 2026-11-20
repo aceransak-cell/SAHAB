@@ -42,6 +42,16 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun recognizesLongPress() {
+        assertEquals(SahabCommand.LongPress("الصورة"), VoiceCommandParser.parse("اضغط مطولاً على الصورة"))
+    }
+
+    @Test
+    fun recognizesKeyboardDismissal() {
+        assertEquals(SahabCommand.DismissKeyboard, VoiceCommandParser.parse("اخف لوحة المفاتيح"))
+    }
+
+    @Test
     fun doesNotTreatVolumeAdjustmentAsScrolling() {
         assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("ارفع الصوت"))
         assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("نزل الصوت"))
