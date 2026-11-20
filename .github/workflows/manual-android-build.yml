@@ -96,12 +96,12 @@ jobs:
           retention-days: 14
 
       - name: Upload APK artifact
-        if: always()
+        if: steps.diagnostics.outputs.build_status == '0'
         uses: actions/upload-artifact@v4
         with:
           name: SAHAB-${{ inputs.build_type }}-${{ github.run_number }}
           path: app/build/outputs/apk/${{ inputs.build_type }}/app-${{ inputs.build_type }}.apk
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
 
       - name: Mark run failed if any validation failed
