@@ -50,7 +50,7 @@ object VoiceCommandParser {
             return SahabCommand.StartDictation
         }
 
-        val openVerb = listOf("افتح", "فتح", "شغل", "روح", "اذهب", "ودني", "انتقل").any(text::contains)
+        val openVerb = listOf("افتح", "فتح", "شغل", "روح", "اذهب", "ودني", "انتقل").any { text.startsWith(it + " ") || text == it }
         val chatAliases = listOf(
             "chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي", "شات جيب تي",
             "جي بي تي", "جيبتي", "جيبيتي", "شات", "الشات", "يا سمسم", "ياسمسم"
@@ -61,7 +61,7 @@ object VoiceCommandParser {
             return SahabCommand.SendMessage
         }
 
-        val callMatch = Regex("(?:اتصل|كلم|دق)\\s+(?:على|علي|ب|بال)?\\s*(.+)").find(text)
+        val callMatch = Regex("^(?:اتصل|كلم|دق)\\s+(?:على|علي|ب|بال)?\\s*(.+)$").find(text)
         if (callMatch != null) {
             val contactName = callMatch.groupValues[1].trim()
             if (contactName.isNotBlank()) return SahabCommand.CallContact(contactName)
@@ -77,7 +77,7 @@ object VoiceCommandParser {
             if (value.isNotBlank()) return SahabCommand.TypeText(value)
         }
 
-        val tapMatch = Regex("(?:اضغط|اكبس|انقر)(?:\\s+على)?\\s+(.+)").find(text)
+        val tapMatch = Regex("^(?:اضغط|اكبس|انقر)(?:\\s+على)?\\s+(.+)$").find(text)
         if (tapMatch != null) {
             val target = tapMatch.groupValues[1].replace(Regex("^(زر|كلمة|عنصر)\\s+"), "").trim()
             if (target.isNotBlank()) return SahabCommand.Tap(target)
@@ -97,11 +97,11 @@ object VoiceCommandParser {
         val up = listOf(
             "اطلع", "اصعد", "فوق", "للاعلي", "ارفع", "اسحب فوق", "مرر فوق",
             "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه", "طلع فوق", "فوق شوي"
-        ).any(text::contains)
+        ).any { text == it || text.startsWith(it + " ") }
         val down = listOf(
             "انزل", "نزل", "تحت", "للاسفل", "اسحب تحت", "مرر لاسفل",
             "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه", "تحت شوي", "انزل شوي"
-        ).any(text::contains)
+        ).any { text == it || text.startsWith(it + " ") }
         if (up || down) {
             val amount = extractNumber(text) ?: when {
                 text.contains("شوي") || text.contains("قليلا") || text.contains("قليل") -> 1
