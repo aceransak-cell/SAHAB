@@ -197,11 +197,21 @@ class SahabVoiceService : Service() {
                         lastPartialTranscript = ""
                         if (spoken.isNotBlank()) {
                             saveStatus("سمعت: " + spoken)
-                            val simpleCommand = VoiceCommandParser.parse(spoken)
-                            if (!taskRunning || simpleCommand == SahabCommand.StopListening || simpleCommand == SahabCommand.CancelTask) {
-                                val plan = SahabBrain.plan(spoken)
-                                if (plan != null) executePlan(plan)
-                                else executeCommand(simpleCommand, spoken)
+                            val interpretation = SahabIntentInterpreter.interpret(spoken)
+                            DialogueContextMemory.record(
+                                interpretation,
+                                SahabAccessibilityService.currentPackage(),
+                                SahabAccessibilityService.currentScreenSignature()
+                            )
+                            if (!taskRunning ||
+                                interpretation.command == SahabCommand.StopListening ||
+                                interpretation.command == SahabCommand.CancelTask
+                            ) {
+                                when {
+                                    interpretation.taskPlan != null -> executePlan(interpretation.taskPlan)
+                                    interpretation.requiresClarification -> saveStatus("لم أفهم الهدف المقصود. اذكر اسم التطبيق أو العنصر أو النص المطلوب.")
+                                    else -> executeCommand(interpretation.command, spoken)
+                                }
                             }
                         } else {
                             saveStatus("لم تصلني نتيجة نهائية واضحة؛ أعود للاستماع...")
