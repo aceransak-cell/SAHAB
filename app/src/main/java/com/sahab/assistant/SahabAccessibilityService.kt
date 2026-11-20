@@ -882,8 +882,7 @@ class SahabAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
         val current = field.text?.toString().orEmpty()
-        val separator = if (current.isBlank() || current.endsWith(" ") || current.endsWith("\\n")) "" else " "
-        val combined = (current + separator + cleanValue.trim()).take(10000)
+        val combined = TextEditingPolicy.append(current, cleanValue) ?: return false
         return applyVerifiedTextEdit(field, current, combined)
     }
 
