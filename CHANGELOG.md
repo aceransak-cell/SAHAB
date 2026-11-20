@@ -1,3 +1,13 @@
+## 0.35.0 (versionCode 39)
+
+- Add offline unit-aware conversions for length, mass, volume, time, speed, temperature, pressure, and energy.
+- Normalize Arabic/Persian digits and Arabic unit aliases; reject unknown units and incompatible dimensions instead of guessing.
+- Add a classroom chemical-equation balancing engine that parses formulas, counts atoms, and finds minimum positive whole-number coefficients.
+- Restrict balancing to a reviewed allowlist of ten classroom reaction patterns; unsupported reactions are explicitly refused.
+- Add regression tests for metric conversion, temperature, speed, dimension mismatch, and allowlisted equation balancing.
+- Scientific content remains a curated local reference set, not a complete chemistry or mathematics curriculum.
+- No build, tests, lint, Actions, or device verification were run.
+
 ## 0.34.0 (versionCode 38)
 
 - Add a process-memory duplicate-action guard for explicit sends and compound-task sends across recognition sessions.
