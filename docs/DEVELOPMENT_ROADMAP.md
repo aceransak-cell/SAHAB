@@ -88,7 +88,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 
 - [x] Local rule-based task planner for ChatGPT, app opening, and app search.
 - [x] Structural screen context (package, window class, structural signature).
-- [x] Resolve ordinal references against the most recently read results while the same screen fingerprint remains active.
+- [x] Resolve ordinal references against the most recently read results while the same screen fingerprint remains active; refuse geometric fallback if the remembered semantic target is ambiguous or missing.
 - [x] Parse «هذا/هذه/ذلك/تلك» as contextual references and resolve only the last verified target on the identical package and screen fingerprint; refuse stale or missing context.
 - [x] Add an in-memory task state machine with step checkpoints, cancellation, and bounded retry tracking.
 - [ ] Add cross-app recovery and verified contextual references.
