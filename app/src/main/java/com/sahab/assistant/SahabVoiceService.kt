@@ -423,7 +423,6 @@ class SahabVoiceService : Service() {
         SahabDiagnostics.record(this, "TASK_STARTED")
         var lastTypedText = ""
         var fieldAttempts = 0
-        var sendAttempts = 0
         saveStatus("فهمت المهمة. أنفذ خطواتها الآن.")
 
         fun finish(message: String, succeeded: Boolean? = null) {
@@ -607,22 +606,22 @@ class SahabVoiceService : Service() {
                     }
                 }
                 SahabTaskAction.SendMessage -> {
-                    val sent = SahabAccessibilityService.sendMessage()
-                    if (!sent && sendAttempts < 2) {
-                        sendAttempts++
-                        saveStatus("لم يظهر زر الإرسال بعد. أعيد البحث عنه...")
-                        handler.postDelayed({ runStep(index) }, 500L)
-                    } else if (!sent) {
-                        finish("كتبت النص، لكن لم أجد زر الإرسال. بقي النص دون إرسال.")
+                    // Sending is irreversible from SAHAB's point of view.
+                    // Never retry it automatically: an uncertain Accessibility
+                    // result must not create duplicate messages.
+                    val sendAccepted = SahabAccessibilityService.sendMessage()
+                    if (!sendAccepted) {
+                        finish("لم أتحقق من تنفيذ الإرسال؛ أبقيت المهمة متوقفة لتجنب إرسال مكرر.")
                     } else {
-                        saveStatus("ضغطت زر الإرسال. أتحقق من ظهور النص في المحادثة...")
+                        saveStatus("أرسلت طلب الإرسال مرة واحدة. أتحقق من ظهور الرسالة...")
                         handler.postDelayed({
+                            if (!taskRunning || generation != taskGeneration) return@postDelayed
                             val verified = lastTypedText.isNotBlank() &&
                                 SahabAccessibilityService.screenContainsText(lastTypedText)
                             finish(
                                 if (verified) "تم إرسال السؤال وظهر نصه في المحادثة."
-                                else "ضغطت زر الإرسال، لكن تعذر التأكد من ظهور الرسالة. راجع المحادثة.",
-                                verified
+                                else "أُرسل طلب الإرسال مرة واحدة، لكن لم أتحقق من ظهور الرسالة. راجع المحادثة يدوياً.",
+                                if (verified) true else null
                             )
                         }, 900L)
                     }
@@ -1109,9 +1108,9 @@ class SahabVoiceService : Service() {
             saveStatus("اسمح لسحاب بتعديل إعدادات النظام أولاً")
             return
         }
-        val current = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 10)
-        val percent = (current * 100 / 255).coerceIn(1, 10)
-        setBrightness((percent + delta).coerceIn(1, 10))
+        val current = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+        val percent = BrightnessPolicy.fromSystemValue(current)
+        setBrightness(BrightnessPolicy.adjust(percent, delta))
     }
 
     private fun setBrightness(percent: Int) {
@@ -1119,10 +1118,13 @@ class SahabVoiceService : Service() {
             saveStatus("اسمح لسحاب بتعديل إعدادات النظام أولاً")
             return
         }
-        val safe = percent.coerceIn(1, 10)
-        val changed = Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS,
-            (safe * 255 / 100).coerceAtLeast(1))
-        saveStatus(if (changed) "الإضاءة الآن " + safe + "% والحد الأعلى 10%" else "تعذر تغيير الإضاءة")
+        val safe = BrightnessPolicy.clampPercent(percent)
+        val changed = Settings.System.putInt(
+            contentResolver,
+            Settings.System.SCREEN_BRIGHTNESS,
+            BrightnessPolicy.toSystemValue(safe)
+        )
+        saveStatus(if (changed) "مستوى سطوع الشاشة الآن $safe%." else "تعذر تغيير سطوع الشاشة.")
     }
 
     private fun stopListening() {
