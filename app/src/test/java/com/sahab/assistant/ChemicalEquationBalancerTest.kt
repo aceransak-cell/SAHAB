@@ -4,6 +4,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChemicalEquationBalancerTest {
+    @Test fun acceptsEquationPrefixWithPoliteWordingAndUnicodeArrow() {
+        val answer = ChemicalEquationBalancer.answer("وازن لي المعادلة: H₂ + O₂ → H₂O").orEmpty()
+        assertTrue(answer.contains("2 H₂ + O₂ → 2 H₂O"))
+    }
+
     @Test fun balancesWaterFormation() {
         val answer = ChemicalEquationBalancer.answer("وازن المعادلة H2 + O2 -> H2O").orEmpty()
         assertTrue(answer.contains("2 H₂ + O₂ → 2 H₂O"))
