@@ -1,57 +1,85 @@
-# SAHAB Source Audit — Phase A
+# SAHAB Source Audit — A–H Integration Review
 
-**Audited baseline:** `main` at `1d1cd6eb25b5c6c9eb44a6ccfc29eac1f39597fe`  
-**App version at audit start:** 0.23.0 (versionCode 27)  
+**Current audited source baseline:** 0.41.0 (versionCode 45), branch `main`  
+**Review correction committed in:** 0.42.0 (versionCode 46)  
 **Package:** `com.sahab.assistant`
 
-## Scope inspected
+## Scope
 
-- `SahabVoiceService.kt`: recognition lifecycle, final/partial result dispatch, task sequencing, cancellation, TTS, output-volume policy, retry and status handling.
-- `SahabBrain.kt`: compound ChatGPT, app launch, app search, web search, and write-then-send planning.
-- `VoiceCommandParser.kt`: deterministic single-command grammar and Arabic matching normalization.
-- `SahabAccessibilityService.kt`: screen reading, screen fingerprinting, gestures, target selection, text injection and verification.
-- `ScreenContextMemory.kt` and `ScreenResultMemory.kt`: structural screen context and short-lived result/target references.
-- `TaskExecutionState.kt` and `SkillMemory.kt`: task lifecycle and evidence-based local learning.
-- `MainActivity.kt`, manifest and Accessibility service metadata: setup, permissions, camera/import flow and platform declarations.
-- Existing parser, brain and learning-policy unit tests; Gradle configuration and changelog.
+Reviewed the current source and tests for:
+- Arabic normalization and intent interpretation.
+- Recognition lifecycle, final/partial result handling, watchdog and retry transitions.
+- Dialogue context, screen fingerprints, result memory and ambiguity-aware targeting.
+- OCR/Accessibility fusion, sensitive-region masking and live clickable-container mapping.
+- Dictation, text mutation, verification and undo.
+- Adaptive scrolling and progress monitoring.
+- Skill outcome memory, retry policy and diagnostic event storage.
+- Task sequencing, cancellation generation, explicit send behavior and Android manifest declarations.
+- Roadmap, implementation-progress, privacy and changelog consistency.
 
-## Findings
+## Phase A–H source findings
 
-### Strengths retained
+### A — Arabic normalization and migration boundary
+- `ArabicTextNormalizer` centralizes matching normalization while the original transcript remains available for dictated payloads.
+- `SahabIntentInterpreter` classifies intents but delegates execution to existing deterministic command/task paths.
+- Limitation: this is not open-ended semantic language understanding or a bundled local language model.
 
-1. The Android SpeechRecognizer path explicitly requests Arabic and supports the configured provider plus an opt-in local-only mode.
-2. Partial results are displayed as status; command execution occurs from final results.
-3. Compound task execution already uses checkpoints, cancellation generation, bounded retries and several observable postconditions.
-4. Accessibility is the primary interaction mechanism; OCR is integrated locally.
-5. Typed text payload extraction already preserves the original Arabic punctuation/diacritics in the tested compound flows.
-6. Local learning stores action-shape counters rather than transcripts or message bodies.
-7. The manifest declares the microphone foreground service and Accessibility capabilities needed by the current design.
+### B — Intent and dialogue context
+- Dialogue context is metadata-only and short-lived; screen references are scoped to package and current screen identity.
+- Ambiguous or stale references are rejected.
+- Limitation: context is in-memory and does not resume a task after process death.
 
-### Architectural constraints
+### C — Recognition lifecycle
+- Recognition uses lifecycle states, recognizer-generation checks, a watchdog and bounded backoff.
+- Final results drive commands; partial results update only a generic status.
+- Arabic is explicitly requested. The default system provider may be network-backed; offline preference is not a guarantee.
+- Limitation: provider segmentation, dialect quality, background restrictions and audio focus require device validation.
 
-1. Speech interpretation is split between two ordered rule engines: `SahabBrain` for compound tasks and `VoiceCommandParser` for individual commands. The service coordinates both directly.
-2. Arabic normalization was duplicated between those engines, creating drift risk.
-3. The service is a large orchestration class combining recognition, task execution, device actions, speech output and retry policy.
-4. Intent, command, task plan, action execution and outcome are not yet represented by one explicit interpretation boundary.
-5. Screen structural context and result-target memory are separate stores with different fingerprints; references must continue to fail closed when their target snapshot is stale or mismatched.
-6. The existing task executor has action-specific verification but no common typed result contract for succeeded, accepted-but-unverified, failed, cancelled and clarification-required outcomes.
-7. The current rule-based parser is deterministic and should remain the compatibility fallback during migration; replacing it wholesale with an unmeasured model would be a regression risk.
+### D — Screen intelligence
+- Accessibility remains the primary source; OCR is a local fallback after explicit screen reading.
+- OCR lines map only to current visible/enabled clickable Accessibility containers, with confidence and uniqueness checks.
+- Screen/result references are short-lived and package/screen scoped.
+- Limitation: OCR is not icon recognition or general visual-layout understanding.
 
-### Known verification state
+### E — Dictation and editing
+- Dictation is literal-first; commands during dictation require the wake phrase, with stop/cancel safety exceptions.
+- Text edits are verified against the focused field; phrase replacement requires a unique match; undo is exact-field-bound and memory-only.
+- Sending remains explicit and the compound send path is not automatically retried.
+- Limitation: support depends on target app Accessibility implementation and must be tested per app.
 
-- The last reported CI run for 0.22.0 compiled/assembled and completed lint, but 4 of 55 unit tests failed. The failures were concentrated in long-press/ordinal/reference precedence and learning reliability.
-- The 0.23.0 changes target those failures, but no subsequent build/test run has been reported.
-- No new build, test, lint, or GitHub Actions run was started during this audit.
+### F — Adaptive control
+- Scroll requests are bounded and executed stepwise; the progress monitor stops after one unchanged step.
+- Gesture acceptance is distinguished from observed screen change.
+- Limitation: a screen fingerprint can miss visual-only movement or change because of unrelated UI updates; device testing is required.
 
-## Phase A outcome
+### G — Learning and diagnostics
+- Skill memory stores action-shape counters and timestamps, not user transcripts or screen contents.
+- Only explicitly verified outcomes update learning; retry budgets are bounded.
+- Diagnostics accept only constrained event names and optional Boolean outcomes, with a 100-event cap.
+- Limitation: learning is statistical bookkeeping, not model training or autonomous skill discovery.
 
-The audit supports an incremental architecture migration rather than a rewrite. The first implementation introduces one shared Arabic matching normalizer and a typed interpretation boundary while retaining the existing parser and planner as deterministic backends. This reduces duplicated normalization and gives later speech, screen, and dictation phases a stable contract without changing the Android execution adapters.
+### H — Privacy and hardening
+- Partial transcripts are not written to persistent status; screen text and OCR are delivered through the active interaction path.
+- Interactive labels and OCR snapshots are not persisted across sessions; short-lived caches are scoped to package/screen identity.
+- Sensitive fields are masked before OCR where Accessibility exposes the relevant metadata.
+- Limitation: redaction cannot guarantee detection of every custom sensitive field; users should avoid requesting OCR of highly sensitive screens.
 
-## Risk controls
+## Defect found and fixed in 0.42.0
 
-- Keep the original transcript separate from normalized matching text.
-- Do not execute from partial speech hypotheses.
-- Keep external services out of the default path.
-- Do not infer that an Accessibility API return value proves the user-visible postcondition.
-- Keep irreversible actions non-retryable after uncertain submission.
-- Continue to require the user to run builds and tests.
+The 0.41.0 source contained a compile-time scope defect:
+- `searchCurrentApp` referenced `adaptiveRetryBudget`, a local variable declared inside `executePlan`.
+- The helper was outside that lexical scope, so the reference could not resolve.
+- 0.42.0 passes the already-computed retry budget into the helper explicitly and uses it for the same bounded retry checks.
+- This preserves policy behavior; it does not claim a successful build.
+
+## Verification status
+
+- Source inspection only. No Gradle build, unit tests, lint, Actions, APK installation or physical-device test was run.
+- Existing unit-test files cover the pure policy/state components, but current pass/fail status is unknown.
+- The previous known CI report belongs to older source and must not be represented as verification of 0.42.0.
+- Release readiness remains blocked on the user's build/test report and the manual Android 16 / OxygenOS matrix.
+
+## Documentation integrity
+
+- Current source version, versionCode, branch and package are aligned in `app/build.gradle.kts`, `DEVELOPMENT_ROADMAP.md`, `SAHAB_IMPLEMENTATION_PROGRESS.md` and `CHANGELOG.md`.
+- The privacy contract remains in `SAHAB_PRIVACY_AND_LEARNING.md`; this audit does not claim runtime privacy verification.
