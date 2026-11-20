@@ -1,3 +1,13 @@
+## 0.38.0 (versionCode 42)
+
+- Harden unit-conversion parsing for natural Arabic phrasing such as «حوّل لي ... بالمتر», including definite-article unit aliases.
+- Reject temperatures below absolute zero rather than returning a physically invalid result.
+- Accept polite equation-balancing prefixes, leading punctuation, Unicode subscripts/arrows, and the equals sign as a reaction separator.
+- Expand duplicate-send protection from one last action to a bounded 16-entry fingerprint window, so an unrelated command cannot immediately erase a pending duplicate guard.
+- Make permission-language detection independent of the number of visible accessibility labels.
+- Add regression tests for natural conversion wording, absolute-zero rejection, and polite equation requests.
+- No build, tests, lint, Actions, or device verification were run.
+
 ## 0.37.0 (versionCode 41)
 
 - Add transient Android audio-focus handling around spoken responses; release focus on completion, TTS failure, interruption, or service shutdown.
