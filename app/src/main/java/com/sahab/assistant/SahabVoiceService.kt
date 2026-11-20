@@ -308,17 +308,20 @@ class SahabVoiceService : Service() {
     private fun executePlan(plan: SahabTaskPlan) {
         if (taskRunning || !taskState.start(plan.actions.size)) return
         taskRunning = true
+        val learningSkillId = SkillMemory.skillId(plan.actions)
         SahabDiagnostics.record(this, "TASK_STARTED")
         var lastTypedText = ""
         var fieldAttempts = 0
         var sendAttempts = 0
         saveStatus("فهمت طلبك: ${plan.description}. أنفذ الخطوات الآن.")
 
-        fun finish(message: String) {
+        fun finish(message: String, succeeded: Boolean = false) {
             if (!taskRunning) return
             taskRunning = false
             taskState.complete()
-            SahabDiagnostics.record(this, "TASK_FINISHED")
+            val outcomeSucceeded = succeeded || listOf("انتهيت من تنفيذ", "فتحت تطبيق", "نفذت البحث", "تم إرسال السؤال", "فتحت نتائج").any(message::startsWith)
+            SkillMemory.recordOutcome(this, learningSkillId, outcomeSucceeded)
+            SahabDiagnostics.record(this, "TASK_FINISHED", outcomeSucceeded)
             saveStatus(message)
         }
 
@@ -330,7 +333,7 @@ class SahabVoiceService : Service() {
                 return
             }
             if (index >= plan.actions.size) {
-                finish("انتهيت من تنفيذ خطوات المهمة.")
+                finish("انتهيت من تنفيذ خطوات المهمة.", true)
                 return
             }
             taskState.checkpoint(index + 1)

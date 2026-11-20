@@ -1,0 +1,83 @@
+package com.sahab.assistant
+
+import android.content.Context
+import org.json.JSONObject
+
+data class SkillOutcome(val skillId: String, val successes: Int, val failures: Int, val updatedAt: Long)
+
+object SkillLearningPolicy {
+    fun confidence(successes: Int, failures: Int): Float {
+        val s = successes.coerceAtLeast(0); val f = failures.coerceAtLeast(0)
+        return (s + 1f) / (s + f + 2f)
+    }
+    fun retryBudget(successes: Int, failures: Int): Int {
+        if (successes.coerceAtLeast(0) + failures.coerceAtLeast(0) < 3) return 2
+        return when {
+            confidence(successes, failures) >= 0.80f -> 3
+            confidence(successes, failures) <= 0.35f -> 1
+            else -> 2
+        }
+    }
+    fun isReliable(successes: Int, failures: Int): Boolean = successes >= 3 && confidence(successes, failures) >= 0.75f
+}
+
+object SkillMemory {
+    private const val PREFS = "sahab_skill_memory"
+    private const val KEY_DATA = "skill_outcomes"
+    private const val MAX_SKILLS = 60
+
+    fun skillId(actions: List<SahabTaskAction>): String = actions.joinToString("_") { action ->
+        when (action) {
+            SahabTaskAction.OpenChatGPT -> "open_chat"
+            is SahabTaskAction.TypeText -> "type_text"
+            SahabTaskAction.SendMessage -> "send"
+            is SahabTaskAction.OpenInstalledApp -> "open_app"
+            is SahabTaskAction.SearchInApp -> "search_app"
+            is SahabTaskAction.SearchCurrentApp -> "search_current"
+            is SahabTaskAction.OpenUrl -> "open_web"
+        }
+    }.take(64).ifBlank { "unknown_task" }
+
+    @Synchronized
+    fun recordOutcome(context: Context, skillId: String, succeeded: Boolean) {
+        if (!skillId.matches(Regex("^[a-z_]{1,64}$"))) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val root = read(prefs.getString(KEY_DATA, "{}"))
+        val old = root.optJSONObject(skillId) ?: JSONObject()
+        root.put(skillId, JSONObject().put("successes", old.optInt("successes") + if (succeeded) 1 else 0)
+            .put("failures", old.optInt("failures") + if (succeeded) 0 else 1).put("updatedAt", System.currentTimeMillis()))
+        if (root.length() > MAX_SKILLS) {
+            val oldest = root.keys().asSequence().mapNotNull { key -> root.optJSONObject(key)?.let { key to it.optLong("updatedAt") } }
+                .sortedBy { it.second }.take(root.length() - MAX_SKILLS).map { it.first }.toList()
+            oldest.forEach(root::remove)
+        }
+        prefs.edit().putString(KEY_DATA, root.toString()).apply()
+    }
+
+    fun outcomes(context: Context): List<SkillOutcome> {
+        val root = read(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_DATA, "{}"))
+        return root.keys().asSequence().mapNotNull { key ->
+            val item = root.optJSONObject(key) ?: return@mapNotNull null
+            SkillOutcome(key, item.optInt("successes"), item.optInt("failures"), item.optLong("updatedAt"))
+        }.sortedByDescending { it.updatedAt }.toList()
+    }
+
+    fun summary(context: Context): String {
+        val records = outcomes(context)
+        if (records.isEmpty()) return "لا توجد نتائج مهام مسجلة بعد."
+        return buildString {
+            append("مهارات مرصودة: ").append(records.size).append("\n\n")
+            records.take(20).forEach { item ->
+                val confidence = (SkillLearningPolicy.confidence(item.successes, item.failures) * 100).toInt()
+                append(item.skillId.replace('_', ' ')).append("\nنجاح: ").append(item.successes)
+                    .append(" · تعثر: ").append(item.failures).append(" · مؤشر الثقة: ").append(confidence).append("%\n\n")
+            }
+            append("إحصاءات محلية فقط؛ لا تحفظ الكلام أو الرسائل أو الشاشة أو الصور أو بيانات الاتصال.")
+        }
+    }
+
+    fun clear(context: Context) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_DATA).apply()
+    }
+    private fun read(raw: String?): JSONObject = try { JSONObject(raw ?: "{}") } catch (_: Exception) { JSONObject() }
+}
