@@ -28,7 +28,7 @@ object SahabBrain {
             SahabTaskAction.OpenChatGPT, SahabTaskAction.TypeText(question, true), SahabTaskAction.SendMessage
         ))
 
-        val currentAppQuery = Regex("^(?:ابحث|دور)(?:\\\\s+لي)?\\\\s+(?:هنا|في التطبيق|في الشاشة الحالية)\\\\s+(?:عن|على)?\\\\s*(.+)$").find(text)
+        val currentAppQuery = Regex("^(?:ابحث|دور)(?:\\s+لي)?\\s+(?:هنا|في التطبيق|في الشاشة الحالية)\\s+(?:عن|على)?\\s*(.+)$").find(text)
         val currentQuery = currentAppQuery?.groupValues?.get(1)?.trim()
         if (!currentQuery.isNullOrBlank()) return SahabTaskPlan("البحث داخل التطبيق الحالي عن: $currentQuery", listOf(
             SahabTaskAction.SearchCurrentApp(currentQuery)
