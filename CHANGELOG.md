@@ -6,7 +6,7 @@
 - Download OCR traineddata on first use and keep it in app-private storage for later offline recognition.
 - Allow copying or explicitly sharing extracted text; do not upload images/text to a SAHAB server or auto-submit to ChatGPT.
 - Camera permission remains managed by the external camera application; SAHAB does not directly open the camera hardware.
-- Incoming speech recognition remains dependent on the configured system recognizer; Russian ASR is not claimed.
+- On Android 14+, request automatic ASR language switching across Arabic, English, Russian, and Swedish when the system recognizer supports it; older Android versions keep provider defaults. Language model availability and provider support remain device-dependent.
 - No Gradle build, tests, or GitHub Actions were run; manual device verification is required.
 
 # Changelog
