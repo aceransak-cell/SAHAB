@@ -462,7 +462,8 @@ class MainActivity : Activity() {
     }
 
     private fun openDialer(contact: SahabContactMatch) {
-        statusText.text = "فتح الاتصال مع " + contact.name + ". راجع الرقم واضغط اتصال."
+        PendingContactMemory.clear()
+        statusText.text = "جهزت شاشة الاتصال. راجع الرقم واضغط اتصال."
         startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone))))
     }
 
