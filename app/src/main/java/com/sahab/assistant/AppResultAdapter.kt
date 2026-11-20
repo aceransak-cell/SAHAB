@@ -50,6 +50,19 @@ object AppResultAdapter {
         )
     )
 
+    /** Combines the visible text belonging to one clickable result container. */
+    fun combineLabels(labels: List<String>, maxLength: Int = 360): String {
+        val seen = linkedSetOf<String>()
+        labels.asSequence()
+            .map { it.replace(Regex("\\s+"), " ").trim() }
+            .filter { it.length >= 2 }
+            .forEach { raw ->
+                val key = normalize(raw)
+                if (key.isNotBlank() && seen.none { normalize(it) == key }) seen.add(raw)
+            }
+        return seen.joinToString(" · ").take(maxLength)
+    }
+
     fun rank(packageName: String, candidates: List<Candidate>): List<Candidate> {
         val profile = profiles[packageName]
             ?: return candidates.sortedWith(compareBy<Candidate> { it.top }.thenBy { it.left })
