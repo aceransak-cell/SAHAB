@@ -19,6 +19,18 @@ object AppResultAdapter {
         "شريط التنقل", "شريط الأدوات"
     )
 
+    private val genericProfile = Profile(
+        resultTokens = listOf(
+            "result", "item", "card", "row", "message", "conversation", "post",
+            "video", "article", "contact", "title", "link", "نتيجة", "محادثة",
+            "منشور", "فيديو", "مقال", "جهة اتصال", "رسالة", "رابط"
+        ),
+        chromeTokens = listOf(
+            "toolbar", "navigation", "tab", "menu", "settings", "إعدادات",
+            "بحث", "القائمة", "شريط الأدوات", "شريط التنقل"
+        )
+    )
+
     private val profiles = mapOf(
         "com.google.android.youtube" to Profile(
             listOf("video", "فيديو", "قناة", "channel", "مشاهدة", "watch", "shorts", "thumbnail"),
@@ -47,7 +59,43 @@ object AppResultAdapter {
         "com.instagram.android" to Profile(
             listOf("post", "منشور", "profile", "حساب", "reel", "ريلز", "story", "قصة"),
             listOf("home", "الرئيسية", "create", "إنشاء", "inbox", "الرسائل")
-        )
+        ),
+        "com.zhiliaoapp.musically" to Profile(
+            listOf("video", "creator", "live", "for you", "فيديو", "منشئ", "مباشر", "لك"),
+            listOf("home", "inbox", "profile", "الرئيسية", "الرسائل", "الملف الشخصي")
+        ),
+        "com.facebook.katana" to Profile(
+            listOf("post", "marketplace", "group", "page", "story", "reels", "منشور", "سوق", "مجموعة", "صفحة", "قصة"),
+            listOf("home", "notifications", "menu", "الرئيسية", "الإشعارات", "القائمة")
+        ),
+        "com.twitter.android" to Profile(
+            listOf("tweet", "post", "reply", "user", "timeline", "تغريدة", "منشور", "رد", "حساب"),
+            listOf("home", "search", "notifications", "messages", "الرئيسية", "بحث", "الإشعارات")
+        ),
+        "com.spotify.music" to Profile(
+            listOf("track", "album", "playlist", "artist", "أغنية", "ألبوم", "قائمة تشغيل", "فنان"),
+            listOf("home", "search", "library", "الرئيسية", "بحث", "مكتبتك")
+        ),
+        "com.reddit.frontpage" to Profile(
+            listOf("post", "subreddit", "comment", "community", "منشور", "مجتمع", "تعليق"),
+            listOf("home", "popular", "notifications", "الرئيسية", "شائع", "الإشعارات")
+        ),
+        "com.linkedin.android" to Profile(
+            listOf("job", "post", "company", "people", "وظيفة", "منشور", "شركة", "أشخاص"),
+            listOf("home", "my network", "notifications", "الرئيسية", "شبكتي", "الإشعارات")
+        ),
+        "com.snapchat.android" to Profile(
+            listOf("story", "chat", "spotlight", "قصة", "دردشة", "أضواء"),
+            listOf("camera", "map", "profile", "الكاميرا", "الخريطة", "الملف الشخصي")
+        ),
+        "com.discord" to Profile(
+            listOf("server", "channel", "message", "خادم", "قناة", "رسالة"),
+            listOf("home", "friends", "activity", "الرئيسية", "الأصدقاء", "النشاط")
+        ),
+        "com.pinterest" to Profile(
+            listOf("pin", "board", "idea", "دبوس", "لوحة", "فكرة"),
+            listOf("home", "search", "profile", "الرئيسية", "بحث", "الملف الشخصي")
+        ),
     )
 
     /** Combines the visible text belonging to one clickable result container. */
@@ -64,8 +112,7 @@ object AppResultAdapter {
     }
 
     fun rank(packageName: String, candidates: List<Candidate>): List<Candidate> {
-        val profile = profiles[packageName]
-            ?: return candidates.sortedWith(compareBy<Candidate> { it.top }.thenBy { it.left })
+        val profile = profiles[packageName] ?: genericProfile
 
         return candidates.mapIndexed { index, candidate ->
             Triple(candidate, score(candidate, profile), index)
