@@ -282,6 +282,24 @@ class SahabAccessibilityService : AccessibilityService() {
         return field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
     }
 
+    fun selectTextRangeInFocusedField(startText: String, endText: String): Boolean {
+        if (startText.isBlank() || endText.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        val value = field.text?.toString().orEmpty()
+        val start = value.indexOf(startText, ignoreCase = true)
+        if (start < 0) return false
+        val endStart = value.indexOf(endText, start + startText.length, ignoreCase = true)
+        if (endStart < 0) return false
+        return field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_SELECTION,
+            Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, endStart + endText.length)
+            }
+        )
+    }
+
     fun selectAllInFocusedField(): Boolean {
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
@@ -630,6 +648,8 @@ class SahabAccessibilityService : AccessibilityService() {
         fun copyFocusedText(): Boolean = instance?.copyFocusedText() ?: false
         fun pasteIntoFocusedField(): Boolean = instance?.pasteIntoFocusedField() ?: false
         fun selectAllInFocusedField(): Boolean = instance?.selectAllInFocusedField() ?: false
+        fun selectTextRange(startText: String, endText: String): Boolean =
+            instance?.selectTextRangeInFocusedField(startText, endText) ?: false
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
         fun typeIntoMessageField(value: String): Boolean = instance?.typeIntoMessageField(value) ?: false
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
