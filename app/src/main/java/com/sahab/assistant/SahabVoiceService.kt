@@ -17,10 +17,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognitionSupport
-import android.speech.RecognitionSupportCallback
-import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
 class SahabVoiceService : Service() {
@@ -77,8 +73,6 @@ class SahabVoiceService : Service() {
 
     private fun startListening() {
         if (active) return
-        localRecognitionUnavailable = false
-        localLanguageVerified = false
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             saveStatus("إذن الميكروفون غير متاح. افتح سحاب وامنح الإذن.")
             stopSelf()
@@ -109,138 +103,49 @@ class SahabVoiceService : Service() {
         }
     }
 
-    private var androidSpeechRecognizer: SpeechRecognizer? = null
+    private val speechEngine by lazy(LazyThreadSafetyMode.NONE) {
+        AndroidSpeechRecognitionEngine(this)
+    }
     private var wakeWordSessionUntilMs = 0L
-    private var localLanguageVerified = false
-    private var localRecognitionUnavailable = false
-
-    private fun recognitionIntent(): Intent =
-        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, ARABIC_LANGUAGE_TAG)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, ARABIC_LANGUAGE_TAG)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-        }
 
     private fun startRecognition() {
-        if (!active || recognitionInProgress || localRecognitionUnavailable ||
-            !recognitionLifecycle.beginSession()
-        ) return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            blockLocalRecognition("يتطلب التعرف المحلي المدمج Android 12 أو أحدث.")
-            return
-        }
-        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            blockLocalRecognition("لا يتوفر محرك التعرف الصوتي المحلي في Android على هذا الهاتف. لم أستخدم التعرف السحابي.")
-            return
-        }
+        if (!active || recognitionInProgress || !recognitionLifecycle.beginSession()) return
+
         val generation = ++recognizerGeneration
         recognitionInProgress = true
         recognitionResultHandled = false
         lastPartialTranscript = ""
         handler.removeCallbacks(recognitionWatchdog)
-        try {
-            val recognizer = androidSpeechRecognizer
-                ?: SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { androidSpeechRecognizer = it }
-            recognizer.setRecognitionListener(createRecognitionListener(generation))
-            saveStatusQuietly("يهيئ سحاب محرك التعرف المحلي في Android...")
-            handler.postDelayed(recognitionWatchdog, RECOGNITION_WATCHDOG_MS)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !localLanguageVerified) {
-                recognizer.checkRecognitionSupport(
-                    recognitionIntent(),
-                    java.util.concurrent.Executor { command -> handler.post { command.run() } },
-                    object : RecognitionSupportCallback {
-                        override fun onSupportResult(support: RecognitionSupport) {
-                            if (!isCurrentRecognition(generation)) return
-                            val installedArabic = support.installedOnDeviceLanguages.any {
-                                it.equals("ar", true) || it.startsWith("ar-", true)
-                            }
-                            if (!installedArabic) {
-                                val canDownload = (support.supportedOnDeviceLanguages + support.pendingOnDeviceLanguages).any {
-                                    it.equals("ar", true) || it.startsWith("ar-", true)
-                                }
-                                blockLocalRecognition(
-                                    if (canDownload) "محرك Android يدعم العربية لكن حزمة التعرف المحلية غير مثبتة. ثبّت حزمة العربية دون اتصال من إعدادات التعرف الصوتي في الهاتف ثم أعد تشغيل سحاب."
-                                    else "محرك Android لا يعلن دعماً للتعرف العربي المحلي على هذا الهاتف. لم أستخدم الإنترنت بديلاً."
-                                )
-                                return
-                            }
-                            localLanguageVerified = true
-                            startAndroidRecognition(generation)
-                        }
-                        override fun onError(error: Int) {
-                            if (!isCurrentRecognition(generation)) return
-                            blockLocalRecognition("تعذر التحقق من توفر حزمة العربية المحلية في Android (رمز $error). لم أستخدم التعرف السحابي.")
-                        }
-                    }
-                )
-            } else {
-                localLanguageVerified = true
-                startAndroidRecognition(generation)
-            }
-        } catch (exception: Exception) {
-            recognitionInProgress = false
-            recognitionLifecycle.markBackoff()
-            resetRecognizer()
-            saveStatus("تعذر تشغيل محرك Android المحلي: ${exception.message ?: "خطأ غير معروف"}")
-            scheduleRecognitionRestart(1500L)
-        }
-    }
 
-    private fun createRecognitionListener(generation: Long): RecognitionListener =
-        object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {
+        val started = speechEngine.start(object : AndroidSpeechRecognitionEngine.Listener {
+            override fun onReady() {
                 if (!isCurrentRecognition(generation)) return
                 recognitionLifecycle.markListening()
-                saveStatusQuietly("سحاب يستمع محلياً عبر محرك Android...")
+                saveStatusQuietly("سحاب يستمع عبر خدمة التعرف الصوتي في Android.")
+                refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
-            override fun onBeginningOfSpeech() {
-                if (isCurrentRecognition(generation)) {
-                    handler.removeCallbacks(recognitionWatchdog)
-                    handler.postDelayed(recognitionWatchdog, RECOGNITION_WATCHDOG_MS)
+
+            override fun onBeginning() {
+                if (!isCurrentRecognition(generation)) return
+                refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
+            }
+
+            override fun onEnd() {
+                if (!isCurrentRecognition(generation)) return
+                recognitionLifecycle.markFinalizing()
+                refreshRecognitionWatchdog(RECOGNITION_FINAL_TIMEOUT_MS)
+            }
+
+            override fun onPartial(text: String) {
+                if (!isCurrentRecognition(generation) || recognitionResultHandled) return
+                if (text != lastPartialTranscript) {
+                    lastPartialTranscript = text
+                    saveStatusQuietly("أستمع: $text")
                 }
+                refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
-            override fun onRmsChanged(rmsdB: Float) = Unit
-            override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() {
-                if (isCurrentRecognition(generation)) recognitionLifecycle.markFinalizing()
-            }
-            override fun onError(error: Int) {
-                handler.post {
-                    if (!isCurrentRecognition(generation) || recognitionResultHandled) return@post
-                    recognitionResultHandled = true
-                    recognitionInProgress = false
-                    handler.removeCallbacks(recognitionWatchdog)
-                    lastPartialTranscript = ""
-                    if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
-                        error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
-                    ) {
-                        blockLocalRecognition("حزمة التعرف العربي المحلي غير متاحة في محرك Android. ثبّت العربية دون اتصال ثم أعد تشغيل سحاب.")
-                        return@post
-                    }
-                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                        blockLocalRecognition("فقد محرك Android إذن الميكروفون. امنح سحاب إذن الميكروفون ثم أعد تشغيل الاستماع.")
-                        return@post
-                    }
-                    recognitionLifecycle.markBackoff()
-                    if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                        saveStatus("تعثر التعرف المحلي في Android (رمز $error)؛ أعيد المحاولة.")
-                    }
-                    resetRecognizer()
-                    val retryDelay = when (error) {
-                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 450L
-                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1800L
-                        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> 5000L
-                        else -> 1200L
-                    }
-                    scheduleRecognitionRestart(retryDelay)
-                }
-            }
-            override fun onResults(results: Bundle?) {
-                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+
+            override fun onResult(text: String) {
                 handler.post {
                     if (!isCurrentRecognition(generation) || recognitionResultHandled) return@post
                     recognitionResultHandled = true
@@ -248,54 +153,71 @@ class SahabVoiceService : Service() {
                     recognitionLifecycle.markCompleted()
                     handler.removeCallbacks(recognitionWatchdog)
                     lastPartialTranscript = ""
-                    if (spoken.isNotBlank()) handleRecognizedText(spoken)
+                    if (text.isNotBlank()) handleRecognizedText(text)
                     else saveStatusQuietly("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
-                    scheduleRecognitionRestart(400L)
+                    scheduleRecognitionRestart(RECOGNITION_RESTART_DELAY_MS)
                 }
             }
-            override fun onPartialResults(partialResults: Bundle?) {
-                if (!isCurrentRecognition(generation) || recognitionResultHandled) return
-                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
-                if (partial.isNotBlank() && partial != lastPartialTranscript) {
-                    lastPartialTranscript = partial
+
+            override fun onError(error: Int) {
+                handler.post {
+                    if (!isCurrentRecognition(generation) || recognitionResultHandled) return@post
+                    recognitionResultHandled = true
+                    recognitionInProgress = false
                     handler.removeCallbacks(recognitionWatchdog)
-                    handler.postDelayed(recognitionWatchdog, RECOGNITION_WATCHDOG_MS)
-                    saveStatusQuietly("أستمع: $partial")
+                    lastPartialTranscript = ""
+
+                    if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                        error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                    ) {
+                        stopListening()
+                        saveStatus("خدمة التعرف في Android لا توفر العربية حالياً. اختر العربية في إعدادات الكتابة/التعرف الصوتي ثم أعد التشغيل.")
+                        return@post
+                    }
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        stopListening()
+                        saveStatus("إذن الميكروفون غير متاح لخدمة التعرف في Android. امنح سحاب الإذن ثم أعد التشغيل.")
+                        return@post
+                    }
+
+                    recognitionLifecycle.markBackoff()
+                    if (error != SpeechRecognizer.ERROR_NO_MATCH &&
+                        error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                    ) {
+                        saveStatus("تعثر محرك Android (رمز $error)؛ سأعيد محاولة الاستماع.")
+                    }
+                    resetRecognizer()
+                    val delay = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH,
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> RECOGNITION_RESTART_DELAY_MS
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1800L
+                        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> 5000L
+                        else -> 1200L
+                    }
+                    scheduleRecognitionRestart(delay)
                 }
             }
-            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+
+        if (!started) {
+            recognitionInProgress = false
+            recognitionResultHandled = true
+            recognitionLifecycle.markBackoff()
+            saveStatus("لم يجد Android خدمة تعرف صوتي مفعّلة. فعّل خدمة التعرف الصوتي في إعدادات الهاتف ثم أعد المحاولة.")
+            scheduleRecognitionRestart(5000L)
+            return
         }
+
+        refreshRecognitionWatchdog(RECOGNITION_START_TIMEOUT_MS)
+    }
+
+    private fun refreshRecognitionWatchdog(delayMs: Long) {
+        handler.removeCallbacks(recognitionWatchdog)
+        handler.postDelayed(recognitionWatchdog, delayMs)
+    }
 
     private fun isCurrentRecognition(generation: Long): Boolean =
-        active && recognitionInProgress && recognizerGeneration == generation && androidSpeechRecognizer != null
-
-    private fun startAndroidRecognition(generation: Long) {
-        if (!isCurrentRecognition(generation)) return
-        try {
-            recognitionLifecycle.markListening()
-            androidSpeechRecognizer?.startListening(recognitionIntent())
-            handler.removeCallbacks(recognitionWatchdog)
-            handler.postDelayed(recognitionWatchdog, RECOGNITION_WATCHDOG_MS)
-        } catch (exception: Exception) {
-            if (!isCurrentRecognition(generation)) return
-            recognitionInProgress = false
-            recognitionLifecycle.markBackoff()
-            resetRecognizer()
-            saveStatus("تعذر بدء الاستماع عبر Android: ${exception.message ?: "خطأ غير معروف"}")
-            scheduleRecognitionRestart(1200L)
-        }
-    }
-
-    private fun blockLocalRecognition(message: String) {
-        localRecognitionUnavailable = true
-        recognitionInProgress = false
-        recognitionResultHandled = true
-        handler.removeCallbacks(recognitionWatchdog)
-        resetRecognizer()
-        recognitionLifecycle.markBackoff()
-        saveStatus(message)
-        stopListening()
-    }
+        active && recognitionInProgress && recognizerGeneration == generation
 
     private fun handleRecognizedText(spoken: String) {
         lastPartialTranscript = ""
@@ -389,13 +311,10 @@ class SahabVoiceService : Service() {
 
     private fun resetRecognizer() {
         recognizerGeneration++
-        val oldRecognizer = androidSpeechRecognizer
-        androidSpeechRecognizer = null
         recognitionInProgress = false
         recognitionResultHandled = true
         handler.removeCallbacks(recognitionWatchdog)
-        try { oldRecognizer?.cancel() } catch (_: Exception) { }
-        try { oldRecognizer?.destroy() } catch (_: Exception) { }
+        speechEngine.stop()
     }
 
     private fun saveStatusQuietly(value: String) {
@@ -1332,7 +1251,10 @@ class SahabVoiceService : Service() {
         const val KEY_PENDING_CONTACT = "pending_contact_name"
         const val KEY_QUESTION_CAPTURE_MODE = "question_capture_mode"
         private const val ARABIC_LANGUAGE_TAG = "ar"
-        private const val RECOGNITION_WATCHDOG_MS = 60000L
+        private const val RECOGNITION_START_TIMEOUT_MS = 15000L
+        private const val RECOGNITION_WATCHDOG_MS = 45000L
+        private const val RECOGNITION_FINAL_TIMEOUT_MS = 20000L
+        private const val RECOGNITION_RESTART_DELAY_MS = 350L
         private const val WAKE_SESSION_TIMEOUT_MS = 15000L
         private const val CHANNEL_ID = "sahab_voice"
         private const val NOTIFICATION_ID = 204
