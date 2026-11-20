@@ -52,4 +52,12 @@ class SkillLearningPolicyTest {
         assertEquals(0, future.successes)
         assertEquals(1, future.failures)
     }
+
+    @Test
+    fun staleEvidenceCannotRemainReliable() {
+        val now = 90L * 24L * 60L * 60L * 1000L + 10_000L
+        assertTrue(SkillLearningPolicy.isReliable(6, 0))
+        assertFalse(SkillLearningPolicy.isReliable(6, 0, 1_000L, now))
+        assertTrue(SkillLearningPolicy.isReliable(6, 0, now - 1_000L, now))
+    }
 }
