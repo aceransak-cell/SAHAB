@@ -20,6 +20,8 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import org.json.JSONArray
+import org.json.JSONObject
 
 class SahabVoiceService : Service() {
     private var recognizer: SpeechRecognizer? = null
@@ -251,35 +253,61 @@ class SahabVoiceService : Service() {
             }
             when (val action = plan.actions[index]) {
                 SahabTaskAction.OpenChatGPT -> {
-                    val appOpened = SahabAccessibilityService.launchApp("com.openai.chatgpt")
-                    if (appOpened) {
+                    val opened = AppCatalog.launch(this, "شات جي بي تي")
+                    if (opened != null) {
                         saveStatus("فتحت تطبيق ChatGPT. أنتظر ظهور خانة الرسالة...")
                         handler.postDelayed({ runStep(index + 1) }, 1600L)
-                    } else if (openWebUrl("https://chatgpt.com")) {
-                        finish("التطبيق غير متاح؛ فتحت ChatGPT في المتصفح. لم أكتب تلقائياً لأن خانة الويب لم تُتحقق بأمان.")
                     } else {
-                        finish("لم أتمكن من فتح تطبيق ChatGPT أو موقعه.")
+                        finish("لم أجد تطبيق ChatGPT مثبتاً أو تعذر تشغيله. لم أفتح المتصفح تلقائياً.")
                     }
                 }
-                is SahabTaskAction.OpenAppOrWeb -> {
-                    val openedInApp = SahabAccessibilityService.launchApp(action.packageName)
-                    if (openedInApp) {
-                        saveStatus("أتحقق من فتح تطبيق ${action.label}...")
-                        handler.postDelayed({
-                            if (SahabAccessibilityService.isPackageForeground(action.packageName)) {
-                                finish("فتحت تطبيق ${action.label} وتأكدت من ظهوره.")
-                            } else {
-                                val webOpened = openWebUrl(action.fallbackUrl)
-                                if (webOpened) handler.postDelayed({
-                                    finish(if (SahabAccessibilityService.hasExternalWindow()) "لم يظهر التطبيق؛ فتحت ${action.label} عبر الويب." else "أرسلت طلب فتح ${action.label} عبر الويب لكن لم أتحقق من ظهور الصفحة.")
-                                }, 1300L) else finish("لم يظهر التطبيق وتعذر فتح ${action.label} في المتصفح.")
+                is SahabTaskAction.OpenInstalledApp -> {
+                    val opened = AppCatalog.launch(this, action.spokenName)
+                    if (opened != null) {
+                        finish("فتحت تطبيق ${opened.label} المثبت على الهاتف.")
+                    } else {
+                        val known = AppCatalog.find(this, action.spokenName)
+                        finish(if (known == null) "لم أجد تطبيقاً مثبتاً باسم ${action.spokenName}. لم أفتح المتصفح."
+                            else "وجدت ${known.label} لكنه لم يفتح. لم أفتح المتصفح.")
+                    }
+                }
+                is SahabTaskAction.SearchInApp -> {
+                    val opened = AppCatalog.launch(this, action.spokenName)
+                    if (opened == null) {
+                        finish("تطبيق ${action.spokenName} غير مثبت أو تعذر تشغيله. لم أستخدم المتصفح.")
+                    } else {
+                        saveStatus("فتحت ${opened.label}. أبحث عن زر البحث داخل التطبيق...")
+                        fun retrySearch(attempt: Int) {
+                            if (!taskRunning) return
+                            if (attempt >= 5) {
+                                finish("فتحت ${opened.label} لكن لم أتعرف على واجهة البحث. لم أفتح المتصفح.")
+                                return
                             }
-                        }, 1100L)
-                    } else if (openWebUrl(action.fallbackUrl)) {
-                        handler.postDelayed({
-                            finish(if (SahabAccessibilityService.hasExternalWindow()) "التطبيق غير مثبت أو غير متاح؛ فتحت ${action.label} في المتصفح." else "أرسلت طلب فتح ${action.label} في المتصفح لكن لم أتحقق من ظهور الصفحة.")
-                        }, 1300L)
-                    } else finish("لم أتمكن من فتح ${action.label} كتطبيق أو في المتصفح.")
+                            val searchOpened = SahabAccessibilityService.clickAnyScreenElement(
+                                listOf("بحث", "Search", "ابحث", "Search YouTube", "البحث")
+                            )
+                            if (!searchOpened) {
+                                handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
+                                return
+                            }
+                            handler.postDelayed({
+                                val typed = SahabAccessibilityService.typeSearchText(action.query)
+                                if (!typed) {
+                                    retrySearch(attempt + 1)
+                                } else {
+                                    saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
+                                    handler.postDelayed({
+                                        val submitted = SahabAccessibilityService.clickAnyScreenElement(
+                                            listOf("بحث", "Search", "Go", "بحث في YouTube")
+                                        )
+                                        finish(if (submitted) "نفذت البحث داخل تطبيق ${opened.label}. اختر النتيجة التي تريدها."
+                                            else "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث.")
+                                    }, 450L)
+                                }
+                            }, 650L)
+                        }
+                        handler.postDelayed({ retrySearch(0) }, 1200L)
+                    }
                 }
                 is SahabTaskAction.OpenUrl -> {
                     if (openWebUrl(action.url)) handler.postDelayed({
@@ -434,6 +462,19 @@ class SahabVoiceService : Service() {
                 dictationMode = false
                 saveStatus("انتهى وضع الإملاء. لن أكتب الكلام العادي بعد الآن.")
             }
+            is SahabCommand.Navigate -> {
+                val action = when (command.action) {
+                    SahabCommand.Navigation.HOME -> SahabAccessibilityService.navigate(command.action).also {
+                        saveStatus(if (it) "عدت إلى الشاشة الرئيسية." else "تعذر تنفيذ أمر الشاشة الرئيسية. تحقق من تفعيل خدمة إمكانية الوصول.")
+                    }
+                    SahabCommand.Navigation.BACK -> SahabAccessibilityService.navigate(command.action).also {
+                        saveStatus(if (it) "رجعت إلى الشاشة السابقة." else "تعذر الرجوع إلى الشاشة السابقة.")
+                    }
+                    SahabCommand.Navigation.RECENTS -> SahabAccessibilityService.navigate(command.action).also {
+                        saveStatus(if (it) "فتحت التطبيقات الأخيرة." else "تعذر فتح التطبيقات الأخيرة.")
+                    }
+                }
+            }
             SahabCommand.StopListening -> stopListening()
             SahabCommand.CancelTask -> {
                 taskRunning = false
@@ -454,6 +495,36 @@ class SahabVoiceService : Service() {
     }
 
     private fun callContact(name: String) {
+        val ordinal = when (name.trim().lowercase().replace(" ", "")) {
+            "الاول", "اول", "الاولى", "اولى", "رقم1", "1" -> 0
+            "الثاني", "الثانية", "ثاني", "ثانيه", "رقم2", "2" -> 1
+            "الثالث", "الثالثة", "ثالث", "رقم3", "3" -> 2
+            "الرابع", "الرابعة", "رابع", "رقم4", "4" -> 3
+            else -> -1
+        }
+        if (ordinal >= 0) {
+            val saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_CONTACT_CHOICES, null)
+            if (saved != null) {
+                try {
+                    val choices = JSONArray(saved)
+                    if (ordinal < choices.length()) {
+                        val choice = choices.getJSONObject(ordinal)
+                        val contact = SahabContactMatch(choice.getString("name"), choice.getString("phone"))
+                        val opened = SahabAccessibilityService.launchIntent(
+                            Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
+                        )
+                        saveStatus(if (opened) "فتحت الرقم ${ordinal + 1} لـ ${contact.name}. راجع الرقم وأكد الاتصال."
+                            else "تعذر فتح شاشة الاتصال للرقم المختار.")
+                        return
+                    }
+                } catch (_: Exception) {
+                    saveStatus("تعذر استعادة قائمة الأرقام السابقة. أعد طلب اسم جهة الاتصال.")
+                    return
+                }
+            }
+            saveStatus("لا توجد قائمة أرقام سابقة للاختيار. اطلب الاتصال باسم الشخص أولاً.")
+            return
+        }
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString(KEY_PENDING_CONTACT, name).apply()
@@ -476,9 +547,14 @@ class SahabVoiceService : Service() {
                 }
             }
             else -> {
+                val json = JSONArray()
+                matches.forEach { match ->
+                    json.put(JSONObject().put("name", match.name).put("phone", match.phone))
+                }
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(KEY_CONTACT_CHOICES, json.toString())
                     .putString(KEY_PENDING_CONTACT, name).apply()
-                saveStatus("وجدت أكثر من جهة باسم مشابه. اضغط إشعار سحاب لاختيار الشخص الصحيح.")
+                saveStatus("وجدت ${matches.size} أرقام مطابقة. قل: اتصل بالأول أو اتصل بالثاني لاختيار الرقم.")
             }
         }
     }
@@ -571,6 +647,7 @@ class SahabVoiceService : Service() {
         const val KEY_LISTENING = "listening"
         const val KEY_STATUS = "last_status"
         const val KEY_PENDING_CONTACT = "pending_contact_name"
+        const val KEY_CONTACT_CHOICES = "contact_number_choices"
         private const val CHANNEL_ID = "sahab_voice"
         private const val NOTIFICATION_ID = 204
     }
