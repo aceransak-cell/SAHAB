@@ -15,7 +15,7 @@ data class ParseResult(
     enum class Source { RULE, LLM, HYBRID, UNKNOWN }
 
     val isConfident: Boolean get() = confidence >= 0.75f
-    val needsLlmFallback: Boolean get() = command is SahabCommand.Unknown || confidence < 0.5f
+    val needsLlmFallback: Boolean get() = command is SahabCommand.Unknown || confidence < 0.75f
 }
 
 sealed class SahabCommand {
