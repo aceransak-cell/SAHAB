@@ -1,0 +1,35 @@
+# SAHAB Privacy, Learning and Diagnostics Contract
+
+## Data handling
+
+- Raw speech transcripts are used in memory for intent parsing and are not written to the diagnostics store.
+- Partial recognition text is not persisted as application status.
+- Screen-reading and OCR results are spoken or shown in the active UI flow; the service status store receives only a generic completion message, not extracted screen text.
+- Accessibility target labels are resolved from the live screen. SAHAB no longer stores other apps' interactive labels across sessions. On service startup, the legacy `app_learning_memory` label cache is cleared.
+- `ScreenContextMemory` persists only package/window metadata and a SHA-256 hash of a structural signature; it does not persist screen labels, messages or screenshots.
+- `ScreenResultMemory` is process-memory-only and expires result/target labels after 30 seconds or on package/screen mismatch.
+- `DialogueContextMemory` stores intent category and app/screen metadata only; it does not store transcripts or text payloads.
+- Text undo stores one previous field value in process memory for at most 60 seconds. It is bound to the exact app/field identity and only restores when the current field still equals the exact post-edit value.
+- Contact disambiguation choices are held in process memory for at most five minutes. A contact name may be temporarily held in private preferences only when the user requested a call but has not yet granted Contacts permission; it is consumed by the setup flow.
+- `SkillMemory` persists only action-shape success/failure counters and timestamps. Evidence older than 90 days is treated as stale and reset on the next observation.
+- `SahabDiagnostics` stores at most 100 event names, timestamps and optional Boolean outcomes. It never stores transcripts, screen text, screenshots, contact data, URLs or message bodies.
+
+## Learning rules
+
+- Only an explicit verified task outcome updates skill counters.
+- Cancellation, ambiguity, missing permission, unattempted actions and uncertain completion are not treated as failures.
+- Reliability requires at least five observations and a smoothed success estimate of at least 70%.
+- Retry budgets are derived only from fresh evidence and remain bounded between one and three retries.
+- Users can inspect or clear learning statistics and inspect or clear diagnostics using voice commands:
+  - «اعرض ذاكرة التعلم»
+  - «امسح ذاكرة التعلم»
+  - «اعرض سجل التشخيص»
+  - «امسح سجل التشخيص»
+
+## Important platform limitation
+
+Android's selected SpeechRecognizer provider may process audio remotely. Requesting offline recognition is a provider hint, not a guarantee. Strict local-only recognition is available only when Android reports a compatible on-device recognizer. The user-facing local-only option must remain explicit; do not claim that the normal system provider is guaranteed offline.
+
+## Verification boundary
+
+These are source-level privacy and learning controls. They have not been verified by a Gradle build or device test in this release. The user must validate microphone/provider behavior, screen reading, text editing, contact selection and scrolling on the target Android device.
