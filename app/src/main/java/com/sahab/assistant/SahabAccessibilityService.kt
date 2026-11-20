@@ -118,17 +118,19 @@ class SahabAccessibilityService : AccessibilityService() {
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 30 || candidates.size >= 300 || !node.isVisibleToUser || node.isPassword) return
             val label = (node.text?.toString().orEmpty() + node.contentDescription?.toString().orEmpty()).trim()
-            if ((node.isClickable || node.isFocusable) && label.isNotBlank()) {
+            if (label.isNotBlank()) {
                 var target: AccessibilityNodeInfo? = node
                 var levels = 0
                 while (target != null && levels < 8 && !target.isClickable) {
                     target = target.parent
                     levels++
                 }
-                val bounds = Rect()
-                (target ?: node).getBoundsInScreen(bounds)
-                if (bounds.width() > 0 && bounds.height() > 0 &&
-                    candidates.none { it.second == bounds }) candidates.add((target ?: node) to bounds)
+                if (target?.isClickable == true && target.isVisibleToUser) {
+                    val bounds = Rect()
+                    target.getBoundsInScreen(bounds)
+                    if (bounds.width() > 0 && bounds.height() > 0 &&
+                        candidates.none { it.second == bounds }) candidates.add(target to bounds)
+                }
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { collect(it, depth + 1) }
         }
