@@ -67,7 +67,10 @@ object VoiceCommandParser {
             if (target.isNotBlank()) return SahabCommand.Tap(target)
         }
 
-        val brightnessMentioned = listOf("اضاءة", "الاضاءة", "سطوع", "السطوع", "النور").any(text::contains)
+        val brightnessMentioned = listOf(
+            "اضاءة", "الاضاءة", "سطوع", "السطوع", "النور",
+            "بالمية", "بالمائه", "بالمئة", "في الميه", "في المئة"
+        ).any(text::contains)
         if (brightnessMentioned) {
             val number = extractNumber(text)
             if (number != null) return SahabCommand.Brightness(number.coerceIn(1, 10))
