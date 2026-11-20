@@ -6,6 +6,7 @@ sealed class SahabCommand {
     data object BrightnessUp : SahabCommand()
     data object BrightnessDown : SahabCommand()
     data object OpenChatGPT : SahabCommand()
+    data class CallContact(val name: String) : SahabCommand()
     data object StopListening : SahabCommand()
     data object Unknown : SahabCommand()
 
@@ -23,6 +24,12 @@ object VoiceCommandParser {
 
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع").any(text::contains)) {
             return SahabCommand.StopListening
+        }
+
+        val callMatch = Regex("(?:اتصل|كلم|دق)\\s+(?:على|علي|ب|بال)?\\s*(.+)").find(text)
+        if (callMatch != null) {
+            val contactName = callMatch.groupValues[1].trim()
+            if (contactName.isNotBlank()) return SahabCommand.CallContact(contactName)
         }
 
         if (text.contains("chatgpt") || text.contains("شات جي بي تي") || text.contains("شات جيبتي")) {
