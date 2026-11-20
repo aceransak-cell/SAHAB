@@ -1,0 +1,252 @@
+package com.sahab.assistant
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+
+class SahabVoiceService : Service() {
+    private var recognizer: SpeechRecognizer? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var active = false
+    private val restartRecognition = Runnable { if (active) startRecognition() }
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopListening()
+                return START_NOT_STICKY
+            }
+            ACTION_START, null -> startListening()
+        }
+        return START_STICKY
+    }
+
+    private fun startListening() {
+        if (active) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            saveStatus("إذن الميكروفون غير متاح. افتح سحاب وامنح الإذن.")
+            stopSelf()
+            return
+        }
+        try {
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            active = true
+            saveListening(true)
+            saveStatus("سحاب يستمع في الخلفية")
+            startRecognition()
+        } catch (_: SecurityException) {
+            saveStatus("منع Android تشغيل الميكروفون في الخلفية. افتح سحاب وابدأ الاستماع من جديد.")
+            stopSelf()
+        } catch (_: Exception) {
+            saveStatus("تعذر تشغيل الاستماع المستمر على هذا الجهاز")
+            stopSelf()
+        }
+    }
+
+    private fun startRecognition() {
+        if (!active) return
+        try {
+            recognizer?.destroy()
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { speech ->
+                speech.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) { saveStatus("سحاب يستمع...") }
+                    override fun onBeginningOfSpeech() { saveStatus("أسمع أمرك...") }
+                    override fun onRmsChanged(rmsdB: Float) = Unit
+                    override fun onBufferReceived(buffer: ByteArray?) = Unit
+                    override fun onEndOfSpeech() = Unit
+                    override fun onError(error: Int) {
+                        if (active) handler.postDelayed(restartRecognition, 650)
+                    }
+                    override fun onResults(results: Bundle?) {
+                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull().orEmpty()
+                        if (spoken.isNotBlank()) {
+                            saveStatus("سمعت: " + spoken)
+                            executeCommand(VoiceCommandParser.parse(spoken))
+                        }
+                        if (active) handler.postDelayed(restartRecognition, 350)
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) = Unit
+                    override fun onEvent(eventType: Int, params: Bundle?) = Unit
+                })
+                val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                }
+                speech.startListening(request)
+            }
+        } catch (_: SecurityException) {
+            saveStatus("فقد سحاب إذن استخدام الميكروفون")
+            stopListening()
+        } catch (_: Exception) {
+            if (active) handler.postDelayed(restartRecognition, 1200)
+        }
+    }
+
+    private fun executeCommand(command: SahabCommand) {
+        when (command) {
+            is SahabCommand.Scroll -> {
+                val ok = SahabAccessibilityService.scrollCurrentScreen(command.direction, command.steps)
+                saveStatus(if (ok) "نفذت التمرير " + command.steps + " خطوة" else "تعذر التمرير. تحقق من خدمة إمكانية الوصول.")
+            }
+            is SahabCommand.Brightness -> setBrightness(command.percent)
+            is SahabCommand.BrightnessAdjust -> adjustBrightness(command.delta)
+            SahabCommand.BrightnessUp -> adjustBrightness(1)
+            SahabCommand.BrightnessDown -> adjustBrightness(-1)
+            is SahabCommand.Tap -> {
+                val ok = SahabAccessibilityService.clickScreenElement(command.target)
+                saveStatus(if (ok) "ضغطت على " + command.target else "لم أجد عنصراً قابلاً للضغط باسم " + command.target)
+            }
+            is SahabCommand.TypeText -> {
+                val ok = SahabAccessibilityService.typeText(command.text)
+                saveStatus(if (ok) "أدخلت النص في الحقل النشط" else "افتح حقل الكتابة واضغط عليه أولاً")
+            }
+            SahabCommand.SendMessage -> {
+                val ok = SahabAccessibilityService.sendMessage()
+                saveStatus(if (ok) "تم الضغط على زر الإرسال بناءً على طلبك" else "لم أجد زر إرسال")
+            }
+            SahabCommand.ReadScreen -> saveStatus(SahabAccessibilityService.readScreen())
+            SahabCommand.OpenChatGPT -> {
+                val ok = SahabAccessibilityService.launchApp("com.openai.chatgpt")
+                saveStatus(if (ok) "طلبت فتح ChatGPT" else "تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
+            }
+            is SahabCommand.CallContact -> callContact(command.name)
+            SahabCommand.StopListening -> stopListening()
+            SahabCommand.Unknown -> Unit
+        }
+    }
+
+    private fun callContact(name: String) {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            saveStatus("امنح سحاب إذن جهات الاتصال من واجهة التطبيق ثم أعد الطلب")
+            return
+        }
+        val matches = try { ContactLookup.find(this, name) } catch (_: Exception) { emptyList() }
+        when (matches.size) {
+            0 -> saveStatus("لم أجد جهة اتصال باسم " + name)
+            1 -> {
+                val contact = matches.first()
+                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
+                val opened = SahabAccessibilityService.launchIntent(intent)
+                saveStatus(if (opened) "فتح الاتصال مع " + contact.name + ". راجع الرقم وأكد الاتصال." else "تعذر فتح شاشة الاتصال.")
+            }
+            else -> saveStatus("وجدت أكثر من جهة باسم مشابه. افتح سحاب واختر الشخص الصحيح.")
+        }
+    }
+
+    private fun adjustBrightness(delta: Int) {
+        if (!Settings.System.canWrite(this)) {
+            saveStatus("اسمح لسحاب بتعديل إعدادات النظام أولاً")
+            return
+        }
+        val current = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 10)
+        val percent = (current * 100 / 255).coerceIn(1, 10)
+        setBrightness((percent + delta).coerceIn(1, 10))
+    }
+
+    private fun setBrightness(percent: Int) {
+        if (!Settings.System.canWrite(this)) {
+            saveStatus("اسمح لسحاب بتعديل إعدادات النظام أولاً")
+            return
+        }
+        val safe = percent.coerceIn(1, 10)
+        val changed = Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS,
+            (safe * 255 / 100).coerceAtLeast(1))
+        saveStatus(if (changed) "الإضاءة الآن " + safe + "% والحد الأعلى 10%" else "تعذر تغيير الإضاءة")
+    }
+
+    private fun stopListening() {
+        active = false
+        handler.removeCallbacksAndMessages(null)
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
+        saveListening(false)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun saveStatus(value: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, value).apply()
+        if (active) getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(value))
+    }
+
+    private fun saveListening(value: Boolean) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_LISTENING, value).apply()
+    }
+
+    private fun buildNotification(message: String = "سحاب يستمع للأوامر الصوتية"): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_sahab)
+            .setContentTitle("سحاب 🌩️")
+            .setContentText(message.take(120))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .build()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "استماع سحاب", NotificationManager.IMPORTANCE_LOW)
+                .apply { description = "إشعار دائم أثناء الاستماع الصوتي" }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    override fun onDestroy() {
+        active = false
+        handler.removeCallbacksAndMessages(null)
+        recognizer?.destroy()
+        recognizer = null
+        saveListening(false)
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_START = "com.sahab.assistant.action.START_LISTENING"
+        const val ACTION_STOP = "com.sahab.assistant.action.STOP_LISTENING"
+        const val PREFS = "sahab_voice_state"
+        const val KEY_LISTENING = "listening"
+        const val KEY_STATUS = "last_status"
+        private const val CHANNEL_ID = "sahab_voice"
+        private const val NOTIFICATION_ID = 204
+    }
+}
