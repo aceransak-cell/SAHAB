@@ -117,7 +117,7 @@ class SahabVoiceService : Service() {
         when (command) {
             is SahabCommand.Scroll -> {
                 val ok = SahabAccessibilityService.scrollCurrentScreen(command.direction, command.steps)
-                saveStatus(if (ok) "نفذت التمرير " + command.steps + " خطوة" else "تعذر التمرير. تحقق من خدمة إمكانية الوصول.")
+                saveStatus(if (ok) "بدأت التمرير حتى " + command.steps + " خطوات" else "تعذر التمرير. تحقق من خدمة إمكانية الوصول.")
             }
             is SahabCommand.Brightness -> setBrightness(command.percent)
             is SahabCommand.BrightnessAdjust -> adjustBrightness(command.delta)
@@ -160,7 +160,13 @@ class SahabVoiceService : Service() {
                 val contact = matches.first()
                 val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
                 val opened = SahabAccessibilityService.launchIntent(intent)
-                saveStatus(if (opened) "فتح الاتصال مع " + contact.name + ". راجع الرقم وأكد الاتصال." else "تعذر فتح شاشة الاتصال.")
+                if (opened) {
+                    saveStatus("فتح الاتصال مع " + contact.name + ". راجع الرقم وأكد الاتصال.")
+                } else {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString(KEY_PENDING_CONTACT, name).apply()
+                    saveStatus("اضغط إشعار سحاب لفتح شاشة الاتصال مع " + contact.name)
+                }
             }
             else -> {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
