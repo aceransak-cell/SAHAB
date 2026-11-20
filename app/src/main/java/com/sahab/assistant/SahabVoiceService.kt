@@ -36,6 +36,7 @@ class SahabVoiceService : Service() {
     private val taskState = TaskExecutionState()
     private var previousSystemVolume: Int? = null
     private var previousNotificationVolume: Int? = null
+    private val restoreRecognitionBeeps = Runnable { restoreSystemVolume() }
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
     private var usingOnDeviceRecognizer = false
@@ -84,7 +85,6 @@ class SahabVoiceService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             active = true
-            silenceRecognitionBeeps()
             saveListening(true)
             saveStatus("سحاب يستمع في الخلفية")
             startRecognition()
@@ -155,7 +155,9 @@ class SahabVoiceService : Service() {
                     }
                     override fun onRmsChanged(rmsdB: Float) = Unit
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
-                    override fun onEndOfSpeech() = Unit
+                    override fun onEndOfSpeech() {
+                        muteRecognitionChimeWindow()
+                    }
                     override fun onError(error: Int) {
                         if (!active || recognitionResultHandled) return
                         recognitionInProgress = false
@@ -242,6 +244,7 @@ class SahabVoiceService : Service() {
             lastPartialTranscript = ""
             handler.removeCallbacks(recognitionWatchdog)
             handler.postDelayed(recognitionWatchdog, 45000L)
+            muteRecognitionChimeWindow()
             speech.startListening(request)
         } catch (_: SecurityException) {
             recognitionInProgress = false
@@ -634,6 +637,15 @@ class SahabVoiceService : Service() {
         }
     }
 
+    private fun muteRecognitionChimeWindow() {
+        // SpeechRecognizer has no public "mute its own chime" API. Avoid
+        // muting notifications for the whole listening session: mute only
+        // briefly around recognizer start/end and restore the user's levels.
+        handler.removeCallbacks(restoreRecognitionBeeps)
+        silenceRecognitionBeeps()
+        handler.postDelayed(restoreRecognitionBeeps, 500L)
+    }
+
     private fun silenceRecognitionBeeps() {
         try {
             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
@@ -1024,6 +1036,7 @@ class SahabVoiceService : Service() {
         taskGeneration++
         taskState.cancel()
         recognitionInProgress = false
+        handler.removeCallbacks(restoreRecognitionBeeps)
         restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
