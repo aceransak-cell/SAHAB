@@ -417,6 +417,7 @@ class SahabVoiceService : Service() {
                                 return
                             }
                             fun typeAndSubmit(alreadyTyped: Boolean = false) {
+                                if (!taskRunning || generation != taskGeneration) return
                                 val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(action.query)
                                 if (!typed) {
                                     if (!taskState.retry(12)) {
@@ -529,6 +530,7 @@ class SahabVoiceService : Service() {
                 return
             }
             fun typeAndSubmit(alreadyTyped: Boolean = false) {
+                if (!taskRunning || generation != taskGeneration) return
                 val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(query)
                 if (!typed) {
                     if (!taskState.retry(12)) {
