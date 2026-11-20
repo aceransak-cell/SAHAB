@@ -85,16 +85,19 @@ val prepareArabicVoskModel by tasks.registering {
             }
         }
 
-        require(
-            File(modelDir, "am/final.mdl").isFile &&
-            File(modelDir, "conf/model.conf").isFile &&
-            File(modelDir, "conf/mfcc.conf").isFile &&
-            File(modelDir, "graph/HCLr.fst").isFile &&
-            File(modelDir, "graph/Gr.fst").isFile &&
-            File(modelDir, "graph/disambig_tid.int").isFile &&
-            File(modelDir, "graph/phones/word_boundary.int").isFile
-        ) {
-            "The extracted Vosk model is incomplete (required acoustic, config or graph files are missing)."
+        // The official Arabic MGB-2 model uses a single HCLG graph.
+        // HCLr.fst + Gr.fst belong to other Vosk model layouts and are not present here.
+        val requiredModelFiles = listOf(
+            "am/final.mdl",
+            "conf/model.conf",
+            "conf/mfcc.conf",
+            "graph/HCLG.fst",
+            "graph/words.txt",
+            "graph/phones/word_boundary.int"
+        )
+        val missingModelFiles = requiredModelFiles.filterNot { File(modelDir, it).isFile }
+        require(missingModelFiles.isEmpty()) {
+            "The extracted Arabic MGB-2 model is incomplete. Missing: ${missingModelFiles.joinToString()}"
         }
 
         // StorageService.unpack requires this marker even though the upstream model ZIP omits it.
