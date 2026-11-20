@@ -346,6 +346,11 @@ class SahabVoiceService : Service() {
                             fun typeAndSubmit() {
                                 val typed = SahabAccessibilityService.typeSearchText(action.query)
                                 if (!typed) {
+                                    if (!taskState.retry(12)) {
+                                        finish("بلغت المهمة حد إعادة المحاولة الآمن.")
+                                        return
+                                    }
+                                    taskState.waiting()
                                     handler.postDelayed({ retrySearch(attempt + 1) }, 500L)
                                     return
                                 }
@@ -364,8 +369,11 @@ class SahabVoiceService : Service() {
                                 handler.postDelayed({ typeAndSubmit() }, 650L)
                             } else if (SahabAccessibilityService.typeSearchText(action.query)) {
                                 typeAndSubmit()
-                            } else {
+                            } else if (taskState.retry(12)) {
+                                taskState.waiting()
                                 handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
+                            } else {
+                                finish("بلغت المهمة حد إعادة المحاولة الآمن.")
                             }
                         }
                         handler.postDelayed({
@@ -387,6 +395,10 @@ class SahabVoiceService : Service() {
                     }
                     if (!typed && fieldAttempts < 4) {
                         fieldAttempts++
+                        if (!taskState.retry(12)) {
+                            finish("بلغت المهمة حد إعادة المحاولة الآمن.")
+                            return
+                        }
                         saveStatus("أنتظر ظهور خانة الرسالة وأحاول تحديدها...")
                         taskState.waiting()
                 handler.postDelayed({ runStep(index) }, 700L)
@@ -434,6 +446,11 @@ class SahabVoiceService : Service() {
             fun typeAndSubmit() {
                 val typed = SahabAccessibilityService.typeSearchText(query)
                 if (!typed) {
+                    if (!taskState.retry(12)) {
+                        completion("بلغ البحث حد إعادة المحاولة الآمن.")
+                        return
+                    }
+                    taskState.waiting()
                     handler.postDelayed({ attempt(number + 1) }, 500L)
                     return
                 }
@@ -449,7 +466,10 @@ class SahabVoiceService : Service() {
             )
             if (opened) handler.postDelayed({ typeAndSubmit() }, 550L)
             else if (SahabAccessibilityService.typeSearchText(query)) typeAndSubmit()
-            else handler.postDelayed({ attempt(number + 1) }, 600L)
+            else if (taskState.retry(12)) {
+                taskState.waiting()
+                handler.postDelayed({ attempt(number + 1) }, 600L)
+            } else completion("بلغ البحث حد إعادة المحاولة الآمن.")
         }
         attempt(0)
     }
