@@ -15,6 +15,28 @@ class SahabIntentInterpreterTest {
     }
 
     @Test
+    fun routesReferenceScrollCommandsThroughTheSameIntentPathUsedByVoiceService() {
+        val up = SahabIntentInterpreter.interpret("اطلع شوي")
+        assertEquals(SahabIntentDomain.NAVIGATION, up.domain)
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.UP, 1, 0.25f),
+            up.command
+        )
+
+        val down = SahabIntentInterpreter.interpret("انزل شوي")
+        assertEquals(SahabIntentDomain.NAVIGATION, down.domain)
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.DOWN, 1, 0.25f),
+            down.command
+        )
+
+        assertEquals(
+            SahabCommand.Navigate(SahabCommand.Navigation.BACK),
+            SahabIntentInterpreter.interpret("ارجع").command
+        )
+    }
+
+    @Test
     fun classifiesNaturalScreenReferenceWithoutInventingTarget() {
         val result = SahabIntentInterpreter.interpret("اضغط على هذا")
         assertEquals(SahabIntentDomain.SCREEN_REFERENCE, result.domain)
