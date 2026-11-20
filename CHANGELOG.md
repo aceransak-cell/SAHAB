@@ -1,3 +1,12 @@
+## 0.40.0 (versionCode 44)
+
+- Track the last two external foreground app package names in process memory, excluding SAHAB, launchers, system UI, keyboards, and permission controllers.
+- Add the explicit «ارجع للتطبيق السابق» command. It resolves the previous package through profile-aware AppCatalog matching, asks for a choice when multiple profile copies exist, and verifies the package returns to the foreground.
+- Expire previous-app context after 30 minutes and never store screen text, app content, or user messages.
+- Add tests for package transitions, ignored system packages, and context expiry, plus parser tests for natural Arabic phrases.
+- The return action launches the app's main activity in the selected profile; exact in-app task restoration is Android/app-dependent and remains device validation.
+- No build, tests, lint, Actions, or device verification were run.
+
 ## 0.39.0 (versionCode 43)
 
 - Discover launchable apps across the user profiles Android exposes through LauncherApps, including managed/work and cloned profiles where supported by the OS.
