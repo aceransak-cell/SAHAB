@@ -79,7 +79,7 @@ object AppCatalog {
     }
 
     fun find(context: Context, spokenName: String): InstalledSahabApp? {
-        val cleanedName = spokenName.trim().removePrefix("تطبيق ").removePrefix("البرنامج ")
+        val cleanedName = spokenName.trim().removePrefix("تطبيق ").removePrefix("التطبيق ").removePrefix("برنامج ").removePrefix("البرنامج ")
         val wanted = normalize(cleanedName)
         if (wanted.isBlank()) return null
         val apps = installedApps(context)
