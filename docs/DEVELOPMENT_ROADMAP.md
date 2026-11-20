@@ -52,7 +52,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add long press, calibrated swipe gestures, and keyboard dismissal.
 - [x] Add select-all, copy, and paste for focused editable fields.
 - [x] Add drag gestures between two named visible elements.
-- [ ] Add arbitrary text-range selection.
+- [x] Add text-range selection between two spoken anchor phrases in a focused editable field.
 - [x] Replace coarse scroll steps with calibrated quarter/half/full-screen movement using bounded gesture distances.
 - [ ] Add robust modal and permission state handling.
 
