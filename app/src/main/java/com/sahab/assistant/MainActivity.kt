@@ -174,6 +174,14 @@ class MainActivity : Activity() {
                 val success = SahabAccessibilityService.clickScreenElement(command.target)
                 statusText.text = if (success) "ضغطت على: \${command.target}" else "لم أجد عنصراً قابلاً للضغط باسم: \${command.target}"
             }
+            is SahabCommand.TypeText -> {
+                val success = SahabAccessibilityService.typeText(command.text)
+                statusText.text = if (success) "كتبت النص في الحقل النشط" else "افتح حقل الكتابة واضغط عليه أولاً، ثم أعد الأمر"
+            }
+            SahabCommand.SendMessage -> {
+                val success = SahabAccessibilityService.sendMessage()
+                statusText.text = if (success) "طلبت إرسال الرسالة" else "لم أجد زر إرسال في الشاشة الحالية"
+            }
             SahabCommand.ReadScreen -> {
                 transcriptText.text = SahabAccessibilityService.readScreen()
                 statusText.text = "تمت قراءة عناصر الشاشة المتاحة"
