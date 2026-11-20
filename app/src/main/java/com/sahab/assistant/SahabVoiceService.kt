@@ -613,6 +613,14 @@ class SahabVoiceService : Service() {
                 saveStatus("ألتقط الشاشة وأحلل النصوص العربية محلياً...")
                 SahabAccessibilityService.readScreenWithOcr { result -> saveStatus(result) }
             }
+            SahabCommand.ReadResults -> {
+                val results = SahabAccessibilityService.readInteractiveResults()
+                SahabDiagnostics.record(this, "READ_RESULTS", results.isNotEmpty())
+                saveStatus(if (results.isEmpty()) "لم أتعرف على نتائج تفاعلية واضحة في الشاشة الحالية."
+                    else "العناصر الظاهرة بالترتيب: " + results.mapIndexed { index, label ->
+                        "${index + 1}: $label"
+                    }.joinToString("؛ "))
+            }
             SahabCommand.OpenChatGPT -> {
                 val ok = SahabAccessibilityService.launchApp("com.openai.chatgpt")
                 saveStatus(if (ok) "طلبت فتح ChatGPT" else "تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
