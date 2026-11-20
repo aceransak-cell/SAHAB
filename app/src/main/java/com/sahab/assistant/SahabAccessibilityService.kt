@@ -60,7 +60,40 @@ class SahabAccessibilityService : AccessibilityService() {
     fun clickByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val wanted = normalizeLabel(target)
-        return clickMatchingNode(root, wanted, 0)
+        if (clickMatchingNode(root, wanted, 0)) return true
+
+        val packageName = root.packageName?.toString() ?: return false
+        val learned = getSharedPreferences("app_learning_memory", MODE_PRIVATE)
+            .getStringSet("interactive_" + packageName, emptySet()) ?: emptySet()
+        val learnedIds = learned.mapNotNull { descriptor ->
+            val parts = descriptor.split("|", limit = 4)
+            if (parts.size >= 2 && (parts[0] == wanted || parts[0].contains(wanted))) {
+                parts[1].takeIf { it.isNotBlank() }
+            } else null
+        }.toSet()
+        return learnedIds.isNotEmpty() && clickByViewId(root, learnedIds, 0)
+    }
+
+    private fun clickByViewId(
+        node: AccessibilityNodeInfo,
+        learnedIds: Set<String>,
+        depth: Int
+    ): Boolean {
+        if (depth > 30) return false
+        if (node.viewIdResourceName in learnedIds) {
+            var candidate: AccessibilityNodeInfo? = node
+            var levels = 0
+            while (candidate != null && levels < 8) {
+                if (candidate.isClickable && candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                candidate = candidate.parent
+                levels++
+            }
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            if (clickByViewId(child, learnedIds, depth + 1)) return true
+        }
+        return false
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
@@ -141,17 +174,6 @@ class SahabAccessibilityService : AccessibilityService() {
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
             val found = findFocusedEditable(child, depth + 1)
-            if (found != null) return found
-        }
-        return null
-    }
-
-    private fun findFirstEditable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
-        if (depth > 30) return null
-        if (node.isEditable && node.isEnabled && !node.isPassword) return node
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            val found = findFirstEditable(child, depth + 1)
             if (found != null) return found
         }
         return null
