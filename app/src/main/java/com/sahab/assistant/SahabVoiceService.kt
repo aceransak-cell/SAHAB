@@ -124,6 +124,8 @@ class SahabVoiceService : Service() {
         if (taskRunning) return
         taskRunning = true
         var lastTypedText = ""
+        var fieldAttempts = 0
+        var sendAttempts = 0
         saveStatus("فهمت طلبك: ${plan.description}. أنفذ الخطوات الآن.")
 
         fun finish(message: String) {
@@ -153,9 +155,14 @@ class SahabVoiceService : Service() {
                 }
                 is SahabTaskAction.TypeText -> {
                     val typed = SahabAccessibilityService.typeIntoMessageField(action.text)
-                    if (!typed) {
-                        finish("وصلت إلى خطوة الكتابة، لكن لم أتعرف بأمان على خانة الرسالة. لم أرسل شيئاً.")
+                    if (!typed && fieldAttempts < 4) {
+                        fieldAttempts++
+                        saveStatus("أنتظر ظهور خانة الرسالة وأحاول تحديدها...")
+                        handler.postDelayed({ runStep(index) }, 700L)
+                    } else if (!typed) {
+                        finish("لم أتعرف بأمان على خانة الرسالة بعد عدة محاولات. لم أكتب أو أرسل شيئاً.")
                     } else {
+                        fieldAttempts = 0
                         lastTypedText = action.text
                         saveStatus("كتبت النص. أنتقل إلى الخطوة التالية...")
                         handler.postDelayed({ runStep(index + 1) }, 500L)
@@ -163,7 +170,11 @@ class SahabVoiceService : Service() {
                 }
                 SahabTaskAction.SendMessage -> {
                     val sent = SahabAccessibilityService.sendMessage()
-                    if (!sent) {
+                    if (!sent && sendAttempts < 2) {
+                        sendAttempts++
+                        saveStatus("لم يظهر زر الإرسال بعد. أعيد البحث عنه...")
+                        handler.postDelayed({ runStep(index) }, 500L)
+                    } else if (!sent) {
                         finish("كتبت النص، لكن لم أجد زر الإرسال. بقي النص دون إرسال.")
                     } else {
                         saveStatus("ضغطت زر الإرسال. أتحقق من ظهور النص في المحادثة...")
