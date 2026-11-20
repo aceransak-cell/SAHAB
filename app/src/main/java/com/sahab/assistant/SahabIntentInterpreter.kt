@@ -32,6 +32,7 @@ data class SahabIntentAnalysis(
     val domain: SahabIntentDomain,
     val command: SahabCommand,
     val taskPlan: SahabTaskPlan?,
+    /** Heuristic rule-match strength; this is not a calibrated ML probability. */
     val confidence: Float,
     val requiresClarification: Boolean,
     val clarificationReason: String? = null
