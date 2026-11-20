@@ -99,7 +99,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Read visible labeled interactive candidates and resolve ordinal selection against a fresh in-memory list for the same screen.
 - [x] Group descendant Accessibility text under its clickable result-row/card ancestor and expose each grouped row as one result candidate; ordinal clicks resolve the grouped label against a unique visible primary label and refuse ambiguity. Real-app ordering still requires device validation.
 - [x] Add package-aware candidate ranking using positive result evidence and negative navigation/search-chrome evidence plus Accessibility roles/IDs; this remains ranking, not full container extraction.
-- [ ] Add safe multi-step navigation, tab handling, and return-to-previous-app behavior.
+- [x] Add explicit previous-app recovery using a short-lived package-only foreground history and profile-aware app launch.
+- [ ] Add safe multi-step browser navigation and tab handling; exact in-app task restoration remains Android/app-dependent.
 
 ## Stage 4 — Intent, context, and task planning
 
@@ -109,7 +110,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Parse «هذا/هذه/ذلك/تلك» as contextual references and resolve only the last verified target on the identical package and screen fingerprint; refuse stale or missing context.
 - [x] Add an in-memory task state machine with step checkpoints, cancellation, and bounded retry tracking.
 - [x] Resolve same-app contextual references only against fresh verified targets and identical screen signatures.
-- [ ] Add cross-app task recovery and return-to-previous-app behavior.
+- [x] Add previous-app package recovery and verify the target package returns to the foreground.
+- [ ] Add resumable multi-step task checkpoints across process/app transitions.
 - [x] Expand rule-based Arabic paraphrases for current-app search, app search, and writing to ChatGPT; open-ended language understanding and ambiguity clarification remain future work.
 - [ ] Add on-device semantic model evaluation; no model artifact is bundled yet. Any optional network model must remain opt-in and never receive screenshots or private text by default.
 - [x] Add privacy-minimized local skill outcome memory with success/failure counts and smoothed confidence estimates.
