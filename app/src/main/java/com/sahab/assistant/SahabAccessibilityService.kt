@@ -384,6 +384,7 @@ class SahabAccessibilityService : AccessibilityService() {
         val monitor = ScrollProgressMonitor(plan)
         var previousFingerprint = screenFingerprint()
         var finished = false
+        var performNextStep: () -> Unit = {}
 
         fun finish() {
             if (finished) return
@@ -444,15 +445,18 @@ class SahabAccessibilityService : AccessibilityService() {
             if (!dispatched) fallbackScrollable(root)
         }
 
-        fun performNextStep() {
-            if (finished || instance !== this) return
-            val root = rootInActiveWindow
-            if (root == null) {
-                monitor.observe(false, previousFingerprint, "")
-                finish()
-                return
+        performNextStep = {
+            if (finished || instance !== this) {
+                Unit
+            } else {
+                val root = rootInActiveWindow
+                if (root == null) {
+                    monitor.observe(false, previousFingerprint, "")
+                    finish()
+                } else {
+                    performGesture(root)
+                }
             }
-            performGesture(root)
         }
 
         performNextStep()
