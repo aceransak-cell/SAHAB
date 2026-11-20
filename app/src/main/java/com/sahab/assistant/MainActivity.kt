@@ -110,7 +110,7 @@ class MainActivity : Activity() {
             setOnClickListener { withBusyGuard { toggleListening() } }
         }
         localSpeechButton = Button(this).apply {
-            text = "محرك الصوت: Android المحلي — يتطلب دعم العربية على الجهاز"
+            text = "محرك الصوت: خدمة Android الافتراضية — تفضيل عدم الاتصال"
             isEnabled = false
         }
         val assistantRoleButton = Button(this).apply {
@@ -589,7 +589,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
             return
         }
-        // Do not pre-block custom/on-device providers based on the system recognizer availability probe.
+        // The service checks Android's default speech-recognition provider and reports startup failures.
         try {
             startForegroundService(
                 Intent(this, SahabVoiceService::class.java).setAction(SahabVoiceService.ACTION_START)
