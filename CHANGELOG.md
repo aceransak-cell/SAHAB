@@ -1,3 +1,13 @@
+## 0.32.0 (versionCode 36)
+
+- Make dictation literal-first: phrases that resemble app launches, navigation, screen controls, editing, or send commands are appended as dictated text instead of being executed.
+- Allow a recognized command to interrupt dictation only when explicitly prefixed with «يا سحاب» / «سحاب».
+- Keep «إنهاء الإملاء», «توقف عن الاستماع», and «ألغ المهمة» available as direct safety controls without a wake phrase.
+- Strip the wake phrase only from the command-matching copy; preserve the original spoken text when appending literal dictation.
+- Stop dictation safely when the focused editable field disappears, without executing the utterance that happened to arrive afterward.
+- Add regression tests for command-like literal phrases, explicit wake phrases, and always-available stop/cancel controls.
+- No build, unit tests, lint, Actions, or device verification were run.
+
 ## 0.31.0 (versionCode 35)
 
 - Group OCR words into right-to-left-safe text lines while preserving Tesseract's iterator reading order.
