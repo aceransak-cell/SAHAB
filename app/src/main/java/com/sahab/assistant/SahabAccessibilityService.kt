@@ -41,6 +41,7 @@ class SahabAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         scrollHandler.removeCallbacksAndMessages(null)
         TextEditHistory.clear()
+        ScreenOcrMemory.clear()
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -92,6 +93,8 @@ class SahabAccessibilityService : AccessibilityService() {
             return
         }
         val accessibilityText = readCurrentScreen()
+        val capturedPackage = rootInActiveWindow?.packageName?.toString().orEmpty()
+        val capturedSignature = screenFingerprint()
         try {
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor,
                 object : TakeScreenshotCallback {
@@ -108,8 +111,6 @@ class SahabAccessibilityService : AccessibilityService() {
                             return
                         }
                         redactSensitiveRegions(bitmap)
-                        val capturedPackage = rootInActiveWindow?.packageName?.toString().orEmpty()
-                        val capturedSignature = screenFingerprint()
                         ArabicOcrEngine.recognizeDetailed(this@SahabAccessibilityService, bitmap) { ocrResult ->
                             ScreenOcrMemory.record(capturedPackage, capturedSignature, ocrResult)
                             callback(ScreenTextFusion.merge(accessibilityText, ocrResult.text))
@@ -700,7 +701,83 @@ class SahabAccessibilityService : AccessibilityService() {
     fun clickByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val wanted = normalizeLabel(target)
-        return clickUniqueMatchingNode(root, wanted) == true
+        val accessibilityResult = clickUniqueMatchingNode(root, wanted)
+        if (accessibilityResult != null) return accessibilityResult
+        return clickOcrMappedTarget(root, target)
+    }
+
+    /**
+     * OCR is only a fallback after an explicit screen-read request. A text line
+     * must map to one live, visible, enabled clickable Accessibility container;
+     * SAHAB never taps an arbitrary OCR coordinate.
+     */
+    private fun clickOcrMappedTarget(root: AccessibilityNodeInfo, target: String): Boolean {
+        val packageName = root.packageName?.toString().orEmpty()
+        val ocr = ScreenOcrMemory.current(packageName, screenFingerprint()) ?: return false
+        if (ocr.meanConfidence < 35 || ocr.imageWidth <= 0 || ocr.imageHeight <= 0) return false
+
+        data class ClickableBucket(
+            val node: AccessibilityNodeInfo,
+            val bounds: Rect,
+            val labels: LinkedHashSet<String> = linkedSetOf()
+        )
+        val metrics = resources.displayMetrics
+        val scaleX = metrics.widthPixels.toFloat() / ocr.imageWidth.toFloat()
+        val scaleY = metrics.heightPixels.toFloat() / ocr.imageHeight.toFloat()
+        val clickables = mutableListOf<Pair<AccessibilityNodeInfo, Rect>>()
+        fun collectClickable(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 30 || clickables.size >= 400 || !node.isVisibleToUser || node.isPassword) return
+            if (node.isClickable && node.isEnabled) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                if (bounds.width() >= (24f * metrics.density).toInt() &&
+                    bounds.height() >= (24f * metrics.density).toInt()
+                ) clickables.add(node to bounds)
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let { collectClickable(it, depth + 1) }
+            }
+        }
+        collectClickable(root, 0)
+
+        val buckets = linkedMapOf<String, ClickableBucket>()
+        for (line in OcrLineGrouper.group(ocr.words)) {
+            if (line.confidence < 72f || line.text.length < 2) continue
+            val centerX = ((line.bounds.left + line.bounds.right) / 2f * scaleX).toInt()
+            val centerY = ((line.bounds.top + line.bounds.bottom) / 2f * scaleY).toInt()
+            val targetContainer = clickables
+                .filter { (_, bounds) -> bounds.contains(centerX, centerY) }
+                .minByOrNull { (_, bounds) -> bounds.width().toLong() * bounds.height().toLong() }
+                ?: continue
+            val node = targetContainer.first
+            val bounds = targetContainer.second
+            val identity = "${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
+            val bucket = buckets.getOrPut(identity) { ClickableBucket(node, Rect(bounds)) }
+            bucket.labels.add(line.text)
+        }
+
+        val candidates = buckets.values.map { bucket ->
+            ScreenTargetMatcher.Candidate(
+                label = bucket.labels.joinToString(" · ").take(360),
+                identity = "${bucket.bounds.left}:${bucket.bounds.top}:${bucket.bounds.right}:${bucket.bounds.bottom}",
+                role = bucket.node.className?.toString().orEmpty() + " ocr-clickable",
+                visible = bucket.node.isVisibleToUser,
+                enabled = bucket.node.isEnabled
+            )
+        }
+        val selection = ScreenTargetMatcher.resolve(target, candidates) ?: return false
+        val selected = buckets.values.elementAtOrNull(selection.index) ?: return false
+        if (selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        val path = Path().apply {
+            moveTo(selected.bounds.exactCenterX(), selected.bounds.exactCenterY())
+        }
+        return dispatchGesture(
+            GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
+                .build(),
+            null,
+            null
+        )
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
