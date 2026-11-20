@@ -54,15 +54,19 @@ class VoiceCommandParserTest {
     }
 
     @Test
-    fun recognizesTextRangeSelection() {
+    fun recognizesTextRangeSelectionWithBothAlefForms() {
         assertEquals(SahabCommand.SelectTextRange("البداية", "النهاية"),
             VoiceCommandParser.parse("حدد من البداية إلى النهاية"))
+        assertEquals(SahabCommand.SelectTextRange("البداية", "النهاية"),
+            VoiceCommandParser.parse("حدد من البداية الى النهاية"))
     }
 
     @Test
-    fun recognizesDragBetweenNamedElements() {
+    fun recognizesDragBetweenNamedElementsWithBothAlefForms() {
         assertEquals(SahabCommand.Drag("الصورة", "المجلد"),
             VoiceCommandParser.parse("اسحب من الصورة إلى المجلد"))
+        assertEquals(SahabCommand.Drag("الصورة", "المجلد"),
+            VoiceCommandParser.parse("اسحب من الصورة الى المجلد"))
     }
 
     @Test
@@ -80,8 +84,9 @@ class VoiceCommandParserTest {
     }
 
     @Test
-    fun preservesEmojiInTypedTextCommand() {
-        assertEquals(SahabCommand.TypeText("مرحباً ❤️ 👍🏽"), VoiceCommandParser.parse("اكتب مرحباً ❤️ 👍🏽"))
+    fun removesEmojiButPreservesExactTypedText() {
+        assertEquals(SahabCommand.TypeText("مرحباً بالعالم"), VoiceCommandParser.parse("اكتب مرحباً بالعالم"))
+        assertEquals(SahabCommand.TypeText("مرحباً"), VoiceCommandParser.parse("اكتب مرحباً ❤️ 👍🏽"))
     }
 
     @Test
