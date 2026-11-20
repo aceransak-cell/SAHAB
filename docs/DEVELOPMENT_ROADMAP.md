@@ -81,7 +81,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Add deeper app-specific flows beyond search-label discovery.
 - [x] Read visible labeled interactive candidates and resolve ordinal selection against a fresh in-memory list for the same screen.
 - [ ] Add true app-specific result-container extraction and validate ordering for each supported app.
-- [x] Add package-aware candidate ranking using app vocabulary and Accessibility roles/IDs; this is ranking, not full container extraction.
+- [x] Add package-aware candidate ranking using positive result evidence and negative navigation/search-chrome evidence plus Accessibility roles/IDs; this remains ranking, not full container extraction.
 - [ ] Add safe multi-step navigation, tab handling, and return-to-previous-app behavior.
 
 ## Stage 4 — Intent, context, and task planning
