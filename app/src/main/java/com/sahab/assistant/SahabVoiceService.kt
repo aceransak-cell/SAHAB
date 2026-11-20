@@ -212,7 +212,7 @@ class SahabVoiceService : Service() {
                             ?.firstOrNull().orEmpty()
                         lastPartialTranscript = ""
                         if (spoken.isNotBlank()) {
-                            saveStatus("سمعت: " + spoken)
+                            saveStatus("استلمت أمراً صوتياً؛ أحلله الآن.")
                             val interpretation = SahabIntentInterpreter.interpret(spoken)
                             DialogueContextMemory.record(
                                 interpretation,
@@ -240,14 +240,14 @@ class SahabVoiceService : Service() {
                             ?.firstOrNull().orEmpty().trim()
                         if (partial.isNotBlank() && partial != lastPartialTranscript) {
                             lastPartialTranscript = partial
-                            saveStatusQuietly("أسمع: $partial")
+                            saveStatusQuietly("أستمع إلى أمرك...")
                         }
                     }
                     override fun onLanguageDetection(results: Bundle) {
                         if (!isCurrentSession()) return
                         if (Build.VERSION.SDK_INT >= 34) {
                             val tag = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)
-                            if (!tag.isNullOrBlank()) saveStatusQuietly("سحاب يتعرف على الكلام باللغة: $tag")
+                            if (!tag.isNullOrBlank()) saveStatusQuietly("سحاب يستمع...")
                         }
                     }
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
@@ -390,8 +390,9 @@ class SahabVoiceService : Service() {
         resultSpeaker?.setSpeechRate(style.speechRate)
     }
 
-    private fun saveStatusQuietly(value: String) {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, value).apply()
+    private fun saveStatusQuietly(@Suppress("UNUSED_PARAMETER") value: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_STATUS, "سحاب يستمع للأوامر الصوتية").apply()
     }
 
     private fun executePlan(plan: SahabTaskPlan) {
@@ -405,7 +406,7 @@ class SahabVoiceService : Service() {
         var lastTypedText = ""
         var fieldAttempts = 0
         var sendAttempts = 0
-        saveStatus("فهمت طلبك: ${plan.description}. أنفذ الخطوات الآن.")
+        saveStatus("فهمت المهمة. أنفذ خطواتها الآن.")
 
         fun finish(message: String, succeeded: Boolean? = null) {
             if (!taskRunning || generation != taskGeneration) return
@@ -762,7 +763,7 @@ class SahabVoiceService : Service() {
                 }
             }
             is SahabCommand.Tap -> {
-                saveStatus("أبحث عن ${command.target} وأتحقق من نتيجة الضغط...")
+                saveStatus("أبحث عن العنصر المطلوب وأتحقق من نتيجة الضغط...")
                 SahabAccessibilityService.clickScreenElementVerified(command.target) { accepted, changed ->
                     SahabDiagnostics.record(this, "ELEMENT_TAP", accepted && changed)
                     saveStatus(when {
@@ -884,7 +885,10 @@ class SahabVoiceService : Service() {
             SahabCommand.ReadScreen -> {
                 SahabDiagnostics.record(this, "SCREEN_READ_REQUESTED")
                 saveStatus("ألتقط الشاشة وأحلل النصوص العربية محلياً...")
-                SahabAccessibilityService.readScreenWithOcr { result -> saveStatus(result) }
+                SahabAccessibilityService.readScreenWithOcr { result ->
+                    saveStatus("اكتمل تحليل الشاشة محلياً. أقرأ النص المتاح الآن.")
+                    speakResults(result)
+                }
             }
             SahabCommand.ReadResults -> {
                 val results = SahabAccessibilityService.readInteractiveResults()
@@ -894,7 +898,7 @@ class SahabVoiceService : Service() {
                 } else {
                     val spokenResults = results.mapIndexed { index, label -> "${index + 1}: $label" }
                         .joinToString("؛ ")
-                    saveStatus("العناصر الظاهرة بالترتيب: $spokenResults")
+                    saveStatus("تعرفت على العناصر الظاهرة. أقرأها بالترتيب.")
                     speakResults("النتائج الظاهرة: $spokenResults")
                 }
             }
@@ -998,7 +1002,7 @@ class SahabVoiceService : Service() {
             }
             is SahabCommand.AcademicQuestion -> {
                 val answer = AcademicKnowledge.answer(command.query)
-                saveStatus(answer)
+                saveStatus("أعددت الإجابة. أقرأها الآن.")
                 speakResults(answer, command.query)
             }
             SahabCommand.StopListening -> stopListening()
@@ -1043,7 +1047,7 @@ class SahabVoiceService : Service() {
                             Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
                         )
                         if (opened) getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_CONTACT_CHOICES).apply()
-                        saveStatus(if (opened) "فتحت الرقم ${ordinal + 1} لـ ${contact.name}. راجع الرقم وأكد الاتصال."
+                        saveStatus(if (opened) "فتحت الرقم الذي اخترته. راجع الرقم وأكد الاتصال."
                             else "تعذر فتح شاشة الاتصال للرقم المختار.")
                         return
                     }
@@ -1064,17 +1068,17 @@ class SahabVoiceService : Service() {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_CONTACT_CHOICES).apply()
         val matches = try { ContactLookup.find(this, name) } catch (_: Exception) { emptyList() }
         when (matches.size) {
-            0 -> saveStatus("لم أجد جهة اتصال باسم " + name)
+            0 -> saveStatus("لم أجد جهة الاتصال المطلوبة.")
             1 -> {
                 val contact = matches.first()
                 val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
                 val opened = SahabAccessibilityService.launchIntent(intent)
                 if (opened) {
-                    saveStatus("فتح الاتصال مع " + contact.name + ". راجع الرقم وأكد الاتصال.")
+                    saveStatus("جهزت شاشة الاتصال. راجع الرقم وأكد الاتصال.")
                 } else {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                         .putString(KEY_PENDING_CONTACT, name).apply()
-                    saveStatus("اضغط إشعار سحاب لفتح شاشة الاتصال مع " + contact.name)
+                    saveStatus("اضغط إشعار سحاب لفتح شاشة الاتصال.")
                 }
             }
             else -> {
@@ -1085,7 +1089,7 @@ class SahabVoiceService : Service() {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(KEY_CONTACT_CHOICES, json.toString())
                     .putString(KEY_PENDING_CONTACT, name).apply()
-                saveStatus("وجدت ${matches.size} أرقام مطابقة. قل: اتصل بالأول أو اتصل بالثاني لاختيار الرقم.")
+                saveStatus("وجدت عدة أرقام مطابقة. قل: اتصل بالأول أو اتصل بالثاني لاختيار الرقم.")
             }
         }
     }
