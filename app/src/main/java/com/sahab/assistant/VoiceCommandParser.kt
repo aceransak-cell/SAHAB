@@ -1,5 +1,23 @@
 package com.sahab.assistant
 
+/**
+ * Unified parsing result. Keeps rule diagnostics and confidence available
+ * to a future LLM resolver without changing existing command consumers.
+ */
+data class ParseResult(
+    val command: SahabCommand,
+    val confidence: Float,
+    val source: Source,
+    val matchedRule: String? = null,
+    val consumedSpan: String? = null,
+    val reason: String? = null
+) {
+    enum class Source { RULE, LLM, HYBRID, UNKNOWN }
+
+    val isConfident: Boolean get() = confidence >= 0.75f
+    val needsLlmFallback: Boolean get() = command is SahabCommand.Unknown || confidence < 0.5f
+}
+
 sealed class SahabCommand {
     data class Scroll(val direction: Direction, val steps: Int, val fraction: Float = 0.65f) : SahabCommand()
     data class Brightness(val percent: Int) : SahabCommand()
@@ -62,7 +80,106 @@ object VoiceCommandParser {
         "تسعة" to 9, "تسع" to 9, "عشرة" to 10, "عشر" to 10
     )
 
-    fun parse(raw: String): SahabCommand {
+    fun parse(raw: String): SahabCommand = parseWithResult(raw).command
+
+    fun parseWithResult(raw: String): ParseResult {
+        val text = normalize(raw)
+        if (text.isBlank()) {
+            return ParseResult(
+                SahabCommand.Unknown, 0f, ParseResult.Source.UNKNOWN,
+                reason = "empty input"
+            )
+        }
+
+        val command = parseCommand(raw)
+        if (command is SahabCommand.Unknown) {
+            val emojiOnlyType = Regex(
+                "^(?:اكتب(?:\\s+لي)?|املي|امل|دون|سجل نص)\\s+(.+)$"
+            ).find(raw.trim())
+            if (emojiOnlyType != null &&
+                removeEmoji(emojiOnlyType.groupValues[1].trim()).isBlank()
+            ) {
+                return ParseResult(
+                    SahabCommand.Unknown, 0.9f, ParseResult.Source.RULE,
+                    matchedRule = "type_text_emoji_only",
+                    consumedSpan = emojiOnlyType.groupValues[1].trim(),
+                    reason = "emoji-only text cannot be injected reliably"
+                )
+            }
+            return ParseResult(
+                SahabCommand.Unknown, 0f, ParseResult.Source.UNKNOWN,
+                reason = "no rule matched"
+            )
+        }
+
+        val explicitChatAliases = listOf(
+            "chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي",
+            "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي"
+        )
+        val genericChatAliases = listOf("شات", "الشات", "يا سمسم", "ياسمسم")
+        val sendVerbs = listOf(
+            "ارسل", "ارسلها", "ارسال", "ابعث", "ابعثها", "ابعت", "ابعتها",
+            "ارسل الرسالة", "ابعث الرسالة"
+        )
+        val sendExact = sendVerbs + listOf("ارسل الرساله", "ابعث الرساله")
+
+        val metadata = when (command) {
+            SahabCommand.StopQuestionCapture ->
+                Triple(0.95f, "stop_question_capture", null)
+            SahabCommand.OpenChatGPT -> when {
+                explicitChatAliases.any(text::contains) ->
+                    Triple(0.95f, "open_chatgpt_explicit", null)
+                genericChatAliases.any(text::contains) ->
+                    Triple(0.65f, "open_chatgpt_generic", "generic chat alias is ambiguous")
+                else -> Triple(0.85f, "open_chatgpt", null)
+            }
+            SahabCommand.SendMessage -> when {
+                sendExact.any { text == it } ->
+                    Triple(0.95f, "send_exact", null)
+                sendVerbs.any { text.startsWith("$it ") } ->
+                    Triple(0.55f, "send_with_payload", "verb with payload may need TypeText first")
+                else -> Triple(0.9f, "tap_send_button", null)
+            }
+            is SahabCommand.Brightness ->
+                Triple(0.9f, "brightness_percent", null)
+            is SahabCommand.TypeText ->
+                Triple(0.95f, "type_text", null)
+            is SahabCommand.AcademicQuestion ->
+                Triple(0.5f, "academic_fallback", "academic keyword matched after action rules")
+            else -> Triple(0.85f, command::class.simpleName ?: "matched_rule", null)
+        }
+
+        return ParseResult(
+            command = command,
+            confidence = metadata.first,
+            source = ParseResult.Source.RULE,
+            matchedRule = metadata.second,
+            consumedSpan = raw.trim().takeIf { it.isNotEmpty() },
+            reason = metadata.third
+        )
+    }
+
+    /**
+     * Single merge point for a future LLM intent resolver.
+     * High-confidence explicit rules remain authoritative.
+     */
+    fun mergeWithLlm(
+        ruleResult: ParseResult,
+        llmResult: ParseResult?
+    ): ParseResult {
+        if (llmResult == null) return ruleResult
+        if (ruleResult.confidence >= 0.9f) return ruleResult
+        if (ruleResult.command == llmResult.command) {
+            return ruleResult.copy(
+                confidence = (maxOf(ruleResult.confidence, llmResult.confidence) + 0.05f)
+                    .coerceAtMost(1f),
+                source = ParseResult.Source.HYBRID
+            )
+        }
+        return if (llmResult.confidence > ruleResult.confidence) llmResult else ruleResult
+    }
+
+    private fun parseCommand(raw: String): SahabCommand {
         val text = normalize(raw)
         if (text.isBlank()) return SahabCommand.Unknown
 
@@ -83,9 +200,6 @@ object VoiceCommandParser {
         if (listOf("امسح ذاكرة التعلم", "احذف ذاكرة التعلم", "صفّر ذاكرة التعلم", "صفر ذاكرة التعلم").any(text::contains)) return SahabCommand.ClearLearningMemory
         if (listOf("اعرض سجل التشخيص", "اعرض التشخيص", "اعرض سجل الاخطاء", "سجل الاخطاء").any(text::contains)) return SahabCommand.ShowDiagnostics
         if (listOf("امسح سجل التشخيص", "احذف سجل التشخيص").any(text::contains)) return SahabCommand.ClearDiagnostics
-        if (listOf("معادلة", "قانون", "اشرح", "ما هي", "ماهي", "احسب", "سرعة الضوء", "التصبن", "التصوبن").any(text::contains)) {
-            return SahabCommand.AcademicQuestion(raw.trim())
-        }
         if (listOf("اخف لوحة المفاتيح", "اخفي لوحة المفاتيح", "اغلق لوحة المفاتيح", "سكر الكيبورد", "اخف الكيبورد", "dismiss keyboard").any { text == it || text.contains(it) }) return SahabCommand.DismissKeyboard
         if (listOf("حدد الكل", "حدد النص كله", "اختار الكل", "select all").any { text == it || text.contains(it) }) return SahabCommand.SelectAllText
         if (listOf("احذف الكلمة السابقة", "امسح الكلمة السابقة", "امسح اخر كلمة", "احذف اخر كلمة", "احذف آخر كلمة").any { text == it || text.contains(it) }) return SahabCommand.DeletePreviousWord
@@ -142,8 +256,19 @@ object VoiceCommandParser {
         if (listOf("شغل الفيديو", "استأنف الفيديو", "استأنف", "استانف الفيديو", "استانف", "اكمل الفيديو", "اكمل التشغيل", "تابع الفيديو", "play").any { text == it || text.startsWith(it + " ") }) return SahabCommand.MediaControl(SahabCommand.MediaAction.PLAY)
 
         val openVerb = listOf("افتح", "فتح", "شغل", "روح", "اذهب", "ودني", "انتقل").any { text.startsWith(it + " ") || text == it }
-        val chatAliases = listOf("chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي", "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي", "شات", "الشات", "يا سمسم", "ياسمسم")
-        if (openVerb && chatAliases.any(text::contains)) return SahabCommand.OpenChatGPT
+        val explicitChatGptAliases = listOf(
+            "chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي",
+            "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي"
+        )
+        if (openVerb && explicitChatGptAliases.any(text::contains)) return SahabCommand.OpenChatGPT
+
+        val genericChatAliases = listOf("شات", "الشات", "يا سمسم", "ياسمسم")
+        if (openVerb && genericChatAliases.any(text::contains)) return SahabCommand.OpenChatGPT
+
+        if (listOf(
+            "اضغط ارسال", "اضغط زر الارسال", "اضغط زر الإرسال", "اضغط على ارسال",
+            "انقر ارسال", "اكبس ارسال"
+        ).any(text::contains)) return SahabCommand.SendMessage
 
         if (listOf("ارسل", "ارسلها", "ارسال", "ابعث", "ابعثها", "ابعت", "ابعتها", "ارسل الرسالة", "ابعث الرسالة").any { text == it || text.startsWith("$it ") }) return SahabCommand.SendMessage
 
@@ -196,7 +321,7 @@ object VoiceCommandParser {
         val brightnessMentioned = listOf("اضاءة", "الاضاءة", "سطوع", "السطوع", "النور", "نور", "بالمية", "بالمائه", "بالمئة", "بالمئه", "بالمائة", "في الميه", "في المئة").any(text::contains)
         if (brightnessMentioned) {
             val number = extractNumber(text)
-            if (number != null) return SahabCommand.Brightness(number.coerceIn(1, 10))
+            if (number != null) return SahabCommand.Brightness(number.coerceIn(0, 100))
             if (listOf("ارفع", "زيد", "علي", "زود").any(text::contains)) return SahabCommand.BrightnessAdjust(1)
             if (listOf("قلل", "خفف", "خفض", "وطي", "نزل").any(text::contains)) return SahabCommand.BrightnessAdjust(-1)
         }
@@ -219,6 +344,9 @@ object VoiceCommandParser {
             }
             return SahabCommand.Scroll(if (up) SahabCommand.Direction.UP else SahabCommand.Direction.DOWN,
                 amount.coerceIn(1, 10), fraction)
+        }
+        if (listOf("معادلة", "قانون", "اشرح", "ما هي", "ماهي", "احسب", "سرعة الضوء", "التصبن", "التصوبن").any(text::contains)) {
+            return SahabCommand.AcademicQuestion(raw.trim())
         }
         return SahabCommand.Unknown
     }
@@ -249,6 +377,8 @@ object VoiceCommandParser {
                 // emoji as one sequence so no fragments of a composite remain.
                 while (index < value.length) {
                     val current = value.codePointAt(index)
+                    // Skin-tone modifiers are consumed here as part of a preceding
+                    // emoji sequence, and filtered below if encountered independently.
                     if (current == 0xFE0E || current == 0xFE0F ||
                         current in 0x1F3FB..0x1F3FF || current in 0xE0020..0xE007F) {
                         index += Character.charCount(current)
