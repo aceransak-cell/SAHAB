@@ -277,14 +277,22 @@ class SahabVoiceService : Service() {
             }
             when (val action = plan.actions[index]) {
                 SahabTaskAction.OpenChatGPT -> {
-                    val opened = AppCatalog.launch(this, "شات جي بي تي")
-                    if (opened != null) {
+                    val matches = AppCatalog.findMatches(this, "شات جي بي تي")
+                    val installed = matches.singleOrNull()
+                    val opened = if (installed == null) null else AppCatalog.launch(this, "شات جي بي تي")
+                    if (installed == null && matches.size > 1) {
+                        finish("وجدت أكثر من نسخة من ChatGPT. اختر النسخة المطلوبة من زر التطبيقات المثبتة ثم أعد الأمر.")
+                    } else if (opened != null) {
                         saveStatus("أرسلت طلب فتح ChatGPT. أتحقق من ظهوره...")
                         handler.postDelayed({
                             if (SahabAccessibilityService.isPackageForeground(opened.packageName)) {
+                                SahabDiagnostics.record(this, "CHATGPT_LAUNCH", true)
                                 saveStatus("ظهر تطبيق ChatGPT. أنتظر خانة الرسالة...")
                                 runStep(index + 1)
-                            } else finish("تم العثور على ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. لم أكتب أو أرسل شيئاً.")
+                            } else {
+                                SahabDiagnostics.record(this, "CHATGPT_LAUNCH", false)
+                                finish("تم العثور على ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. لم أكتب أو أرسل شيئاً.")
+                            }
                         }, 1300L)
                     } else {
                         finish("لم أجد تطبيق ChatGPT مثبتاً أو تعذر تشغيله. لم أفتح المتصفح تلقائياً.")
