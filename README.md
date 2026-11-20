@@ -1,3 +1,11 @@
+## Question image workflow (0.18.0)
+
+- Say «افتح الكاميرا» to capture a new page with the system camera.
+- Say «انسخ النص» to choose an existing photo or screenshot.
+- Both paths run local OCR, then use the enabled Android Accessibility service to enter the extracted text in ChatGPT and press Send.
+- Automatic sending requires the ChatGPT app and SAHAB Accessibility service to be enabled. If the composer or Send control cannot be identified, SAHAB stops and reports that it did not send.
+- Say «السؤال التالي» to capture another page; say «إنهاء وضع الأسئلة» to leave capture mode.
+
 # 🌩️ سحاب | SAHAB
 
 مساعد صوتي عربي للتحكم بالهاتف.
