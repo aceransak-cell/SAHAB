@@ -20,7 +20,7 @@ sealed class SahabCommand {
 object VoiceCommandParser {
     private val numberWords = mapOf(
         "واحد" to 1, "واحدة" to 1, "احد" to 1, "احدى" to 1,
-        "اثنين" to 2, "اثنان" to 2, "ثنين" to 2,
+        "اثنين" to 2, "اثنان" to 2, "ثنين" to 2, "صفحتين" to 2, "صفحتان" to 2,
         "ثلاثة" to 3, "ثلاث" to 3, "اربعة" to 4, "اربع" to 4,
         "خمسة" to 5, "خمس" to 5, "ستة" to 6, "ست" to 6,
         "سبعة" to 7, "سبع" to 7, "ثمانية" to 8, "ثمان" to 8,
@@ -41,7 +41,7 @@ object VoiceCommandParser {
         )
         if (openVerb && chatAliases.any(text::contains)) return SahabCommand.OpenChatGPT
 
-        if (listOf("ارسل", "ارسال", "ابعث", "ابعت", "ارسل الرسالة", "ابعث الرسالة").any { text == it || text.startsWith("$it ") }) {
+        if (listOf("ارسل", "ارسلها", "ارسال", "ابعث", "ابعثها", "ابعت", "ابعتها", "ارسل الرسالة", "ابعث الرسالة").any { text == it || text.startsWith("$it ") }) {
             return SahabCommand.SendMessage
         }
 
@@ -55,7 +55,7 @@ object VoiceCommandParser {
             return SahabCommand.ReadScreen
         }
 
-        val typeMatch = Regex("^(?:اكتب|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
+        val typeMatch = Regex("^(?:اكتب(?: لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
         if (typeMatch != null) {
             val value = typeMatch.groupValues[1].trim()
             if (value.isNotBlank()) return SahabCommand.TypeText(value)
@@ -116,6 +116,7 @@ object VoiceCommandParser {
         }.joinToString("")
         return digits.lowercase()
             .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+            .replace("%", " بالمية ")
             .replace("ـ", "")
             .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
             .replace("ى", "ي")
