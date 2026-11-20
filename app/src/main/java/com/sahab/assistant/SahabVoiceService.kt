@@ -42,7 +42,7 @@ class SahabVoiceService : Service() {
         if (active && recognitionInProgress) {
             recognitionInProgress = false
             recognitionLifecycle.markBackoff()
-            saveStatus("تأخر رد خدمة الصوت؛ أعيد تهيئة الاستماع...")
+            saveStatus("تأخر رد محرك Android؛ أعيد إنشاء جلسة الاستماع...")
             resetRecognizer()
             scheduleRecognitionRestart(650L)
         }
@@ -1250,7 +1250,6 @@ class SahabVoiceService : Service() {
         const val KEY_STATUS = "last_status"
         const val KEY_PENDING_CONTACT = "pending_contact_name"
         const val KEY_QUESTION_CAPTURE_MODE = "question_capture_mode"
-        private const val ARABIC_LANGUAGE_TAG = "ar"
         private const val RECOGNITION_START_TIMEOUT_MS = 15000L
         private const val RECOGNITION_WATCHDOG_MS = 45000L
         private const val RECOGNITION_FINAL_TIMEOUT_MS = 20000L
