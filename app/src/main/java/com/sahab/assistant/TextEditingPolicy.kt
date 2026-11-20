@@ -6,7 +6,7 @@ package com.sahab.assistant
  */
 object TextEditingPolicy {
     fun append(value: String, addition: String, maxLength: Int = 10_000): String? {
-        val separator = if (value.isBlank() || value.endsWith(" ") || value.endsWith("\\n")) "" else " "
+        val separator = if (value.isBlank() || value.endsWith(" ") || value.endsWith("\n")) "" else " "
         val result = value + separator + addition.trim()
         return result.takeIf { it.length <= maxLength.coerceAtLeast(0) }
     }
