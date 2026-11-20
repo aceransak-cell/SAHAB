@@ -2,6 +2,18 @@
 
 This roadmap is the persistent implementation contract for the full seven-stage SAHAB upgrade. Keep existing working behavior unless a change is required to fix a documented defect.
 
+## Release 0.10.0 — Additional roadmap foundations committed
+
+- [x] Add a visible installed-app index in the app UI.
+- [x] Disambiguate matching installed-app names instead of selecting the first fuzzy match.
+- [x] Retain multiple launcher activities for the same package where Android exposes them.
+- [x] Add offline search-label profiles for common apps.
+- [x] Add calibrated quarter-, half-, and full-screen swipe commands.
+- [x] Add a local-only speech recognition preference with an explicit system-provider fallback option.
+- [x] Add a bounded privacy-filtered local diagnostics log and UI to view/clear it.
+- [x] Add initial unit tests for voice command parsing.
+- [x] Keep builds, tests, and GitHub Actions manual.
+
 ## Release 0.9.0 — Core foundation committed
 
 - [x] Discover launcher applications through Android PackageManager and MAIN/LAUNCHER package visibility.
@@ -23,7 +35,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 
 - [x] Dynamic launcher discovery without QUERY_ALL_PACKAGES.
 - [x] Arabic aliases for common apps.
-- [ ] Add a user-visible installed-app index and disambiguation when multiple labels match.
+- [x] Add a user-visible installed-app index and disambiguation when multiple labels match.
 - [ ] Handle work profiles, cloned apps, dual-app environments, and launchers with multiple activities.
 - [ ] Verify foreground package after every launch and expose a precise failure reason.
 
@@ -33,10 +45,10 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Label-based click and gesture fallback.
 - [x] Search-field typing and IME submit.
 - [x] First-to-fourth visible interactive result selection.
-- [ ] Rank click candidates by role, bounds, text, enabled state, and current screen context.
+- [ ] Complete semantic ranking by role and current screen context (visibility, enabled state, labels, and minimum touch bounds are now filtered).
 - [ ] Verify state changes after click/scroll; retry only with a fresh screen snapshot.
 - [ ] Add long press, swipe gestures, drag, text selection, copy, paste, and keyboard dismissal.
-- [ ] Replace coarse scroll steps with calibrated quarter/half/full-screen movement.
+- [x] Replace coarse scroll steps with calibrated quarter/half/full-screen movement using bounded gesture distances.
 - [ ] Add robust modal, permission, and keyboard state handling.
 
 ## Stage 3 — App adapters and browsing
@@ -44,7 +56,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Generic app launch and generic app-search task skeleton.
 - [x] YouTube in-app search path.
 - [ ] Validate YouTube UI labels and keyboard behavior on real devices and app versions.
-- [ ] Add focused adapters for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, and other frequently used apps.
+- [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, and TikTok.\n- [ ] Add deeper app-specific flows beyond search-label discovery.
 - [ ] Support search result reading and contextual ordinal selection with app-specific result containers.
 - [ ] Add safe multi-step navigation, tab handling, and return-to-previous-app behavior.
 
@@ -61,7 +73,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 
 - [x] Continuous speech loop with watchdog, backoff, partial transcript display, and duplicate-result guard.
 - [x] Prefer on-device Android recognizer when available.
-- [ ] Add explicit local-only / system-provider preference in settings.
+- [x] Add explicit local-only / system-provider preference in settings.
 - [ ] Add Arabic dialect and noisy-environment evaluation.
 - [ ] Improve speech/text segmentation for long utterances and command-versus-dictation classification.
 - [ ] Add audio focus recovery and device-specific battery/background diagnostics.
@@ -81,8 +93,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] No automatic browser fallback for app requests.
 - [x] No screen upload or screenshot persistence.
 - [ ] Add action-level verification and duplicate-action suppression across app transitions.
-- [ ] Add local diagnostic log with privacy filtering and bounded retention.
-- [ ] Add unit tests for intent parsing, app matching, and task state transitions.
+- [x] Add local diagnostic log with privacy filtering and bounded retention.
+- [ ] Expand unit tests to app matching and task state transitions.\n- [x] Add initial parser tests for scrolling, navigation, ordinal selection, explicit send, and contact commands.
 - [ ] Complete manual device test matrix on Android 16 / OxygenOS before claiming release readiness.
 
 ## Release discipline
