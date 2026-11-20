@@ -83,6 +83,14 @@ class MainActivity : Activity() {
                 } else statusText.text = "إذن جهات الاتصال مفعّل"
             }
         }
+        val appsButton = Button(this).apply {
+            text = "التطبيقات المثبتة"
+            setOnClickListener { showInstalledApps() }
+        }
+        val diagnosticsButton = Button(this).apply {
+            text = "سجل التشخيص المحلي"
+            setOnClickListener { showDiagnostics() }
+        }
         transcriptText = TextView(this).apply {
             text = "ستظهر هنا آخر حالة لسحاب. الإملاء والإرسال لا ينفذان إلا بأمر صريح."
             textSize = 16f; setTextColor(0xFF34245E.toInt()); setPadding(16, 22, 16, 22)
@@ -93,13 +101,51 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(0xFF625B71.toInt()); setPadding(8, 24, 8, 8)
         }
         listOf(logo, title, subtitle, statusText, listenButton, accessibilityButton,
-            batteryButton, brightnessButton, contactsButton, transcriptText, note).forEach { view ->
+            batteryButton, brightnessButton, contactsButton, appsButton, diagnosticsButton, transcriptText, note).forEach { view ->
             content.addView(view, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = 12 })
         }
         scroll.addView(content)
         setContentView(scroll)
+    }
+
+    private fun showInstalledApps() {
+        val apps = AppCatalog.installedApps(this)
+        if (apps.isEmpty()) {
+            AlertDialog.Builder(this).setMessage("لم يتمكن Android من عرض التطبيقات المثبتة.")
+                .setPositiveButton("حسناً", null).show()
+            return
+        }
+        val labelCounts = apps.groupingBy { it.label }.eachCount()
+        val labels = apps.map { app ->
+            if ((labelCounts[app.label] ?: 0) > 1) app.label + " · " + app.packageName.substringAfterLast('.')
+            else app.label
+        }
+        AlertDialog.Builder(this)
+            .setTitle("التطبيقات المثبتة على الهاتف")
+            .setItems(labels.toTypedArray()) { _, which ->
+                try {
+                    startActivity(apps[which].launchIntent)
+                    statusText.text = "طلبت فتح " + apps[which].label
+                } catch (_: Exception) {
+                    statusText.text = "تعذر فتح " + apps[which].label
+                }
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun showDiagnostics() {
+        AlertDialog.Builder(this)
+            .setTitle("سجل سحاب المحلي")
+            .setMessage(SahabDiagnostics.recent(this))
+            .setPositiveButton("مسح السجل") { _, _ ->
+                SahabDiagnostics.clear(this)
+                statusText.text = "تم مسح سجل التشخيص المحلي."
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
     }
 
     private fun requestRequiredPermissions() {
