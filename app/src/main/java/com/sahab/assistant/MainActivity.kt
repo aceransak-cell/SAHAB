@@ -17,7 +17,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
-import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -42,13 +41,6 @@ class MainActivity : Activity() {
     // --- Lifecycle ---
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val speechPrefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
-        if (!speechPrefs.getBoolean(SahabVoiceService.KEY_LOCAL_ONLY_INITIALIZED, false)) {
-            speechPrefs.edit()
-                .putBoolean(SahabVoiceService.KEY_LOCAL_ONLY, true)
-                .putBoolean(SahabVoiceService.KEY_LOCAL_ONLY_INITIALIZED, true)
-                .apply()
-        }
         buildInterface()
         requestRequiredPermissions()
         handleLaunchAction(intent)
@@ -118,8 +110,8 @@ class MainActivity : Activity() {
             setOnClickListener { withBusyGuard { toggleListening() } }
         }
         localSpeechButton = Button(this).apply {
-            text = localModeLabel()
-            setOnClickListener { withBusyGuard { toggleLocalSpeechMode() } }
+            text = "محرك الصوت: Vosk عربي محلي — دون إنترنت"
+            isEnabled = false
         }
         val assistantRoleButton = Button(this).apply {
             text = "تعيين سحاب كمساعد Android الافتراضي"
@@ -258,25 +250,6 @@ class MainActivity : Activity() {
     }
 
     // --- Actions ---
-    private fun toggleLocalSpeechMode() {
-        val prefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
-        val localOnly = !prefs.getBoolean(SahabVoiceService.KEY_LOCAL_ONLY, true)
-        prefs.edit().putBoolean(SahabVoiceService.KEY_LOCAL_ONLY, localOnly).apply()
-        localSpeechButton.text = localModeLabel()
-        statusText.text = if (prefs.getBoolean(SahabVoiceService.KEY_LISTENING, false)) {
-            "تم تغيير التفضيل. أوقف الاستماع وأعد تشغيله لتطبيق المحرك الجديد."
-        } else {
-            "تم حفظ تفضيل التعرف الصوتي."
-        }
-    }
-
-    private fun localModeLabel(): String {
-        val localOnly = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
-            .getBoolean(SahabVoiceService.KEY_LOCAL_ONLY, true)
-        return if (localOnly) "وضع الصوت: محلي فقط"
-        else "وضع الصوت: محلي أولاً مع السماح بمزود النظام"
-    }
-
     private fun requestContactsIfNeeded() {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
             statusText.text = "إذن جهات الاتصال مفعّل"
