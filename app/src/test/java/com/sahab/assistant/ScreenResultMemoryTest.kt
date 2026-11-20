@@ -24,6 +24,20 @@ class ScreenResultMemoryTest {
     }
 
     @Test
+    fun resolvesGroupedResultLabelAgainstItsPrimaryClickableLabel() {
+        assertEquals(0, ScreenResultMemory.resolveCandidateIndex(
+            listOf("Title", "Settings"), "Title · Channel subtitle"
+        ))
+    }
+
+    @Test
+    fun refusesGroupedResultWhenMultipleCandidatesMatchDifferentSegments() {
+        assertNull(ScreenResultMemory.resolveCandidateIndex(
+            listOf("Title", "Channel subtitle"), "Title · Channel subtitle"
+        ))
+    }
+
+    @Test
     fun resolvesLastVerifiedTargetOnlyOnSameScreen() {
         ScreenResultMemory.rememberTarget("com.example.app", "screen-a", "زر المتابعة")
         assertEquals("زر المتابعة", ScreenResultMemory.resolveReference("com.example.app", "screen-a"))
