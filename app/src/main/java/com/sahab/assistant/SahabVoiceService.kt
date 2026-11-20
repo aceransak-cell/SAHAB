@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +27,7 @@ class SahabVoiceService : Service() {
     private var active = false
     private var dictationMode = false
     private var taskRunning = false
+    private var previousSystemVolume: Int? = null
     private val restartRecognition = Runnable { if (active) startRecognition() }
 
     override fun onCreate() {
@@ -59,6 +61,7 @@ class SahabVoiceService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             active = true
+            silenceRecognitionBeeps()
             saveListening(true)
             saveStatus("سحاب يستمع في الخلفية")
             startRecognition()
@@ -83,7 +86,20 @@ class SahabVoiceService : Service() {
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
                     override fun onEndOfSpeech() = Unit
                     override fun onError(error: Int) {
-                        if (active) handler.postDelayed(restartRecognition, 650)
+                        if (!active) return
+                        if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                            saveStatus("تعذر الاستماع: إذن الميكروفون غير متاح.")
+                            stopListening()
+                            return
+                        }
+                        val reason = when (error) {
+                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "مشكلة اتصال بخدمة التعرف الصوتي"
+                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "لم ألتقط أمراً واضحاً؛ أعد المحاولة"
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "خدمة الصوت مشغولة؛ أعيد تشغيلها"
+                            else -> "تعثر التعرف الصوتي (رمز $error)"
+                        }
+                        saveStatus(reason)
+                        handler.postDelayed(restartRecognition, if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1400L else 850L)
                     }
                     override fun onResults(results: Bundle?) {
                         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -96,8 +112,10 @@ class SahabVoiceService : Service() {
                                 if (plan != null) executePlan(plan)
                                 else executeCommand(simpleCommand, spoken)
                             }
+                        } else {
+                            saveStatus("لم ألتقط كلاماً واضحاً. سحاب يعيد الاستماع...")
                         }
-                        if (active) handler.postDelayed(restartRecognition, 350)
+                        if (active) handler.postDelayed(restartRecognition, 450)
                     }
                     override fun onPartialResults(partialResults: Bundle?) = Unit
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
@@ -108,7 +126,7 @@ class SahabVoiceService : Service() {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
                 }
                 speech.startListening(request)
             }
@@ -145,13 +163,23 @@ class SahabVoiceService : Service() {
             }
             when (val action = plan.actions[index]) {
                 SahabTaskAction.OpenChatGPT -> {
-                    val opened = SahabAccessibilityService.launchApp("com.openai.chatgpt")
+                    val opened = SahabAccessibilityService.launchApp("com.openai.chatgpt") ||
+                        openWebUrl("https://chatgpt.com")
                     if (!opened) {
-                        finish("تعذر فتح ChatGPT. افتحه يدوياً ثم أعد الطلب.")
+                        finish("لم أتمكن من فتح تطبيق ChatGPT أو موقعه.")
                     } else {
                         saveStatus("فتحت ChatGPT. أنتظر حتى تظهر خانة الرسالة...")
                         handler.postDelayed({ runStep(index + 1) }, 1600L)
                     }
+                }
+                is SahabTaskAction.OpenAppOrWeb -> {
+                    val openedInApp = SahabAccessibilityService.launchApp(action.packageName)
+                    val opened = openedInApp || openWebUrl(action.fallbackUrl)
+                    finish(if (openedInApp) "فتحت تطبيق ${action.label}." else if (opened) "التطبيق غير متاح؛ فتحت ${action.label} في المتصفح." else "لم أتمكن من فتح ${action.label} لا كتطبيق ولا عبر المتصفح.")
+                }
+                is SahabTaskAction.OpenUrl -> {
+                    val opened = openWebUrl(action.url)
+                    finish(if (opened) "فتحت ${action.label}." else "تعذر فتح ${action.label}. تأكد من وجود متصفح.")
                 }
                 is SahabTaskAction.TypeText -> {
                     val typed = if (action.chatComposerOnly) {
@@ -195,6 +223,45 @@ class SahabVoiceService : Service() {
             }
         }
         runStep(0)
+    }
+
+    private fun openWebUrl(url: String): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (intent.resolveActivity(packageManager) == null) false else {
+                startActivity(intent)
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun silenceRecognitionBeeps() {
+        try {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            if (previousSystemVolume == null) {
+                previousSystemVolume = audio.getStreamVolume(AudioManager.STREAM_SYSTEM)
+                if (previousSystemVolume != 0) audio.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0)
+            }
+        } catch (_: Exception) {
+            previousSystemVolume = null
+        }
+    }
+
+    private fun restoreSystemVolume() {
+        val previous = previousSystemVolume ?: return
+        try {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            audio.setStreamVolume(AudioManager.STREAM_SYSTEM, previous, 0)
+        } catch (_: Exception) {
+            // Keep shutdown safe if the device blocks volume restoration.
+        } finally {
+            previousSystemVolume = null
+        }
     }
 
     private fun executeCommand(command: SahabCommand, spoken: String) {
@@ -327,6 +394,7 @@ class SahabVoiceService : Service() {
         active = false
         dictationMode = false
         taskRunning = false
+        restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         recognizer?.cancel()
         recognizer?.destroy()
@@ -373,6 +441,7 @@ class SahabVoiceService : Service() {
         active = false
         dictationMode = false
         taskRunning = false
+        restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         recognizer = null
