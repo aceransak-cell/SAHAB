@@ -11,7 +11,7 @@ class VoiceCommandParserTest {
         assertTrue(command is SahabCommand.Scroll)
         command as SahabCommand.Scroll
         assertEquals(SahabCommand.Direction.UP, command.direction)
-        assertEquals(0.25f, command.fraction)
+        assertEquals(0.25f, command.fraction, 0.001f)
     }
 
     @Test
@@ -20,7 +20,7 @@ class VoiceCommandParserTest {
         assertTrue(command is SahabCommand.Scroll)
         command as SahabCommand.Scroll
         assertEquals(SahabCommand.Direction.DOWN, command.direction)
-        assertEquals(0.50f, command.fraction)
+        assertEquals(0.50f, command.fraction, 0.001f)
     }
 
     @Test
