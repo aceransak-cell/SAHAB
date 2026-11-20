@@ -51,7 +51,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Verify state changes after click/scroll; retry only with a fresh screen snapshot.
 - [x] Add long press, calibrated swipe gestures, and keyboard dismissal.
 - [x] Add select-all, copy, and paste for focused editable fields.
-- [ ] Add drag and arbitrary text-range selection.
+- [x] Add drag gestures between two named visible elements.\n- [ ] Add arbitrary text-range selection.
 - [x] Replace coarse scroll steps with calibrated quarter/half/full-screen movement using bounded gesture distances.
 - [ ] Add robust modal and permission state handling.
 
