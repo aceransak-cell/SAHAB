@@ -17,8 +17,10 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Start dictation, speak ordinary sentences containing command-like words, and confirm they are typed rather than executed.
 - [ ] Say an explicit control command during dictation and confirm the documented dictation behavior.
 - [ ] Test long utterances and pauses; confirm no truncation or duplicate execution.
-- [ ] Enable local-only recognition with an on-device language pack installed.
-- [ ] Enable local-only without an on-device recognizer; confirm a clear unavailable message and no silent network fallback.
+- [ ] Start recognition through the Android default speech provider; confirm the Arabic language is selected and partial/final callbacks arrive.
+- [ ] Disable network access and test recognition; record whether the installed provider and Arabic pack actually work offline.
+- [ ] Repeatedly speak short commands; confirm each recognition session is destroyed and restarted without a busy-recognizer error.
+- [ ] Test provider unavailable, Arabic unavailable, microphone denied, no-match, timeout, and recognizer-busy errors; confirm visible status and safe recovery.
 
 ## App discovery and launch
 - [ ] Open each installed app by Arabic alias and visible launcher name.
@@ -30,9 +32,7 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 
 ## Search, result reading, and navigation
 - [ ] Search inside YouTube, WhatsApp, Telegram, Chrome, Instagram, Gmail, and Maps.
-- [ ] Say "اقرأ النتائج"; confirm the visible labeled candidates are read in visual order and spoken with the installed Arabic TTS voice.
-- [ ] Confirm recognition pauses during narration and resumes after the voice finishes; confirm scrolling itself remains silent.
-- [ ] Check the Android TTS engine's offline/network voice setting before reading private on-screen labels.
+- [ ] Confirm results are displayed as text only; SAHAB must not speak them aloud.
 - [ ] Say "افتح النتيجة الثانية" immediately after reading; confirm it selects the matching item on the same screen.
 - [ ] Change apps or navigate to another screen, then repeat the ordinal command; confirm stale result context is not reused.
 - [ ] Test keyboard submit and search fields with more than one editable field visible.
@@ -60,5 +60,5 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] All critical safety checks pass.
 - [ ] No unexplained crash or ANR during a 30-minute listening session.
 - [ ] Search and ordinal-selection behavior is correct in every supported app/version tested.
-- [ ] Local-only mode has been tested without network access.
+- [ ] Android provider offline behavior has been tested without network access and documented; do not claim offline support unless it passed.
 - [ ] Record device model, Android build, app versions, failures, and reproduction steps before release.
