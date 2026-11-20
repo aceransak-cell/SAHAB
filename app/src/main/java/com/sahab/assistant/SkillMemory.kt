@@ -6,6 +6,32 @@ import org.json.JSONObject
 data class SkillOutcome(val skillId: String, val successes: Int, val failures: Int, val updatedAt: Long)
 
 object SkillLearningPolicy {
+    data class Counters(val successes: Int, val failures: Int)
+
+    private const val MAX_EVIDENCE_AGE_MILLIS = 90L * 24L * 60L * 60L * 1000L
+
+    fun isEvidenceFresh(updatedAt: Long, nowMillis: Long): Boolean =
+        updatedAt > 0L && nowMillis >= updatedAt &&
+            nowMillis - updatedAt <= MAX_EVIDENCE_AGE_MILLIS
+
+    fun nextCounters(
+        successes: Long,
+        failures: Long,
+        updatedAt: Long,
+        nowMillis: Long,
+        succeeded: Boolean
+    ): Counters {
+        val fresh = isEvidenceFresh(updatedAt, nowMillis)
+        val safeSuccesses = if (fresh) successes.coerceIn(0L, Int.MAX_VALUE.toLong()) else 0L
+        val safeFailures = if (fresh) failures.coerceIn(0L, Int.MAX_VALUE.toLong()) else 0L
+        return Counters(
+            successes = (safeSuccesses + if (succeeded) 1L else 0L)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            failures = (safeFailures + if (succeeded) 0L else 1L)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        )
+    }
+
     fun confidence(successes: Int, failures: Int): Float {
         val s = successes.coerceAtLeast(0).toDouble()
         val f = failures.coerceAtLeast(0).toDouble()
@@ -36,7 +62,6 @@ object SkillMemory {
     private const val PREFS = "sahab_skill_memory"
     private const val KEY_DATA = "skill_outcomes"
     private const val MAX_SKILLS = 60
-    private const val MAX_AGE_MILLIS = 90L * 24L * 60L * 60L * 1000L
 
     fun skillId(actions: List<SahabTaskAction>): String = actions.joinToString("_") { action ->
         when (action) {
@@ -57,14 +82,15 @@ object SkillMemory {
         val root = read(prefs.getString(KEY_DATA, "{}"))
         val old = root.optJSONObject(skillId) ?: JSONObject()
         val now = System.currentTimeMillis()
-        val oldUpdatedAt = old.optLong("updatedAt", 0L)
-        val stale = oldUpdatedAt <= 0L || now < oldUpdatedAt || now - oldUpdatedAt > MAX_AGE_MILLIS
-        val oldSuccesses = if (stale) 0L else old.optLong("successes", 0L).coerceIn(0L, Int.MAX_VALUE.toLong())
-        val oldFailures = if (stale) 0L else old.optLong("failures", 0L).coerceIn(0L, Int.MAX_VALUE.toLong())
-        val successes = (oldSuccesses + if (succeeded) 1L else 0L).coerceAtMost(Int.MAX_VALUE.toLong())
-        val failures = (oldFailures + if (succeeded) 0L else 1L).coerceAtMost(Int.MAX_VALUE.toLong())
-        root.put(skillId, JSONObject().put("successes", successes)
-            .put("failures", failures).put("updatedAt", now))
+        val counters = SkillLearningPolicy.nextCounters(
+            old.optLong("successes", 0L),
+            old.optLong("failures", 0L),
+            old.optLong("updatedAt", 0L),
+            now,
+            succeeded
+        )
+        root.put(skillId, JSONObject().put("successes", counters.successes)
+            .put("failures", counters.failures).put("updatedAt", now))
         if (root.length() > MAX_SKILLS) {
             val oldest = root.keys().asSequence().mapNotNull { key -> root.optJSONObject(key)?.let { key to it.optLong("updatedAt") } }
                 .sortedBy { it.second }.take(root.length() - MAX_SKILLS).map { it.first }.toList()
