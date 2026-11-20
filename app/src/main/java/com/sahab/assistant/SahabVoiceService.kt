@@ -522,6 +522,16 @@ class SahabVoiceService : Service() {
                 SahabDiagnostics.record(this, "ORDINAL_TAP", ok)
                 saveStatus(if (ok) "أرسلت إجراء اختيار العنصر رقم ${command.index + 1}." else "لم أجد عنصراً واضحاً بالترتيب المطلوب.")
             }
+            is SahabCommand.LongPress -> {
+                val ok = SahabAccessibilityService.longPressScreenElement(command.target)
+                SahabDiagnostics.record(this, "LONG_PRESS", ok)
+                saveStatus(if (ok) "نفذت ضغطة مطولة على ${command.target}." else "لم أجد العنصر المطلوب للضغط المطول.")
+            }
+            SahabCommand.DismissKeyboard -> {
+                val ok = SahabAccessibilityService.dismissKeyboard()
+                SahabDiagnostics.record(this, "KEYBOARD_DISMISS", ok)
+                saveStatus(if (ok) "أغلقت لوحة المفاتيح." else "لا يوجد حقل نشط يمكن إغلاق لوحة مفاتيحه.")
+            }
             is SahabCommand.TypeText -> {
                 val ok = if (dictationMode) {
                     SahabAccessibilityService.appendText(command.text)
