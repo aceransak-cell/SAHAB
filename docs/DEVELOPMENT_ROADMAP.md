@@ -94,6 +94,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Add natural-language paraphrase coverage and ambiguity clarification.
 - [ ] Add on-device semantic model evaluation; optional network model must remain opt-in and never receive screenshots or private text by default.
 - [x] Add privacy-minimized local skill outcome memory with success/failure counts and smoothed confidence estimates.
+- [x] Adapt bounded task retry budget from previously observed skill outcomes.
 
 ## Stage 5 — Speech and dictation
 

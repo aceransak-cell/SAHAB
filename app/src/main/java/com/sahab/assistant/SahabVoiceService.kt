@@ -309,6 +309,8 @@ class SahabVoiceService : Service() {
         if (taskRunning || !taskState.start(plan.actions.size)) return
         taskRunning = true
         val learningSkillId = SkillMemory.skillId(plan.actions)
+        val priorOutcome = SkillMemory.outcomes(this).firstOrNull { it.skillId == learningSkillId }
+        val adaptiveRetryBudget = SkillLearningPolicy.retryBudget(priorOutcome?.successes ?: 0, priorOutcome?.failures ?: 0)
         SahabDiagnostics.record(this, "TASK_STARTED")
         var lastTypedText = ""
         var fieldAttempts = 0
@@ -319,7 +321,9 @@ class SahabVoiceService : Service() {
             if (!taskRunning) return
             taskRunning = false
             taskState.complete()
-            val outcomeSucceeded = succeeded || listOf("انتهيت من تنفيذ", "فتحت تطبيق", "فتحت ", "نفذت البحث", "تم إرسال السؤال", "فتحت نتائج").any(message::startsWith)
+            val positiveOutcome = listOf("انتهيت من تنفيذ", "فتحت تطبيق", "فتحت ", "نفذت البحث", "تم إرسال السؤال", "فتحت نتائج").any(message::startsWith)
+            val containsFailureSignal = listOf("لم أتحقق", "لم أتعرف", "لم أجد", "تعذر", "لكن لم", "لم أستطع").any(message::contains)
+            val outcomeSucceeded = succeeded || (positiveOutcome && !containsFailureSignal)
             SkillMemory.recordOutcome(this, learningSkillId, outcomeSucceeded)
             SahabDiagnostics.record(this, "TASK_FINISHED", outcomeSucceeded)
             saveStatus(message)
@@ -401,7 +405,7 @@ class SahabVoiceService : Service() {
                                 return
                             }
                             if (!SahabAccessibilityService.isPackageForeground(installed.packageName)) {
-                                if (taskState.retry(12)) {
+                                if (taskState.retry(adaptiveRetryBudget)) {
                                     taskState.waiting()
                                     saveStatus("أنتظر ظهور ${opened.label} في المقدمة قبل التفاعل معه...")
                                     handler.postDelayed({ retrySearch(attempt + 1) }, 650L)

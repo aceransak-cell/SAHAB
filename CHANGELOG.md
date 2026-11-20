@@ -4,6 +4,7 @@
 
 - Added package-aware ranking for visible clickable candidates in YouTube, Chrome, WhatsApp, Telegram, Gmail, Maps, and Instagram using app vocabulary and Accessibility metadata.
 - Added bounded local skill outcome memory with generic task-type success/failure aggregates and smoothed confidence indicators.
+- Adapted the bounded retry budget from each task type's prior local success/failure history.
 - Task outcome memory excludes transcripts, queries, messages, screen text, screenshots, and contact details.
 - Added unit tests for app-aware ranking and the learning confidence/reliability policy.
 - This is an adaptive experience foundation, not a self-modifying AI model. Automatic source-code changes, autonomous installation, and unrestricted network learning are not enabled.
