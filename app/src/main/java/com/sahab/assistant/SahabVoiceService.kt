@@ -49,8 +49,6 @@ class SahabVoiceService : Service() {
     private val taskState = TaskExecutionState()
     private val recognitionLifecycle = RecognitionLifecycle()
     private var recognizerGeneration = 0L
-    private var previousSystemVolume: Int? = null
-    private var previousNotificationVolume: Int? = null
     private var previousSystemMuted: Boolean? = null
     private var previousNotificationMuted: Boolean? = null
     private val restoreRecognitionBeeps = Runnable { restoreSystemVolume() }
@@ -880,17 +878,17 @@ class SahabVoiceService : Service() {
         try {
             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
             if (previousSystemMuted == null) {
-                previousSystemVolume = audio.getStreamVolume(AudioManager.STREAM_SYSTEM)
                 previousSystemMuted = audio.isStreamMute(AudioManager.STREAM_SYSTEM)
             }
             if (previousNotificationMuted == null) {
-                previousNotificationVolume = audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
                 previousNotificationMuted = audio.isStreamMute(AudioManager.STREAM_NOTIFICATION)
             }
-            if (previousSystemMuted == false) {
+            if (previousSystemMuted == false &&
+                audio.getStreamVolume(AudioManager.STREAM_SYSTEM) > 0) {
                 audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0)
             }
-            if (previousNotificationMuted == false) {
+            if (previousNotificationMuted == false &&
+                audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) > 0) {
                 audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_MUTE, 0)
             }
         } catch (_: Exception) {
@@ -910,8 +908,6 @@ class SahabVoiceService : Service() {
         } catch (_: Exception) {
             // Keep shutdown safe if the device blocks volume restoration.
         } finally {
-            previousSystemVolume = null
-            previousNotificationVolume = null
             previousSystemMuted = null
             previousNotificationMuted = null
         }
