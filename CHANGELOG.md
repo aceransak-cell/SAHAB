@@ -1,3 +1,18 @@
+## 0.28.0 (versionCode 32)
+
+- Make scrolling progress-aware: perform one gesture at a time, compare the live screen fingerprint after each step, and stop immediately when the screen no longer changes.
+- Preserve the requested small/medium/full scroll distance while bounding requests to 1–10 steps; fall back to the Accessibility scroll action if gesture dispatch is cancelled or rejected.
+- Recognize additional natural short-scroll phrases such as «ارفع شوي» and «نزل شوي».
+- Apply skill-derived retry budgets only from evidence updated within 90 days; cap retries between one and three.
+- Do not train skill failures from cancellation, ambiguity, missing permissions or unattempted steps. Only explicit verified outcomes update the counters.
+- Mark old learning records as untrusted in summaries and reset their counters when new evidence arrives after the 90-day freshness window.
+- Add voice commands to inspect/clear local learning statistics and inspect/clear the privacy-safe diagnostics log.
+- Remove persistent cross-session storage of interactive labels from other apps. The old label cache is purged on service startup; target selection now uses only the live Accessibility tree and ambiguity-aware matching.
+- Keep contact disambiguation choices in process memory for five minutes instead of persisting contact names and phone numbers in SharedPreferences.
+- Stop persisting partial/final transcripts, screen OCR text, read-result labels, academic answers and named screen targets in the service status store. Screen-reading and result text are delivered through the active speech/UI flow.
+- Add privacy documentation describing stored metadata, temporary memory lifetimes, learning rules and the SpeechRecognizer offline limitation.
+- No Gradle build, unit tests, lint, GitHub Actions, or device tests were run. Verification remains pending user build.
+
 ## 0.27.0 (versionCode 31)
 
 - Add voice editing commands for deleting the previous word, deleting selected text, clearing the active field, inserting a newline in multiline fields, replacing a unique phrase, and undoing SAHAB's last verified edit.
