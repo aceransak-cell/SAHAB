@@ -35,6 +35,7 @@ class SahabVoiceService : Service() {
     private var taskGeneration = 0L
     private val taskState = TaskExecutionState()
     private var previousSystemVolume: Int? = null
+    private var previousNotificationVolume: Int? = null
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
     private var usingOnDeviceRecognizer = false
@@ -640,22 +641,35 @@ class SahabVoiceService : Service() {
                 previousSystemVolume = audio.getStreamVolume(AudioManager.STREAM_SYSTEM)
                 if (previousSystemVolume != 0) audio.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0)
             }
+            if (previousNotificationVolume == null) {
+                previousNotificationVolume = audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
+                if (previousNotificationVolume != 0) {
+                    audio.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0)
+                }
+            }
         } catch (_: Exception) {
-            previousSystemVolume = null
+            // Some device policies do not allow muting every system audio stream.
         }
     }
 
     private fun restoreSystemVolume() {
-        val previous = previousSystemVolume ?: return
         try {
             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            if (audio.getStreamVolume(AudioManager.STREAM_SYSTEM) == 0) {
-                audio.setStreamVolume(AudioManager.STREAM_SYSTEM, previous, 0)
+            previousSystemVolume?.let { previous ->
+                if (audio.getStreamVolume(AudioManager.STREAM_SYSTEM) == 0 && previous > 0) {
+                    audio.setStreamVolume(AudioManager.STREAM_SYSTEM, previous, 0)
+                }
+            }
+            previousNotificationVolume?.let { previous ->
+                if (audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) == 0 && previous > 0) {
+                    audio.setStreamVolume(AudioManager.STREAM_NOTIFICATION, previous, 0)
+                }
             }
         } catch (_: Exception) {
             // Keep shutdown safe if the device blocks volume restoration.
         } finally {
             previousSystemVolume = null
+            previousNotificationVolume = null
         }
     }
 
@@ -748,7 +762,7 @@ class SahabVoiceService : Service() {
             SahabCommand.CopySelection -> {
                 val ok = SahabAccessibilityService.copyFocusedText()
                 SahabDiagnostics.record(this, "COPY_TEXT", ok)
-                saveStatus(if (ok) "نسخت النص المحدد." else "حدد نصاً داخل حقل قابل للتحرير أولاً.")
+                saveStatus(if (ok) "نسخت النص المحدد إلى الحافظة." else "لم أجد تحديداً نصياً قابلاً للنسخ. حدد النص أولاً ثم قل: انسخ.")
             }
             SahabCommand.PasteIntoField -> {
                 val ok = SahabAccessibilityService.pasteIntoFocusedField()
