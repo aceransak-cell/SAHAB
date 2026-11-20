@@ -55,4 +55,24 @@ class ScreenResultMemoryTest {
         ScreenResultMemory.update("com.example.one", "screen-a", listOf("One"))
         assertNull(ScreenResultMemory.resolve("com.example.two", "screen-a", 0))
     }
+
+    @Test
+    fun refusesExpiredResultSnapshots() {
+        ScreenResultMemory.clear()
+        ScreenResultMemory.update("com.example.app", "screen-a", listOf("First"), 1_000L)
+        assertEquals("First", ScreenResultMemory.resolve("com.example.app", "screen-a", 0, 31_000L))
+        assertNull(ScreenResultMemory.resolve("com.example.app", "screen-a", 0, 31_001L))
+        ScreenResultMemory.clear()
+    }
+
+    @Test
+    fun refusesExpiredAndClockReversedTargets() {
+        ScreenResultMemory.clear()
+        ScreenResultMemory.rememberTarget("com.example.app", "screen-a", "زر المتابعة", 10_000L)
+        assertEquals("زر المتابعة", ScreenResultMemory.resolveReference("com.example.app", "screen-a", 40_000L))
+        assertNull(ScreenResultMemory.resolveReference("com.example.app", "screen-a", 40_001L))
+        ScreenResultMemory.rememberTarget("com.example.app", "screen-a", "زر المتابعة", 10_000L)
+        assertNull(ScreenResultMemory.resolveReference("com.example.app", "screen-a", 9_999L))
+        ScreenResultMemory.clear()
+    }
 }
