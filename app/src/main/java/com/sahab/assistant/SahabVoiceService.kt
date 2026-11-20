@@ -252,7 +252,7 @@ class SahabVoiceService : Service() {
         }
     }
 
-    private fun speakResults(text: String) {
+    private fun speakResults(text: String, styleContext: String = text) {
         if (text.isBlank() || !active) return
         recognitionResultHandled = true
         recognitionInProgress = false
@@ -284,7 +284,7 @@ class SahabVoiceService : Service() {
                     val language = resultSpeaker?.setLanguage(Locale("ar"))
                     if (language != TextToSpeech.LANG_MISSING_DATA &&
                         language != TextToSpeech.LANG_NOT_SUPPORTED) {
-                        applyAutomaticVoiceStyle(text)
+                        applyAutomaticVoiceStyle(styleContext)
                         val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
                         if (result == TextToSpeech.ERROR) resumeListening()
                     } else {
@@ -301,7 +301,7 @@ class SahabVoiceService : Service() {
         val language = resultSpeaker?.setLanguage(Locale("ar"))
         if (language != TextToSpeech.LANG_MISSING_DATA &&
             language != TextToSpeech.LANG_NOT_SUPPORTED) {
-            applyAutomaticVoiceStyle(text)
+            applyAutomaticVoiceStyle(styleContext)
             val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
             if (result == TextToSpeech.ERROR) resumeListening()
         } else {
@@ -827,7 +827,7 @@ class SahabVoiceService : Service() {
             is SahabCommand.AcademicQuestion -> {
                 val answer = AcademicKnowledge.answer(command.query)
                 saveStatus(answer)
-                speakResults(answer)
+                speakResults(answer, command.query)
             }
             SahabCommand.StopListening -> stopListening()
             SahabCommand.CancelTask -> {
