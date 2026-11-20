@@ -15,7 +15,7 @@ object SystemStatusHelper {
         val scale = status?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
         if (level < 0 || scale <= 0) return "تعذر قراءة نسبة البطارية من النظام حالياً."
         val percent = ((level * 100f) / scale).toInt().coerceIn(0, 100)
-        val charging = status.getIntExtra(BatteryManager.EXTRA_STATUS, -1) in setOf(
+        val charging = (status?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1) in setOf(
             BatteryManager.BATTERY_STATUS_CHARGING,
             BatteryManager.BATTERY_STATUS_FULL
         )
