@@ -1,8 +1,10 @@
 package com.sahab.assistant
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.graphics.Path
 import android.os.Build
 import android.view.Display
 import android.os.Bundle
@@ -100,6 +102,43 @@ class SahabAccessibilityService : AccessibilityService() {
         }
     }
 
+    fun performNavigation(action: SahabCommand.Navigation): Boolean = when (action) {
+        SahabCommand.Navigation.HOME -> performGlobalAction(GLOBAL_ACTION_HOME)
+        SahabCommand.Navigation.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
+        SahabCommand.Navigation.RECENTS -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+    }
+
+    fun clickAnyLabel(labels: List<String>): Boolean = labels.any { clickByLabel(it) }
+
+    fun typeIntoSearchField(value: String): Boolean {
+        if (value.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        collectEditableCandidates(root, candidates, 0)
+        if (candidates.isEmpty()) return false
+        fun score(node: AccessibilityNodeInfo): Int {
+            val label = listOf(node.hintText?.toString().orEmpty(), node.contentDescription?.toString().orEmpty(),
+                node.viewIdResourceName.orEmpty(), node.text?.toString().orEmpty()).joinToString(" ").lowercase()
+            return when {
+                listOf("search", "بحث", "ابحث", "query").any(label::contains) -> 10
+                node.isFocused -> 8
+                else -> 0
+            }
+        }
+        val ranked = candidates.map { it to score(it) }.sortedByDescending { it.second }
+        val best = ranked.first()
+        val selected = when {
+            best.second > 0 && ranked.count { it.second == best.second } == 1 -> best.first
+            candidates.size == 1 -> candidates.first()
+            else -> return false
+        }
+        selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return selected.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+        })
+    }
+
     fun clickByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val wanted = normalizeLabel(target)
@@ -146,6 +185,14 @@ class SahabAccessibilityService : AccessibilityService() {
                 if (candidate.isClickable && candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
                 candidate = candidate.parent
                 levels++
+            }
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (node.isVisibleToUser && bounds.width() > 0 && bounds.height() > 0) {
+                val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
+                val gesture = GestureDescription.Builder()
+                    .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L)).build()
+                if (dispatchGesture(gesture, null, null)) return true
             }
         }
         for (index in 0 until node.childCount) {
@@ -398,6 +445,9 @@ class SahabAccessibilityService : AccessibilityService() {
         @Volatile private var instance: SahabAccessibilityService? = null
         fun scrollCurrentScreen(direction: SahabCommand.Direction, steps: Int): Boolean =
             instance?.scroll(direction, steps) ?: false
+        fun navigate(action: SahabCommand.Navigation): Boolean = instance?.performNavigation(action) ?: false
+        fun clickAnyScreenElement(labels: List<String>): Boolean = instance?.clickAnyLabel(labels) ?: false
+        fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
         fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
         fun readScreenWithOcr(callback: (String) -> Unit) {
             val service = instance
