@@ -1,7 +1,7 @@
 package com.sahab.assistant
 
 sealed class SahabCommand {
-    data class Scroll(val direction: Direction, val steps: Int) : SahabCommand()
+    data class Scroll(val direction: Direction, val steps: Int, val fraction: Float = 0.65f) : SahabCommand()
     data class Brightness(val percent: Int) : SahabCommand()
     data class BrightnessAdjust(val delta: Int) : SahabCommand()
     data class Tap(val target: String) : SahabCommand()
@@ -95,12 +95,19 @@ object VoiceCommandParser {
         val down = listOf("انزل", "نزل", "تحت", "للاسفل", "اسحب تحت", "اسحب للاسفل", "اسحب الى تحت", "حرك الشاشة للاسفل", "مرر لاسفل", "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه", "تحت شوي", "انزل شوي").any { text == it || text.startsWith(it + " ") }
         if (up || down) {
             val amount = extractNumber(text) ?: when {
-                text.contains("شوي") || text.contains("قليلا") || text.contains("قليل") -> 1
-                text.contains("صفحة") || text.contains("صفحه") -> 1
-                text.contains("كثير") || text.contains("بعيد") || text.contains("عدة مرات") -> 5
+                text.contains("عدة مرات") -> 3
+                text.contains("كثير") || text.contains("بعيد") -> 2
                 else -> 1
             }
-            return SahabCommand.Scroll(if (up) SahabCommand.Direction.UP else SahabCommand.Direction.DOWN, amount.coerceIn(1, 10))
+            val fraction = when {
+                listOf("ربع سحبة", "ربع الشاشة", "ربع الصفحة").any(text::contains) -> 0.25f
+                listOf("نص سحبة", "نصف سحبة", "نص الشاشة", "نصف الشاشة", "نص الصفحة").any(text::contains) -> 0.50f
+                listOf("سحبة كاملة", "كامل الشاشة", "صفحة كاملة").any(text::contains) -> 0.85f
+                listOf("شوي", "قليلا", "قليل").any(text::contains) -> 0.25f
+                else -> 0.65f
+            }
+            return SahabCommand.Scroll(if (up) SahabCommand.Direction.UP else SahabCommand.Direction.DOWN,
+                amount.coerceIn(1, 10), fraction)
         }
         return SahabCommand.Unknown
     }
