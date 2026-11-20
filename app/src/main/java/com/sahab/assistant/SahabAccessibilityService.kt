@@ -25,6 +25,7 @@ class SahabAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        scrollHandler.removeCallbacksAndMessages(null)
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -71,7 +72,23 @@ class SahabAccessibilityService : AccessibilityService() {
                 parts[1].takeIf { it.isNotBlank() }
             } else null
         }.toSet()
-        return learnedIds.isNotEmpty() && clickByViewId(root, learnedIds, 0)
+        if (learnedIds.isEmpty() || countLearnedIdMatches(root, learnedIds, 0) != 1) return false
+        return clickByViewId(root, learnedIds, 0)
+    }
+
+    private fun countLearnedIdMatches(
+        node: AccessibilityNodeInfo,
+        learnedIds: Set<String>,
+        depth: Int
+    ): Int {
+        if (depth > 30) return 0
+        var count = if (node.viewIdResourceName?.let { it in learnedIds } == true) 1 else 0
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            count += countLearnedIdMatches(child, learnedIds, depth + 1)
+            if (count > 1) return count
+        }
+        return count
     }
 
     private fun clickByViewId(
