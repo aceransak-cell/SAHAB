@@ -57,7 +57,8 @@ Reviewed the current source and tests for:
 - Skill memory stores action-shape counters and timestamps, not user transcripts or screen contents.
 - Only explicitly verified outcomes update learning; retry budgets are bounded.
 - Diagnostics accept only constrained event names and optional Boolean outcomes, with a 100-event cap.
-- Limitation: learning is statistical bookkeeping, not model training or autonomous skill discovery.
+- Task plans now apply short-lived SHA-256 duplicate-action guards to each non-send step; the send action retains its separate payload-aware guard.
+- Limitation: learning is statistical bookkeeping, not model training or autonomous skill discovery. Per-action verification is not yet uniform across every action type.
 
 ### H — Privacy and hardening
 - Partial transcripts are not written to persistent status; screen text and OCR are delivered through the active interaction path.
