@@ -901,6 +901,25 @@ class SahabAccessibilityService : AccessibilityService() {
         return findFocusedEditable(root, 0) != null
     }
 
+    fun currentModalState(): ModalState {
+        val root = rootInActiveWindow ?: return ModalState.NONE
+        val labels = ArrayList<String>()
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 12 || labels.size >= 120 || !node.isVisibleToUser || node.isPassword) return
+            node.text?.toString()?.takeIf { it.isNotBlank() }?.let(labels::add)
+            node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(labels::add)
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let { collect(it, depth + 1) }
+            }
+        }
+        collect(root, 0)
+        return ModalStateClassifier.classify(
+            root.packageName?.toString().orEmpty(),
+            root.className?.toString().orEmpty(),
+            labels
+        )
+    }
+
     fun isPackageForeground(packageName: String): Boolean {
         return rootInActiveWindow?.packageName?.toString() == packageName
     }
@@ -1118,6 +1137,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
         fun hasFocusedTextField(): Boolean = instance?.hasFocusedTextField() ?: false
+        fun currentModalState(): ModalState = instance?.currentModalState() ?: ModalState.NONE
         fun isPackageForeground(packageName: String): Boolean = instance?.isPackageForeground(packageName) ?: false
         fun hasExternalWindow(): Boolean = instance?.hasExternalWindow() ?: false
         fun sendMessage(): Boolean = instance?.sendCurrentMessage() ?: false
