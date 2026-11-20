@@ -47,39 +47,29 @@ class SahabAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun scroll(direction: SahabCommand.Direction, steps: Int, fraction: Float): Boolean {
-        // Match v5: dispatch a real vertical swipe first, one step at a time.
-        val metrics = resources.displayMetrics
-        val width = metrics.widthPixels.toFloat()
-        val height = metrics.heightPixels.toFloat()
-        val distance = (height * fraction.coerceIn(0.20f, 0.85f)).coerceAtMost(height * 0.82f)
-        val centerY = height * 0.50f
-        val fromY = if (direction == SahabCommand.Direction.UP) centerY + distance / 2f else centerY - distance / 2f
-        val toY = if (direction == SahabCommand.Direction.UP) centerY - distance / 2f else centerY + distance / 2f
-        var accepted = false
+    fun scroll(direction: SahabCommand.Direction, steps: Int): Boolean {
+        val action = if (direction == SahabCommand.Direction.DOWN) {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+        } else {
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        }
+        var started = false
         fun performNext(remaining: Int) {
             val currentRoot = rootInActiveWindow ?: return
-            val path = Path().apply { moveTo(width * 0.5f, fromY); lineTo(width * 0.5f, toY) }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 260L))
-                .build()
-            val dispatched = dispatchGesture(gesture, null, null)
-            if (dispatched) {
-                accepted = true
-                if (remaining > 1) scrollHandler.postDelayed({ performNext(remaining - 1) }, 420L)
-            } else {
-                val scrollable = findScrollableNode(currentRoot) ?: currentRoot
-                val action = if (direction == SahabCommand.Direction.DOWN)
-                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                if (scrollable.performAction(action)) {
-                    accepted = true
-                    if (remaining > 1) scrollHandler.postDelayed({ performNext(remaining - 1) }, 420L)
-                }
+            val scrollable = findScrollableNode(currentRoot) ?: currentRoot
+            if (!scrollable.performAction(action)) return
+            started = true
+            if (remaining > 1) {
+                scrollHandler.postDelayed({ performNext(remaining - 1) }, 450L)
             }
         }
         performNext(steps.coerceIn(1, 10))
-        return accepted
+        return started
     }
+
+    // Compatibility overload for newer callers; the proven v5 Android action is authoritative.
+    fun scroll(direction: SahabCommand.Direction, steps: Int, @Suppress("UNUSED_PARAMETER") fraction: Float): Boolean =
+        scroll(direction, steps)
 
     fun readCurrentScreen(): String {
         val root = rootInActiveWindow ?: return "لا أستطيع قراءة الشاشة الحالية. تأكد من تفعيل خدمة إمكانية الوصول."
@@ -387,103 +377,56 @@ class SahabAccessibilityService : AccessibilityService() {
     fun scrollVerified(
         direction: SahabCommand.Direction,
         steps: Int,
-        fraction: Float,
+        @Suppress("UNUSED_PARAMETER") fraction: Float,
         callback: (Boolean, Boolean) -> Unit
     ) {
-        val plan = AdaptiveScrollPolicy.plan(steps, fraction)
-        val monitor = ScrollProgressMonitor(plan)
+        val action = if (direction == SahabCommand.Direction.DOWN) {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+        } else {
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        }
+        val total = steps.coerceIn(1, 10)
+        var completed = 0
+        var acceptedAny = false
+        var changedAny = false
         var previousFingerprint = screenFingerprint()
         var finished = false
-        var performNextStep: () -> Unit = {}
 
         fun finish() {
             if (finished) return
             finished = true
-            val result = monitor.result()
-            callback(result.first, result.second)
+            callback(acceptedAny, changedAny)
         }
 
-        fun observeStep(accepted: Boolean) {
+        fun performNext() {
+            if (finished || instance !== this) return
+            val root = rootInActiveWindow
+            if (root == null) {
+                finish()
+                return
+            }
+            val scrollable = findScrollableNode(root) ?: root
+            val accepted = scrollable.performAction(action)
+            if (!accepted) {
+                finish()
+                return
+            }
+            acceptedAny = true
             scrollHandler.postDelayed({
                 if (finished || instance !== this) return@postDelayed
-                val after = screenFingerprint()
-                val continueScrolling = monitor.observe(accepted, previousFingerprint, after)
-                previousFingerprint = after
-                if (continueScrolling) performNextStep() else finish()
-            }, 300L)
+                completed++
+                val afterFingerprint = screenFingerprint()
+                val changed = previousFingerprint.isNotBlank() &&
+                    afterFingerprint.isNotBlank() &&
+                    previousFingerprint != afterFingerprint
+                changedAny = changedAny || changed
+                previousFingerprint = afterFingerprint
+                if (!changed || completed >= total) finish()
+                else performNext()
+            }, 450L)
         }
 
-        fun performV5Gesture(root: AccessibilityNodeInfo) {
-            val metrics = resources.displayMetrics
-            val width = metrics.widthPixels.toFloat()
-            val height = metrics.heightPixels.toFloat()
-            val distance = (height * plan.fraction.coerceIn(0.20f, 0.85f)).coerceAtMost(height * 0.82f)
-            val centerY = height * 0.50f
-
-            // Preserve v5's spoken-direction mapping and swipe geometry exactly.
-            val fromY = if (direction == SahabCommand.Direction.UP) {
-                centerY + distance / 2f
-            } else {
-                centerY - distance / 2f
-            }
-            val toY = if (direction == SahabCommand.Direction.UP) {
-                centerY - distance / 2f
-            } else {
-                centerY + distance / 2f
-            }
-            val path = Path().apply {
-                moveTo(width * 0.5f, fromY)
-                lineTo(width * 0.5f, toY)
-            }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 260L))
-                .build()
-            val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription) {
-                    if (instance === this@SahabAccessibilityService) observeStep(true)
-                }
-
-                override fun onCancelled(gestureDescription: GestureDescription) {
-                    if (instance === this@SahabAccessibilityService && !finished) {
-                        monitor.observe(false, previousFingerprint, screenFingerprint())
-                        finish()
-                    }
-                }
-            }, null)
-            if (!dispatched) {
-                // Same fallback order as v5: native Accessibility action only
-                // when Android refuses to dispatch the touch gesture.
-                val action = if (direction == SahabCommand.Direction.DOWN) {
-                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                } else {
-                    AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                }
-                val scrollable = findScrollableNode(root) ?: root
-                if (scrollable.performAction(action)) observeStep(true)
-                else {
-                    monitor.observe(false, previousFingerprint, screenFingerprint())
-                    finish()
-                }
-            }
-        }
-
-        performNextStep = {
-            if (finished || instance !== this) {
-                Unit
-            } else {
-                val root = rootInActiveWindow
-                if (root == null) {
-                    monitor.observe(false, previousFingerprint, "")
-                    finish()
-                } else {
-                    // v5's working path dispatches the swipe first. Native
-                    // Accessibility scrolling is only a fallback if dispatch is rejected.
-                    performV5Gesture(root)
-                }
-            }
-        }
-
-        performNextStep()
+        performNext()
     }
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
@@ -811,12 +754,12 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
-        val cleanValue = VoiceCommandParser.removeEmoji(value)
-        if (cleanValue.isEmpty()) return false
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
-        val before = field.text?.toString().orEmpty()
-        return applyVerifiedTextEdit(field, before, cleanValue)
+        return field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+        )
     }
 
     fun deletePreviousWordInFocusedField(): Boolean {
@@ -917,19 +860,9 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun typeIntoMessageField(value: String): Boolean {
-        val cleanValue = VoiceCommandParser.removeEmoji(value)
-        if (cleanValue.isBlank()) return false
+        if (value.isBlank()) return false
         val root = rootInActiveWindow ?: return false
-        val packageName = root.packageName?.toString().orEmpty()
-        val supportedPackages = setOf(
-            "com.openai.chatgpt",
-            "com.deepseek.chat",
-            "com.google.android.apps.bard",
-            "com.google.android.apps.gemini",
-            "com.anthropic.claude"
-        )
-        if (packageName !in supportedPackages) return false
-
+        if (root.packageName?.toString() != "com.openai.chatgpt") return false
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         collectEditableCandidates(root, candidates, 0)
         if (candidates.isEmpty()) return false
@@ -943,36 +876,26 @@ class SahabAccessibilityService : AccessibilityService() {
             ).joinToString(" ").lowercase()
             return when {
                 listOf("message", "ask anything", "اسأل", "اسال", "رسالة", "اكتب رسالتك",
-                    "prompt", "composer", "message_input", "chat input", "type a message").any(label::contains) -> 10
+                    "prompt", "composer", "message_input").any(label::contains) -> 10
                 else -> 0
             }
         }
 
         val ranked = candidates.map { it to score(it) }.sortedByDescending { it.second }
         val bestScore = ranked.first().second
-        val selected = when {
-            bestScore > 0 && ranked.count { it.second == bestScore } == 1 -> ranked.first().first
-            candidates.size == 1 -> candidates.single()
-            else -> return false
+        val selected = if (bestScore > 0 && ranked.count { it.second == bestScore } == 1) {
+            ranked.first().first
+        } else {
+            return false
         }
-        if (!selected.isEnabled || !selected.isVisibleToUser) return false
         selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        val accepted = selected.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
-        })
-        val selectedId = selected.viewIdResourceName.orEmpty()
-        val selectedHint = selected.hintText?.toString().orEmpty()
-        val actual = rootInActiveWindow?.let { current ->
-            val refreshed = mutableListOf<AccessibilityNodeInfo>()
-            collectEditableCandidates(current, refreshed, 0)
-            val matches = refreshed.filter {
-                if (selectedId.isNotBlank()) it.viewIdResourceName == selectedId
-                else if (selectedHint.isNotBlank()) it.hintText?.toString() == selectedHint
-                else refreshed.size == 1
+        selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return selected.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             }
-            matches.singleOrNull()?.text?.toString()
-        }
-        return accepted && actual == cleanValue
+        )
     }
 
     private fun collectEditableCandidates(
@@ -1068,6 +991,8 @@ class SahabAccessibilityService : AccessibilityService() {
         )
     }
 
+    fun activePackageName(): String? = rootInActiveWindow?.packageName?.toString()
+
     fun isPackageForeground(packageName: String): Boolean {
         return rootInActiveWindow?.packageName?.toString() == packageName
     }
@@ -1078,23 +1003,8 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun sendCurrentMessage(): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val editableFields = mutableListOf<AccessibilityNodeInfo>()
-        collectEditableCandidates(root, editableFields, 0)
-        val populatedFields = editableFields.filter { !it.text?.toString().isNullOrBlank() }
-        if (populatedFields.size != 1) return false
-
-        val labels = listOf(
-            "إرسال", "ارسال", "Send", "إرسال الرسالة", "إرسال الرساله",
-            "Submit", "إرسل", "ارسل"
-        )
-        for (label in labels) {
-            val selected = resolveUniqueScreenTarget(root, normalizeLabel(label)) ?: continue
-            val node = selected.node
-            if (!node.isEnabled || !node.isVisibleToUser || !node.isClickable) continue
-            if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-        }
-        return false
+        return clickByLabel("إرسال") || clickByLabel("Send") ||
+            clickByLabel("إرسال الرسالة") || clickByLabel("Submit")
     }
 
     fun controlMedia(action: SahabCommand.MediaAction): Boolean {
@@ -1313,7 +1223,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun controlMedia(action: SahabCommand.MediaAction): Boolean = instance?.controlMedia(action) ?: false
         fun launchApp(packageName: String): Boolean = instance?.launchPackage(packageName) ?: false
         fun launchIntent(intent: android.content.Intent): Boolean = instance?.launchExternalIntent(intent) ?: false
-        fun currentPackage(): String? = instance?.let { ScreenContextMemory.currentPackage(it) }
+        fun currentPackage(): String? = instance?.activePackageName()
         fun currentScreenSignature(): String? = instance?.let { ScreenContextMemory.currentSignature(it) }
         fun isEnabled(): Boolean = instance != null
     }
