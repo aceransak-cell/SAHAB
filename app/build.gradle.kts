@@ -16,7 +16,7 @@ val prepareArabicVoskModel by tasks.registering {
         val archive = File(temporaryDir, "vosk-model-ar-mgb2-0.4.zip")
         val modelUrl = "https://alphacephei.com/vosk/models/vosk-model-ar-mgb2-0.4.zip"
         logger.lifecycle("Downloading the Arabic Vosk model (about 318 MB) for offline APK packaging...")
-        modelUrl.toURL().openConnection().apply {
+        java.net.URL(modelUrl).openConnection().apply {
             connectTimeout = 30_000
             readTimeout = 180_000
         }.getInputStream().use { input ->
