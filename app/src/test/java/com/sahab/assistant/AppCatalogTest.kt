@@ -14,4 +14,9 @@ class AppCatalogTest {
     fun normalizesSeparatorsAndRepeatedSpaces() {
         assertEquals(AppCatalog.normalize("Chat   GPT"), AppCatalog.normalize("chat-gpt"))
     }
+
+    @Test
+    fun normalizesArabicPunctuationAndRegexCharacterClasses() {
+        assertEquals("اهلا يا سحاب", AppCatalog.normalize("أهلاً،   يا سحاب!"))
+    }
 }

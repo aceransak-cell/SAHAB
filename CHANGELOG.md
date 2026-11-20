@@ -1,3 +1,11 @@
+## 0.43.1 (versionCode 48)
+
+- Fix the build-10 Kotlin compilation errors in app-profile identity, regex escaping, and browser tab accessibility invocation/nullability.
+- Replace hidden UserHandle.identifier access with the public UserManager.getSerialNumberForUser API, with a safe fallback when Android cannot provide a serial.
+- Keep profile-aware app-choice disambiguation and legacy choice matching intact.
+- Add an Arabic punctuation/Unicode normalization regression test.
+- Build 10 was confirmed failed at :app:compileDebugKotlin; this source correction has not yet been built or device-verified.
+
 ## 0.43.0 (versionCode 47)
 
 - Add explicit next-tab and previous-tab voice commands for supported browsers.

@@ -9,6 +9,7 @@ import android.content.pm.ResolveInfo
 import android.os.Build
 import android.os.Process
 import android.os.UserHandle
+import android.os.UserManager
 
 data class InstalledSahabApp(
     val label: String,
@@ -91,7 +92,7 @@ object AppCatalog {
             if (discovered.isNotEmpty()) {
                 return discovered.distinctBy { app ->
                     app.packageName + "|" + app.launchIntent.component?.className + "|" +
-                        (app.userHandle?.identifier ?: 0)
+                        profileIdentity(context, app.userHandle)
                 }.sortedWith(compareBy<InstalledSahabApp> { it.label.lowercase() }.thenBy { it.profileLabel })
             }
         }
@@ -156,7 +157,7 @@ object AppCatalog {
         } else null
         if (preferred != null) {
             val selected = bestMatches.filter { app ->
-                val currentKey = componentChoiceKey(app)
+                val currentKey = componentChoiceKey(context, app)
                 val legacyKey = app.packageName + "|" + app.launchIntent.component?.className
                 preferred == currentKey || preferred == legacyKey
             }
@@ -166,7 +167,7 @@ object AppCatalog {
     }
 
     fun rememberChoice(context: Context, app: InstalledSahabApp) {
-        val componentKey = componentChoiceKey(app)
+        val componentKey = componentChoiceKey(context, app)
         val prefs = context.getSharedPreferences("sahab_app_choices", Context.MODE_PRIVATE).edit()
         val keys = linkedSetOf(normalize(app.label), normalize(app.packageName.substringAfterLast('.')))
         aliases.forEach { (arabic, english) ->
@@ -176,9 +177,23 @@ object AppCatalog {
         prefs.apply()
     }
 
-    private fun componentChoiceKey(app: InstalledSahabApp): String =
+    private fun componentChoiceKey(context: Context, app: InstalledSahabApp): String =
         app.packageName + "|" + app.launchIntent.component?.className + "|" +
-            (app.userHandle?.identifier ?: 0)
+            profileIdentity(context, app.userHandle)
+
+    /**
+     * UserHandle.identifier is hidden from the public SDK. Use Android's
+     * public, profile-scoped serial API and keep a runtime-safe fallback.
+     */
+    private fun profileIdentity(context: Context, userHandle: UserHandle?): String {
+        val user = userHandle ?: Process.myUserHandle()
+        val serial = try {
+            context.getSystemService(UserManager::class.java)?.getSerialNumberForUser(user) ?: -1L
+        } catch (_: Exception) {
+            -1L
+        }
+        return if (serial >= 0L) "serial:$serial" else "handle:\${user.hashCode()}"
+    }
 
     fun find(context: Context, spokenName: String): InstalledSahabApp? =
         findMatches(context, spokenName).singleOrNull()
@@ -213,6 +228,6 @@ object AppCatalog {
         .replace(Regex("[\u064B-\u065F\u0670]"), "")
         .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
         .replace("ى", "ي").replace("ـ", "")
-        .replace(Regex("[^\p{L}\p{N}]+"), " ").trim()
-        .replace(Regex("\s+"), " ")
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        .replace(Regex("\\s+"), " ")
 }

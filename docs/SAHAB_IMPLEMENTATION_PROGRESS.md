@@ -1,7 +1,16 @@
+## Build 10 correction in 0.43.1
+
+- The 0.43.0 / versionCode 47 build-10 run reached Kotlin compilation and failed in AppCatalog.kt and SahabVoiceService.kt.
+- Replaced inaccessible UserHandle.identifier reads with the public UserManager.getSerialNumberForUser API, retaining a defensive fallback and the previous legacy preference-key match.
+- Corrected Kotlin string escaping for Java-regex character classes and whitespace.
+- Routed browser-tab clicks through the existing public clickScreenElement bridge and made the nullable screen signature check safe.
+- Added a regression test for Arabic punctuation, Unicode character classes and repeated whitespace.
+- These changes are source corrections only; a new Gradle build and full unit-test/lint result are still required.
+
 # SAHAB Implementation Progress
 
-**Current source version:** 0.43.0  
-**versionCode:** 47  
+**Current source version:** 0.43.1  
+**versionCode:** 48  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 

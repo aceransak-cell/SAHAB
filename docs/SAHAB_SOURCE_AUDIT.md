@@ -1,6 +1,6 @@
 # SAHAB Source Audit — A–H Integration Review
 
-**Current audited source baseline:** 0.43.0 (versionCode 47), branch `main`  
+**Current audited source baseline:** 0.43.1 (versionCode 48), branch `main`  
 **Previous review correction:** 0.42.0 (versionCode 46)  
 **Package:** `com.sahab.assistant`
 
@@ -93,3 +93,12 @@ The 0.41.0 source contained a compile-time scope defect:
 
 - Current source version, versionCode, branch and package are aligned in `app/build.gradle.kts`, `DEVELOPMENT_ROADMAP.md`, `SAHAB_IMPLEMENTATION_PROGRESS.md` and `CHANGELOG.md`.
 - The privacy contract remains in `SAHAB_PRIVACY_AND_LEARNING.md`; this audit does not claim runtime privacy verification.
+
+
+## Build 10 findings and 0.43.1 correction
+
+- GitHub Actions run 44808565876 (run number 10), commit 064d765edb48a2201bb72d5703c18c555fd75fdb, failed at `:app:compileDebugKotlin`; the dependency report succeeded.
+- Compiler diagnostics: two unresolved `UserHandle.identifier` references; three unsupported Kotlin escape sequences in regex literals; one unresolved static `clickByLabel` call; and one unsafe nullable screen-signature call.
+- 0.43.1 replaces profile identity reads with public `UserManager.getSerialNumberForUser` plus fallback, doubles regex backslashes for Kotlin string literals, uses the existing `clickScreenElement` bridge, and performs a null-safe signature check.
+- Added a normalization regression test for Arabic punctuation and repeated spaces.
+- No claim of successful build is made until a new CI run completes. The container used for this source review has JDK 21 and Kotlin CLI but no Gradle installation or Android SDK; GitHub Actions remains the available full Android build environment.

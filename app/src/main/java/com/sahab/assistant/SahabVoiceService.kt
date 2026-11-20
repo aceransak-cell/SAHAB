@@ -1140,13 +1140,13 @@ class SahabVoiceService : Service() {
                 } else {
                     val before = SahabAccessibilityService.currentScreenSignature()
                     val labels = BrowserTabPolicy.labels(command.action)
-                    val clicked = labels.any { SahabAccessibilityService.clickByLabel(it) }
+                    val clicked = labels.any { SahabAccessibilityService.clickScreenElement(it) }
                     if (!clicked) {
                         saveStatus("لم أجد زر التبويب المطلوب بشكل واضح؛ لم أضغط أي عنصر بديل.")
                     } else {
                         handler.postDelayed({
                             val after = SahabAccessibilityService.currentScreenSignature()
-                            val verified = after.isNotBlank() && after != before
+                            val verified = !after.isNullOrBlank() && after != before
                             SahabDiagnostics.record(this, "BROWSER_TAB_ACTION", verified)
                             saveStatus(if (verified) {
                                 when (command.action) {
