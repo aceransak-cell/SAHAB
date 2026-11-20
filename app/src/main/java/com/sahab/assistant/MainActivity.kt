@@ -41,6 +41,7 @@ class MainActivity : Activity() {
         super.onResume()
         refreshListeningState()
         handlePendingContactSelection()
+        continueFirstRunSpecialAccessSetup()
     }
 
     private fun buildInterface() {
@@ -93,14 +94,6 @@ class MainActivity : Activity() {
                 } else statusText.text = "إذن جهات الاتصال مفعّل"
             }
         }
-        val cameraButton = Button(this).apply {
-            text = "📷 تصوير واستخراج النص (عربي / English / Русский)"
-            setOnClickListener { captureTextImage() }
-        }
-        val appsButton = Button(this).apply {
-            text = "التطبيقات المثبتة"
-            setOnClickListener { showInstalledApps() }
-        }
         val diagnosticsButton = Button(this).apply {
             text = "سجل التشخيص المحلي"
             setOnClickListener { showDiagnostics() }
@@ -133,7 +126,7 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(0xFF625B71.toInt()); setPadding(8, 24, 8, 8)
         }
         listOf(logo, title, subtitle, statusText, listenButton, accessibilityButton,
-            batteryButton, brightnessButton, contactsButton, cameraButton, appsButton, diagnosticsButton, learningButton, localSpeechButton, transcriptText, note).forEach { view ->
+            batteryButton, brightnessButton, contactsButton, diagnosticsButton, learningButton, localSpeechButton, transcriptText, note).forEach { view ->
             content.addView(view, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = 12 })
@@ -223,7 +216,9 @@ class MainActivity : Activity() {
                 return@recognize
             }
             transcriptText.text = "النص المستخرج محلياً:\n\n$extracted"
-            statusText.text = "استخرجت النص. أفتح ChatGPT لإرساله تلقائياً..."
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("SAHAB OCR", extracted))
+            statusText.text = "استخرجت النص ونسخته إلى الحافظة محلياً. أفتح ChatGPT..."
             sendExtractedTextToChatGPT(extracted)
         }
     }
@@ -369,6 +364,42 @@ class MainActivity : Activity() {
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), REQUEST_INITIAL)
     }
 
+    private fun isSahabAccessibilityEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val component = android.content.ComponentName(
+            this, SahabAccessibilityService::class.java
+        ).flattenToString()
+        return enabled.split(':').any { it.equals(component, ignoreCase = true) }
+    }
+
+    private fun continueFirstRunSpecialAccessSetup() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("sahab_first_run_setup", MODE_PRIVATE)
+        if (!Settings.System.canWrite(this) &&
+            !prefs.getBoolean("brightness_settings_opened", false)) {
+            prefs.edit().putBoolean("brightness_settings_opened", true).apply()
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
+                })
+            } catch (_: Exception) {
+                statusText.text = "افتح إعدادات تعديل إعدادات النظام واسمح لسحاب بالتحكم بالإضاءة."
+            }
+            return
+        }
+        if (!isSahabAccessibilityEnabled() &&
+            !prefs.getBoolean("accessibility_settings_opened", false)) {
+            prefs.edit().putBoolean("accessibility_settings_opened", true).apply()
+            try {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } catch (_: Exception) {
+                statusText.text = "فعّل خدمة سحاب من إعدادات إمكانية الوصول لقراءة الشاشة والتحكم."
+            }
+        }
+    }
+
     private fun toggleListening() {
         val prefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
         val isListening = prefs.getBoolean(SahabVoiceService.KEY_LISTENING, false)
@@ -441,8 +472,11 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_AUDIO || requestCode == REQUEST_INITIAL) {
             statusText.text = if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                "إذن الميكروفون متاح. اضغط ابدأ الاستماع."
+                "إذن الميكروفون متاح."
             } else "يحتاج سحاب إلى إذن الميكروفون."
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                window.decorView.post { continueFirstRunSpecialAccessSetup() }
+            }
         }
         if (requestCode == REQUEST_CONTACTS) {
             statusText.text = if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
