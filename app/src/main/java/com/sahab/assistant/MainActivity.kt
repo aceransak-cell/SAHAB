@@ -148,7 +148,6 @@ class MainActivity : Activity() {
                 return
             }
             listening = true
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             listenButton.text = "إيقاف الاستماع"
             statusText.text = "سحاب يستمع..."
             startRecognition()
