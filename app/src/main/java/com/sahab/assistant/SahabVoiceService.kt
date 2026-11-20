@@ -277,7 +277,8 @@ class SahabVoiceService : Service() {
                     val language = resultSpeaker?.setLanguage(Locale("ar"))
                     if (language != TextToSpeech.LANG_MISSING_DATA &&
                         language != TextToSpeech.LANG_NOT_SUPPORTED) {
-                        resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
+                        val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
+                        if (result == TextToSpeech.ERROR) resumeListening()
                     } else {
                         saveStatus("لا يتوفر صوت عربي في محرك النطق؛ عرضت النتائج على الشاشة.")
                         resumeListening()
@@ -901,6 +902,9 @@ class SahabVoiceService : Service() {
         restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
+        resultSpeaker?.stop()
+        resultSpeaker?.shutdown()
+        resultSpeaker = null
         saveListening(false)
         super.onDestroy()
     }
