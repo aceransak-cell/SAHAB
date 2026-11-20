@@ -612,6 +612,17 @@ class SahabVoiceService : Service() {
             is SahabCommand.BrightnessAdjust -> adjustBrightness(command.delta)
             SahabCommand.BrightnessUp -> adjustBrightness(1)
             SahabCommand.BrightnessDown -> adjustBrightness(-1)
+            SahabCommand.TapReference -> {
+                saveStatus("أتحقق من مرجعك إلى آخر عنصر على الشاشة الحالية...")
+                SahabAccessibilityService.clickLastVerifiedTarget { accepted, changed ->
+                    SahabDiagnostics.record(this, "REFERENCE_TAP", accepted && changed)
+                    saveStatus(when {
+                        !accepted -> "لم أجد مرجعاً واضحاً وصالحاً على الشاشة الحالية. قل اسم العنصر أو اقرأ النتائج مجدداً."
+                        changed -> "نفذت الإجراء على العنصر الذي أشرت إليه وتغيرت الشاشة."
+                        else -> "أرسلت الضغط على العنصر المشار إليه، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
+                    })
+                }
+            }
             is SahabCommand.Tap -> {
                 saveStatus("أبحث عن ${command.target} وأتحقق من نتيجة الضغط...")
                 SahabAccessibilityService.clickScreenElementVerified(command.target) { accepted, changed ->
