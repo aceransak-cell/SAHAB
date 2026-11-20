@@ -1,7 +1,7 @@
 # SAHAB Implementation Progress
 
-**Current source version:** 0.37.0  
-**versionCode:** 41  
+**Current source version:** 0.39.0  
+**versionCode:** 43  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 
@@ -88,3 +88,13 @@
 - The next release gate is a user-run build and complete test report. Device-only items in DEVELOPMENT_ROADMAP.md remain open until the APK is installed and exercised.
 - Arabic + English Tesseract models are downloaded to app-private storage on first screen-OCR use; recognition is local after model setup. Screenshot and OCR text are not uploaded.
 - The system speech-recognition provider may process audio remotely. EXTRA_PREFER_OFFLINE remains a hint; strict local-only recognition depends on a compatible on-device provider.
+
+
+### Release 0.39.0 — Work and cloned profile discovery
+- Switched launcher discovery to Android LauncherApps for all profiles exposed to the calling user.
+- Added profile-specific labels for personal, managed/work, cloned, private, and otherwise exposed profiles.
+- Profile identity is included in app-choice memory so matching package names across profiles remain distinct.
+- Launches a selected non-current profile through LauncherApps.startMainActivity; does not fall back to the personal profile if that launch fails.
+- The installed-app picker shows profile labels and preserves older unambiguous app-choice preferences.
+- Updated the stale brightness note in the app UI to the corrected 1–100% range.
+- Profile behavior remains unverified until tested on a device with a work or cloned profile configured.
