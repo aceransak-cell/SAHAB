@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import java.security.MessageDigest
 
 class SahabAccessibilityService : AccessibilityService() {
     private val scrollHandler = Handler(Looper.getMainLooper())
@@ -299,8 +300,10 @@ class SahabAccessibilityService : AccessibilityService() {
             }
         }
         collect(root, 0)
-        return (root.packageName?.toString().orEmpty() + "|" +
-            root.className?.toString().orEmpty() + "|" + parts.joinToString(";")).hashCode().toString()
+        val input = root.packageName?.toString().orEmpty() + "|" +
+            root.className?.toString().orEmpty() + "|" + parts.joinToString(";")
+        return MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
     }
 
     fun scrollVerified(
