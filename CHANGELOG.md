@@ -1,3 +1,12 @@
+## 0.43.0 (versionCode 47)
+
+- Add explicit next-tab and previous-tab voice commands for supported browsers.
+- Restrict navigation to explicit localized/accessibility labels and the existing fixed browser allowlist; no generic arrow or tab-card tapping.
+- Add a durable interruption marker containing only step counts, timestamp and foreground package metadata; no task text, query, URL, message body, screen text or screenshot is stored.
+- On process recovery, report the interrupted step and require the user to issue the task again. Unknown in-flight actions are never replayed automatically.
+- Explicit task completion, cancellation and stop-listening clear the interruption marker.
+- No Gradle build, tests, lint, GitHub Actions, APK installation, or device verification were run.
+
 ## 0.42.0 (versionCode 46)
 
 - Fix a source-level compile defect in the current-app search task: pass the bounded retry budget explicitly into the helper instead of referencing a local variable outside its scope.
