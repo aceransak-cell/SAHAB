@@ -31,7 +31,10 @@ object ArabicTextNormalizer {
         }
         return result.toString()
             .lowercase()
-            .replace(Regex("[\\p{Punct}،؛؟ـ…]+"), " ")
+            // Keep URL/domain separators for app and website entity extraction.
+            .replace(Regex("(?<![a-z0-9])\\.(?![a-z0-9])"), " ")
+            .replace(Regex("[\\p{Punct}&&[^./:_@-]]+"), " ")
+            .replace(Regex("[،؛؟ـ…]+"), " ")
             .replace(Regex("[\\s\\u00A0]+"), " ")
             .trim()
     }
