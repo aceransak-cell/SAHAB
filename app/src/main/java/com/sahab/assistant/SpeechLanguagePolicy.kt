@@ -18,9 +18,20 @@ object SpeechLanguagePolicy {
             text.any { it in 'A'..'Z' || it in 'a'..'z' } && !text.any { it.code in 0x0600..0x06FF } -> Locale.US
             else -> Locale("ar")
         }
-        val available = try { engine?.availableLanguages.orEmpty() } catch (_: Exception) { emptySet() }
-        return if (available.any { it.language == target.language }) target
-        else if (available.any { it.language == "ar" }) Locale("ar")
-        else engine?.defaultVoice?.locale ?: Locale.getDefault()
+        val supportsTarget = try {
+            val status = engine?.isLanguageAvailable(target) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            status >= TextToSpeech.LANG_AVAILABLE
+        } catch (_: Exception) { false }
+        if (supportsTarget) return target
+
+        // Do not silently read Arabic text using an unrelated default language.
+        if (target.language == "ar") return target
+
+        val fallback = try { engine?.defaultVoice?.locale } catch (_: Exception) { null }
+        val fallbackSupported = try {
+            fallback != null && (engine?.isLanguageAvailable(fallback) ?: TextToSpeech.LANG_NOT_SUPPORTED) >=
+                TextToSpeech.LANG_AVAILABLE
+        } catch (_: Exception) { false }
+        return if (fallbackSupported) fallback!! else target
     }
 }
