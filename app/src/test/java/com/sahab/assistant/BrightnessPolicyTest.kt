@@ -21,6 +21,12 @@ class BrightnessPolicyTest {
         assertEquals(100, BrightnessPolicy.fromSystemValue(255))
     }
 
+    @Test fun everyPercentageRoundTripsThroughTheAndroidRange() {
+        for (percent in 1..100) {
+            assertEquals(percent, BrightnessPolicy.fromSystemValue(BrightnessPolicy.toSystemValue(percent)))
+        }
+    }
+
     @Test fun relativeAdjustmentIsBoundedToOneHundredPercent() {
         assertEquals(100, BrightnessPolicy.adjust(99, 5))
         assertEquals(1, BrightnessPolicy.adjust(2, -5))

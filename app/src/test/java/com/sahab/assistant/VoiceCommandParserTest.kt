@@ -27,12 +27,16 @@ class VoiceCommandParserTest {
     fun recognizesDemonstrativeReferencesWithoutGuessingTarget() {
         assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("افتح هذا"))
         assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("اضغط على ذلك"))
+        assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("اضغط على هذا"))
         assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("اختار هذه"))
     }
 
     @Test
     fun recognizesOrdinalResultSelection() {
         assertEquals(SahabCommand.TapOrdinal(1), VoiceCommandParser.parse("اضغط على النتيجة الثانية"))
+        assertEquals(SahabCommand.TapOrdinal(1), VoiceCommandParser.parse("اضغط على النتيجة ثانيه"))
+        assertEquals(SahabCommand.TapOrdinal(2), VoiceCommandParser.parse("اضغط على النتيجة الثالثة"))
+        assertEquals(SahabCommand.TapOrdinal(3), VoiceCommandParser.parse("اضغط على الخيار الرابعة"))
     }
 
     @Test
@@ -101,6 +105,7 @@ class VoiceCommandParserTest {
     @Test
     fun recognizesLongPress() {
         assertEquals(SahabCommand.LongPress("الصورة"), VoiceCommandParser.parse("اضغط مطولاً على الصورة"))
+        assertEquals(SahabCommand.LongPress("الصورة"), VoiceCommandParser.parse("اضغط باستمرار على الصورة"))
     }
 
     @Test

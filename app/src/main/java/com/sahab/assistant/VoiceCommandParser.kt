@@ -170,27 +170,27 @@ object VoiceCommandParser {
             return SahabCommand.Drag(dragMatch.groupValues[1].trim(), dragMatch.groupValues[2].trim())
         }
 
-        val longPressMatch = Regex("^(?:اضغط مطولا|اضغط مطول|اضغط باستمرار|اكبس مطول)(?:\\s+على)?\\s+(.+)$").find(text)
+        val longPressMatch = Regex("^(?:اضغط مطولا|اضغط مطول|اضغط باستمرار|اكبس مطول)(?:\\s+(?:على|علي))?\\s+(.+)$").find(text)
         if (longPressMatch != null && longPressMatch.groupValues[1].isNotBlank()) {
             return SahabCommand.LongPress(longPressMatch.groupValues[1].trim())
         }
 
-        if (Regex("^(?:اضغط|اكبس|انقر|افتح|اختار|اختر)(?:\\s+على)?\\s+(?:هذا|هذه|ذلك|تلك|هذي|هاذا|هذيك|هذا العنصر|العنصر السابق)$").matches(text)) {
+        if (Regex("^(?:اضغط|اكبس|انقر|افتح|اختار|اختر)(?:\\s+(?:على|علي))?\\s+(?:هذا|هذه|ذلك|تلك|هذي|هاذا|هذيك|هذا العنصر|العنصر السابق)$").matches(text)) {
             return SahabCommand.TapReference
         }
 
-        val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+على)?\\s+(?:(?:ال)?(?:نتيجة|نتيجه|عنصر|خيار)\\s+)?(?:ال)?(اول|اولى|ثاني|ثانيه|ثالث|ثالثه|رابع|رابعه)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
+        val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+(?:على|علي))?\\s+(?:(?:ال)?(?:نتيجة|نتيجه|عنصر|خيار)\\s+)?(?:ال)?(اول|اولى|ثاني|ثانيه|ثانية|ثالث|ثالثه|ثالثة|رابع|رابعه|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
         if (ordinalTap != null) {
             val index = when (ordinalTap.groupValues[1]) {
                 "اول", "اولى" -> 0
-                "ثاني", "ثانيه" -> 1
-                "ثالث", "ثالثه" -> 2
+                "ثاني", "ثانيه", "ثانية" -> 1
+                "ثالث", "ثالثه", "ثالثة" -> 2
                 else -> 3
             }
             return SahabCommand.TapOrdinal(index)
         }
 
-        val tapMatch = Regex("^(?:اضغط|اكبس|انقر)(?:\\s+على)?\\s+(.+)$").find(text)
+        val tapMatch = Regex("^(?:اضغط|اكبس|انقر)(?:\\s+(?:على|علي))?\\s+(.+)$").find(text)
         if (tapMatch != null && tapMatch.groupValues[1].isNotBlank()) return SahabCommand.Tap(tapMatch.groupValues[1].trim())
 
         val brightnessMentioned = listOf("اضاءة", "الاضاءة", "سطوع", "السطوع", "النور", "نور", "بالمية", "بالمائه", "بالمئة", "بالمئه", "بالمائة", "في الميه", "في المئة").any(text::contains)

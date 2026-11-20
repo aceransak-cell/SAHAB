@@ -19,6 +19,7 @@ class SahabIntentInterpreterTest {
         val result = SahabIntentInterpreter.interpret("اضغط على هذا")
         assertEquals(SahabIntentDomain.SCREEN_REFERENCE, result.domain)
         assertEquals(SahabCommand.TapReference, result.command)
+        assertEquals(null, result.taskPlan)
         assertFalse(result.requiresClarification)
     }
 

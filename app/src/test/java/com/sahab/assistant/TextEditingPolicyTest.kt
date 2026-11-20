@@ -18,13 +18,15 @@ class TextEditingPolicyTest {
 
     @Test
     fun deletesOnlyAValidSelectedRange() {
-        assertEquals("ac", TextEditingPolicy.deleteSelection("abcd", 1, 3))
+        assertEquals("ad", TextEditingPolicy.deleteSelection("abcd", 1, 3))
+        assertEquals("ad", TextEditingPolicy.deleteSelection("abcd", 3, 1))
         assertNull(TextEditingPolicy.deleteSelection("abcd", -1, 2))
     }
 
     @Test
     fun insertsAtSelectionOrCursor() {
-        assertEquals("ab\nfg", TextEditingPolicy.insertAtSelection("abcdef", "\n", 2, 4))
+        assertEquals("ab\nef", TextEditingPolicy.insertAtSelection("abcdef", "\n", 2, 4))
+        assertEquals("ab\nef", TextEditingPolicy.insertAtSelection("abcdef", "\n", 4, 2))
         assertEquals("abcdef\n", TextEditingPolicy.insertAtSelection("abcdef", "\n", -1, -1))
     }
 
@@ -61,7 +63,8 @@ class TextEditHistoryTest {
     @Test
     fun appendAddsNaturalSpacingWithoutTruncatingExistingText() {
         assertEquals("hello world", TextEditingPolicy.append("hello", "world"))
-        assertEquals("hello\nworld", TextEditingPolicy.append("hello\\n", "world"))
+        assertEquals("hello\nworld", TextEditingPolicy.append("hello\n", "world"))
+        assertEquals("hello\\n world", TextEditingPolicy.append("hello\\n", "world"))
         assertNull(TextEditingPolicy.append("12345", "67890", maxLength = 8))
     }
 }
