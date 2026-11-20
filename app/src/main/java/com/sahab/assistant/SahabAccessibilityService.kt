@@ -998,6 +998,13 @@ class SahabAccessibilityService : AccessibilityService() {
         return findFocusedEditable(root, 0) != null
     }
 
+    private fun readFocusedFieldText(): String? {
+        val root = rootInActiveWindow ?: return null
+        val field = findFocusedEditable(root, 0) ?: return null
+        if (field.isPassword) return null
+        return field.text?.toString()
+    }
+
     fun currentModalState(): ModalState {
         val root = rootInActiveWindow ?: return ModalState.NONE
         val labels = ArrayList<String>()
@@ -1233,6 +1240,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun typeIntoMessageField(value: String): Boolean = instance?.typeIntoMessageField(value) ?: false
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
+        fun readFocusedFieldText(): String? = instance?.readFocusedFieldText()
         fun hasFocusedTextField(): Boolean = instance?.hasFocusedTextField() ?: false
         fun currentModalState(): ModalState = instance?.currentModalState() ?: ModalState.NONE
         fun previousAppPackage(): String? = AppFocusMemory.previousPackage(currentPackage())
