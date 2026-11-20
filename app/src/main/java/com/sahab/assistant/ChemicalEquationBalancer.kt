@@ -27,9 +27,10 @@ object ChemicalEquationBalancer {
     fun answer(question: String): String? {
         val normalized = normalizeSubscripts(question)
         if (!listOf("وازن", "موازنة المعادلة").any(normalized::contains)) return null
-        val body = Regex("""^(?:وازن(?:\s+المعادلة)?|موازنة(?:\s+المعادلة)?)\s*""")
+        val body = Regex("""^(?:وازن(?:\s+(?:لي\s+)?(?:المعادلة|معادلة))?|موازنة(?:\s+(?:المعادلة|معادلة))?)\s*""")
             .replaceFirst(normalized, "")
-        val arrowParts = body.replace("⟶", "->").replace("→", "->").replace("⇒", "->").split("->")
+        val equationBody = body.replaceFirst(Regex("""^[\s:؛,،]+"""), "")
+        val arrowParts = equationBody.replace("⟶", "->").replace("→", "->").replace("⇒", "->").replace("=", "->").split("->")
         if (arrowParts.size != 2) {
             return "اكتب المعادلة بصيغة مواد متفاعلة -> مواد ناتجة، مثل: H2 + O2 -> H2O."
         }
