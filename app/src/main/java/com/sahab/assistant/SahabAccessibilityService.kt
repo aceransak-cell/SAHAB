@@ -368,28 +368,37 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
         val before = screenFingerprint()
+        val packageName = rootInActiveWindow?.packageName?.toString().orEmpty()
+        val targetLabel = ScreenResultMemory.resolve(packageName, before, index)
         val accepted = clickOrdinal(index)
-        if (!accepted) {
-            callback(false, false)
-            return
-        }
+        if (!accepted) { callback(false, false); return }
         scrollHandler.postDelayed({
             val after = screenFingerprint()
-            callback(true, before.isNotBlank() && after.isNotBlank() && before != after)
+            val changed = before.isNotBlank() && after.isNotBlank() && before != after
+            if (!changed && targetLabel != null) ScreenResultMemory.rememberTarget(packageName, after, targetLabel)
+            callback(true, changed)
         }, 700L)
     }
 
     fun clickLabelVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
         val before = screenFingerprint()
+        val packageName = rootInActiveWindow?.packageName?.toString().orEmpty()
         val accepted = clickByLabel(target)
-        if (!accepted) {
-            callback(false, false)
-            return
-        }
+        if (!accepted) { callback(false, false); return }
         scrollHandler.postDelayed({
             val after = screenFingerprint()
-            callback(true, before.isNotBlank() && after.isNotBlank() && before != after)
+            val changed = before.isNotBlank() && after.isNotBlank() && before != after
+            if (!changed) ScreenResultMemory.rememberTarget(packageName, after, target)
+            callback(true, changed)
         }, 700L)
+    }
+
+    fun clickReferenceVerified(callback: (Boolean, Boolean) -> Unit) {
+        val root = rootInActiveWindow ?: run { callback(false, false); return }
+        val packageName = root.packageName?.toString().orEmpty()
+        val target = ScreenResultMemory.resolveReference(packageName, screenFingerprint())
+        if (target.isNullOrBlank()) { callback(false, false); return }
+        clickLabelVerified(target, callback)
     }
 
     fun submitSearch(): Boolean {
@@ -917,6 +926,10 @@ class SahabAccessibilityService : AccessibilityService() {
         fun clickScreenElementVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
             val service = instance
             if (service == null) callback(false, false) else service.clickLabelVerified(target, callback)
+        }
+        fun clickLastVerifiedTarget(callback: (Boolean, Boolean) -> Unit) {
+            val service = instance
+            if (service == null) callback(false, false) else service.clickReferenceVerified(callback)
         }
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
         fun submitSearch(): Boolean = instance?.submitSearch() ?: false
