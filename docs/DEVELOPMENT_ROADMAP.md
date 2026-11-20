@@ -59,7 +59,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Label-based click and gesture fallback.
 - [x] Search-field typing and IME submit.
 - [x] First-to-fourth visible interactive result selection.
-- [x] Filter candidate controls by visibility, enabled state, label, minimum touch bounds, and basic accessibility role.
+- [x] Filter candidate controls by visibility, enabled state, label, minimum touch bounds, and basic accessibility role.\n- [x] Refuse named-label clicks when multiple equally matching visible targets make the request ambiguous.
 - [ ] Complete app-aware semantic ranking for actual result containers and screen-specific controls.
 - [x] Verify screen fingerprint changes after named clicks, ordinal clicks, and scrolls; never repeat these actions automatically when verification is inconclusive.
 - [ ] Extend verified-action handling to long press, drag, navigation, and all task steps.
