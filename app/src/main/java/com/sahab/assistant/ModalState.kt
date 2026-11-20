@@ -45,7 +45,7 @@ object ModalStateClassifier {
                 "إذن التطبيق", "أذونات التطبيق"
             ).any(label::contains)
         }
-        if (permissionController || permissionLanguage && labels.size <= 40) {
+        if (permissionController || permissionLanguage) {
             return ModalState(ModalKind.SYSTEM_PERMISSION)
         }
 
