@@ -145,6 +145,7 @@ class SahabVoiceService : Service() {
                 ?: SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { androidSpeechRecognizer = it }
             recognizer.setRecognitionListener(createRecognitionListener(generation))
             saveStatusQuietly("يهيئ سحاب محرك التعرف المحلي في Android...")
+            handler.postDelayed(recognitionWatchdog, RECOGNITION_WATCHDOG_MS)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !localLanguageVerified) {
                 recognizer.checkRecognitionSupport(
                     recognitionIntent(),
