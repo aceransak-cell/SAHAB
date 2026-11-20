@@ -1,3 +1,10 @@
+## 0.42.0 (versionCode 46)
+
+- Fix a source-level compile defect in the current-app search task: pass the bounded retry budget explicitly into the helper instead of referencing a local variable outside its scope.
+- Keep the same retry policy and limits; this is a scope/compilation correction, not a behavior expansion.
+- Source review of phases A–H and documentation consistency updated.
+- No Gradle build, tests, lint, GitHub Actions, APK installation, or device verification were run.
+
 ## 0.41.0 (versionCode 45)
 
 - Add explicit new-tab and close-current-tab commands for Chrome, Samsung Internet, Firefox, Brave, and Edge.
