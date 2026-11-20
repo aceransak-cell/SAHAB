@@ -27,7 +27,14 @@ object CameraOcrEngine {
                     val model = File(tessdata, "$language.traineddata")
                     if (!model.exists() || model.length() < 500_000L) downloadModel(language, model)
                 }
-                val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath) ?: error("تعذر فتح الصورة")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(imageFile.absolutePath, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 2200 || bounds.outHeight / sample > 2200) sample *= 2
+                val bitmap = BitmapFactory.decodeFile(
+                    imageFile.absolutePath,
+                    BitmapFactory.Options().apply { inSampleSize = sample }
+                ) ?: error("تعذر فتح الصورة")
                 val api = TessBaseAPI()
                 try {
                     if (!api.init(root.absolutePath, languages.joinToString("+"))) error("تعذر تشغيل OCR متعدد اللغات")
