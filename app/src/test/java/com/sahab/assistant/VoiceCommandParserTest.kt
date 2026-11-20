@@ -42,6 +42,12 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun recognizesDragBetweenNamedElements() {
+        assertEquals(SahabCommand.Drag("الصورة", "المجلد"),
+            VoiceCommandParser.parse("اسحب من الصورة إلى المجلد"))
+    }
+
+    @Test
     fun recognizesCopyPasteAndSelectAll() {
         assertEquals(SahabCommand.CopySelection, VoiceCommandParser.parse("انسخ النص"))
         assertEquals(SahabCommand.PasteIntoField, VoiceCommandParser.parse("الصق"))
