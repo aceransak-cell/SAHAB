@@ -13,6 +13,19 @@ class ScreenResultMemoryTest {
     }
 
     @Test
+    fun resolvesLastVerifiedTargetOnlyOnSameScreen() {
+        ScreenResultMemory.rememberTarget("com.example.app", "screen-a", "زر المتابعة")
+        assertEquals("زر المتابعة", ScreenResultMemory.resolveReference("com.example.app", "screen-a"))
+        assertNull(ScreenResultMemory.resolveReference("com.example.app", "screen-b"))
+    }
+
+    @Test
+    fun doesNotReuseTargetAcrossApps() {
+        ScreenResultMemory.rememberTarget("com.example.one", "screen-a", "Open")
+        assertNull(ScreenResultMemory.resolveReference("com.example.two", "screen-a"))
+    }
+
+    @Test
     fun doesNotReuseResultsAcrossApps() {
         ScreenResultMemory.update("com.example.one", "screen-a", listOf("One"))
         assertNull(ScreenResultMemory.resolve("com.example.two", "screen-a", 0))
