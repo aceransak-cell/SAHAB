@@ -197,7 +197,7 @@ class MainActivity : Activity() {
                 } ?: error("تعذر قراءة الصورة المختارة")
                 processQuestionImage(image)
             } catch (error: Exception) {
-                statusText.text = "تعذر استيراد الصورة: \${error.message ?: "خطأ"}"
+                statusText.text = "تعذر استيراد الصورة: ${error.message ?: "خطأ"}"
             }
             return
         }
