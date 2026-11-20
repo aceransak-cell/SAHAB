@@ -55,7 +55,8 @@ object AcademicMathEngine {
         private var index = 0
 
         fun parse(): Double {
-            require(tokens.isNotEmpty() && tokens.joinToString("") == source) { "Invalid expression" }
+            require(source.length <= 120 && tokens.size <= 64 &&
+                tokens.isNotEmpty() && tokens.joinToString("") == source) { "Invalid expression" }
             val value = expression()
             require(index == tokens.size && value.isFinite()) { "Invalid expression" }
             return value
