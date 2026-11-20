@@ -91,7 +91,7 @@ class SahabVoiceService : Service() {
                         if (spoken.isNotBlank()) {
                             saveStatus("سمعت: " + spoken)
                             val simpleCommand = VoiceCommandParser.parse(spoken)
-                            if (!taskRunning || simpleCommand == SahabCommand.StopListening) {
+                            if (!taskRunning || simpleCommand == SahabCommand.StopListening || simpleCommand == SahabCommand.CancelTask) {
                                 val plan = SahabBrain.plan(spoken)
                                 if (plan != null) executePlan(plan)
                                 else executeCommand(simpleCommand, spoken)
@@ -123,7 +123,6 @@ class SahabVoiceService : Service() {
     private fun executePlan(plan: SahabTaskPlan) {
         if (taskRunning) return
         taskRunning = true
-        val token = System.identityHashCode(plan) + System.currentTimeMillis().toInt()
         var lastTypedText = ""
         saveStatus("فهمت طلبك: ${plan.description}. أنفذ الخطوات الآن.")
 
@@ -240,6 +239,10 @@ class SahabVoiceService : Service() {
                 saveStatus("انتهى وضع الإملاء. لن أكتب الكلام العادي بعد الآن.")
             }
             SahabCommand.StopListening -> stopListening()
+            SahabCommand.CancelTask -> {
+                taskRunning = false
+                saveStatus("ألغيت المهمة الحالية بناءً على طلبك.")
+            }
             SahabCommand.Unknown -> {
                 if (dictationMode) {
                     val ok = SahabAccessibilityService.appendText(spoken)
