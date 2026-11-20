@@ -1,6 +1,7 @@
 import java.net.URL
 import java.net.URLConnection
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.zip.ZipFile
 
 plugins {
@@ -51,14 +52,15 @@ val prepareArabicVoskModel by tasks.registering {
         }
 
         ZipFile(archive).use { zip ->
-            val uuidEntries = zip.entries().asSequence().filter {
-                !it.isDirectory && (it.name == "uuid" || it.name.endsWith("/uuid"))
+            val modelEntries = zip.entries().asSequence().filter {
+                !it.isDirectory && it.name.endsWith("am/final.mdl")
             }.toList()
-            require(uuidEntries.size == 1) {
-                "Verified Vosk archive has ${uuidEntries.size} model uuid entries; expected exactly one."
+            require(modelEntries.size == 1) {
+                "Verified Vosk archive has ${modelEntries.size} acoustic model files; expected exactly one."
             }
-            val modelPrefix = uuidEntries.single().name.removeSuffix("uuid")
-            require(modelPrefix.trimEnd('/').substringAfterLast('/') == "vosk-model-ar-mgb2-0.4") {
+            val modelPrefix = modelEntries.single().name.removeSuffix("am/final.mdl")
+            val archiveModelName = modelPrefix.trimEnd('/').substringAfterLast('/')
+            require(archiveModelName.isBlank() || archiveModelName == "vosk-model-ar-mgb2-0.4") {
                 "Unexpected Vosk model directory in archive: $modelPrefix"
             }
 
@@ -83,14 +85,24 @@ val prepareArabicVoskModel by tasks.registering {
             }
         }
 
-        require(File(modelDir, "uuid").isFile &&
+        require(
             File(modelDir, "am/final.mdl").isFile &&
-            File(modelDir, "conf/model.conf").isFile
+            File(modelDir, "conf/model.conf").isFile &&
+            File(modelDir, "conf/mfcc.conf").isFile &&
+            File(modelDir, "graph/HCLr.fst").isFile &&
+            File(modelDir, "graph/Gr.fst").isFile &&
+            File(modelDir, "graph/disambig_tid.int").isFile &&
+            File(modelDir, "graph/phones/word_boundary.int").isFile
         ) {
-            "The extracted Vosk model is incomplete (uuid, am/final.mdl or conf/model.conf is missing)."
+            "The extracted Vosk model is incomplete (required acoustic, config or graph files are missing)."
         }
 
-        modelComplete.writeText("vosk-model-ar-mgb2-0.4 sha256=$actualSha256")
+        // StorageService.unpack requires this marker even though the upstream model ZIP omits it.
+        // Tie it to the verified archive so it changes only when the model changes.
+        val modelUuid = UUID.nameUUIDFromBytes(actualSha256.toByteArray(Charsets.UTF_8)).toString()
+        File(modelDir, "uuid").writeText("$modelUuid\\n")
+
+        modelComplete.writeText("vosk-model-ar-mgb2-0.4 sha256=$actualSha256 uuid=$modelUuid")
         archive.delete()
         logger.lifecycle("Verified Arabic Vosk model is ready and will be embedded in the APK.")
     }
