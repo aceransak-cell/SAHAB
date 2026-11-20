@@ -164,6 +164,26 @@ class SahabAccessibilityService : AccessibilityService() {
         )
     }
 
+    fun appendToFocusedField(value: String): Boolean {
+        if (value.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        val current = field.text?.toString().orEmpty()
+        val separator = if (current.isBlank() || current.endsWith(" ")) "" else " "
+        val combined = (current + separator + value.trim()).take(10000)
+        return field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, combined)
+            }
+        )
+    }
+
+    fun hasFocusedTextField(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        return findFocusedEditable(root, 0) != null
+    }
+
     fun sendCurrentMessage(): Boolean {
         return clickByLabel("إرسال") || clickByLabel("Send") ||
             clickByLabel("إرسال الرسالة") || clickByLabel("Submit")
@@ -293,6 +313,8 @@ class SahabAccessibilityService : AccessibilityService() {
         }
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
+        fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
+        fun hasFocusedTextField(): Boolean = instance?.hasFocusedTextField() ?: false
         fun sendMessage(): Boolean = instance?.sendCurrentMessage() ?: false
         fun launchApp(packageName: String): Boolean = instance?.launchPackage(packageName) ?: false
         fun launchIntent(intent: android.content.Intent): Boolean = instance?.launchExternalIntent(intent) ?: false
