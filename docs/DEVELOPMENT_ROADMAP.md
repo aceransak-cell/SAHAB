@@ -1,6 +1,6 @@
 # SAHAB Intelligence Roadmap
 
-**Current source baseline:** 0.42.0 (versionCode 46), branch main.
+**Current source baseline:** 0.43.0 (versionCode 47), branch main.
 
 This roadmap is the persistent implementation contract for the full seven-stage SAHAB upgrade. Keep existing working behavior unless a change is required to fix a documented defect. A checked source item does not imply a successful build or device validation.
 
@@ -101,7 +101,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add package-aware candidate ranking using positive result evidence and negative navigation/search-chrome evidence plus Accessibility roles/IDs; this remains ranking, not full container extraction.
 - [x] Add explicit previous-app recovery using a short-lived package-only foreground history and profile-aware app launch.
 - [x] Add safe explicit new-tab and close-current-tab actions for a fixed browser allowlist, with unique accessible targets and screen-change verification.
-- [ ] Add next/previous tab selection and deeper browser navigation; exact tab ordering differs across browser versions.
+- [x] Add next/previous tab commands that act only on explicit accessible labels in the supported browser allowlist; unsupported or ambiguous browser layouts stop without substitute taps.
+- [ ] Add deeper browser navigation; exact tab ordering and browser-specific controls differ across versions.
 
 ## Stage 4 — Intent, context, and task planning
 
@@ -112,7 +113,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add an in-memory task state machine with step checkpoints, cancellation, and bounded retry tracking.
 - [x] Resolve same-app contextual references only against fresh verified targets and identical screen signatures.
 - [x] Add previous-app package recovery and verify the target package returns to the foreground.
-- [ ] Add resumable multi-step task checkpoints across process/app transitions.
+- [x] Persist privacy-minimized interruption checkpoints across process death (step counts, timestamp and foreground package only); after recovery, require the user to repeat the task because task content is intentionally not persisted and unknown in-flight actions must never be replayed.
+- [ ] Add true user-confirmed task continuation only if it can be implemented without persisting private task content or replaying non-idempotent actions.
 - [x] Expand rule-based Arabic paraphrases for current-app search, app search, and writing to ChatGPT; open-ended language understanding and ambiguity clarification remain future work.
 - [ ] Add on-device semantic model evaluation; no model artifact is bundled yet. Any optional network model must remain opt-in and never receive screenshots or private text by default.
 - [x] Add privacy-minimized local skill outcome memory with success/failure counts and smoothed confidence estimates.
