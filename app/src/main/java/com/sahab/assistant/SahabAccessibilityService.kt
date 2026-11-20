@@ -177,6 +177,21 @@ class SahabAccessibilityService : AccessibilityService() {
         .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
         .replace(Regex("\\s+"), " ").trim()
 
+    fun launchPackage(packageName: String): Boolean {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        return launchExternalIntent(launchIntent)
+    }
+
+    fun launchExternalIntent(intent: android.content.Intent): Boolean {
+        return try {
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     companion object {
         @Volatile private var instance: SahabAccessibilityService? = null
         fun scrollCurrentScreen(direction: SahabCommand.Direction, steps: Int): Boolean =
@@ -185,6 +200,8 @@ class SahabAccessibilityService : AccessibilityService() {
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
         fun sendMessage(): Boolean = instance?.sendCurrentMessage() ?: false
+        fun launchApp(packageName: String): Boolean = instance?.launchPackage(packageName) ?: false
+        fun launchIntent(intent: android.content.Intent): Boolean = instance?.launchExternalIntent(intent) ?: false
         fun isEnabled(): Boolean = instance != null
     }
 }
