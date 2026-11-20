@@ -30,6 +30,7 @@ class SahabAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (ScreenContextMemory.currentPackage(this)?.let { it != packageName } == true) {
             ScreenResultMemory.clear()
+            ScreenOcrMemory.clear()
             TextEditHistory.clear()
         }
         ScreenContextMemory.capture(this, event, root)
@@ -107,8 +108,11 @@ class SahabAccessibilityService : AccessibilityService() {
                             return
                         }
                         redactSensitiveRegions(bitmap)
-                        ArabicOcrEngine.recognize(this@SahabAccessibilityService, bitmap) { ocrText ->
-                            callback(ScreenTextFusion.merge(accessibilityText, ocrText))
+                        val capturedPackage = rootInActiveWindow?.packageName?.toString().orEmpty()
+                        val capturedSignature = screenFingerprint()
+                        ArabicOcrEngine.recognizeDetailed(this@SahabAccessibilityService, bitmap) { ocrResult ->
+                            ScreenOcrMemory.record(capturedPackage, capturedSignature, ocrResult)
+                            callback(ScreenTextFusion.merge(accessibilityText, ocrResult.text))
                         }
                     }
 
