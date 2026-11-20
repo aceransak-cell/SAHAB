@@ -13,6 +13,7 @@
 - Contact disambiguation choices are held in process memory for at most five minutes. A contact name may be temporarily held in private preferences only when the user requested a call but has not yet granted Contacts permission; it is consumed by the setup flow.
 - `SkillMemory` persists only action-shape success/failure counters and timestamps. Evidence older than 90 days is treated as stale and reset on the next observation.
 - `SahabDiagnostics` stores at most 100 event names, timestamps and optional Boolean outcomes. It never stores transcripts, screen text, screenshots, contact data, URLs or message bodies.
+- `TaskCheckpointStore` persists only an interruption marker: current/total step numbers, start timestamp and foreground package name. It does not store a task plan, transcript, query, URL, message body, screen labels or screenshots. After process death, SAHAB reports the interrupted step but never resumes or replays automatically; the user must reissue the task.
 
 ## Learning rules
 
