@@ -1,3 +1,11 @@
+## 0.34.0 (versionCode 38)
+
+- Add a process-memory duplicate-action guard for explicit sends and compound-task sends across recognition sessions.
+- Store only a SHA-256 action fingerprint, never the message body; expire suppression after a short bounded window.
+- Keep each compound send to one attempt and classify an unverified result as uncertain rather than success.
+- Add deterministic tests for duplicate suppression, different payloads, expiry, and reset.
+- No build, tests, lint, Actions, or device verification were run.
+
 ## 0.33.0 (versionCode 37)
 
 - When an explicit «يا سحاب» command interrupts dictation, end dictation mode before carrying out the command so later speech cannot be appended to a newly focused field by accident.
