@@ -18,7 +18,15 @@ object SkillLearningPolicy {
             else -> 2
         }
     }
-    fun isReliable(successes: Int, failures: Int): Boolean = successes >= 3 && confidence(successes, failures) >= 0.75f
+    fun isReliable(successes: Int, failures: Int): Boolean {
+        val safeSuccesses = successes.coerceAtLeast(0)
+        val safeFailures = failures.coerceAtLeast(0)
+        val observations = safeSuccesses + safeFailures
+        // A skill is not trusted from a lucky first run. Require five observations
+        // and a smoothed success estimate of at least 70%; one failure among five
+        // remains acceptable, while 4/2 and weaker histories remain untrusted.
+        return observations >= 5 && confidence(safeSuccesses, safeFailures) >= 0.70f
+    }
 }
 
 object SkillMemory {
