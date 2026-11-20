@@ -13,50 +13,86 @@ val prepareArabicVoskModel by tasks.registering {
     outputs.file(layout.buildDirectory.file("generated/assets/voskArabic/vosk-model-ar-mgb2-0.4/.complete"))
     doLast {
         val assetsRoot = voskAssetsDir.get().asFile
-        val modelComplete = File(assetsRoot, "vosk-model-ar-mgb2-0.4/.complete")
+        val modelDir = File(assetsRoot, "vosk-model-ar-mgb2-0.4")
+        val modelComplete = File(modelDir, ".complete")
         if (modelComplete.exists()) return@doLast
 
         assetsRoot.deleteRecursively()
         assetsRoot.mkdirs()
         val archive = File(temporaryDir, "vosk-model-ar-mgb2-0.4.zip")
-        val modelUrl = "https://alphacephei.com/vosk/models/vosk-model-ar-mgb2-0.4.zip"
-        logger.lifecycle("Downloading the Arabic Vosk model (about 318 MB) for offline APK packaging...")
+        val modelUrl = "https://huggingface.co/rhasspy/vosk-models/resolve/main/ar/vosk-model-ar-mgb2-0.4.zip"
+        val expectedSha256 = "357469ae1bb4d7a3810c9cd6b86d33bc135898dfc134e6df8bc2ddd28c5fe77a"
+        logger.lifecycle("Downloading the verified Arabic Vosk model for offline APK packaging...")
         val connection: URLConnection = URL(modelUrl).openConnection()
         connection.connectTimeout = 30_000
         connection.readTimeout = 180_000
+        connection.setRequestProperty("User-Agent", "SAHAB-Android-Build/1.0")
+        val digest = MessageDigest.getInstance("SHA-256")
         connection.getInputStream().use { input ->
-            archive.outputStream().buffered().use { output -> input.copyTo(output) }
+            archive.outputStream().buffered().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                    output.write(buffer, 0, count)
+                }
+            }
         }
 
-        val canonicalRoot = assetsRoot.canonicalFile
-        ZipInputStream(archive.inputStream().buffered()).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                val destination = File(canonicalRoot, entry.name).canonicalFile
-                require(destination.path.startsWith(canonicalRoot.path + File.separator)) {
+        require(archive.isFile && archive.length() >= 300_000_000L) {
+            "The Vosk model download is incomplete (${archive.length()} bytes)."
+        }
+        val actualSha256 = digest.digest().joinToString("") { byte ->
+            "%02x".format(byte.toInt() and 0xff)
+        }
+        require(actualSha256 == expectedSha256) {
+            "Vosk model checksum mismatch. Expected $expectedSha256 but received $actualSha256."
+        }
+
+        ZipFile(archive).use { zip ->
+            val uuidEntries = zip.entries().asSequence().filter {
+                !it.isDirectory && (it.name == "uuid" || it.name.endsWith("/uuid"))
+            }.toList()
+            require(uuidEntries.size == 1) {
+                "Verified Vosk archive has ${uuidEntries.size} model uuid entries; expected exactly one."
+            }
+            val modelPrefix = uuidEntries.single().name.removeSuffix("uuid")
+            require(modelPrefix.trimEnd('/').substringAfterLast('/') == "vosk-model-ar-mgb2-0.4") {
+                "Unexpected Vosk model directory in archive: $modelPrefix"
+            }
+
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (!entry.name.startsWith(modelPrefix)) continue
+                val relativePath = entry.name.removePrefix(modelPrefix)
+                if (relativePath.isBlank()) continue
+                val destination = File(modelDir, relativePath).canonicalFile
+                require(destination.path.startsWith(modelDir.canonicalFile.path + File.separator)) {
                     "Unsafe path in Vosk model archive: ${entry.name}"
                 }
                 if (entry.isDirectory) {
                     destination.mkdirs()
                 } else {
                     destination.parentFile?.mkdirs()
-                    destination.outputStream().buffered().use { output -> zip.copyTo(output) }
+                    zip.getInputStream(entry).use { input ->
+                        destination.outputStream().buffered().use { output -> input.copyTo(output) }
+                    }
                 }
-                zip.closeEntry()
-                entry = zip.nextEntry
             }
         }
 
-        require(File(assetsRoot, "vosk-model-ar-mgb2-0.4/uuid").isFile) {
-            "The downloaded Vosk archive does not contain the required model uuid file."
+        require(File(modelDir, "uuid").isFile &&
+            File(modelDir, "am/final.mdl").isFile &&
+            File(modelDir, "conf/model.conf").isFile
+        ) {
+            "The extracted Vosk model is incomplete (uuid, am/final.mdl or conf/model.conf is missing)."
         }
 
-        File(assetsRoot, "vosk-model-ar-mgb2-0.4/.complete").apply {
-            parentFile?.mkdirs()
-            writeText("vosk-model-ar-mgb2-0.4")
-        }
+        modelComplete.writeText("vosk-model-ar-mgb2-0.4 sha256=$actualSha256")
         archive.delete()
-        logger.lifecycle("Arabic Vosk model is ready and will be embedded in the APK.")
+        logger.lifecycle("Verified Arabic Vosk model is ready and will be embedded in the APK.")
     }
 }
 
