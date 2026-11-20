@@ -809,6 +809,20 @@ class SahabVoiceService : Service() {
                     }
                 }
             }
+            SahabCommand.ImportQuestionImage -> {
+                val launch = Intent(this, MainActivity::class.java).apply {
+                    action = MainActivity.ACTION_PICK_QUESTION_IMAGE
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                val opened = SahabAccessibilityService.launchIntent(launch)
+                if (opened) saveStatus("اختر الصورة التي التقطتها؛ سأستخرج النص محلياً ثم أرسله إلى ChatGPT.")
+                else try {
+                    startActivity(launch)
+                    saveStatus("اختر الصورة التي التقطتها؛ سأستخرج النص محلياً ثم أرسله إلى ChatGPT.")
+                } catch (_: Exception) {
+                    saveStatus("تعذر فتح اختيار الصور. افتح سحاب وقل: انسخ النص.")
+                }
+            }
             SahabCommand.StopQuestionCapture -> {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putBoolean(KEY_QUESTION_CAPTURE_MODE, false).apply()
