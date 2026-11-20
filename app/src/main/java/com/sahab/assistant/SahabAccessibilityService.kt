@@ -302,6 +302,25 @@ class SahabAccessibilityService : AccessibilityService() {
             root.className?.toString().orEmpty() + "|" + parts.joinToString(";")).hashCode().toString()
     }
 
+    fun scrollVerified(
+        direction: SahabCommand.Direction,
+        steps: Int,
+        fraction: Float,
+        callback: (Boolean, Boolean) -> Unit
+    ) {
+        val before = screenFingerprint()
+        val boundedSteps = steps.coerceIn(1, 10)
+        val accepted = scroll(direction, boundedSteps, fraction)
+        if (!accepted) {
+            callback(false, false)
+            return
+        }
+        scrollHandler.postDelayed({
+            val after = screenFingerprint()
+            callback(true, before.isNotBlank() && after.isNotBlank() && before != after)
+        }, boundedSteps * 430L + 350L)
+    }
+
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
         val before = screenFingerprint()
         val accepted = clickOrdinal(index)
@@ -794,6 +813,16 @@ class SahabAccessibilityService : AccessibilityService() {
         @Volatile private var instance: SahabAccessibilityService? = null
         fun scrollCurrentScreen(direction: SahabCommand.Direction, steps: Int, fraction: Float = 0.65f): Boolean =
             instance?.scroll(direction, steps, fraction) ?: false
+        fun scrollCurrentScreenVerified(
+            direction: SahabCommand.Direction,
+            steps: Int,
+            fraction: Float,
+            callback: (Boolean, Boolean) -> Unit
+        ) {
+            val service = instance
+            if (service == null) callback(false, false)
+            else service.scrollVerified(direction, steps, fraction, callback)
+        }
         fun navigate(action: SahabCommand.Navigation): Boolean = instance?.performNavigation(action) ?: false
         fun clickAnyScreenElement(labels: List<String>): Boolean = instance?.clickAnyLabel(labels) ?: false
         fun clickScreenOrdinal(index: Int): Boolean = instance?.clickOrdinal(index) ?: false
