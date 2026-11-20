@@ -36,24 +36,37 @@ class SahabAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun scroll(direction: SahabCommand.Direction, steps: Int): Boolean {
-        val action = if (direction == SahabCommand.Direction.DOWN) {
-            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-        } else {
-            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-        }
-        var started = false
+    fun scroll(direction: SahabCommand.Direction, steps: Int, fraction: Float): Boolean {
+        val metrics = resources.displayMetrics
+        val width = metrics.widthPixels.toFloat()
+        val height = metrics.heightPixels.toFloat()
+        val distance = (height * fraction.coerceIn(0.20f, 0.85f)).coerceAtMost(height * 0.82f)
+        val centerY = height * 0.50f
+        val fromY = if (direction == SahabCommand.Direction.UP) centerY + distance / 2f else centerY - distance / 2f
+        val toY = if (direction == SahabCommand.Direction.UP) centerY - distance / 2f else centerY + distance / 2f
+        var accepted = false
         fun performNext(remaining: Int) {
             val currentRoot = rootInActiveWindow ?: return
-            val scrollable = findScrollableNode(currentRoot) ?: currentRoot
-            if (!scrollable.performAction(action)) return
-            started = true
-            if (remaining > 1) {
-                scrollHandler.postDelayed({ performNext(remaining - 1) }, 450L)
+            val path = Path().apply { moveTo(width * 0.5f, fromY); lineTo(width * 0.5f, toY) }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 260L))
+                .build()
+            val dispatched = dispatchGesture(gesture, null, null)
+            if (dispatched) {
+                accepted = true
+                if (remaining > 1) scrollHandler.postDelayed({ performNext(remaining - 1) }, 420L)
+            } else {
+                val scrollable = findScrollableNode(currentRoot) ?: currentRoot
+                val action = if (direction == SahabCommand.Direction.DOWN)
+                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                if (scrollable.performAction(action)) {
+                    accepted = true
+                    if (remaining > 1) scrollHandler.postDelayed({ performNext(remaining - 1) }, 420L)
+                }
             }
         }
         performNext(steps.coerceIn(1, 10))
-        return started
+        return accepted
     }
 
     fun readCurrentScreen(): String {
@@ -497,8 +510,8 @@ class SahabAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var instance: SahabAccessibilityService? = null
-        fun scrollCurrentScreen(direction: SahabCommand.Direction, steps: Int): Boolean =
-            instance?.scroll(direction, steps) ?: false
+        fun scrollCurrentScreen(direction: SahabCommand.Direction, steps: Int, fraction: Float = 0.65f): Boolean =
+            instance?.scroll(direction, steps, fraction) ?: false
         fun navigate(action: SahabCommand.Navigation): Boolean = instance?.performNavigation(action) ?: false
         fun clickAnyScreenElement(labels: List<String>): Boolean = instance?.clickAnyLabel(labels) ?: false
         fun clickScreenOrdinal(index: Int): Boolean = instance?.clickOrdinal(index) ?: false
