@@ -19,14 +19,15 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.android.RecognitionListener as VoskRecognitionListener
+import org.vosk.android.SpeechService
+import org.vosk.android.StorageService
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 
 class SahabVoiceService : Service() {
-    private var recognizer: SpeechRecognizer? = null
     private var resultSpeaker: TextToSpeech? = null
     private var speechAudioFocusRequest: AudioFocusRequest? = null
     private var speechResumeCallback: (() -> Unit)? = null
@@ -54,7 +55,6 @@ class SahabVoiceService : Service() {
     private val restoreRecognitionBeeps = Runnable { restoreSystemVolume() }
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
-    private var usingOnDeviceRecognizer = false
     private var consecutiveRecognitionErrors = 0
     private var lastPartialTranscript = ""
     private val restartRecognition = Runnable {
@@ -125,241 +125,210 @@ class SahabVoiceService : Service() {
         }
     }
 
-    private fun createPreferredRecognizer(): SpeechRecognizer? {
-        val localOnly = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getBoolean(KEY_LOCAL_ONLY, true)
-
-        // Keep recognition local-only by default; the system/network provider is opt-in.
-        // use Android's configured speech provider, which can select its best
-        // available Arabic model. Do not force a separate on-device engine
-        // merely because the device advertises one.
-        if (!localOnly) {
-            usingOnDeviceRecognizer = false
-            return SpeechRecognizer.createSpeechRecognizer(this)
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val available = try {
-                SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-            } catch (_: Exception) {
-                false
-            }
-            if (available) {
-                return try {
-                    usingOnDeviceRecognizer = true
-                    SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-                } catch (_: Exception) {
-                    usingOnDeviceRecognizer = false
-                    null
-                }
-            }
-        }
-        usingOnDeviceRecognizer = false
-        return null
-    }
+    private var voskModel: Model? = null
+    private var voskModelLoading = false
+    private var voskRecognizer: Recognizer? = null
+    private var voskSpeechService: SpeechService? = null
+    private var wakeWordSessionUntilMs = 0L
 
     private fun startRecognition() {
         if (!active || recognitionInProgress || !recognitionLifecycle.beginSession()) return
+        resetRecognizer()
+        val model = voskModel
+        if (model == null) {
+            recognitionLifecycle.markBackoff()
+            ensureVoskModelLoaded()
+            return
+        }
         try {
-            // Match v5 by attempting the configured provider directly instead
-            // of blocking startup on a separate availability probe.
-            // The known-good v5 implementation created a fresh Android recognizer
-            // for every listening cycle. Keep that provider lifecycle: some OEM
-            // speech services leave a reused instance stuck after final results.
-            resetRecognizer()
-            usingOnDeviceRecognizer = false
-            val speech = createPreferredRecognizer() ?: run {
-                recognitionLifecycle.markBackoff()
-                saveStatus("وضع محلي فقط مفعّل، لكن محرك التعرف المحلي غير متاح. ثبّت بيانات التعرف العربية دون اتصال من إعدادات تحويل الكلام إلى نص.")
-                scheduleRecognitionRestart(15000L)
-                return
-            }
-            recognizer = speech
+            val currentRecognizer = Recognizer(model, VOSK_SAMPLE_RATE)
+            val speech = SpeechService(currentRecognizer, VOSK_SAMPLE_RATE)
+            voskRecognizer = currentRecognizer
+            voskSpeechService = speech
             val generation = ++recognizerGeneration
-            speech.setRecognitionListener(object : RecognitionListener {
-                    private fun isCurrentSession(): Boolean =
-                        recognizer === speech && recognizerGeneration == generation
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        if (!isCurrentSession()) return
-                        recognitionLifecycle.markListening()
-                        consecutiveRecognitionErrors = 0
-                        muteRecognitionChimeWindow()
-                        saveStatus(if (usingOnDeviceRecognizer) "سحاب يستمع محلياً على الجهاز..." else "سحاب يستمع عبر مزود الصوت المتاح...")
+            recognitionInProgress = true
+            recognitionResultHandled = false
+            recognitionLifecycle.markListening()
+            saveStatus("سحاب يستمع محلياً عبر Vosk...")
+            speech.startListening(object : VoskRecognitionListener {
+                private fun isCurrentSession() = active && recognizerGeneration == generation && voskSpeechService === speech
+                override fun onPartialResult(hypothesis: String?) {
+                    if (!isCurrentSession()) return
+                    val partial = parseVoskText(hypothesis, "partial")
+                    if (partial.isNotBlank() && partial != lastPartialTranscript) {
+                        lastPartialTranscript = partial
+                        handler.post { if (isCurrentSession()) saveStatusQuietly("أستمع: $partial") }
                     }
-                    override fun onBeginningOfSpeech() {
-                        if (!isCurrentSession()) return
-                        recognitionLifecycle.markListening()
-                        handler.removeCallbacks(recognitionWatchdog)
-                        handler.postDelayed(recognitionWatchdog, 60000L)
-                        saveStatus("أسمع أمرك...")
-                    }
-                    override fun onRmsChanged(rmsdB: Float) = Unit
-                    override fun onBufferReceived(buffer: ByteArray?) = Unit
-                    override fun onEndOfSpeech() {
-                        if (!isCurrentSession()) return
-                        recognitionLifecycle.markFinalizing()
-                        muteRecognitionChimeWindow()
-                    }
-                    override fun onError(error: Int) {
-                        if (!isCurrentSession() || !active || recognitionResultHandled) return
-                        recognitionInProgress = false
-                        recognitionResultHandled = false
-                        recognitionLifecycle.markBackoff()
-                        handler.removeCallbacks(recognitionWatchdog)
-                        if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                            saveStatus("تعذر الاستماع: إذن الميكروفون غير متاح.")
-                            stopListening()
-                            return
-                        }
-                        consecutiveRecognitionErrors++
-                        val reason = when (error) {
-                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "تعذر الاتصال بخدمة التعرف الصوتي؛ سأحاول مجدداً"
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "لم ألتقط كلاماً واضحاً؛ أعود للاستماع"
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "خدمة الصوت مشغولة؛ أنتظر ثم أعيد المحاولة"
-                            SpeechRecognizer.ERROR_CLIENT -> "أعيد تهيئة محرك الاستماع..."
-                            else -> "تعثر التعرف الصوتي (رمز $error)؛ سأحاول مجدداً"
-                        }
-                        saveStatus(reason)
-                        if (error == SpeechRecognizer.ERROR_CLIENT) resetRecognizer()
-                        val backoff = (500L * (1L shl (consecutiveRecognitionErrors - 1).coerceIn(0, 3))).coerceAtMost(4000L)
-                        val delay = when (error) {
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> maxOf(1500L, backoff)
-                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> maxOf(1800L, backoff)
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 350L
-                            else -> backoff
-                        }
-                        scheduleRecognitionRestart(delay)
-                    }
-                    override fun onResults(results: Bundle?) {
-                        if (!isCurrentSession() || !active || recognitionResultHandled) return
+                }
+                override fun onResult(hypothesis: String?) {
+                    if (!isCurrentSession() || recognitionResultHandled) return
+                    val spoken = parseVoskText(hypothesis, "text").trim()
+                    handler.post {
+                        if (!isCurrentSession() || recognitionResultHandled) return@post
                         recognitionResultHandled = true
                         recognitionInProgress = false
                         recognitionLifecycle.markCompleted()
-                        handler.removeCallbacks(recognitionWatchdog)
-                        consecutiveRecognitionErrors = 0
-                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty()
                         lastPartialTranscript = ""
-                        if (spoken.isNotBlank()) {
-                            val dictationWasActive = dictationMode
-                            val focusedFieldAvailable = !dictationWasActive ||
-                                SahabAccessibilityService.hasFocusedTextField()
-                            if (dictationWasActive && !focusedFieldAvailable) {
-                                dictationMode = false
-                                saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.")
-                            }
-                            val commandInput = if (dictationWasActive) {
-                                DictationModePolicy.stripWakePrefix(spoken)
-                            } else spoken
-                            val interpretation = SahabIntentInterpreter.interpret(commandInput)
-                            val executeDuringDictation = !dictationWasActive ||
-                                DictationModePolicy.shouldExecute(
-                                    spoken, interpretation.command, interpretation.taskPlan != null
-                                )
-                            if (dictationWasActive && !executeDuringDictation) {
-                                val appended = focusedFieldAvailable &&
-                                    SahabAccessibilityService.appendText(VoiceCommandParser.removeEmoji(spoken))
-                                if (appended) {
-                                    saveStatus("تمت إضافة الكلام إلى النص.")
-                                } else {
-                                    dictationMode = false
-                                    saveStatus("انتهى الإملاء؛ لم أتعرف على حقل كتابة نشط.")
-                                }
-                            } else if (dictationWasActive && !focusedFieldAvailable &&
-                                !DictationModePolicy.isAlwaysAllowed(interpretation.command)
-                            ) {
-                                saveStatus("انتهى الإملاء. لم أنفذ العبارة كأمر لأن حقل الكتابة لم يعد نشطاً.")
-                            } else {
-                                if (dictationWasActive &&
-                                    !DictationModePolicy.isAlwaysAllowed(interpretation.command)
-                                ) {
-                                    dictationMode = false
-                                }
-                                saveStatus("استلمت أمراً صوتياً؛ أحلله الآن.")
-                                val currentPackage = SahabAccessibilityService.currentPackage()
-                                val priorContext = DialogueContextMemory.current(currentPackage)
-                                if (!taskRunning ||
-                                    interpretation.command == SahabCommand.StopListening ||
-                                    interpretation.command == SahabCommand.CancelTask
-                                ) {
-                                    when {
-                                        interpretation.command == SahabCommand.TapReference && priorContext == null ->
-                                            saveStatus("لا يوجد مرجع حديث وواضح على الشاشة. اقرأ النتائج أو حدد عنصراً أولاً.")
-                                        interpretation.taskPlan != null -> {
-                                            DialogueContextMemory.record(
-                                                interpretation, currentPackage,
-                                                SahabAccessibilityService.currentScreenSignature()
-                                            )
-                                            executePlan(interpretation.taskPlan)
-                                        }
-                                        interpretation.requiresClarification ->
-                                            saveStatus("لم أفهم الهدف المقصود. اذكر اسم التطبيق أو العنصر أو النص المطلوب.")
-                                        else -> {
-                                            DialogueContextMemory.record(
-                                                interpretation, currentPackage,
-                                                SahabAccessibilityService.currentScreenSignature()
-                                            )
-                                            executeCommand(interpretation.command, spoken)
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            saveStatus("لم تصلني نتيجة نهائية واضحة؛ أعود للاستماع...")
-                        }
+                        if (spoken.isNotBlank()) handleRecognizedText(spoken)
+                        else saveStatus("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
                         scheduleRecognitionRestart(350L)
                     }
-                    override fun onPartialResults(partialResults: Bundle?) {
-                        if (!isCurrentSession()) return
-                        val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty().trim()
-                        if (partial.isNotBlank() && partial != lastPartialTranscript) {
-                            lastPartialTranscript = partial
-                            saveStatusQuietly("أستمع إلى أمرك...")
-                        }
+                }
+                override fun onFinalResult(hypothesis: String?) {
+                    if (!isCurrentSession() || recognitionResultHandled) return
+                    val spoken = parseVoskText(hypothesis, "text").trim()
+                    if (spoken.isNotBlank()) handler.post {
+                        if (!isCurrentSession() || recognitionResultHandled) return@post
+                        recognitionResultHandled = true
+                        recognitionInProgress = false
+                        recognitionLifecycle.markCompleted()
+                        handleRecognizedText(spoken)
+                        scheduleRecognitionRestart(350L)
                     }
-                    override fun onLanguageDetection(results: Bundle) {
-                        if (!isCurrentSession()) return
-                        if (Build.VERSION.SDK_INT >= 34) {
-                            val tag = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)
-                            if (!tag.isNullOrBlank()) saveStatusQuietly("سحاب يستمع...")
-                        }
+                }
+                override fun onError(exception: Exception?) {
+                    handler.post {
+                        if (!isCurrentSession()) return@post
+                        recognitionInProgress = false
+                        recognitionLifecycle.markBackoff()
+                        saveStatus("تعثر محرك Vosk المحلي: ${exception?.message ?: "خطأ غير معروف"}")
+                        resetRecognizer()
+                        scheduleRecognitionRestart(900L)
                     }
-                    override fun onEvent(eventType: Int, params: Bundle?) = Unit
-                })
-            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                // EXTRA_LANGUAGE is important: the v5 implementation explicitly
-                // requested Arabic. LANGUAGE_PREFERENCE alone is only a hint.
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                // Match v5: leave provider-specific Arabic phrase segmentation at its default.
-                // Ask the selected provider for offline recognition first.
-                // When local-only is disabled, the provider may still fall back
-                // according to its own configuration and network policy.
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                }
+                override fun onTimeout() {
+                    handler.post {
+                        if (!isCurrentSession()) return@post
+                        recognitionInProgress = false
+                        recognitionLifecycle.markBackoff()
+                        resetRecognizer()
+                        scheduleRecognitionRestart(350L)
+                    }
+                }
+            })
+        } catch (exception: Exception) {
+            recognitionInProgress = false
+            recognitionLifecycle.markBackoff()
+            resetRecognizer()
+            saveStatus("تعذر بدء التعرف المحلي: ${exception.message ?: "خطأ غير معروف"}")
+            scheduleRecognitionRestart(1500L)
+        }
+    }
+
+    private fun ensureVoskModelLoaded() {
+        if (voskModel != null || voskModelLoading || !active) return
+        voskModelLoading = true
+        saveStatus("يجهز سحاب نموذج التعرف العربي المحلي لأول مرة...")
+        StorageService.unpack(applicationContext, VOSK_MODEL_ASSET, VOSK_MODEL_DIRECTORY,
+            { model ->
+                handler.post {
+                    voskModel = model
+                    voskModelLoading = false
+                    if (active) {
+                        recognitionLifecycle.forceIdle("vosk_model_ready")
+                        saveStatus("اكتمل تجهيز النموذج العربي المحلي.")
+                        startRecognition()
+                    } else {
+                        model.close()
+                        voskModel = null
+                    }
+                }
+            },
+            { exception ->
+                handler.post {
+                    voskModelLoading = false
+                    recognitionInProgress = false
+                    recognitionLifecycle.markBackoff()
+                    saveStatus("تعذر تجهيز نموذج Vosk المضمّن: ${exception.message ?: "تحقق من ملفات النموذج داخل APK"}.")
+                    scheduleRecognitionRestart(15000L)
+                }
+            })
+    }
+
+    private fun parseVoskText(hypothesis: String?, key: String): String =
+        try { if (hypothesis.isNullOrBlank()) "" else org.json.JSONObject(hypothesis).optString(key, "") }
+        catch (_: Exception) { "" }
+
+    private fun handleRecognizedText(spoken: String) {
+        lastPartialTranscript = ""
+        if (spoken.isNotBlank()) {
+            val dictationWasActive = dictationMode
+            val focusedFieldAvailable = !dictationWasActive ||
+                SahabAccessibilityService.hasFocusedTextField()
+            if (dictationWasActive && !focusedFieldAvailable) {
+                dictationMode = false
+                saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.")
             }
-            handler.removeCallbacks(restartRecognition)
-            recognitionInProgress = true
-            recognitionResultHandled = false
-            lastPartialTranscript = ""
-            handler.removeCallbacks(recognitionWatchdog)
-            handler.postDelayed(recognitionWatchdog, 45000L)
-            speech.startListening(request)
-        } catch (_: SecurityException) {
-            recognitionInProgress = false
-            recognitionLifecycle.markBackoff()
-            handler.removeCallbacks(recognitionWatchdog)
-            saveStatus("فقد سحاب إذن استخدام الميكروفون")
-            stopListening()
-        } catch (_: Exception) {
-            recognitionInProgress = false
-            recognitionLifecycle.markBackoff()
-            handler.removeCallbacks(recognitionWatchdog)
-            consecutiveRecognitionErrors++
-            scheduleRecognitionRestart((700L * consecutiveRecognitionErrors.coerceAtMost(5)).coerceAtMost(3500L))
+            val commandInput = if (dictationWasActive) {
+                DictationModePolicy.stripWakePrefix(spoken)
+            } else {
+                val wakeMatch = Regex("^(?:يا\\s*)?سحاب(?:[\\s،,.!؟]+|$)", RegexOption.IGNORE_CASE).find(spoken.trim())
+                if (wakeMatch != null) {
+                    wakeWordSessionUntilMs = System.currentTimeMillis() + WAKE_SESSION_TIMEOUT_MS
+                    val afterWake = spoken.trim().substring(wakeMatch.range.last + 1).trim()
+                    if (afterWake.isBlank()) { saveStatus("تفضل، أنا أسمعك."); return }
+                    afterWake
+                } else if (System.currentTimeMillis() <= wakeWordSessionUntilMs) {
+                    wakeWordSessionUntilMs = System.currentTimeMillis() + WAKE_SESSION_TIMEOUT_MS
+                    spoken
+                } else {
+                    saveStatusQuietly("بانتظار كلمة سحاب للتنشيط.")
+                    return
+                }
+            }
+            val interpretation = SahabIntentInterpreter.interpret(commandInput)
+            val executeDuringDictation = !dictationWasActive ||
+                DictationModePolicy.shouldExecute(
+                    spoken, interpretation.command, interpretation.taskPlan != null
+                )
+            if (dictationWasActive && !executeDuringDictation) {
+                val appended = focusedFieldAvailable &&
+                    SahabAccessibilityService.appendText(VoiceCommandParser.removeEmoji(spoken))
+                if (appended) {
+                    saveStatus("تمت إضافة الكلام إلى النص.")
+                } else {
+                    dictationMode = false
+                    saveStatus("انتهى الإملاء؛ لم أتعرف على حقل كتابة نشط.")
+                }
+            } else if (dictationWasActive && !focusedFieldAvailable &&
+                !DictationModePolicy.isAlwaysAllowed(interpretation.command)
+            ) {
+                saveStatus("انتهى الإملاء. لم أنفذ العبارة كأمر لأن حقل الكتابة لم يعد نشطاً.")
+            } else {
+                if (dictationWasActive &&
+                    !DictationModePolicy.isAlwaysAllowed(interpretation.command)
+                ) {
+                    dictationMode = false
+                }
+                saveStatus("استلمت أمراً صوتياً؛ أحلله الآن.")
+                val currentPackage = SahabAccessibilityService.currentPackage()
+                val priorContext = DialogueContextMemory.current(currentPackage)
+                if (!taskRunning ||
+                    interpretation.command == SahabCommand.StopListening ||
+                    interpretation.command == SahabCommand.CancelTask
+                ) {
+                    when {
+                        interpretation.command == SahabCommand.TapReference && priorContext == null ->
+                            saveStatus("لا يوجد مرجع حديث وواضح على الشاشة. اقرأ النتائج أو حدد عنصراً أولاً.")
+                        interpretation.taskPlan != null -> {
+                            DialogueContextMemory.record(
+                                interpretation, currentPackage,
+                                SahabAccessibilityService.currentScreenSignature()
+                            )
+                            executePlan(interpretation.taskPlan)
+                        }
+                        interpretation.requiresClarification ->
+                            saveStatus("لم أفهم الهدف المقصود. اذكر اسم التطبيق أو العنصر أو النص المطلوب.")
+                        else -> {
+                            DialogueContextMemory.record(
+                                interpretation, currentPackage,
+                                SahabAccessibilityService.currentScreenSignature()
+                            )
+                            executeCommand(interpretation.command, spoken)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -372,21 +341,15 @@ class SahabVoiceService : Service() {
 
     private fun resetRecognizer() {
         recognizerGeneration++
-        val old = recognizer
-        recognizer = null
-        usingOnDeviceRecognizer = false
+        val oldSpeech = voskSpeechService
+        val oldRecognizer = voskRecognizer
+        voskSpeechService = null
+        voskRecognizer = null
         recognitionInProgress = false
         recognitionResultHandled = true
-        try {
-            old?.cancel()
-        } catch (_: Exception) {
-            // Ignore a recognizer that has already stopped.
-        }
-        try {
-            old?.destroy()
-        } catch (_: Exception) {
-            // Ignore teardown errors and recreate on the next cycle.
-        }
+        try { oldSpeech?.stop() } catch (_: Exception) { }
+        try { oldSpeech?.shutdown() } catch (_: Exception) { }
+        try { oldRecognizer?.close() } catch (_: Exception) { }
     }
 
     private fun speakResults(text: String, styleContext: String = text) {
@@ -514,9 +477,8 @@ class SahabVoiceService : Service() {
         resultSpeaker?.setSpeechRate(style.speechRate)
     }
 
-    private fun saveStatusQuietly(@Suppress("UNUSED_PARAMETER") value: String) {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putString(KEY_STATUS, "سحاب يستمع للأوامر الصوتية").apply()
+    private fun saveStatusQuietly(value: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, value).apply()
     }
 
     private fun executePlan(plan: SahabTaskPlan) {
@@ -867,7 +829,7 @@ class SahabVoiceService : Service() {
     }
 
     private fun muteRecognitionChimeWindow() {
-        // SpeechRecognizer has no public "mute its own chime" API. Avoid
+        // Avoid
         // muting notifications for the whole listening session: mute only
         // briefly around recognizer start/end and restore the user's levels.
         handler.removeCallbacks(restoreRecognitionBeeps)
@@ -1375,6 +1337,7 @@ class SahabVoiceService : Service() {
         active = false
         recognitionLifecycle.stop()
         dictationMode = false
+        wakeWordSessionUntilMs = 0L
         taskRunning = false
         taskGeneration++
         taskState.cancel()
@@ -1384,6 +1347,8 @@ class SahabVoiceService : Service() {
         restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
+        voskModel?.close()
+        voskModel = null
         resultSpeaker?.stop()
         resultSpeaker?.shutdown()
         resultSpeaker = null
@@ -1431,6 +1396,7 @@ class SahabVoiceService : Service() {
         active = false
         recognitionLifecycle.stop()
         dictationMode = false
+        wakeWordSessionUntilMs = 0L
         taskRunning = false
         taskGeneration++
         taskState.cancel()
@@ -1439,6 +1405,8 @@ class SahabVoiceService : Service() {
         restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
+        voskModel?.close()
+        voskModel = null
         resultSpeaker?.stop()
         resultSpeaker?.shutdown()
         resultSpeaker = null
@@ -1460,6 +1428,10 @@ class SahabVoiceService : Service() {
         const val KEY_STATUS = "last_status"
         const val KEY_PENDING_CONTACT = "pending_contact_name"
         const val KEY_QUESTION_CAPTURE_MODE = "question_capture_mode"
+        private const val VOSK_MODEL_ASSET = "vosk-model-ar-mgb2-0.4"
+        private const val VOSK_MODEL_DIRECTORY = "vosk-model-ar-mgb2-0.4"
+        private const val VOSK_SAMPLE_RATE = 16000.0f
+        private const val WAKE_SESSION_TIMEOUT_MS = 15000L
         private const val CHANNEL_ID = "sahab_voice"
         private const val NOTIFICATION_ID = 204
     }
