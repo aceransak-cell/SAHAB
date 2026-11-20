@@ -298,6 +298,16 @@ class SahabVoiceService : Service() {
                 val ok = SahabAccessibilityService.sendMessage()
                 saveStatus(if (ok) "تم الضغط على زر الإرسال بناءً على طلبك" else "لم أجد زر إرسال")
             }
+            is SahabCommand.MediaControl -> {
+                val ok = SahabAccessibilityService.controlMedia(command.action)
+                val label = when (command.action) {
+                    SahabCommand.MediaAction.PLAY -> "استئناف التشغيل"
+                    SahabCommand.MediaAction.PAUSE -> "إيقاف التشغيل مؤقتاً"
+                    SahabCommand.MediaAction.MUTE -> "كتم الصوت"
+                    SahabCommand.MediaAction.UNMUTE -> "إلغاء كتم الصوت"
+                }
+                saveStatus(if (ok) "نفذت: $label" else "لم أجد زر التحكم المناسب في التطبيق الحالي.")
+            }
             SahabCommand.ReadScreen -> {
                 saveStatus("ألتقط الشاشة وأحلل النصوص العربية محلياً...")
                 SahabAccessibilityService.readScreenWithOcr { result -> saveStatus(result) }
