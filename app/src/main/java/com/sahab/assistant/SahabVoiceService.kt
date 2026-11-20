@@ -161,8 +161,8 @@ class SahabVoiceService : Service() {
     private fun startRecognition() {
         if (!active || recognitionInProgress || !recognitionLifecycle.beginSession()) return
         try {
-            // Match v5 by attempting the configured provider directly; provider
-            // availability checks can be inconsistent across OEM speech services.
+            // Match v5 by attempting the configured provider directly instead
+            // of blocking startup on a separate availability probe.
             // The known-good v5 implementation created a fresh Android recognizer
             // for every listening cycle. Keep that provider lifecycle: some OEM
             // speech services leave a reused instance stuck after final results.
