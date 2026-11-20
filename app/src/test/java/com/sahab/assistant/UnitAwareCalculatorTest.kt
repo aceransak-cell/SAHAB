@@ -22,6 +22,14 @@ class UnitAwareCalculatorTest {
         assertTrue(answer?.contains("بُعدين مختلفين") == true)
     }
 
+    @Test fun acceptsTargetUnitWithArabicBiPrefix() {
+        assertEquals("5 كم = 5000 م.", UnitAwareCalculator.answer("حول لي 5 كم بالمتر"))
+    }
+
+    @Test fun rejectsTemperatureBelowAbsoluteZero() {
+        assertTrue(UnitAwareCalculator.answer("حول -300 مئوية الى كلفن")?.contains("الصفر المطلق") == true)
+    }
+
     @Test fun ignoresUnrecognizedQuestions() {
         assertEquals(null, UnitAwareCalculator.answer("ما قانون نيوتن الثاني"))
     }
