@@ -1,7 +1,7 @@
 # SAHAB Source Audit — A–H Integration Review
 
-**Current audited source baseline:** 0.41.0 (versionCode 45), branch `main`  
-**Review correction committed in:** 0.42.0 (versionCode 46)  
+**Current audited source baseline:** 0.43.0 (versionCode 47), branch `main`  
+**Previous review correction:** 0.42.0 (versionCode 46)  
 **Package:** `com.sahab.assistant`
 
 ## Scope
@@ -16,6 +16,7 @@ Reviewed the current source and tests for:
 - Skill outcome memory, retry policy and diagnostic event storage.
 - Task sequencing, cancellation generation, explicit send behavior and Android manifest declarations.
 - Roadmap, implementation-progress, privacy and changelog consistency.
+- Browser tab action allowlist, parser routing and interruption checkpoint lifecycle.
 
 ## Phase A–H source findings
 
@@ -64,6 +65,13 @@ Reviewed the current source and tests for:
 - Sensitive fields are masked before OCR where Accessibility exposes the relevant metadata.
 - Limitation: redaction cannot guarantee detection of every custom sensitive field; users should avoid requesting OCR of highly sensitive screens.
 
+## 0.43.0 additions
+
+- Next/previous tab selection is exposed only through explicit labels for the fixed supported-browser list. A missing or ambiguous target stops without a substitute tap. Actual labels and behavior remain unverified across browser versions.
+- `TaskCheckpointStore` records only step/total counts, a timestamp and foreground package. It does not store plans, text payloads, URLs, screen labels or screenshots.
+- After process recovery, SAHAB reports the interrupted step and requires the user to repeat the request. It never replays an unknown in-flight action, including potentially irreversible actions.
+- Completion, explicit cancellation and stop-listening clear the marker.
+
 ## Defect found and fixed in 0.42.0
 
 The 0.41.0 source contained a compile-time scope defect:
@@ -74,7 +82,8 @@ The 0.41.0 source contained a compile-time scope defect:
 
 ## Verification status
 
-- Source inspection only. No Gradle build, unit tests, lint, Actions, APK installation or physical-device test was run.
+- Source inspection only. No Gradle build, unit tests, lint, Actions, APK installation or physical-device test was run for 0.43.0.
+- Parser and policy regression tests were added for next/previous tab commands, but their current pass/fail status is unknown.
 - Existing unit-test files cover the pure policy/state components, but current pass/fail status is unknown.
 - The previous known CI report belongs to older source and must not be represented as verification of 0.42.0.
 - Release readiness remains blocked on the user's build/test report and the manual Android 16 / OxygenOS matrix.
