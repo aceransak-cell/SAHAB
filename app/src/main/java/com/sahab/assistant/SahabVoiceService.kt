@@ -215,19 +215,31 @@ class SahabVoiceService : Service() {
                         if (spoken.isNotBlank()) {
                             saveStatus("استلمت أمراً صوتياً؛ أحلله الآن.")
                             val interpretation = SahabIntentInterpreter.interpret(spoken)
-                            DialogueContextMemory.record(
-                                interpretation,
-                                SahabAccessibilityService.currentPackage(),
-                                SahabAccessibilityService.currentScreenSignature()
-                            )
+                            val currentPackage = SahabAccessibilityService.currentPackage()
+                            val priorContext = DialogueContextMemory.current(currentPackage)
                             if (!taskRunning ||
                                 interpretation.command == SahabCommand.StopListening ||
                                 interpretation.command == SahabCommand.CancelTask
                             ) {
                                 when {
-                                    interpretation.taskPlan != null -> executePlan(interpretation.taskPlan)
-                                    interpretation.requiresClarification -> saveStatus("لم أفهم الهدف المقصود. اذكر اسم التطبيق أو العنصر أو النص المطلوب.")
-                                    else -> executeCommand(interpretation.command, spoken)
+                                    interpretation.command == SahabCommand.TapReference && priorContext == null ->
+                                        saveStatus("لا يوجد مرجع حديث وواضح على الشاشة. اقرأ النتائج أو حدد عنصراً أولاً.")
+                                    interpretation.taskPlan != null -> {
+                                        DialogueContextMemory.record(
+                                            interpretation, currentPackage,
+                                            SahabAccessibilityService.currentScreenSignature()
+                                        )
+                                        executePlan(interpretation.taskPlan)
+                                    }
+                                    interpretation.requiresClarification ->
+                                        saveStatus("لم أفهم الهدف المقصود. اذكر اسم التطبيق أو العنصر أو النص المطلوب.")
+                                    else -> {
+                                        DialogueContextMemory.record(
+                                            interpretation, currentPackage,
+                                            SahabAccessibilityService.currentScreenSignature()
+                                        )
+                                        executeCommand(interpretation.command, spoken)
+                                    }
                                 }
                             }
                         } else {
