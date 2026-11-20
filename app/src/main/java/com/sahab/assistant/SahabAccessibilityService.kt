@@ -164,6 +164,78 @@ class SahabAccessibilityService : AccessibilityService() {
         )
     }
 
+    fun typeIntoMessageField(value: String): Boolean {
+        if (value.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        collectEditableCandidates(root, candidates, 0)
+        if (candidates.isEmpty()) return false
+
+        fun score(node: AccessibilityNodeInfo): Int {
+            val label = listOf(
+                node.text?.toString().orEmpty(),
+                node.contentDescription?.toString().orEmpty(),
+                node.hintText?.toString().orEmpty()
+            ).joinToString(" ").lowercase()
+            return when {
+                listOf("message", "ask anything", "اسأل", "اسال", "رسالة", "اكتب رسالتك", "prompt")
+                    .any(label::contains) -> 10
+                else -> 0
+            }
+        }
+
+        val ranked = candidates.map { it to score(it) }.sortedByDescending { it.second }
+        val bestScore = ranked.first().second
+        val selected = when {
+            bestScore > 0 && ranked.count { it.second == bestScore } == 1 -> ranked.first().first
+            candidates.size == 1 -> candidates.first()
+            else -> return false
+        }
+        selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return selected.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+            }
+        )
+    }
+
+    private fun collectEditableCandidates(
+        node: AccessibilityNodeInfo,
+        output: MutableList<AccessibilityNodeInfo>,
+        depth: Int
+    ) {
+        if (depth > 30 || output.size >= 30) return
+        if (node.isEditable && !node.isPassword && node.isVisibleToUser) output.add(node)
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            collectEditableCandidates(child, output, depth + 1)
+        }
+    }
+
+    fun screenContainsText(expected: String): Boolean {
+        if (expected.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        val wanted = normalizeLabel(expected)
+        return containsVisibleText(root, wanted, 0)
+    }
+
+    private fun containsVisibleText(
+        node: AccessibilityNodeInfo,
+        wanted: String,
+        depth: Int
+    ): Boolean {
+        if (depth > 30 || node.isPassword) return false
+        val visible = normalizeLabel(node.text?.toString().orEmpty())
+        if (visible.contains(wanted)) return true
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            if (containsVisibleText(child, wanted, depth + 1)) return true
+        }
+        return false
+    }
+
     fun appendToFocusedField(value: String): Boolean {
         if (value.isBlank()) return false
         val root = rootInActiveWindow ?: return false
@@ -313,6 +385,8 @@ class SahabAccessibilityService : AccessibilityService() {
         }
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
+        fun typeIntoMessageField(value: String): Boolean = instance?.typeIntoMessageField(value) ?: false
+        fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
         fun hasFocusedTextField(): Boolean = instance?.hasFocusedTextField() ?: false
         fun sendMessage(): Boolean = instance?.sendCurrentMessage() ?: false
