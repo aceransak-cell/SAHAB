@@ -1,6 +1,6 @@
 # SAHAB Source Audit — A–H Integration Review
 
-**Current audited source baseline:** 0.43.2 (versionCode 49), branch `main`  
+**Current audited source baseline:** 0.43.3 (versionCode 50), branch `main`  
 **Previous review correction:** 0.42.0 (versionCode 46)  
 **Package:** `com.sahab.assistant`
 
@@ -31,7 +31,7 @@ Reviewed the current source and tests for:
 - Limitation: context is in-memory and does not resume a task after process death.
 
 ### C — Recognition lifecycle
-- Recognition uses lifecycle states, recognizer-generation checks, a watchdog and bounded backoff.
+- Recognition uses lifecycle states, recognizer-generation checks, a watchdog and bounded backoff. Each listening cycle now recreates the Android SpeechRecognizer to match the user-supplied v5 reference behavior.
 - Final results drive commands; partial results update only a generic status.
 - Arabic is explicitly requested. The default system provider may be network-backed; offline preference is not a guarantee.
 - Limitation: provider segmentation, dialect quality, background restrictions and audio focus require device validation.
@@ -50,7 +50,7 @@ Reviewed the current source and tests for:
 
 ### F — Adaptive control
 - Scroll requests are bounded and executed stepwise; the progress monitor stops after one unchanged step.
-- Gesture acceptance is distinguished from observed screen change.
+- Native Accessibility scroll actions are primary; corrected-direction touch gestures are fallback only. Gesture acceptance is distinguished from observed screen change.
 - Limitation: a screen fingerprint can miss visual-only movement or change because of unrelated UI updates; device testing is required.
 
 ### G — Learning and diagnostics
