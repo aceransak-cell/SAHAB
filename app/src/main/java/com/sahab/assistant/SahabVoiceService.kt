@@ -266,6 +266,12 @@ class SahabVoiceService : Service() {
                 }
             }
         }
+        // Respect the phone's quiet state and the user's media-volume threshold.
+        // Commands still execute; only spoken feedback is suppressed.
+        if (!isVoiceOutputAllowed()) {
+            resumeListening()
+            return
+        }
         if (resultSpeaker == null) {
             resultSpeaker = TextToSpeech(applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
@@ -278,6 +284,7 @@ class SahabVoiceService : Service() {
                     val language = resultSpeaker?.setLanguage(Locale("ar"))
                     if (language != TextToSpeech.LANG_MISSING_DATA &&
                         language != TextToSpeech.LANG_NOT_SUPPORTED) {
+                        applyAutomaticVoiceStyle(text)
                         val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
                         if (result == TextToSpeech.ERROR) resumeListening()
                     } else {
@@ -294,12 +301,29 @@ class SahabVoiceService : Service() {
         val language = resultSpeaker?.setLanguage(Locale("ar"))
         if (language != TextToSpeech.LANG_MISSING_DATA &&
             language != TextToSpeech.LANG_NOT_SUPPORTED) {
+            applyAutomaticVoiceStyle(text)
             val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
             if (result == TextToSpeech.ERROR) resumeListening()
         } else {
             saveStatus("لا يتوفر صوت عربي في محرك النطق؛ عرضت النتائج على الشاشة.")
             resumeListening()
         }
+    }
+
+    private fun isVoiceOutputAllowed(): Boolean {
+        return try {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+                audio.getStreamVolume(AudioManager.STREAM_MUSIC) >= 10
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun applyAutomaticVoiceStyle(contextText: String) {
+        val style = VoicePersonaPolicy.styleFor(contextText)
+        resultSpeaker?.setPitch(style.pitch)
+        resultSpeaker?.setSpeechRate(style.speechRate)
     }
 
     private fun saveStatusQuietly(value: String) {
@@ -791,6 +815,19 @@ class SahabVoiceService : Service() {
                         else -> "أرسلت أمر الانتقال إلى $label، لكن لم أتحقق من تغير الشاشة. لن أكرر الأمر تلقائياً."
                     })
                 }
+            }
+            is SahabCommand.SystemStatus -> {
+                val answer = when (command.kind) {
+                    SahabCommand.SystemStatus.Kind.BATTERY -> SystemStatusHelper.batteryStatus(this)
+                    SahabCommand.SystemStatus.Kind.TIME -> SystemStatusHelper.currentTime()
+                }
+                saveStatus(answer)
+                speakResults(answer)
+            }
+            is SahabCommand.AcademicQuestion -> {
+                val answer = AcademicKnowledge.answer(command.query)
+                saveStatus(answer)
+                speakResults(answer)
             }
             SahabCommand.StopListening -> stopListening()
             SahabCommand.CancelTask -> {
