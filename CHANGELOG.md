@@ -1,3 +1,15 @@
+## 0.21.0 (versionCode 25)
+
+- Make voice copy distinguish clipboard copying («انسخ النص») from importing a question image («اختر صورة» / «انسخ نص الصورة»), preserving both workflows with unambiguous phrases.
+- Verify copy by checking the actual clipboard content when Android exposes it; selected text from visible non-editable nodes is copied directly. A successful Accessibility action alone is no longer treated as proof.
+- Verify paste by checking that the focused field changed; use a guarded text-replacement fallback only when selection offsets are available. This also avoids requiring background clipboard reads on Android versions that restrict them.
+- Verify typed text after ACTION_SET_TEXT, including Arabic/English mixed text and emoji sequences; preserve the exact Unicode string and report failure if the target field does not contain the requested text.
+- Limit recognizer-chime suppression to short windows around recognition start/end instead of muting system and notification streams for the entire listening session. User audio levels are restored automatically; Android/OEM providers may still play chimes because SpeechRecognizer exposes no supported per-session mute API.
+- Keep camera and installed-app catalog functions internal; no visible camera or installed-apps buttons are added to the main interface.
+- TTS continues to use Android's installed text-to-speech engine and language data. If Arabic voice data is missing, SAHAB reports the exact setup requirement rather than silently speaking Arabic with an unrelated voice.
+- Add parser regression tests for clipboard-copy versus image-import phrases and preservation of emoji in typed-text commands.
+- No Gradle build, tests, or GitHub Actions were run. Device verification is required, especially copy/paste and chime behavior on OnePlus 13 / Android 16.
+
 ## 0.20.0 (versionCode 24)
 
 - Remove the visible camera and installed-apps buttons from the main screen while retaining the camera/OCR and app-catalog functions for internal and voice-command flows.
