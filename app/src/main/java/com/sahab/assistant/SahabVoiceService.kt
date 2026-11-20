@@ -231,10 +231,7 @@ class SahabVoiceService : Service() {
                 addCategory(Intent.CATEGORY_BROWSABLE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            if (intent.resolveActivity(packageManager) == null) false else {
-                startActivity(intent)
-                true
-            }
+            SahabAccessibilityService.launchIntent(intent)
         } catch (_: Exception) {
             false
         }
