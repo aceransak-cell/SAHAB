@@ -1,6 +1,8 @@
 # SAHAB Intelligence Roadmap
 
-This roadmap is the persistent implementation contract for the full seven-stage SAHAB upgrade. Keep existing working behavior unless a change is required to fix a documented defect.
+**Current source baseline:** 0.37.0 (versionCode 41), branch main.
+
+This roadmap is the persistent implementation contract for the full seven-stage SAHAB upgrade. Keep existing working behavior unless a change is required to fix a documented defect. A checked source item does not imply a successful build or device validation.
 
 ## Release 0.15.0 — Automatic interaction and academic foundations
 
@@ -11,8 +13,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add curated safe chemistry and physics knowledge, including saponification and speed of light.
 - [x] Add a small mathematics formula set and refuse dangerous chemistry/weapon/poison preparation requests.
 - [x] Add unit tests for parsing, arithmetic, academic answers, and voice-style policy.
-- [ ] Expand the curated scientific corpus with cited academic references and unit-aware calculations.
-- [ ] Add a chemistry equation-balancing engine limited to benign classroom reactions and a reviewed allowlist.
+- [x] Expand the curated scientific corpus with cited academic references and unit-aware calculations (length, mass, volume, time, speed, temperature, pressure and energy).
+- [x] Add a chemistry equation-balancing engine limited to ten benign classroom reaction patterns and a reviewed allowlist; unsupported reactions are refused.
 - [ ] Verify voice gating, battery/time readings, and Arabic TTS on the physical device.
 - [x] Keep builds, tests, and GitHub Actions manual.
 
@@ -64,7 +66,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Arabic aliases for common apps.
 - [x] Add a user-visible installed-app index and disambiguation when multiple labels match.
 - [x] Retain multiple launcher activities for the same package when Android exposes them.
-- [ ] Handle separate work profiles and cloned-app profiles when Android exposes their package visibility and launch context.
+- [ ] Handle separate work profiles and cloned-app profiles when Android exposes their package visibility and launch context; current discovery covers the caller's visible launcher profile only.
 - [x] Verify foreground package after app launch and before in-app search interaction; expose a clear failure status.
 
 ## Stage 2 — Screen interaction and navigation
@@ -75,7 +77,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] First-to-fourth visible interactive result selection.
 - [x] Filter candidate controls by visibility, enabled state, label, minimum touch bounds, and basic accessibility role.
 - [x] Refuse named-label clicks when multiple equally matching visible targets make the request ambiguous.
-- [ ] Complete app-aware semantic ranking for actual result containers and screen-specific controls.
+- [x] Complete source-side app-aware ranking for grouped result containers, generic result rows, and known app profiles; real-app ordering remains device-validation work.
 - [x] Verify screen fingerprint changes after named clicks, ordinal clicks, and scrolls; never repeat these actions automatically when verification is inconclusive.
 - [x] Add post-action screen-fingerprint checks for long press, drag, and Home/Back/Recents navigation; report inconclusive changes without automatic repeats.
 - [x] Require explicit verified outcomes for skill learning; guard delayed task callbacks with a generation token so cancelled/stale tasks cannot continue after a new task starts.
@@ -84,7 +86,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add drag gestures between two named visible elements.
 - [x] Add text-range selection between two spoken anchor phrases in a focused editable field.
 - [x] Replace coarse scroll steps with calibrated quarter/half/full-screen movement using bounded gesture distances.
-- [ ] Add robust modal and permission state handling.
+- [x] Add conservative modal and Android permission-prompt detection; automation pauses and leaves all permission/dialog choices to the user.
 
 ## Stage 3 — App adapters and browsing
 
@@ -92,7 +94,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] YouTube in-app search path.
 - [ ] Validate YouTube UI labels and keyboard behavior on real devices and app versions.
 - [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, and TikTok.
-- [ ] Add deeper app-specific flows beyond search-label discovery.
+- [ ] Add deeper app-specific flows beyond search-label discovery; current adapters rank and locate results but do not yet implement full app-specific workflows.
 - [x] Read visible labeled interactive candidates and resolve ordinal selection against a fresh in-memory list for the same screen.
 - [x] Group descendant Accessibility text under its clickable result-row/card ancestor and expose each grouped row as one result candidate; ordinal clicks resolve the grouped label against a unique visible primary label and refuse ambiguity. Real-app ordering still requires device validation.
 - [x] Add package-aware candidate ranking using positive result evidence and negative navigation/search-chrome evidence plus Accessibility roles/IDs; this remains ranking, not full container extraction.
@@ -105,9 +107,9 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Resolve ordinal references against the most recently read results while the same screen fingerprint remains active; refuse geometric fallback if the remembered semantic target is ambiguous or missing.
 - [x] Parse «هذا/هذه/ذلك/تلك» as contextual references and resolve only the last verified target on the identical package and screen fingerprint; refuse stale or missing context.
 - [x] Add an in-memory task state machine with step checkpoints, cancellation, and bounded retry tracking.
-- [ ] Add cross-app recovery and verified contextual references.
+- [x] Resolve same-app contextual references only against fresh verified targets and identical screen signatures.\n- [ ] Add cross-app task recovery and return-to-previous-app behavior.
 - [x] Expand rule-based Arabic paraphrases for current-app search, app search, and writing to ChatGPT; open-ended language understanding and ambiguity clarification remain future work.
-- [ ] Add on-device semantic model evaluation; optional network model must remain opt-in and never receive screenshots or private text by default.
+- [ ] Add on-device semantic model evaluation; no model artifact is bundled yet. Any optional network model must remain opt-in and never receive screenshots or private text by default.
 - [x] Add privacy-minimized local skill outcome memory with success/failure counts and smoothed confidence estimates.
 - [x] Adapt bounded task retry budget from previously observed skill outcomes, recording success only when the task's external effect is explicitly verified.
 
@@ -117,19 +119,19 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Prefer on-device Android recognizer when available.
 - [x] Read results aloud only after the explicit «اقرأ النتائج» command; pause recognition during narration to prevent feedback.
 - [x] Add explicit local-only / system-provider preference in settings.
-- [ ] Add Arabic dialect and noisy-environment evaluation.
-- [ ] Improve speech/text segmentation for long utterances and command-versus-dictation classification.
-- [ ] Add audio focus recovery and device-specific battery/background diagnostics.
+- [ ] Add Arabic dialect and noisy-environment evaluation on representative device recordings.
+- [x] Make dictation literal-first and require the explicit «يا سحاب» prefix before executing ordinary recognized commands during dictation.\n- [ ] Add robust segmentation and recovery for very long multi-clause utterances across recognizer providers.
+- [x] Request and release transient Android audio focus around spoken responses; stop narration and resume listening on external focus loss.\n- [ ] Add device-specific battery/background diagnostics and validate focus behavior across TTS providers.
 
 ## Stage 6 — OCR and visual understanding
 
 - [x] Local Tesseract Arabic OCR path.
 - [x] Combine OCR output with Accessibility text on explicit screen-read request.
-- [ ] Preserve OCR bounding boxes and confidence scores.
-- [ ] Improve Arabic/RTL and mixed Arabic-English recognition.
+- [x] Preserve per-word OCR bounding boxes and confidence scores in a 30-second, process-memory-only cache.
+- [x] Use Arabic + English Tesseract models for screen OCR and preserve iterator reading order for RTL text; first-use model downloads require internet.
 - [x] Normalize Arabic-Indic and Persian digits in OCR output.
 - [x] Mask password and sensitive verification-code fields before local OCR.
-- [ ] Map OCR bounding boxes and confidence scores to visible UI candidates while excluding sensitive input regions.
+- [x] Map high-confidence OCR text lines to live clickable Accessibility containers, with coordinate scaling, uniqueness checks, and sensitive-region redaction.
 - [ ] Add icon and visual-layout classification; OCR alone is not visual understanding.
 
 ## Stage 7 — Safety, reliability, and verification
@@ -139,10 +141,10 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] No screen upload or screenshot persistence.
 - [x] Verify named clicks, ordinal clicks, and scroll movement with fresh screen fingerprints; never blindly retry when verification is inconclusive.
 - [x] Add verification callbacks for long press, drag, and Home/Back/Recents navigation.
-- [ ] Extend verification to every task step and add duplicate-action suppression across app transitions.
+- [x] Add a short-lived, memory-only SHA-256 duplicate-send guard across recognition sessions and remove automatic retries for compound sends.\n- [ ] Extend verified outcomes and idempotency protection to every task action and cross-app transition.
 - [x] Add local diagnostic log with privacy filtering and bounded retention.
 - [x] Add unit tests for Arabic app-name normalization and screen candidate ranking.
-- [ ] Add instrumented tests for installed-app ambiguity and actual Android launcher resolution.
+- [ ] Add instrumented tests for installed-app ambiguity, managed-profile discovery, and actual Android launcher resolution.
 - [x] Add task state-machine tests for checkpoints, cancellation, and bounded retries.
 - [x] Add initial parser tests for scrolling, navigation, ordinal selection, explicit send, and contact commands.
 - [x] Create the manual device test matrix for Android 16 / OxygenOS.
