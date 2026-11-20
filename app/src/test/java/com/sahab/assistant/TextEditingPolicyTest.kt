@@ -61,7 +61,7 @@ class TextEditHistoryTest {
     @Test
     fun appendAddsNaturalSpacingWithoutTruncatingExistingText() {
         assertEquals("hello world", TextEditingPolicy.append("hello", "world"))
-        assertEquals("hello\\nworld", TextEditingPolicy.append("hello\\n", "world"))
+        assertEquals("hello\nworld", TextEditingPolicy.append("hello\\n", "world"))
         assertNull(TextEditingPolicy.append("12345", "67890", maxLength = 8))
     }
 }
