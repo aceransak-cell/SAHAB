@@ -21,6 +21,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
@@ -251,19 +252,39 @@ class SahabVoiceService : Service() {
     }
 
     private fun speakResults(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || !active) return
+        recognitionResultHandled = true
+        recognitionInProgress = false
+        handler.removeCallbacks(recognitionWatchdog)
+        try { recognizer?.cancel() } catch (_: Exception) { }
+        fun resumeListening() {
+            handler.post {
+                if (active) {
+                    recognitionResultHandled = false
+                    startRecognition()
+                }
+            }
+        }
         if (resultSpeaker == null) {
             resultSpeaker = TextToSpeech(applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
+                    resultSpeaker?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) = Unit
+                        override fun onDone(utteranceId: String?) = resumeListening()
+                        override fun onError(utteranceId: String?) = resumeListening()
+                        override fun onStop(utteranceId: String?, interrupted: Boolean) = resumeListening()
+                    })
                     val language = resultSpeaker?.setLanguage(Locale("ar"))
                     if (language != TextToSpeech.LANG_MISSING_DATA &&
                         language != TextToSpeech.LANG_NOT_SUPPORTED) {
                         resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
                     } else {
                         saveStatus("لا يتوفر صوت عربي في محرك النطق؛ عرضت النتائج على الشاشة.")
+                        resumeListening()
                     }
                 } else {
                     saveStatus("تعذر تشغيل محرك النطق؛ عرضت النتائج على الشاشة.")
+                    resumeListening()
                 }
             }
             return
@@ -271,9 +292,11 @@ class SahabVoiceService : Service() {
         val language = resultSpeaker?.setLanguage(Locale("ar"))
         if (language != TextToSpeech.LANG_MISSING_DATA &&
             language != TextToSpeech.LANG_NOT_SUPPORTED) {
-            resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
+            val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
+            if (result == TextToSpeech.ERROR) resumeListening()
         } else {
             saveStatus("لا يتوفر صوت عربي في محرك النطق؛ عرضت النتائج على الشاشة.")
+            resumeListening()
         }
     }
 
