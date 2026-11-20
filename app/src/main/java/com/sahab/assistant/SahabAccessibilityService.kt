@@ -539,44 +539,93 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun copyFocusedText(): Boolean {
         val root = rootInActiveWindow ?: return false
-        val field = findFocusedEditable(root, 0)
-        if (field != null && field.performAction(AccessibilityNodeInfo.ACTION_COPY)) return true
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
 
-        var copied = false
-        fun visit(node: AccessibilityNodeInfo, depth: Int) {
-            if (copied || depth > 30 || !node.isVisibleToUser || node.isPassword) return
+        fun selectedText(node: AccessibilityNodeInfo): String? {
+            if (node.isPassword) return null
             val value = node.text?.toString().orEmpty()
             val start = node.textSelectionStart
             val end = node.textSelectionEnd
-            if (value.isNotBlank() && start >= 0 && end > start && end <= value.length) {
-                val selected = value.substring(start, end)
-                if (selected.isNotBlank()) {
-                    try {
-                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("SAHAB", selected))
-                        copied = true
-                        return
-                    } catch (_: Exception) { }
-                }
+            return if (value.isNotBlank() && start >= 0 && end > start && end <= value.length) {
+                value.substring(start, end).takeIf { it.isNotBlank() }
+            } else null
+        }
+
+        fun writeAndVerify(value: String): Boolean {
+            if (value.isBlank()) return false
+            return try {
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("SAHAB", value))
+                clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() == value
+            } catch (_: Exception) {
+                false
             }
-            if (node.isFocused && node.performAction(AccessibilityNodeInfo.ACTION_COPY)) {
-                copied = true
-                return
+        }
+
+        val field = findFocusedEditable(root, 0)
+        if (field != null) {
+            selectedText(field)?.let { return writeAndVerify(it) }
+            val previous = try {
+                clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+            } catch (_: Exception) { null }
+            val accepted = field.performAction(AccessibilityNodeInfo.ACTION_COPY)
+            val copied = try {
+                clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+            } catch (_: Exception) { null }
+            if (accepted && !copied.isNullOrBlank() && copied != previous) return true
+        }
+
+        fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean {
+            if (depth > 30 || !node.isVisibleToUser || node.isPassword) return false
+            selectedText(node)?.let { return writeAndVerify(it) }
+            if (node.isFocused) {
+                val previous = try {
+                    clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+                } catch (_: Exception) { null }
+                val accepted = node.performAction(AccessibilityNodeInfo.ACTION_COPY)
+                val copied = try {
+                    clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+                } catch (_: Exception) { null }
+                if (accepted && !copied.isNullOrBlank() && copied != previous) return true
             }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
-                visit(child, depth + 1)
-                if (copied) return
+                if (visit(child, depth + 1)) return true
             }
+            return false
         }
-        visit(root, 0)
-        return copied
+        return visit(root, 0)
     }
 
     fun pasteIntoFocusedField(): Boolean {
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
-        return field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val pastedText = try {
+            clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(this)?.toString()
+        } catch (_: Exception) { null } ?: return false
+        if (pastedText.isEmpty()) return false
+
+        val before = field.text?.toString().orEmpty()
+        val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        val refreshed = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
+        if (accepted && refreshed != null && refreshed != before && refreshed.contains(pastedText)) return true
+
+        // A positive performAction result is not proof of a paste. If the
+        // clipboard operation was rejected, fall back only when selection
+        // offsets are available so the original caret/selection is preserved.
+        val start = field.textSelectionStart
+        val end = field.textSelectionEnd
+        if (start < 0 || end < start || end > before.length) return false
+        val expected = before.substring(0, start) + pastedText + before.substring(end)
+        val set = field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, expected)
+            }
+        )
+        val actual = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
+        return set && actual == expected
     }
 
     fun selectTextRangeInFocusedField(startText: String, endText: String): Boolean {
@@ -675,12 +724,15 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
+        if (value.isEmpty()) return false
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
-        return field.performAction(
+        val accepted = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
         )
+        val actual = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
+        return accepted && actual == value
     }
 
     fun typeIntoMessageField(value: String): Boolean {
@@ -714,12 +766,18 @@ class SahabAccessibilityService : AccessibilityService() {
         }
         selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        return selected.performAction(
+        val accepted = selected.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             }
         )
+        val actual = rootInActiveWindow?.let { current ->
+            val refreshed = mutableListOf<AccessibilityNodeInfo>()
+            collectEditableCandidates(current, refreshed, 0)
+            refreshed.firstOrNull { score(it) > 0 && score(it) == bestScore }?.text?.toString()
+        }
+        return accepted && actual == value
     }
 
     private fun collectEditableCandidates(
@@ -764,12 +822,14 @@ class SahabAccessibilityService : AccessibilityService() {
         val current = field.text?.toString().orEmpty()
         val separator = if (current.isBlank() || current.endsWith(" ")) "" else " "
         val combined = (current + separator + value.trim()).take(10000)
-        return field.performAction(
+        val accepted = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, combined)
             }
         )
+        val actual = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
+        return accepted && actual == combined
     }
 
     fun hasFocusedTextField(): Boolean {
