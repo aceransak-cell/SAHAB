@@ -29,6 +29,8 @@ sealed class SahabCommand {
     data object CancelTask : SahabCommand()
     data object StopListening : SahabCommand()
     data class Navigate(val action: Navigation) : SahabCommand()
+    data class SystemStatus(val kind: Kind) : SahabCommand() { enum class Kind { BATTERY, TIME } }
+    data class AcademicQuestion(val query: String) : SahabCommand()
     enum class Navigation { HOME, BACK, RECENTS }
     data object Unknown : SahabCommand()
     enum class Direction { UP, DOWN }
@@ -50,6 +52,16 @@ object VoiceCommandParser {
 
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع", "وقف سحاب").any(text::contains)) return SahabCommand.StopListening
         if (listOf("الغ المهمة", "الغ الطلب", "وقف المهمة", "اوقف المهمة", "تراجع عن المهمة", "الغ الامر").any(text::contains)) return SahabCommand.CancelTask
+
+        if (listOf("كم البطارية", "كم نسبة البطارية", "نسبة البطارية", "البطارية كم", "كم شحن البطارية", "حالة البطارية", "كم باقي بطارية").any(text::contains)) {
+            return SahabCommand.SystemStatus(SahabCommand.SystemStatus.Kind.BATTERY)
+        }
+        if (listOf("كم الساعة", "كم الوقت", "الوقت الحالي", "الساعة الان", "وش الوقت").any(text::contains)) {
+            return SahabCommand.SystemStatus(SahabCommand.SystemStatus.Kind.TIME)
+        }
+        if (listOf("معادلة", "قانون", "اشرح", "ما هي", "ماهي", "احسب", "سرعة الضوء", "التصبن").any(text::contains)) {
+            return SahabCommand.AcademicQuestion(raw.trim())
+        }
         if (listOf("اخف لوحة المفاتيح", "اخفي لوحة المفاتيح", "اغلق لوحة المفاتيح", "سكر الكيبورد", "اخف الكيبورد", "dismiss keyboard").any { text == it || text.contains(it) }) return SahabCommand.DismissKeyboard
         if (listOf("حدد الكل", "حدد النص كله", "اختار الكل", "select all").any { text == it || text.contains(it) }) return SahabCommand.SelectAllText
         val selectionRange = Regex("^(?:حدد|ظلل|ظلّل)\\s+من\\s+(.+?)\\s+الى\\s+(.+)$").find(text)
