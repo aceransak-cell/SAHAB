@@ -5,6 +5,8 @@ sealed class SahabCommand {
     data class Brightness(val percent: Int) : SahabCommand()
     data class BrightnessAdjust(val delta: Int) : SahabCommand()
     data class Tap(val target: String) : SahabCommand()
+    data class TypeText(val text: String) : SahabCommand()
+    data object SendMessage : SahabCommand()
     data object ReadScreen : SahabCommand()
     data object BrightnessUp : SahabCommand()
     data object BrightnessDown : SahabCommand()
@@ -39,6 +41,10 @@ object VoiceCommandParser {
         )
         if (openVerb && chatAliases.any(text::contains)) return SahabCommand.OpenChatGPT
 
+        if (listOf("ارسل", "ارسال", "ابعث", "ابعت", "ارسل الرسالة", "ابعث الرسالة").any { text == it || text.startsWith("$it ") }) {
+            return SahabCommand.SendMessage
+        }
+
         val callMatch = Regex("(?:اتصل|كلم|دق)\\s+(?:على|علي|ب|بال)?\\s*(.+)").find(text)
         if (callMatch != null) {
             val contactName = callMatch.groupValues[1].trim()
@@ -47,6 +53,12 @@ object VoiceCommandParser {
 
         if (listOf("اقرا الشاشة", "اقرا لي الشاشة", "ماذا على الشاشة", "اقرا الصفحة").any(text::contains)) {
             return SahabCommand.ReadScreen
+        }
+
+        val typeMatch = Regex("^(?:اكتب|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
+        if (typeMatch != null) {
+            val value = typeMatch.groupValues[1].trim()
+            if (value.isNotBlank()) return SahabCommand.TypeText(value)
         }
 
         val tapMatch = Regex("(?:اضغط|اكبس|انقر)(?:\\s+على)?\\s+(.+)").find(text)
