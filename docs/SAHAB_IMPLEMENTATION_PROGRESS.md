@@ -42,7 +42,7 @@
 
 - Source files and tests have been committed to `main`.
 - No Gradle build, unit tests, lint, GitHub Actions, APK installation or device test was run, by design.
-- The code is therefore **not yet build-verified**. The next step is for the user to build version 0.28.0 and provide the complete build/test output.
+- The code is therefore **not yet build-verified**. The next step is for the user to build the current version 0.37.0 and provide the complete build/test output.
 - SpeechRecognizer's configured provider may still process audio remotely. `EXTRA_PREFER_OFFLINE` is a hint; strict local-only recognition depends on Android exposing a compatible on-device recognizer.
 - Camera/OCR remains local; ChatGPT handoff requires network access and is user-directed.
 
