@@ -23,10 +23,20 @@ object SahabBrain {
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "افتح الرئيسية", "افتح التطبيقات", "التطبيقات المفتوحة",
                 "التطبيقات الأخيرة", "التطبيقات الاخيرة", "التطبيقات الحديثة").any(text::contains)) return null
         if (Regex("^(?:افتح|اختار|اختر|اضغط|انقر)(?:\\s+على)?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(?:اول|اولى|ثاني|ثانية|ثالث|ثالثة|رابع|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").matches(text)) return null
+        if (Regex("^(?:افتح|اختار|اختر|اضغط|انقر)(?:\\s+على)?\\s+(?:هذا|هذه|ذلك|تلك|هذي|هاذا|هذيك|هذا العنصر|العنصر السابق)$").matches(text)) return null
         val aliases = chatAliases.sortedByDescending { it.length }.joinToString("|") { Regex.escape(normalize(it)) }
         val ask = Regex("^(?:افتح\\s+)?(?:$aliases)\\s*(?:و\\s*)?(?:اساله|اسال|قل\\s+له|قول\\s+له|اكتب\\s+له)\\s*(?:عن\\s*)?(.+)$").find(text)
             ?: Regex("^اسال\\s+(?:$aliases)\\s*(?:عن\\s*)?(.+)$").find(text)
-        val question = ask?.groupValues?.get(1)?.trim()?.trimStart(':', '،', ' ')
+        val rawChatQuestion = Regex(
+            "^(?:افتح\\s+)?(?:chatgpt|chat gpt|شات جي بي تي|شات جيبتي|شات جيب تي|جي بي تي|جيبتي|جيبيتي|شات|الشات|يا سمسم|ياسمسم)(?:\\s+و\\s*)?(?:اسأله|اساله|اسأل|اسال|قل\\s+له|قول\\s+له|اكتب\\s+له)\\s*(?:عن\\s*)?(.+)$",
+            RegexOption.IGNORE_CASE
+        ).find(raw.trim())?.groupValues?.get(1)
+            ?: Regex(
+                "^اسأل\\s+(?:chatgpt|chat gpt|شات جي بي تي|شات جيبتي|شات جيب تي|جي بي تي|جيبتي|جيبيتي|شات|الشات|يا سمسم|ياسمسم)\\s*(?:عن\\s*)?(.+)$",
+                RegexOption.IGNORE_CASE
+            ).find(raw.trim())?.groupValues?.get(1)
+        val question = (rawChatQuestion ?: ask?.groupValues?.get(1))
+            ?.trim()?.trimStart(':', '،', ' ')
             ?.let { VoiceCommandParser.removeEmoji(it) }
         if (!question.isNullOrBlank()) return SahabTaskPlan("فتح تطبيق ChatGPT وطرح السؤال", listOf(
             SahabTaskAction.OpenChatGPT, SahabTaskAction.TypeText(question, true), SahabTaskAction.SendMessage
@@ -90,8 +100,12 @@ object SahabBrain {
         }
 
         val typeAndSend = Regex("^(?:اكتب(?:\\s+لي)?|دون|سجل)\\s+(.+?)\\s+(?:(?:ثم|و)\\s*)?(?:ارسل(?:ه|ها)?|ابعث(?:ه|ها)?|ابعت(?:ه|ها)?)$").find(text)
-        val message = typeAndSend?.groupValues?.get(1)?.trim()
-            ?.let { VoiceCommandParser.removeEmoji(it) }
+        val rawMessage = Regex(
+            "^(?:اكتب(?:\\s+لي)?|دون|سجل)\\s+(.+?)\\s+(?:(?:ثم|و)\\s*)?(?:ارسل(?:ه|ها)?|ابعث(?:ه|ها)?|ابعت(?:ه|ها)?)$",
+            RegexOption.IGNORE_CASE
+        ).find(raw.trim())?.groupValues?.get(1)
+        val message = (rawMessage ?: typeAndSend?.groupValues?.get(1))
+            ?.trim()?.let { VoiceCommandParser.removeEmoji(it) }
         if (!message.isNullOrBlank()) return SahabTaskPlan("كتابة النص ثم إرساله", listOf(
             SahabTaskAction.TypeText(message), SahabTaskAction.SendMessage
         ))
