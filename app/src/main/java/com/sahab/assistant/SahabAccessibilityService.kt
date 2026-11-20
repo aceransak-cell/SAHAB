@@ -96,7 +96,7 @@ class SahabAccessibilityService : AccessibilityService() {
                     label.take(100),
                     node.viewIdResourceName.orEmpty().take(120),
                     node.className?.toString().orEmpty().take(100),
-                    "\${bounds.left},\${bounds.top},\${bounds.right},\${bounds.bottom}"
+                    "${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
                 ).joinToString("|")
                 output.add(descriptor)
             }
