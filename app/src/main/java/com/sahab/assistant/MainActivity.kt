@@ -110,7 +110,7 @@ class MainActivity : Activity() {
             setOnClickListener { withBusyGuard { toggleListening() } }
         }
         localSpeechButton = Button(this).apply {
-            text = "محرك الصوت: Vosk عربي محلي — دون إنترنت"
+            text = "محرك الصوت: Android المحلي — العربية دون إنترنت"
             isEnabled = false
         }
         val assistantRoleButton = Button(this).apply {
