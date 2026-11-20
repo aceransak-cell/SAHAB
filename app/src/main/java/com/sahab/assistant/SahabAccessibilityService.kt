@@ -3,6 +3,9 @@ package com.sahab.assistant
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Rect
 import android.graphics.Path
 import android.os.Build
@@ -90,7 +93,7 @@ class SahabAccessibilityService : AccessibilityService() {
                         val hardwareBuffer = screenshot.hardwareBuffer
                         val bitmap = try {
                             Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
-                                ?.copy(Bitmap.Config.ARGB_8888, false)
+                                ?.copy(Bitmap.Config.ARGB_8888, true)
                         } finally {
                             hardwareBuffer.close()
                         }
@@ -98,6 +101,7 @@ class SahabAccessibilityService : AccessibilityService() {
                             callback(accessibilityText + "\nتعذر تحويل لقطة الشاشة إلى صورة.")
                             return
                         }
+                        redactSensitiveRegions(bitmap)
                         ArabicOcrEngine.recognize(this@SahabAccessibilityService, bitmap) { ocrText ->
                             val combined = listOf(accessibilityText, ocrText)
                                 .filter { it.isNotBlank() }
@@ -114,6 +118,51 @@ class SahabAccessibilityService : AccessibilityService() {
         } catch (error: Exception) {
             callback(accessibilityText + "\nتعذر بدء التقاط الشاشة: ${error.message ?: "خطأ غير معروف"}")
         }
+    }
+
+    private fun redactSensitiveRegions(bitmap: Bitmap) {
+        val root = rootInActiveWindow ?: return
+        val metrics = resources.displayMetrics
+        val scaleX = bitmap.width.toFloat() / metrics.widthPixels.coerceAtLeast(1)
+        val scaleY = bitmap.height.toFloat() / metrics.heightPixels.coerceAtLeast(1)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+            style = Paint.Style.FILL
+        }
+        val canvas = Canvas(bitmap)
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 30 || !node.isVisibleToUser) return
+            val metadata = listOf(
+                node.hintText?.toString().orEmpty(),
+                node.contentDescription?.toString().orEmpty(),
+                node.viewIdResourceName.orEmpty()
+            ).joinToString(" ").lowercase()
+            val sensitiveHint = listOf(
+                "password", "passcode", "pin", "otp", "verification code",
+                "security code", "cvv", "card number", "كلمة المرور", "رمز التحقق",
+                "الرقم السري", "رمز الامان", "رمز الأمان"
+            ).any(metadata::contains)
+            if (node.isPassword || (node.isEditable && sensitiveHint)) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                if (bounds.width() > 0 && bounds.height() > 0) {
+                    canvas.drawRect(
+                        RectF(
+                            bounds.left * scaleX,
+                            bounds.top * scaleY,
+                            bounds.right * scaleX,
+                            bounds.bottom * scaleY
+                        ),
+                        paint
+                    )
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
     }
 
     fun performNavigation(action: SahabCommand.Navigation): Boolean = when (action) {
