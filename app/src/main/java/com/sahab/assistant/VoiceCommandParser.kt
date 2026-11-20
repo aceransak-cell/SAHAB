@@ -177,7 +177,6 @@ object VoiceCommandParser {
         while (index < value.length) {
             val codePoint = value.codePointAt(index)
             val nextIndex = index + Character.charCount(codePoint)
-            val nextCodePoint = if (nextIndex < value.length) value.codePointAt(nextIndex) else -1
 
             // Keycap emoji are built from ordinary digits/#/* plus an optional
             // variation selector and U+20E3. Remove the whole grapheme, not its digit.
