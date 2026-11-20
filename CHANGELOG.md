@@ -1,3 +1,14 @@
+## 0.16.0 (versionCode 20)
+
+- Add automatic TTS language selection for Arabic, English, and Russian based on text script, with installed-voice fallback.
+- Add a queryable availability list for Arabic, English, Russian, and Swedish TTS voices.
+- Add camera capture through Android's installed camera app and on-device Tesseract OCR for Arabic, English, and Russian.
+- Download OCR traineddata on first use and keep it in app-private storage for later offline recognition.
+- Allow copying or explicitly sharing extracted text; do not upload images/text to a SAHAB server or auto-submit to ChatGPT.
+- Camera permission remains managed by the external camera application; SAHAB does not directly open the camera hardware.
+- Incoming speech recognition remains dependent on the configured system recognizer; Russian ASR is not claimed.
+- No Gradle build, tests, or GitHub Actions were run; manual device verification is required.
+
 # Changelog
 
 ## 0.15.0 (versionCode 19)
