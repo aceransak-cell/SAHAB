@@ -15,6 +15,13 @@ class SkillLearningPolicyTest {
  }
  @Test fun reliabilityNeedsRepeatedSuccess() {
   assertFalse(SkillLearningPolicy.isReliable(2,0))
+  assertFalse(SkillLearningPolicy.isReliable(4,0))
   assertTrue(SkillLearningPolicy.isReliable(4,1))
+  assertFalse(SkillLearningPolicy.isReliable(4,2))
+  assertTrue(SkillLearningPolicy.isReliable(6,2))
+ }
+ @Test fun negativeCountersCannotCreateReliability() {
+  assertFalse(SkillLearningPolicy.isReliable(-10,20))
+  assertFalse(SkillLearningPolicy.isReliable(20,-30))
  }
 }
