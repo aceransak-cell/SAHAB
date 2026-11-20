@@ -1220,7 +1220,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
         fun hasFocusedTextField(): Boolean = instance?.hasFocusedTextField() ?: false
         fun currentModalState(): ModalState = instance?.currentModalState() ?: ModalState.NONE
-        fun previousAppPackage(): String? = AppFocusMemory.previousPackage()
+        fun previousAppPackage(): String? = AppFocusMemory.previousPackage(currentPackage())
         fun isPackageForeground(packageName: String): Boolean = instance?.isPackageForeground(packageName) ?: false
         fun hasExternalWindow(): Boolean = instance?.hasExternalWindow() ?: false
         fun sendMessage(): Boolean = instance?.sendCurrentMessage() ?: false
