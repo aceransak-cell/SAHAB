@@ -12,6 +12,12 @@ sealed class SahabCommand {
     data object CopySelection : SahabCommand()
     data object PasteIntoField : SahabCommand()
     data object SelectAllText : SahabCommand()
+    data object DeletePreviousWord : SahabCommand()
+    data object DeleteSelection : SahabCommand()
+    data object DeleteAllText : SahabCommand()
+    data object InsertNewLine : SahabCommand()
+    data object UndoTextEdit : SahabCommand()
+    data class ReplaceText(val oldText: String, val newText: String) : SahabCommand()
     data class SelectTextRange(val startText: String, val endText: String) : SahabCommand()
     data class TapOrdinal(val index: Int) : SahabCommand()
     data class TypeText(val text: String) : SahabCommand()
@@ -71,6 +77,17 @@ object VoiceCommandParser {
         }
         if (listOf("اخف لوحة المفاتيح", "اخفي لوحة المفاتيح", "اغلق لوحة المفاتيح", "سكر الكيبورد", "اخف الكيبورد", "dismiss keyboard").any { text == it || text.contains(it) }) return SahabCommand.DismissKeyboard
         if (listOf("حدد الكل", "حدد النص كله", "اختار الكل", "select all").any { text == it || text.contains(it) }) return SahabCommand.SelectAllText
+        if (listOf("احذف الكلمة السابقة", "امسح الكلمة السابقة", "امسح اخر كلمة", "احذف اخر كلمة", "احذف آخر كلمة").any { text == it || text.contains(it) }) return SahabCommand.DeletePreviousWord
+        if (listOf("احذف المحدد", "امسح المحدد", "احذف النص المحدد", "امسح النص المحدد").any { text == it || text.contains(it) }) return SahabCommand.DeleteSelection
+        if (listOf("امسح النص كله", "احذف النص كله", "امسح كل النص", "افرغ الحقل", "افرغ النص").any { text == it || text.contains(it) }) return SahabCommand.DeleteAllText
+        if (listOf("سطر جديد", "انزل سطر", "ابدأ سطر جديد", "ابدا سطر جديد", "انتقل لسطر جديد").any { text == it || text.contains(it) }) return SahabCommand.InsertNewLine
+        if (listOf("تراجع عن اخر تعديل", "تراجع عن آخر تعديل", "تراجع عن الكتابة", "undo").any { text == it || text == "تراجع" }) return SahabCommand.UndoTextEdit
+        val replaceMatch = Regex("^(?:استبدل|بدل)(?:\\s+كلمة)?\\s+(.+?)\\s+(?:بـ|ب|بدلا\\s+من)\\s+(.+)$", RegexOption.IGNORE_CASE).find(raw.trim())
+        if (replaceMatch != null) {
+            val oldText = removeEmoji(replaceMatch.groupValues[1].trim())
+            val newText = removeEmoji(replaceMatch.groupValues[2].trim())
+            if (oldText.isNotBlank() && newText.isNotBlank()) return SahabCommand.ReplaceText(oldText, newText)
+        }
         val selectionRange = Regex("^(?:حدد|ظلل|ظلّل)\\s+من\\s+(.+?)\\s+(?:الى|الي)\\s+(.+)$").find(text)
         if (selectionRange != null) return SahabCommand.SelectTextRange(
             selectionRange.groupValues[1].trim(), selectionRange.groupValues[2].trim()
