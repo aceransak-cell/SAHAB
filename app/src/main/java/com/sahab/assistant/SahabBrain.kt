@@ -47,6 +47,15 @@ object SahabBrain {
             ))
         }
 
+        val reverseAppSearch = Regex("^(?:ابحث|دور)(?:\\s+لي)?\\s+(?:عن|على)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$").find(text)
+        if (reverseAppSearch != null) {
+            val query = reverseAppSearch.groupValues[1].trim()
+            val appName = reverseAppSearch.groupValues[2].trim()
+            if (appName.isNotBlank() && query.isNotBlank()) return SahabTaskPlan("البحث داخل $appName عن: $query", listOf(
+                SahabTaskAction.SearchInApp(appName, query)
+            ))
+        }
+
         val youtubeQuery = Regex("^(?:(?:افتح|شغل|ودني)\\s+)?(?:يوتيوب|يوتوب|youtube)(?:\\s+و)?\\s*(?:ابحث(?:\\s+لي)?(?:\\s+عن)?|دور(?:\\s+لي)?(?:\\s+على)?|شغل|افتح)\\s+(.+)$").find(text)
             ?: Regex("^(?:ابحث|دور|شغل|افتح)\\s+(?:عن|على)?\\s*(.+?)\\s+(?:في|على)\\s+(?:يوتيوب|يوتوب|youtube)$").find(text)
             ?: Regex("^(?:ابحث|دور)(?:\\s+لي)?\\s+(?:في|على)\\s+(?:يوتيوب|يوتوب|youtube)\\s+(?:عن|على)\\s+(.+)$").find(text)
