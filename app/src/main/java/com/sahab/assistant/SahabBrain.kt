@@ -27,6 +27,7 @@ object SahabBrain {
         val ask = Regex("^(?:افتح\\s+)?(?:$aliases)\\s*(?:و\\s*)?(?:اساله|اسال|قل\\s+له|قول\\s+له|اكتب\\s+له)\\s*(?:عن\\s*)?(.+)$").find(text)
             ?: Regex("^اسال\\s+(?:$aliases)\\s*(?:عن\\s*)?(.+)$").find(text)
         val question = ask?.groupValues?.get(1)?.trim()?.trimStart(':', '،', ' ')
+            ?.let { VoiceCommandParser.removeEmoji(it) }
         if (!question.isNullOrBlank()) return SahabTaskPlan("فتح تطبيق ChatGPT وطرح السؤال", listOf(
             SahabTaskAction.OpenChatGPT, SahabTaskAction.TypeText(question, true), SahabTaskAction.SendMessage
         ))
@@ -90,6 +91,7 @@ object SahabBrain {
 
         val typeAndSend = Regex("^(?:اكتب(?:\\s+لي)?|دون|سجل)\\s+(.+?)\\s+(?:(?:ثم|و)\\s*)?(?:ارسل(?:ه|ها)?|ابعث(?:ه|ها)?|ابعت(?:ه|ها)?)$").find(text)
         val message = typeAndSend?.groupValues?.get(1)?.trim()
+            ?.let { VoiceCommandParser.removeEmoji(it) }
         if (!message.isNullOrBlank()) return SahabTaskPlan("كتابة النص ثم إرساله", listOf(
             SahabTaskAction.TypeText(message), SahabTaskAction.SendMessage
         ))
