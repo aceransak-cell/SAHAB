@@ -35,6 +35,21 @@ class SahabBrainTest {
     @Test
     fun stripsEmojiFromCompoundWriteAndSend() {
         val plan = SahabBrain.plan("اكتب مرحباً ❤️ ثم ارسل")
-        assertEquals(SahabTaskAction.TypeText("مرحبا"), plan?.actions?.first())
+        assertEquals(SahabTaskAction.TypeText("مرحباً"), plan?.actions?.first())
+    }
+
+    @Test
+    fun keepsDemonstrativeOpenCommandOutOfAppLauncherPlanner() {
+        assertEquals(null, SahabBrain.plan("افتح هذا"))
+        assertEquals(null, SahabBrain.plan("افتح تلك"))
+    }
+
+    @Test
+    fun preservesPunctuationAndDiacriticsInCompoundMessage() {
+        val plan = SahabBrain.plan("اكتب السَّلَامُ، كيف حالك؟ ثم ارسل")
+        assertEquals(
+            SahabTaskAction.TypeText("السَّلَامُ، كيف حالك؟"),
+            plan?.actions?.first()
+        )
     }
 }
