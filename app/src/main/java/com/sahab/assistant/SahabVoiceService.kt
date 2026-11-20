@@ -9,6 +9,8 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -26,6 +28,18 @@ import android.speech.tts.UtteranceProgressListener
 class SahabVoiceService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var resultSpeaker: TextToSpeech? = null
+    private var speechAudioFocusRequest: AudioFocusRequest? = null
+    private var speechResumeCallback: (() -> Unit)? = null
+    private val speechAudioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change == AudioManager.AUDIOFOCUS_LOSS ||
+            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+        ) {
+            handler.post {
+                resultSpeaker?.stop()
+                speechResumeCallback?.invoke()
+            }
+        }
+    }
     private val handler = Handler(Looper.getMainLooper())
     private var active = false
     private var dictationMode = false
@@ -308,6 +322,9 @@ class SahabVoiceService : Service() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000L)
                 // Ask the selected provider for offline recognition first.
                 // When local-only is disabled, the provider may still fall back
                 // according to its own configuration and network policy.
@@ -368,7 +385,12 @@ class SahabVoiceService : Service() {
         recognitionLifecycle.markSpeaking()
         handler.removeCallbacks(recognitionWatchdog)
         resetRecognizer()
+        var resumed = false
         fun resumeListening() {
+            if (resumed) return
+            resumed = true
+            speechResumeCallback = null
+            abandonSpeechAudioFocus()
             handler.post {
                 if (active) {
                     recognitionResultHandled = false
@@ -377,14 +399,21 @@ class SahabVoiceService : Service() {
                 }
             }
         }
+        speechResumeCallback = ::resumeListening
         // Respect the phone's quiet state and the user's media-volume threshold.
         // Commands still execute; only spoken feedback is suppressed.
         if (!isVoiceOutputAllowed()) {
             resumeListening()
             return
         }
+        if (!requestSpeechAudioFocus()) {
+            saveStatus("لم أحصل على أولوية الصوت للنطق؛ أتابع الاستماع دون مقاطعة الصوت الآخر.")
+            resumeListening()
+            return
+        }
         if (resultSpeaker == null) {
             resultSpeaker = TextToSpeech(applicationContext) { status ->
+                if (resumed) return@TextToSpeech
                 if (status == TextToSpeech.SUCCESS) {
                     resultSpeaker?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) = Unit
@@ -418,6 +447,41 @@ class SahabVoiceService : Service() {
         } else {
             saveStatus("لا توجد بيانات صوت عربية جاهزة. افتح إعدادات تحويل النص إلى كلام في Android، واختر محركاً مثل Speech Services by Google، ثم نزّل بيانات الصوت العربي.")
             resumeListening()
+        }
+    }
+
+    private fun requestSpeechAudioFocus(): Boolean {
+        return try {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(speechAudioFocusListener, handler)
+                .setWillPauseWhenDucked(false)
+                .build()
+            if (audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                speechAudioFocusRequest = request
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun abandonSpeechAudioFocus() {
+        val request = speechAudioFocusRequest ?: return
+        speechAudioFocusRequest = null
+        try {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            audio.abandonAudioFocusRequest(request)
+        } catch (_: Exception) {
+            // Focus may already have been released by the system.
         }
     }
 
@@ -1201,6 +1265,8 @@ class SahabVoiceService : Service() {
         resultSpeaker?.stop()
         resultSpeaker?.shutdown()
         resultSpeaker = null
+        speechResumeCallback = null
+        abandonSpeechAudioFocus()
         saveListening(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -1254,6 +1320,8 @@ class SahabVoiceService : Service() {
         resultSpeaker?.stop()
         resultSpeaker?.shutdown()
         resultSpeaker = null
+        speechResumeCallback = null
+        abandonSpeechAudioFocus()
         saveListening(false)
         super.onDestroy()
     }
