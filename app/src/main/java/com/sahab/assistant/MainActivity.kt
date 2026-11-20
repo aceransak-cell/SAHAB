@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var isUiBusy = false
     private var pendingAssistLaunch = false
+    private var permissionRequestInProgress = false
 
     // --- Lifecycle ---
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -225,7 +226,10 @@ class MainActivity : Activity() {
     private fun startListeningFromAssist() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingAssistLaunch = true
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
+            if (!permissionRequestInProgress) {
+                permissionRequestInProgress = true
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
+            }
             statusText.text = "اسمح لسحاب باستخدام الميكروفون لإكمال الاستدعاء."
             return
         }
@@ -550,7 +554,10 @@ class MainActivity : Activity() {
         ) {
             missing.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), REQUEST_INITIAL)
+        if (missing.isNotEmpty()) {
+            permissionRequestInProgress = true
+            requestPermissions(missing.toTypedArray(), REQUEST_INITIAL)
+        }
     }
 
     private fun isSahabAccessibilityEnabled(): Boolean {
@@ -663,6 +670,7 @@ class MainActivity : Activity() {
         if (isFinishing || isDestroyed) return
 
         if (requestCode == REQUEST_AUDIO || requestCode == REQUEST_INITIAL) {
+            permissionRequestInProgress = false
             val granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
             statusText.text = if (granted) "إذن الميكروفون متاح." else "يحتاج سحاب إلى إذن الميكروفون."
