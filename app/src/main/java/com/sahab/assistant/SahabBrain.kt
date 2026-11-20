@@ -84,7 +84,7 @@ object SahabBrain {
             }
             val directWebsite = normalizeWebsite(targetText)
             if (directWebsite != null) return SahabTaskPlan("فتح الموقع $targetText", listOf(SahabTaskAction.OpenUrl(directWebsite, targetText)))
-            val appName = targetText.removePrefix("تطبيق ").trim()
+            val appName = targetText.removePrefix("تطبيق ").removePrefix("التطبيق ").removePrefix("برنامج ").trim()
             return SahabTaskPlan("البحث عن التطبيق المثبت: $appName", listOf(SahabTaskAction.OpenInstalledApp(appName)))
         }
 
