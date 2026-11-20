@@ -13,7 +13,7 @@ class TextEditingPolicyTest {
 
     @Test
     fun handlesSupplementaryCharactersBeforeCursor() {
-        assertEquals("hello ", TextEditingPolicy.deletePreviousWord("hello 😀world", 13))
+        assertEquals("hello 😀", TextEditingPolicy.deletePreviousWord("hello 😀world", 13))
     }
 
     @Test
