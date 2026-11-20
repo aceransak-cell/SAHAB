@@ -1,3 +1,12 @@
+## 0.30.0 (versionCode 34)
+
+- Extend local Arabic OCR results with per-word bounding boxes and confidence scores using the Tesseract4Android result iterator API.
+- Preserve the original plain-text OCR callback for existing flows while exposing a detailed result contract for future visual target mapping.
+- Keep detailed OCR results only in process memory for up to 30 seconds, scoped to the exact app and screen signature; clear them when the foreground app changes.
+- Stop compound app-search flows when Android permission prompts or recognized app dialogs block the active screen. SAHAB never chooses a permission button automatically.
+- Add pure tests for OCR geometry validity and short-lived screen-scoped OCR memory.
+- No Gradle build, unit tests, lint, GitHub Actions, or device tests were run. Verification remains pending the user's build.
+
 ## 0.29.0 (versionCode 33)
 
 - Fix the screen-brightness percentage range: direct and relative commands now support 1–100% instead of incorrectly capping the display at 10%.
