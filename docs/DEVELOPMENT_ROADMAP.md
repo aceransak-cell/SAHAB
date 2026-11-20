@@ -51,7 +51,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add a user-visible installed-app index and disambiguation when multiple labels match.
 - [x] Retain multiple launcher activities for the same package when Android exposes them.
 - [ ] Handle separate work profiles and cloned-app profiles when Android exposes their package visibility and launch context.
-- [x] Verify foreground package after app launch and before in-app search interaction; expose a clear failure status.\n- [ ] Expand work-profile and cloned-app discovery where Android exposes the required profile APIs.
+- [x] Verify foreground package after app launch and before in-app search interaction; expose a clear failure status.
 
 ## Stage 2 — Screen interaction and navigation
 
@@ -59,8 +59,10 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Label-based click and gesture fallback.
 - [x] Search-field typing and IME submit.
 - [x] First-to-fourth visible interactive result selection.
-- [x] Filter candidate controls by visibility, enabled state, label, minimum touch bounds, and basic accessibility role.\n- [ ] Complete app-aware semantic ranking for actual result containers and screen-specific controls.
-- [x] Verify screen fingerprint changes after named clicks, ordinal clicks, and scrolls; never repeat these actions automatically when verification is inconclusive.\n- [ ] Extend verified-action handling to long press, drag, navigation, and all task steps.
+- [x] Filter candidate controls by visibility, enabled state, label, minimum touch bounds, and basic accessibility role.
+- [ ] Complete app-aware semantic ranking for actual result containers and screen-specific controls.
+- [x] Verify screen fingerprint changes after named clicks, ordinal clicks, and scrolls; never repeat these actions automatically when verification is inconclusive.
+- [ ] Extend verified-action handling to long press, drag, navigation, and all task steps.
 - [x] Add long press, calibrated swipe gestures, and keyboard dismissal.
 - [x] Add select-all, copy, and paste for focused editable fields.
 - [x] Add drag gestures between two named visible elements.
@@ -75,14 +77,16 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Validate YouTube UI labels and keyboard behavior on real devices and app versions.
 - [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, and TikTok.
 - [ ] Add deeper app-specific flows beyond search-label discovery.
-- [x] Read visible labeled interactive candidates and resolve ordinal selection against a fresh in-memory list for the same screen.\n- [ ] Add app-specific result-container extraction and validate ordering for each supported app.
+- [x] Read visible labeled interactive candidates and resolve ordinal selection against a fresh in-memory list for the same screen.
+- [ ] Add app-specific result-container extraction and validate ordering for each supported app.
 - [ ] Add safe multi-step navigation, tab handling, and return-to-previous-app behavior.
 
 ## Stage 4 — Intent, context, and task planning
 
 - [x] Local rule-based task planner for ChatGPT, app opening, and app search.
 - [x] Structural screen context (package, window class, structural signature).
-- [x] Resolve ordinal references against the most recently read results while the same screen fingerprint remains active.\n- [ ] Add natural references such as «هذا» و«ذلك» and bind them to the last verified target.
+- [x] Resolve ordinal references against the most recently read results while the same screen fingerprint remains active.
+- [ ] Add natural references such as «هذا» و«ذلك» and bind them to the last verified target.
 - [x] Add an in-memory task state machine with step checkpoints, cancellation, and bounded retry tracking.
 - [ ] Add cross-app recovery and verified contextual references.
 - [ ] Add natural-language paraphrase coverage and ambiguity clarification.
@@ -104,7 +108,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Preserve OCR bounding boxes and confidence scores.
 - [ ] Improve Arabic/RTL and mixed Arabic-English recognition.
 - [x] Normalize Arabic-Indic and Persian digits in OCR output.
-- [ ] Use OCR boxes as candidates only after checking they are not password or sensitive input fields.
+- [x] Mask password and sensitive verification-code fields before local OCR.\n- [ ] Preserve OCR bounding boxes and confidence scores and exclude sensitive input regions from OCR candidate mapping.
 - [ ] Add icon and visual-layout classification; OCR alone is not visual understanding.
 
 ## Stage 7 — Safety, reliability, and verification
@@ -114,10 +118,12 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] No screen upload or screenshot persistence.
 - [ ] Add action-level verification and duplicate-action suppression across app transitions.
 - [x] Add local diagnostic log with privacy filtering and bounded retention.
-- [x] Add unit tests for Arabic app-name normalization and screen candidate ranking.\n- [ ] Add instrumented tests for installed-app ambiguity and actual Android launcher resolution.
+- [x] Add unit tests for Arabic app-name normalization and screen candidate ranking.
+- [ ] Add instrumented tests for installed-app ambiguity and actual Android launcher resolution.
 - [x] Add task state-machine tests for checkpoints, cancellation, and bounded retries.
 - [x] Add initial parser tests for scrolling, navigation, ordinal selection, explicit send, and contact commands.
-- [x] Create the manual device test matrix for Android 16 / OxygenOS.\n- [ ] Execute and pass the full manual device test matrix before claiming release readiness.
+- [x] Create the manual device test matrix for Android 16 / OxygenOS.
+- [ ] Execute and pass the full manual device test matrix before claiming release readiness.
 
 ## Release discipline
 
