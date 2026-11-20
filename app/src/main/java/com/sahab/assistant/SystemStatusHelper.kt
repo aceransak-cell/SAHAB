@@ -19,7 +19,8 @@ object SystemStatusHelper {
             BatteryManager.BATTERY_STATUS_CHARGING,
             BatteryManager.BATTERY_STATUS_FULL
         )
-        return "نسبة شحن البطارية الحالية $percent بالمئة" +
+        val warning = if (percent <= 15) "تحذير: مستوى البطارية منخفض. " else ""
+        return warning + "نسبة شحن البطارية الحالية $percent بالمئة" +
             if (charging) "، والجهاز موصول بالشاحن." else "."
     }
 
