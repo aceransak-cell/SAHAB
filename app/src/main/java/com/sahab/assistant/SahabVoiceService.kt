@@ -34,6 +34,8 @@ class SahabVoiceService : Service() {
     private var taskRunning = false
     private var taskGeneration = 0L
     private val taskState = TaskExecutionState()
+    private val recognitionLifecycle = RecognitionLifecycle()
+    private var recognizerGeneration = 0L
     private var previousSystemVolume: Int? = null
     private var previousNotificationVolume: Int? = null
     private val restoreRecognitionBeeps = Runnable { restoreSystemVolume() }
@@ -48,6 +50,7 @@ class SahabVoiceService : Service() {
     private val recognitionWatchdog = Runnable {
         if (active && recognitionInProgress) {
             recognitionInProgress = false
+            recognitionLifecycle.markBackoff()
             saveStatus("تأخر رد خدمة الصوت؛ أعيد تهيئة الاستماع...")
             resetRecognizer()
             scheduleRecognitionRestart(650L)
@@ -85,6 +88,7 @@ class SahabVoiceService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             active = true
+            recognitionLifecycle.activate()
             saveListening(true)
             saveStatus("سحاب يستمع في الخلفية")
             startRecognition()
@@ -131,7 +135,7 @@ class SahabVoiceService : Service() {
     }
 
     private fun startRecognition() {
-        if (!active || recognitionInProgress) return
+        if (!active || recognitionInProgress || !recognitionLifecycle.beginSession()) return
         try {
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
                 saveStatus("لا يوجد محرك تعرف صوتي متاح على الجهاز.")
@@ -139,16 +143,24 @@ class SahabVoiceService : Service() {
                 return
             }
             val speech = recognizer ?: (createPreferredRecognizer() ?: run {
+                recognitionLifecycle.markBackoff()
                 saveStatus("وضع محلي فقط مفعّل، لكن لا يوجد محرك تعرف صوتي محلي متاح. اسمح بمزود النظام أو ثبّت حزمة التعرف دون اتصال.")
                 return
             }).also { created ->
                 recognizer = created
+                val generation = ++recognizerGeneration
                 created.setRecognitionListener(object : RecognitionListener {
+                    private fun isCurrentSession(): Boolean =
+                        recognizer === created && recognizerGeneration == generation
                     override fun onReadyForSpeech(params: Bundle?) {
+                        if (!isCurrentSession()) return
+                        recognitionLifecycle.markListening()
                         consecutiveRecognitionErrors = 0
                         saveStatus(if (usingOnDeviceRecognizer) "سحاب يستمع محلياً على الجهاز..." else "سحاب يستمع عبر مزود الصوت المتاح...")
                     }
                     override fun onBeginningOfSpeech() {
+                        if (!isCurrentSession()) return
+                        recognitionLifecycle.markListening()
                         handler.removeCallbacks(recognitionWatchdog)
                         handler.postDelayed(recognitionWatchdog, 60000L)
                         saveStatus("أسمع أمرك...")
@@ -156,11 +168,14 @@ class SahabVoiceService : Service() {
                     override fun onRmsChanged(rmsdB: Float) = Unit
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
                     override fun onEndOfSpeech() {
+                        if (!isCurrentSession()) return
+                        recognitionLifecycle.markFinalizing()
                         muteRecognitionChimeWindow()
                     }
                     override fun onError(error: Int) {
-                        if (!active || recognitionResultHandled) return
+                        if (!isCurrentSession() || !active || recognitionResultHandled) return
                         recognitionInProgress = false
+                        recognitionLifecycle.markBackoff()
                         handler.removeCallbacks(recognitionWatchdog)
                         if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                             saveStatus("تعذر الاستماع: إذن الميكروفون غير متاح.")
@@ -187,9 +202,10 @@ class SahabVoiceService : Service() {
                         scheduleRecognitionRestart(delay)
                     }
                     override fun onResults(results: Bundle?) {
-                        if (!active || recognitionResultHandled) return
+                        if (!isCurrentSession() || !active || recognitionResultHandled) return
                         recognitionResultHandled = true
                         recognitionInProgress = false
+                        recognitionLifecycle.markCompleted()
                         handler.removeCallbacks(recognitionWatchdog)
                         consecutiveRecognitionErrors = 0
                         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -219,6 +235,7 @@ class SahabVoiceService : Service() {
                         scheduleRecognitionRestart(350L)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
+                        if (!isCurrentSession()) return
                         val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull().orEmpty().trim()
                         if (partial.isNotBlank() && partial != lastPartialTranscript) {
@@ -227,6 +244,7 @@ class SahabVoiceService : Service() {
                         }
                     }
                     override fun onLanguageDetection(results: Bundle) {
+                        if (!isCurrentSession()) return
                         if (Build.VERSION.SDK_INT >= 34) {
                             val tag = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)
                             if (!tag.isNullOrBlank()) saveStatusQuietly("سحاب يتعرف على الكلام باللغة: $tag")
@@ -258,11 +276,13 @@ class SahabVoiceService : Service() {
             speech.startListening(request)
         } catch (_: SecurityException) {
             recognitionInProgress = false
+            recognitionLifecycle.markBackoff()
             handler.removeCallbacks(recognitionWatchdog)
             saveStatus("فقد سحاب إذن استخدام الميكروفون")
             stopListening()
         } catch (_: Exception) {
             recognitionInProgress = false
+            recognitionLifecycle.markBackoff()
             handler.removeCallbacks(recognitionWatchdog)
             consecutiveRecognitionErrors++
             scheduleRecognitionRestart((700L * consecutiveRecognitionErrors.coerceAtMost(5)).coerceAtMost(3500L))
@@ -271,11 +291,13 @@ class SahabVoiceService : Service() {
 
     private fun scheduleRecognitionRestart(delayMs: Long) {
         if (!active) return
+        recognitionLifecycle.markBackoff()
         handler.removeCallbacks(restartRecognition)
         handler.postDelayed(restartRecognition, delayMs)
     }
 
     private fun resetRecognizer() {
+        recognizerGeneration++
         val old = recognizer
         recognizer = null
         usingOnDeviceRecognizer = false
@@ -296,12 +318,14 @@ class SahabVoiceService : Service() {
         if (text.isBlank() || !active) return
         recognitionResultHandled = true
         recognitionInProgress = false
+        recognitionLifecycle.markSpeaking()
         handler.removeCallbacks(recognitionWatchdog)
-        try { recognizer?.cancel() } catch (_: Exception) { }
+        resetRecognizer()
         fun resumeListening() {
             handler.post {
                 if (active) {
                     recognitionResultHandled = false
+                    recognitionLifecycle.resumeAfterSpeech()
                     startRecognition()
                 }
             }
@@ -1041,6 +1065,7 @@ class SahabVoiceService : Service() {
 
     private fun stopListening() {
         active = false
+        recognitionLifecycle.stop()
         dictationMode = false
         taskRunning = false
         taskGeneration++
@@ -1093,6 +1118,7 @@ class SahabVoiceService : Service() {
 
     override fun onDestroy() {
         active = false
+        recognitionLifecycle.stop()
         dictationMode = false
         taskRunning = false
         taskGeneration++
