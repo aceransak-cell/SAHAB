@@ -1,3 +1,11 @@
+## 0.17.0 (versionCode 21)
+
+- Add voice aliases for question capture: "وضعية الغش" (joking alias only), "افتح الكاميرا", "انسخ الأسئلة", and "السؤال التالي".
+- Keep question-capture mode active across page navigation until the user says "إنهاء وضع الأسئلة".
+- After local OCR, open ChatGPT with extracted text and a concise Russian prompt asking for a direct answer and brief step-by-step explanation.
+- The user must review and press Send in ChatGPT; SAHAB does not silently submit the message.
+- No Gradle build, tests, or GitHub Actions were run; manual device verification is required.
+
 ## 0.16.0 (versionCode 20)
 
 - Add automatic TTS language selection for Arabic, English, and Russian based on text script, with installed-voice fallback.
