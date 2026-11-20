@@ -135,7 +135,10 @@ class SahabVoiceService : Service() {
                 val ok = SahabAccessibilityService.sendMessage()
                 saveStatus(if (ok) "تم الضغط على زر الإرسال بناءً على طلبك" else "لم أجد زر إرسال")
             }
-            SahabCommand.ReadScreen -> saveStatus(SahabAccessibilityService.readScreen())
+            SahabCommand.ReadScreen -> {
+                saveStatus("ألتقط الشاشة وأحلل النصوص العربية محلياً...")
+                SahabAccessibilityService.readScreenWithOcr { result -> saveStatus(result) }
+            }
             SahabCommand.OpenChatGPT -> {
                 val ok = SahabAccessibilityService.launchApp("com.openai.chatgpt")
                 saveStatus(if (ok) "طلبت فتح ChatGPT" else "تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
