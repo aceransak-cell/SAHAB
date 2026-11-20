@@ -171,7 +171,7 @@ object VoiceCommandParser {
         return SahabCommand.Unknown
     }
 
-    private fun removeEmoji(value: String): String {
+    internal fun removeEmoji(value: String): String {
         val result = StringBuilder()
         var index = 0
         while (index < value.length) {
