@@ -180,13 +180,18 @@ class SahabVoiceService : Service() {
                 override fun onFinalResult(hypothesis: String?) {
                     if (!isCurrentSession() || recognitionResultHandled) return
                     val spoken = parseVoskText(hypothesis, "text").trim()
-                    if (spoken.isNotBlank()) handler.post {
+                    handler.post {
                         if (!isCurrentSession() || recognitionResultHandled) return@post
                         recognitionResultHandled = true
                         recognitionInProgress = false
                         recognitionLifecycle.markCompleted()
                         handler.removeCallbacks(recognitionWatchdog)
-                        handleRecognizedText(spoken)
+                        lastPartialTranscript = ""
+                        if (spoken.isNotBlank()) {
+                            handleRecognizedText(spoken)
+                        } else {
+                            saveStatusQuietly("لم تصلني نتيجة نهائية واضحة؛ أعود للاستماع...")
+                        }
                         scheduleRecognitionRestart(350L)
                     }
                 }
