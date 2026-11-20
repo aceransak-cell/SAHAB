@@ -114,9 +114,10 @@ class SahabAccessibilityService : AccessibilityService() {
         val prefs = getSharedPreferences("app_learning_memory", MODE_PRIVATE)
         val key = "interactive_$packageName"
         val remembered = LinkedHashSet(prefs.getStringSet(key, emptySet()) ?: emptySet())
+        val previous = remembered.toSet()
         collectInteractiveDescriptors(root, remembered, 0)
         while (remembered.size > 250) remembered.remove(remembered.first())
-        prefs.edit().putStringSet(key, remembered).apply()
+        if (remembered != previous) prefs.edit().putStringSet(key, remembered).apply()
     }
 
     private fun collectInteractiveDescriptors(
