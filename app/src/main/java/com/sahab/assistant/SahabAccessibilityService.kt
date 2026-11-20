@@ -261,15 +261,15 @@ class SahabAccessibilityService : AccessibilityService() {
         val packageName = root.packageName?.toString().orEmpty()
         val contextualLabel = ScreenResultMemory.resolve(packageName, screenFingerprint(), index)
         val contextualIndex = contextualLabel?.let { wanted ->
-            val normalizedWanted = normalizeLabel(wanted)
-            val matches = ordered.filter { candidateIndex ->
-                val label = normalizeLabel(candidates[candidateIndex].second.label)
-                label == normalizedWanted || label.contains(normalizedWanted) ||
-                    normalizedWanted.contains(label)
-            }
-            matches.singleOrNull()
+            ScreenResultMemory.resolveCandidateIndex(
+                ordered.map { candidates[it].second.label },
+                normalizeLabel(wanted)
+            )?.let { ordered.getOrNull(it) }
         }
-        val selectedIndex = contextualIndex ?: ordered.getOrNull(index) ?: return false
+        // Once a fresh result list supplied the ordinal meaning, never fall back
+        // to a different geometric ordering if that semantic target is ambiguous.
+        val selectedIndex = if (contextualLabel != null) contextualIndex ?: return false
+            else ordered.getOrNull(index) ?: return false
         val selected = candidates.getOrNull(selectedIndex)?.first ?: return false
         if (selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
         val bounds = Rect()
