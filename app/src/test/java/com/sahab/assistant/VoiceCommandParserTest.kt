@@ -200,3 +200,28 @@ class ReturnToPreviousAppCommandTest {
         )
     }
 }
+
+
+class BrowserTabCommandTest {
+    @org.junit.Test fun recognizesArabicAndEnglishNewTabCommands() {
+        org.junit.Assert.assertEquals(
+            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.OPEN_NEW),
+            VoiceCommandParser.parse("افتح تبويب جديد")
+        )
+        org.junit.Assert.assertEquals(
+            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.OPEN_NEW),
+            VoiceCommandParser.parse("open new tab")
+        )
+    }
+
+    @org.junit.Test fun recognizesCloseCurrentTabCommands() {
+        org.junit.Assert.assertEquals(
+            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.CLOSE_CURRENT),
+            VoiceCommandParser.parse("اغلق علامة التبويب الحالية")
+        )
+        org.junit.Assert.assertEquals(
+            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.CLOSE_CURRENT),
+            VoiceCommandParser.parse("close tab")
+        )
+    }
+}
