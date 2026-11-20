@@ -163,23 +163,40 @@ class SahabVoiceService : Service() {
             }
             when (val action = plan.actions[index]) {
                 SahabTaskAction.OpenChatGPT -> {
-                    val opened = SahabAccessibilityService.launchApp("com.openai.chatgpt") ||
-                        openWebUrl("https://chatgpt.com")
-                    if (!opened) {
-                        finish("لم أتمكن من فتح تطبيق ChatGPT أو موقعه.")
-                    } else {
-                        saveStatus("فتحت ChatGPT. أنتظر حتى تظهر خانة الرسالة...")
+                    val appOpened = SahabAccessibilityService.launchApp("com.openai.chatgpt")
+                    if (appOpened) {
+                        saveStatus("فتحت تطبيق ChatGPT. أنتظر ظهور خانة الرسالة...")
                         handler.postDelayed({ runStep(index + 1) }, 1600L)
+                    } else if (openWebUrl("https://chatgpt.com")) {
+                        finish("التطبيق غير متاح؛ فتحت ChatGPT في المتصفح. لم أكتب تلقائياً لأن خانة الويب لم تُتحقق بأمان.")
+                    } else {
+                        finish("لم أتمكن من فتح تطبيق ChatGPT أو موقعه.")
                     }
                 }
                 is SahabTaskAction.OpenAppOrWeb -> {
                     val openedInApp = SahabAccessibilityService.launchApp(action.packageName)
-                    val opened = openedInApp || openWebUrl(action.fallbackUrl)
-                    finish(if (openedInApp) "فتحت تطبيق ${action.label}." else if (opened) "التطبيق غير متاح؛ فتحت ${action.label} في المتصفح." else "لم أتمكن من فتح ${action.label} لا كتطبيق ولا عبر المتصفح.")
+                    if (openedInApp) {
+                        saveStatus("أتحقق من فتح تطبيق ${action.label}...")
+                        handler.postDelayed({
+                            if (SahabAccessibilityService.isPackageForeground(action.packageName)) {
+                                finish("فتحت تطبيق ${action.label} وتأكدت من ظهوره.")
+                            } else {
+                                val webOpened = openWebUrl(action.fallbackUrl)
+                                if (webOpened) handler.postDelayed({
+                                    finish(if (SahabAccessibilityService.hasExternalWindow()) "لم يظهر التطبيق؛ فتحت ${action.label} عبر الويب." else "أرسلت طلب فتح ${action.label} عبر الويب لكن لم أتحقق من ظهور الصفحة.")
+                                }, 1300L) else finish("لم يظهر التطبيق وتعذر فتح ${action.label} في المتصفح.")
+                            }
+                        }, 1100L)
+                    } else if (openWebUrl(action.fallbackUrl)) {
+                        handler.postDelayed({
+                            finish(if (SahabAccessibilityService.hasExternalWindow()) "التطبيق غير مثبت أو غير متاح؛ فتحت ${action.label} في المتصفح." else "أرسلت طلب فتح ${action.label} في المتصفح لكن لم أتحقق من ظهور الصفحة.")
+                        }, 1300L)
+                    } else finish("لم أتمكن من فتح ${action.label} كتطبيق أو في المتصفح.")
                 }
                 is SahabTaskAction.OpenUrl -> {
-                    val opened = openWebUrl(action.url)
-                    finish(if (opened) "فتحت ${action.label}." else "تعذر فتح ${action.label}. تأكد من وجود متصفح.")
+                    if (openWebUrl(action.url)) handler.postDelayed({
+                        finish(if (SahabAccessibilityService.hasExternalWindow()) "فتحت ${action.label} وظهرت شاشة خارج سحاب." else "أرسلت طلب فتح ${action.label} لكن لم أتحقق من ظهور الصفحة.")
+                    }, 1300L) else finish("تعذر فتح ${action.label}. تأكد من وجود متصفح.")
                 }
                 is SahabTaskAction.TypeText -> {
                     val typed = if (action.chatComposerOnly) {
