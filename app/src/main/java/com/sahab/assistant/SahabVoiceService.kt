@@ -539,9 +539,15 @@ class SahabVoiceService : Service() {
                 saveStatus(if (ok) "أرسلت إجراء الضغط على " + command.target else "لم أجد عنصراً قابلاً للضغط باسم " + command.target)
             }
             is SahabCommand.TapOrdinal -> {
-                val ok = SahabAccessibilityService.clickScreenOrdinal(command.index)
-                SahabDiagnostics.record(this, "ORDINAL_TAP", ok)
-                saveStatus(if (ok) "أرسلت إجراء اختيار العنصر رقم ${command.index + 1}." else "لم أجد عنصراً واضحاً بالترتيب المطلوب.")
+                saveStatus("أتحقق من العناصر المرئية قبل اختيار العنصر رقم ${command.index + 1}...")
+                SahabAccessibilityService.clickScreenOrdinalVerified(command.index) { accepted, changed ->
+                    SahabDiagnostics.record(this, "ORDINAL_TAP", accepted && changed)
+                    saveStatus(when {
+                        !accepted -> "لم أجد نتيجة مناسبة للترتيب المطلوب؛ لم أنفذ ضغطاً عشوائياً."
+                        changed -> "تغيرت الشاشة بعد اختيار العنصر رقم ${command.index + 1}."
+                        else -> "أرسلت الضغط على العنصر رقم ${command.index + 1}، لكن لم أستطع تأكيد تغير الشاشة. لن أكرر الضغط تلقائياً."
+                    })
+                }
             }
             is SahabCommand.LongPress -> {
                 val ok = SahabAccessibilityService.longPressScreenElement(command.target)
