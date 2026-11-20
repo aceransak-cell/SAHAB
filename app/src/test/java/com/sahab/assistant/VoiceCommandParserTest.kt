@@ -148,4 +148,21 @@ class VoiceCommandParserTest {
         assertTrue(command is SahabCommand.CallContact)
         assertEquals("احمد", (command as SahabCommand.CallContact).name)
     }
+
+    @Test
+    fun recognizesNaturalTextEditingCommands() {
+        assertEquals(SahabCommand.DeletePreviousWord, VoiceCommandParser.parse("احذف الكلمة السابقة"))
+        assertEquals(SahabCommand.DeleteSelection, VoiceCommandParser.parse("امسح النص المحدد"))
+        assertEquals(SahabCommand.DeleteAllText, VoiceCommandParser.parse("امسح النص كله"))
+        assertEquals(SahabCommand.InsertNewLine, VoiceCommandParser.parse("سطر جديد"))
+        assertEquals(SahabCommand.UndoTextEdit, VoiceCommandParser.parse("تراجع عن آخر تعديل"))
+    }
+
+    @Test
+    fun preservesExactReplacementPayload() {
+        assertEquals(
+            SahabCommand.ReplaceText("السَّلَامُ", "مرحباً بالعالم!"),
+            VoiceCommandParser.parse("استبدل كلمة السَّلَامُ بـ مرحباً بالعالم!")
+        )
+    }
 }
