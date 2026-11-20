@@ -50,7 +50,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Complete semantic ranking by role and current screen context (visibility, enabled state, labels, and minimum touch bounds are now filtered).
 - [ ] Verify state changes after click/scroll; retry only with a fresh screen snapshot.
 - [x] Add long press, calibrated swipe gestures, and keyboard dismissal.
-- [ ] Add drag, text selection, copy, and paste.
+- [x] Add select-all, copy, and paste for focused editable fields.\n- [ ] Add drag and arbitrary text-range selection.
 - [x] Replace coarse scroll steps with calibrated quarter/half/full-screen movement using bounded gesture distances.
 - [ ] Add robust modal and permission state handling.
 
