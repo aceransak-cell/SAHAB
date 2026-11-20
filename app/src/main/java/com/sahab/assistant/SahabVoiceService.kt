@@ -219,12 +219,22 @@ class SahabVoiceService : Service() {
                         blockLocalRecognition("حزمة التعرف العربي المحلي غير متاحة في محرك Android. ثبّت العربية دون اتصال ثم أعد تشغيل سحاب.")
                         return@post
                     }
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        blockLocalRecognition("فقد محرك Android إذن الميكروفون. امنح سحاب إذن الميكروفون ثم أعد تشغيل الاستماع.")
+                        return@post
+                    }
                     recognitionLifecycle.markBackoff()
                     if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                         saveStatus("تعثر التعرف المحلي في Android (رمز $error)؛ أعيد المحاولة.")
                     }
                     resetRecognizer()
-                    scheduleRecognitionRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200L else 450L)
+                    val retryDelay = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 450L
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1800L
+                        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> 5000L
+                        else -> 1200L
+                    }
+                    scheduleRecognitionRestart(retryDelay)
                 }
             }
             override fun onResults(results: Bundle?) {
@@ -282,6 +292,7 @@ class SahabVoiceService : Service() {
         resetRecognizer()
         recognitionLifecycle.markBackoff()
         saveStatus(message)
+        stopListening()
     }
 
     private fun handleRecognizedText(spoken: String) {
