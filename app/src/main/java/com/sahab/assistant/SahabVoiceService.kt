@@ -17,11 +17,11 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import org.vosk.Model
-import org.vosk.Recognizer
-import org.vosk.android.RecognitionListener as VoskRecognitionListener
-import org.vosk.android.SpeechService
-import org.vosk.android.StorageService
+import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 
 class SahabVoiceService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -38,7 +38,6 @@ class SahabVoiceService : Service() {
     private val restoreRecognitionBeeps = Runnable { restoreSystemVolume() }
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
-    private var consecutiveRecognitionErrors = 0
     private var lastPartialTranscript = ""
     private val restartRecognition = Runnable {
         if (active && !recognitionInProgress) startRecognition()
@@ -108,138 +107,181 @@ class SahabVoiceService : Service() {
         }
     }
 
-    private var voskModel: Model? = null
-    private var voskModelLoading = false
-    private var voskRecognizer: Recognizer? = null
-    private var voskSpeechService: SpeechService? = null
+    private var androidSpeechRecognizer: SpeechRecognizer? = null
     private var wakeWordSessionUntilMs = 0L
+    private var localLanguageVerified = false
+    private var localRecognitionUnavailable = false
+
+    private fun recognitionIntent(): Intent =
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, ARABIC_LANGUAGE_TAG)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, ARABIC_LANGUAGE_TAG)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+        }
 
     private fun startRecognition() {
-        if (!active || recognitionInProgress || !recognitionLifecycle.beginSession()) return
-        resetRecognizer()
-        val model = voskModel
-        if (model == null) {
-            recognitionLifecycle.markBackoff()
-            ensureVoskModelLoaded()
+        if (!active || recognitionInProgress || localRecognitionUnavailable ||
+            !recognitionLifecycle.beginSession()
+        ) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            blockLocalRecognition("يتطلب التعرف المحلي المدمج Android 12 أو أحدث.")
             return
         }
+        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            blockLocalRecognition("لا يتوفر محرك التعرف الصوتي المحلي في Android على هذا الهاتف. لم أستخدم التعرف السحابي.")
+            return
+        }
+        val generation = ++recognizerGeneration
+        recognitionInProgress = true
+        recognitionResultHandled = false
+        lastPartialTranscript = ""
+        handler.removeCallbacks(recognitionWatchdog)
         try {
-            val currentRecognizer = Recognizer(model, VOSK_SAMPLE_RATE)
-            val speech = SpeechService(currentRecognizer, VOSK_SAMPLE_RATE)
-            voskRecognizer = currentRecognizer
-            voskSpeechService = speech
-            val generation = ++recognizerGeneration
-            recognitionInProgress = true
-            recognitionResultHandled = false
-            recognitionLifecycle.markListening()
-            saveStatus("سحاب يستمع محلياً عبر Vosk...")
-            speech.startListening(object : VoskRecognitionListener {
-                private fun isCurrentSession() = active && recognizerGeneration == generation && voskSpeechService === speech
-                override fun onPartialResult(hypothesis: String?) {
-                    if (!isCurrentSession()) return
-                    val partial = parseVoskText(hypothesis, "partial")
-                    if (partial.isNotBlank() && partial != lastPartialTranscript) {
-                        lastPartialTranscript = partial
-                        handler.removeCallbacks(recognitionWatchdog)
-                        handler.postDelayed(recognitionWatchdog, 60000L)
-                        handler.post { if (isCurrentSession()) saveStatusQuietly("أستمع: $partial") }
-                    }
-                }
-                override fun onResult(hypothesis: String?) {
-                    if (!isCurrentSession() || recognitionResultHandled) return
-                    val spoken = parseVoskText(hypothesis, "text").trim()
-                    handler.post {
-                        if (!isCurrentSession() || recognitionResultHandled) return@post
-                        recognitionResultHandled = true
-                        recognitionInProgress = false
-                        recognitionLifecycle.markCompleted()
-                        handler.removeCallbacks(recognitionWatchdog)
-                        lastPartialTranscript = ""
-                        if (spoken.isNotBlank()) handleRecognizedText(spoken)
-                        else saveStatus("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
-                        scheduleRecognitionRestart(350L)
-                    }
-                }
-                override fun onFinalResult(hypothesis: String?) {
-                    if (!isCurrentSession() || recognitionResultHandled) return
-                    val spoken = parseVoskText(hypothesis, "text").trim()
-                    handler.post {
-                        if (!isCurrentSession() || recognitionResultHandled) return@post
-                        recognitionResultHandled = true
-                        recognitionInProgress = false
-                        recognitionLifecycle.markCompleted()
-                        handler.removeCallbacks(recognitionWatchdog)
-                        lastPartialTranscript = ""
-                        if (spoken.isNotBlank()) {
-                            handleRecognizedText(spoken)
-                        } else {
-                            saveStatusQuietly("لم تصلني نتيجة نهائية واضحة؛ أعود للاستماع...")
+            val recognizer = androidSpeechRecognizer
+                ?: SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { androidSpeechRecognizer = it }
+            recognizer.setRecognitionListener(createRecognitionListener(generation))
+            saveStatusQuietly("يهيئ سحاب محرك التعرف المحلي في Android...")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !localLanguageVerified) {
+                recognizer.checkRecognitionSupport(
+                    recognitionIntent(),
+                    java.util.concurrent.Executor { command -> handler.post { command.run() } },
+                    object : RecognitionSupportCallback {
+                        override fun onSupportResult(support: RecognitionSupport) {
+                            if (!isCurrentRecognition(generation)) return
+                            val installedArabic = support.installedOnDeviceLanguages.any {
+                                it.equals("ar", true) || it.startsWith("ar-", true)
+                            }
+                            if (!installedArabic) {
+                                val canDownload = (support.supportedOnDeviceLanguages + support.pendingOnDeviceLanguages).any {
+                                    it.equals("ar", true) || it.startsWith("ar-", true)
+                                }
+                                blockLocalRecognition(
+                                    if (canDownload) "محرك Android يدعم العربية لكن حزمة التعرف المحلية غير مثبتة. ثبّت حزمة العربية دون اتصال من إعدادات التعرف الصوتي في الهاتف ثم أعد تشغيل سحاب."
+                                    else "محرك Android لا يعلن دعماً للتعرف العربي المحلي على هذا الهاتف. لم أستخدم الإنترنت بديلاً."
+                                )
+                                return
+                            }
+                            localLanguageVerified = true
+                            startAndroidRecognition(generation)
                         }
-                        scheduleRecognitionRestart(350L)
+                        override fun onError(error: Int) {
+                            if (!isCurrentRecognition(generation)) return
+                            blockLocalRecognition("تعذر التحقق من توفر حزمة العربية المحلية في Android (رمز $error). لم أستخدم التعرف السحابي.")
+                        }
                     }
-                }
-                override fun onError(exception: Exception?) {
-                    handler.post {
-                        if (!isCurrentSession()) return@post
-                        recognitionInProgress = false
-                        recognitionLifecycle.markBackoff()
-                        saveStatus("تعثر محرك Vosk المحلي: ${exception?.message ?: "خطأ غير معروف"}")
-                        resetRecognizer()
-                        scheduleRecognitionRestart(900L)
-                    }
-                }
-                override fun onTimeout() {
-                    handler.post {
-                        if (!isCurrentSession()) return@post
-                        recognitionInProgress = false
-                        recognitionLifecycle.markBackoff()
-                        resetRecognizer()
-                        scheduleRecognitionRestart(350L)
-                    }
-                }
-            })
+                )
+            } else {
+                localLanguageVerified = true
+                startAndroidRecognition(generation)
+            }
         } catch (exception: Exception) {
             recognitionInProgress = false
             recognitionLifecycle.markBackoff()
             resetRecognizer()
-            saveStatus("تعذر بدء التعرف المحلي: ${exception.message ?: "خطأ غير معروف"}")
+            saveStatus("تعذر تشغيل محرك Android المحلي: ${exception.message ?: "خطأ غير معروف"}")
             scheduleRecognitionRestart(1500L)
         }
     }
 
-    private fun ensureVoskModelLoaded() {
-        if (voskModel != null || voskModelLoading || !active) return
-        voskModelLoading = true
-        saveStatus("يجهز سحاب نموذج التعرف العربي المحلي لأول مرة...")
-        StorageService.unpack(applicationContext, VOSK_MODEL_ASSET, VOSK_MODEL_DIRECTORY,
-            { model ->
-                handler.post {
-                    voskModel = model
-                    voskModelLoading = false
-                    if (active) {
-                        recognitionLifecycle.forceIdle("vosk_model_ready")
-                        saveStatus("اكتمل تجهيز النموذج العربي المحلي.")
-                        startRecognition()
-                    } else {
-                        model.close()
-                        voskModel = null
-                    }
+    private fun createRecognitionListener(generation: Long): RecognitionListener =
+        object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {
+                if (!isCurrentRecognition(generation)) return
+                recognitionLifecycle.markListening()
+                saveStatusQuietly("سحاب يستمع محلياً عبر محرك Android...")
+            }
+            override fun onBeginningOfSpeech() {
+                if (isCurrentRecognition(generation)) {
+                    handler.removeCallbacks(recognitionWatchdog)
+                    handler.postDelayed(recognitionWatchdog, RECOGNITION_WATCHDOG_MS)
                 }
-            },
-            { exception ->
+            }
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() {
+                if (isCurrentRecognition(generation)) recognitionLifecycle.markFinalizing()
+            }
+            override fun onError(error: Int) {
                 handler.post {
-                    voskModelLoading = false
+                    if (!isCurrentRecognition(generation) || recognitionResultHandled) return@post
+                    recognitionResultHandled = true
                     recognitionInProgress = false
+                    handler.removeCallbacks(recognitionWatchdog)
+                    lastPartialTranscript = ""
+                    if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                        error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                    ) {
+                        blockLocalRecognition("حزمة التعرف العربي المحلي غير متاحة في محرك Android. ثبّت العربية دون اتصال ثم أعد تشغيل سحاب.")
+                        return@post
+                    }
                     recognitionLifecycle.markBackoff()
-                    saveStatus("تعذر تجهيز نموذج Vosk المضمّن: ${exception.message ?: "تحقق من ملفات النموذج داخل APK"}.")
-                    scheduleRecognitionRestart(15000L)
+                    if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                        saveStatus("تعثر التعرف المحلي في Android (رمز $error)؛ أعيد المحاولة.")
+                    }
+                    resetRecognizer()
+                    scheduleRecognitionRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200L else 450L)
                 }
-            })
+            }
+            override fun onResults(results: Bundle?) {
+                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                handler.post {
+                    if (!isCurrentRecognition(generation) || recognitionResultHandled) return@post
+                    recognitionResultHandled = true
+                    recognitionInProgress = false
+                    recognitionLifecycle.markCompleted()
+                    handler.removeCallbacks(recognitionWatchdog)
+                    lastPartialTranscript = ""
+                    if (spoken.isNotBlank()) handleRecognizedText(spoken)
+                    else saveStatusQuietly("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
+                    scheduleRecognitionRestart(400L)
+                }
+            }
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (!isCurrentRecognition(generation) || recognitionResultHandled) return
+                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                if (partial.isNotBlank() && partial != lastPartialTranscript) {
+                    lastPartialTranscript = partial
+                    handler.removeCallbacks(recognitionWatchdog)
+                    handler.postDelayed(recognitionWatchdog, RECOGNITION_WATCHDOG_MS)
+                    saveStatusQuietly("أستمع: $partial")
+                }
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        }
+
+    private fun isCurrentRecognition(generation: Long): Boolean =
+        active && recognitionInProgress && recognizerGeneration == generation && androidSpeechRecognizer != null
+
+    private fun startAndroidRecognition(generation: Long) {
+        if (!isCurrentRecognition(generation)) return
+        try {
+            recognitionLifecycle.markListening()
+            androidSpeechRecognizer?.startListening(recognitionIntent())
+            handler.removeCallbacks(recognitionWatchdog)
+            handler.postDelayed(recognitionWatchdog, RECOGNITION_WATCHDOG_MS)
+        } catch (exception: Exception) {
+            if (!isCurrentRecognition(generation)) return
+            recognitionInProgress = false
+            recognitionLifecycle.markBackoff()
+            resetRecognizer()
+            saveStatus("تعذر بدء الاستماع عبر Android: ${exception.message ?: "خطأ غير معروف"}")
+            scheduleRecognitionRestart(1200L)
+        }
     }
 
-    private fun parseVoskText(hypothesis: String?, key: String): String =
-        try { if (hypothesis.isNullOrBlank()) "" else org.json.JSONObject(hypothesis).optString(key, "") }
-        catch (_: Exception) { "" }
+    private fun blockLocalRecognition(message: String) {
+        localRecognitionUnavailable = true
+        recognitionInProgress = false
+        recognitionResultHandled = true
+        handler.removeCallbacks(recognitionWatchdog)
+        resetRecognizer()
+        recognitionLifecycle.markBackoff()
+        saveStatus(message)
+    }
 
     private fun handleRecognizedText(spoken: String) {
         lastPartialTranscript = ""
@@ -333,15 +375,13 @@ class SahabVoiceService : Service() {
 
     private fun resetRecognizer() {
         recognizerGeneration++
-        val oldSpeech = voskSpeechService
-        val oldRecognizer = voskRecognizer
-        voskSpeechService = null
-        voskRecognizer = null
+        val oldRecognizer = androidSpeechRecognizer
+        androidSpeechRecognizer = null
         recognitionInProgress = false
         recognitionResultHandled = true
-        try { oldSpeech?.stop() } catch (_: Exception) { }
-        try { oldSpeech?.shutdown() } catch (_: Exception) { }
-        try { oldRecognizer?.close() } catch (_: Exception) { }
+        handler.removeCallbacks(recognitionWatchdog)
+        try { oldRecognizer?.cancel() } catch (_: Exception) { }
+        try { oldRecognizer?.destroy() } catch (_: Exception) { }
     }
 
     private fun saveStatusQuietly(value: String) {
@@ -1210,8 +1250,6 @@ class SahabVoiceService : Service() {
         restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
-        voskModel?.close()
-        voskModel = null
         saveListening(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -1263,8 +1301,6 @@ class SahabVoiceService : Service() {
         restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
-        voskModel?.close()
-        voskModel = null
         saveListening(false)
         super.onDestroy()
     }
@@ -1281,9 +1317,8 @@ class SahabVoiceService : Service() {
         const val KEY_STATUS = "last_status"
         const val KEY_PENDING_CONTACT = "pending_contact_name"
         const val KEY_QUESTION_CAPTURE_MODE = "question_capture_mode"
-        private const val VOSK_MODEL_ASSET = "vosk-model-ar-mgb2-0.4"
-        private const val VOSK_MODEL_DIRECTORY = "vosk-model-ar-mgb2-0.4"
-        private const val VOSK_SAMPLE_RATE = 16000.0f
+        private const val ARABIC_LANGUAGE_TAG = "ar"
+        private const val RECOGNITION_WATCHDOG_MS = 60000L
         private const val WAKE_SESSION_TIMEOUT_MS = 15000L
         private const val CHANNEL_ID = "sahab_voice"
         private const val NOTIFICATION_ID = 204
