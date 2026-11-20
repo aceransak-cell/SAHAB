@@ -2,6 +2,7 @@ package com.sahab.assistant
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -29,6 +30,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshListeningState()
+        handlePendingContactSelection()
     }
 
     private fun buildInterface() {
@@ -150,6 +152,34 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun handlePendingContactSelection() {
+        val prefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
+        val name = prefs.getString(SahabVoiceService.KEY_PENDING_CONTACT, null) ?: return
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            statusText.text = "امنح إذن جهات الاتصال لاختيار الشخص: " + name
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS)
+            return
+        }
+        prefs.edit().remove(SahabVoiceService.KEY_PENDING_CONTACT).apply()
+        val matches = try { ContactLookup.find(this, name) } catch (_: Exception) { emptyList() }
+        when (matches.size) {
+            0 -> statusText.text = "لم أجد جهة اتصال باسم " + name
+            1 -> openDialer(matches.first())
+            else -> AlertDialog.Builder(this)
+                .setTitle("أي شخص تقصد؟")
+                .setItems(matches.map { it.name + " — " + it.phone }.toTypedArray()) { _, which ->
+                    openDialer(matches[which])
+                }
+                .setNegativeButton("إلغاء", null)
+                .show()
+        }
+    }
+
+    private fun openDialer(contact: SahabContactMatch) {
+        statusText.text = "فتح الاتصال مع " + contact.name + ". راجع الرقم واضغط اتصال."
+        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone))))
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
@@ -163,6 +193,7 @@ class MainActivity : Activity() {
             statusText.text = if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
                 "إذن جهات الاتصال مفعّل"
             } else "لم تمنح إذن جهات الاتصال"
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) handlePendingContactSelection()
         }
     }
 
