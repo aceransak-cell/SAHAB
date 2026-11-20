@@ -29,6 +29,7 @@ class SahabVoiceService : Service() {
     private var active = false
     private var dictationMode = false
     private var taskRunning = false
+    private val taskState = TaskExecutionState()
     private var previousSystemVolume: Int? = null
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
@@ -251,7 +252,7 @@ class SahabVoiceService : Service() {
     }
 
     private fun executePlan(plan: SahabTaskPlan) {
-        if (taskRunning) return
+        if (taskRunning || !taskState.start(plan.actions.size)) return
         taskRunning = true
         SahabDiagnostics.record(this, "TASK_STARTED")
         var lastTypedText = ""
@@ -262,12 +263,15 @@ class SahabVoiceService : Service() {
         fun finish(message: String) {
             if (!taskRunning) return
             taskRunning = false
+            taskState.complete()
             SahabDiagnostics.record(this, "TASK_FINISHED")
             saveStatus(message)
         }
 
         fun runStep(index: Int) {
+            taskState.resumed()
             if (!active || !taskRunning) {
+                taskState.cancel()
                 finish("توقفت المهمة لأن الاستماع لم يعد نشطاً.")
                 return
             }
@@ -275,6 +279,7 @@ class SahabVoiceService : Service() {
                 finish("انتهيت من تنفيذ خطوات المهمة.")
                 return
             }
+            taskState.checkpoint(index + 1)
             when (val action = plan.actions[index]) {
                 SahabTaskAction.OpenChatGPT -> {
                     val matches = AppCatalog.findMatches(this, "شات جي بي تي")
@@ -383,7 +388,8 @@ class SahabVoiceService : Service() {
                     if (!typed && fieldAttempts < 4) {
                         fieldAttempts++
                         saveStatus("أنتظر ظهور خانة الرسالة وأحاول تحديدها...")
-                        handler.postDelayed({ runStep(index) }, 700L)
+                        taskState.waiting()
+                handler.postDelayed({ runStep(index) }, 700L)
                     } else if (!typed) {
                         finish("لم أتعرف بأمان على خانة الرسالة بعد عدة محاولات. لم أكتب أو أرسل شيئاً.")
                     } else {
@@ -580,6 +586,8 @@ class SahabVoiceService : Service() {
             SahabCommand.StopListening -> stopListening()
             SahabCommand.CancelTask -> {
                 taskRunning = false
+                taskState.cancel()
+                SahabDiagnostics.record(this, "TASK_CANCELLED")
                 saveStatus("ألغيت المهمة الحالية بناءً على طلبك.")
             }
             SahabCommand.Unknown -> {
