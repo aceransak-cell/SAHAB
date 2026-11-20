@@ -3,10 +3,13 @@ package com.sahab.assistant
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 class SahabAccessibilityService : AccessibilityService() {
+    private val scrollHandler = Handler(Looper.getMainLooper())
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -32,14 +35,18 @@ class SahabAccessibilityService : AccessibilityService() {
         } else {
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         }
-        var performed = false
-        repeat(steps.coerceIn(1, 10)) {
-            val currentRoot = rootInActiveWindow ?: return performed
+        var started = false
+        fun performNext(remaining: Int) {
+            val currentRoot = rootInActiveWindow ?: return
             val scrollable = findScrollableNode(currentRoot) ?: currentRoot
-            if (!scrollable.performAction(action)) return performed
-            performed = true
+            if (!scrollable.performAction(action)) return
+            started = true
+            if (remaining > 1) {
+                scrollHandler.postDelayed({ performNext(remaining - 1) }, 450L)
+            }
         }
-        return performed
+        performNext(steps.coerceIn(1, 10))
+        return started
     }
 
     fun readCurrentScreen(): String {
@@ -85,7 +92,7 @@ class SahabAccessibilityService : AccessibilityService() {
         depth: Int
     ) {
         if (depth > 30 || output.size >= 350) return
-        if ((node.isClickable || node.isFocusable) && !node.isPassword) {
+        if ((node.isClickable || node.isFocusable) && !node.isPassword && !node.isEditable) {
             val label = normalizeLabel(
                 node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()
             ).trim()
