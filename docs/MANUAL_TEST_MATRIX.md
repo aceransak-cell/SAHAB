@@ -30,7 +30,7 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 
 ## Search, result reading, and navigation
 - [ ] Search inside YouTube, WhatsApp, Telegram, Chrome, Instagram, Gmail, and Maps.
-- [ ] Say "اقرأ النتائج"; confirm the visible labeled candidates are read in visual order.
+- [ ] Say "اقرأ النتائج"; confirm the visible labeled candidates are read in visual order and spoken with the installed Arabic TTS voice.\n- [ ] Confirm recognition pauses during narration and resumes after the voice finishes; confirm scrolling itself remains silent.\n- [ ] Check the Android TTS engine's offline/network voice setting before reading private on-screen labels.
 - [ ] Say "افتح النتيجة الثانية" immediately after reading; confirm it selects the matching item on the same screen.
 - [ ] Change apps or navigate to another screen, then repeat the ordinal command; confirm stale result context is not reused.
 - [ ] Test keyboard submit and search fields with more than one editable field visible.
