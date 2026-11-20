@@ -40,3 +40,10 @@ These are source-level privacy and learning controls. They have not been verifie
 - Detailed OCR output (word text, word bounding boxes and confidence values) is retained only in process memory for up to 30 seconds.
 - The cache is bound to the exact foreground package and structural screen signature and is cleared when the app changes.
 - OCR data is not written to SharedPreferences, diagnostics, files, or a remote service. It is currently exposed to the immediate interaction layer only; any future coordinate-based action must still require a unique target and fresh-screen verification.
+
+
+## OCR language models
+
+- Screen OCR recognizes Arabic and English together using local Tesseract models.
+- Missing language models are downloaded to app-private storage only when OCR is invoked; subsequent recognition runs locally. This first-use model download requires internet access.
+- Captured screenshots and recognized text are not uploaded. The short-lived OCR result cache remains memory-only and screen-scoped.
