@@ -730,7 +730,7 @@ class SahabAccessibilityService : AccessibilityService() {
         if (!field.isMultiLine) return false
         val before = field.text?.toString().orEmpty()
         val expected = TextEditingPolicy.insertAtSelection(
-            before, "\\n", field.textSelectionStart, field.textSelectionEnd
+            before, "\n", field.textSelectionStart, field.textSelectionEnd
         )
         if (expected == before) return false
         return applyVerifiedTextEdit(field, before, expected)
