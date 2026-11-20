@@ -6,7 +6,7 @@ package com.sahab.assistant
  */
 sealed class SahabTaskAction {
     data object OpenChatGPT : SahabTaskAction()
-    data class TypeText(val text: String) : SahabTaskAction()
+    data class TypeText(val text: String, val chatComposerOnly: Boolean = false) : SahabTaskAction()
     data object SendMessage : SahabTaskAction()
 }
 
@@ -47,7 +47,7 @@ object SahabBrain {
                 description = "فتح ChatGPT وطرح السؤال",
                 actions = listOf(
                     SahabTaskAction.OpenChatGPT,
-                    SahabTaskAction.TypeText(question),
+                    SahabTaskAction.TypeText(question, chatComposerOnly = true),
                     SahabTaskAction.SendMessage
                 )
             )
