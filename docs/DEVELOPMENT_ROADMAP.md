@@ -64,7 +64,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Complete app-aware semantic ranking for actual result containers and screen-specific controls.
 - [x] Verify screen fingerprint changes after named clicks, ordinal clicks, and scrolls; never repeat these actions automatically when verification is inconclusive.
 - [x] Add post-action screen-fingerprint checks for long press, drag, and Home/Back/Recents navigation; report inconclusive changes without automatic repeats.
-- [ ] Extend verified-action handling to every multi-step task action and add duplicate-action suppression across app transitions.
+- [x] Require explicit verified outcomes for skill learning; guard delayed task callbacks with a generation token so cancelled/stale tasks cannot continue after a new task starts.
 - [x] Add long press, calibrated swipe gestures, and keyboard dismissal.
 - [x] Add select-all, copy, and paste for focused editable fields.
 - [x] Add drag gestures between two named visible elements.
@@ -80,7 +80,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, and TikTok.
 - [ ] Add deeper app-specific flows beyond search-label discovery.
 - [x] Read visible labeled interactive candidates and resolve ordinal selection against a fresh in-memory list for the same screen.
-- [ ] Add true app-specific result-container extraction and validate ordering for each supported app.
+- [x] Group descendant Accessibility text under its clickable result-row/card ancestor and expose each grouped row as one result candidate; real-app ordering still requires device validation.
 - [x] Add package-aware candidate ranking using positive result evidence and negative navigation/search-chrome evidence plus Accessibility roles/IDs; this remains ranking, not full container extraction.
 - [ ] Add safe multi-step navigation, tab handling, and return-to-previous-app behavior.
 
@@ -92,10 +92,10 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Parse «هذا/هذه/ذلك/تلك» as contextual references and resolve only the last verified target on the identical package and screen fingerprint; refuse stale or missing context.
 - [x] Add an in-memory task state machine with step checkpoints, cancellation, and bounded retry tracking.
 - [ ] Add cross-app recovery and verified contextual references.
-- [ ] Add natural-language paraphrase coverage and ambiguity clarification.
+- [x] Expand rule-based Arabic paraphrases for current-app search, app search, and writing to ChatGPT; open-ended language understanding and ambiguity clarification remain future work.
 - [ ] Add on-device semantic model evaluation; optional network model must remain opt-in and never receive screenshots or private text by default.
 - [x] Add privacy-minimized local skill outcome memory with success/failure counts and smoothed confidence estimates.
-- [x] Adapt bounded task retry budget from previously observed skill outcomes.
+- [x] Adapt bounded task retry budget from previously observed skill outcomes, recording success only when the task's external effect is explicitly verified.
 
 ## Stage 5 — Speech and dictation
 
