@@ -8,6 +8,7 @@ sealed class SahabTaskAction {
     data object SendMessage : SahabTaskAction()
     data class OpenInstalledApp(val spokenName: String) : SahabTaskAction()
     data class SearchInApp(val spokenName: String, val query: String) : SahabTaskAction()
+    data class SearchCurrentApp(val query: String) : SahabTaskAction()
     data class OpenUrl(val url: String, val label: String) : SahabTaskAction()
 }
 
@@ -25,6 +26,12 @@ object SahabBrain {
         val question = ask?.groupValues?.get(1)?.trim()?.trimStart(':', '،', ' ')
         if (!question.isNullOrBlank()) return SahabTaskPlan("فتح تطبيق ChatGPT وطرح السؤال", listOf(
             SahabTaskAction.OpenChatGPT, SahabTaskAction.TypeText(question, true), SahabTaskAction.SendMessage
+        ))
+
+        val currentAppQuery = Regex("^(?:ابحث|دور)(?:\\\\s+لي)?\\\\s+(?:هنا|في التطبيق|في الشاشة الحالية)\\\\s+(?:عن|على)?\\\\s*(.+)$").find(text)
+        val currentQuery = currentAppQuery?.groupValues?.get(1)?.trim()
+        if (!currentQuery.isNullOrBlank()) return SahabTaskPlan("البحث داخل التطبيق الحالي عن: $currentQuery", listOf(
+            SahabTaskAction.SearchCurrentApp(currentQuery)
         ))
 
         val youtubeQuery = Regex("^(?:(?:افتح|شغل|ودني)\\s+)?(?:يوتيوب|يوتوب|youtube)(?:\\s+و)?\\s*(?:ابحث(?:\\s+لي)?(?:\\s+عن)?|دور(?:\\s+لي)?(?:\\s+على)?|شغل|افتح)\\s+(.+)$").find(text)
