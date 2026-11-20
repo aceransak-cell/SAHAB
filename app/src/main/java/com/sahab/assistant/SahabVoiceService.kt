@@ -161,11 +161,8 @@ class SahabVoiceService : Service() {
     private fun startRecognition() {
         if (!active || recognitionInProgress || !recognitionLifecycle.beginSession()) return
         try {
-            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                saveStatus("لا يوجد محرك تعرف صوتي متاح على الجهاز.")
-                scheduleRecognitionRestart(5000L)
-                return
-            }
+            // Match v5 by attempting the configured provider directly; provider
+            // availability checks can be inconsistent across OEM speech services.
             // The known-good v5 implementation created a fresh Android recognizer
             // for every listening cycle. Keep that provider lifecycle: some OEM
             // speech services leave a reused instance stuck after final results.
@@ -179,7 +176,7 @@ class SahabVoiceService : Service() {
             val generation = ++recognizerGeneration
             speech.setRecognitionListener(object : RecognitionListener {
                     private fun isCurrentSession(): Boolean =
-                        recognizer === created && recognizerGeneration == generation
+                        recognizer === speech && recognizerGeneration == generation
                     override fun onReadyForSpeech(params: Bundle?) {
                         if (!isCurrentSession()) return
                         recognitionLifecycle.markListening()
