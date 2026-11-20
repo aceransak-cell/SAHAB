@@ -20,9 +20,8 @@ object SahabBrain {
     fun plan(raw: String): SahabTaskPlan? {
         val text = normalize(raw)
         if (text.isBlank()) return null
-        if (listOf("افتح الشاشة الرئيسية", "افتح الصفحة الرئيسية", "افتح الرئيسية", "الشاشة الرئيسية",
-                "الصفحة الرئيسية", "افتح التطبيقات", "افتح التطبيقات المفتوحة", "التطبيقات المفتوحة",
-                "التطبيقات الأخيرة", "التطبيقات الاخيرة", "التطبيقات الحديثة").contains(text)) return null
+        if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "افتح الرئيسية", "التطبيقات المفتوحة",
+                "التطبيقات الأخيرة", "التطبيقات الاخيرة", "التطبيقات الحديثة").any(text::contains)) return null
         if (Regex("^(?:افتح|اختار|اختر|اضغط|انقر)(?:\\s+على)?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(?:اول|اولى|ثاني|ثانية|ثالث|ثالثة|رابع|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").matches(text)) return null
         val aliases = chatAliases.sortedByDescending { it.length }.joinToString("|") { Regex.escape(normalize(it)) }
         val ask = Regex("^(?:افتح\\s+)?(?:$aliases)\\s*(?:و\\s*)?(?:اساله|اسال|قل\\s+له|قول\\s+له)\\s*(?:عن\\s*)?(.+)$").find(text)
