@@ -167,6 +167,7 @@ class SahabAccessibilityService : AccessibilityService() {
     fun typeIntoMessageField(value: String): Boolean {
         if (value.isBlank()) return false
         val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != "com.openai.chatgpt") return false
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         collectEditableCandidates(root, candidates, 0)
         if (candidates.isEmpty()) return false
@@ -175,21 +176,22 @@ class SahabAccessibilityService : AccessibilityService() {
             val label = listOf(
                 node.text?.toString().orEmpty(),
                 node.contentDescription?.toString().orEmpty(),
-                node.hintText?.toString().orEmpty()
+                node.hintText?.toString().orEmpty(),
+                node.viewIdResourceName.orEmpty()
             ).joinToString(" ").lowercase()
             return when {
-                listOf("message", "ask anything", "اسأل", "اسال", "رسالة", "اكتب رسالتك", "prompt")
-                    .any(label::contains) -> 10
+                listOf("message", "ask anything", "اسأل", "اسال", "رسالة", "اكتب رسالتك",
+                    "prompt", "composer", "message_input").any(label::contains) -> 10
                 else -> 0
             }
         }
 
         val ranked = candidates.map { it to score(it) }.sortedByDescending { it.second }
         val bestScore = ranked.first().second
-        val selected = when {
-            bestScore > 0 && ranked.count { it.second == bestScore } == 1 -> ranked.first().first
-            candidates.size == 1 -> candidates.first()
-            else -> return false
+        val selected = if (bestScore > 0 && ranked.count { it.second == bestScore } == 1) {
+            ranked.first().first
+        } else {
+            return false
         }
         selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
