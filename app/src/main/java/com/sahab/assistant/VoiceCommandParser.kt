@@ -12,7 +12,6 @@ sealed class SahabCommand {
     data class CallContact(val name: String) : SahabCommand()
     data object StopListening : SahabCommand()
     data object Unknown : SahabCommand()
-
     enum class Direction { UP, DOWN }
 }
 
@@ -20,20 +19,15 @@ object VoiceCommandParser {
     private val numberWords = mapOf(
         "واحد" to 1, "واحدة" to 1, "احد" to 1, "احدى" to 1,
         "اثنين" to 2, "اثنان" to 2, "ثنين" to 2,
-        "ثلاثة" to 3, "ثلاث" to 3,
-        "اربعة" to 4, "اربع" to 4,
-        "خمسة" to 5, "خمس" to 5,
-        "ستة" to 6, "ست" to 6,
-        "سبعة" to 7, "سبع" to 7,
-        "ثمانية" to 8, "ثمان" to 8,
-        "تسعة" to 9, "تسع" to 9,
-        "عشرة" to 10, "عشر" to 10
+        "ثلاثة" to 3, "ثلاث" to 3, "اربعة" to 4, "اربع" to 4,
+        "خمسة" to 5, "خمس" to 5, "ستة" to 6, "ست" to 6,
+        "سبعة" to 7, "سبع" to 7, "ثمانية" to 8, "ثمان" to 8,
+        "تسعة" to 9, "تسع" to 9, "عشرة" to 10, "عشر" to 10
     )
 
     fun parse(raw: String): SahabCommand {
         val text = normalize(raw)
         if (text.isBlank()) return SahabCommand.Unknown
-
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع").any(text::contains)) {
             return SahabCommand.StopListening
         }
@@ -51,15 +45,13 @@ object VoiceCommandParser {
             if (contactName.isNotBlank()) return SahabCommand.CallContact(contactName)
         }
 
-        if (listOf("اقرا الشاشة", "اقرأ الشاشة", "اقرا لي الشاشة", "ماذا على الشاشة", "اقرا الصفحة").any(text::contains)) {
+        if (listOf("اقرا الشاشة", "اقرا لي الشاشة", "ماذا على الشاشة", "اقرا الصفحة").any(text::contains)) {
             return SahabCommand.ReadScreen
         }
 
         val tapMatch = Regex("(?:اضغط|اكبس|انقر)(?:\\s+على)?\\s+(.+)").find(text)
         if (tapMatch != null) {
-            val target = tapMatch.groupValues[1]
-                .replace(Regex("^(زر|كلمة|عنصر)\\s+"), "")
-                .trim()
+            val target = tapMatch.groupValues[1].replace(Regex("^(زر|كلمة|عنصر)\\s+"), "").trim()
             if (target.isNotBlank()) return SahabCommand.Tap(target)
         }
 
@@ -71,8 +63,14 @@ object VoiceCommandParser {
             if (listOf("قلل", "خفف", "خفض", "وطي", "نزل").any(text::contains)) return SahabCommand.BrightnessAdjust(-1)
         }
 
-        val up = listOf("اطلع", "اصعد", "فوق", "للاعلي", "للاعلي", "ارفع الصفحة", "ارفع صفحه", "اسحب فوق", "مرر فوق", "اصعد صفحة", "اصعد صفحه").any(text::contains)
-        val down = listOf("انزل", "نزل", "انزل الصفحة", "انزل صفحه", "تحت", "للاسفل", "اسحب تحت", "مرر لاسفل", "انزل صفحة", "انزل صفحه").any(text::contains)
+        val up = listOf(
+            "اطلع", "اصعد", "فوق", "للاعلي", "ارفع", "اسحب فوق", "مرر فوق",
+            "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه"
+        ).any(text::contains)
+        val down = listOf(
+            "انزل", "نزل", "تحت", "للاسفل", "اسحب تحت", "مرر لاسفل",
+            "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه"
+        ).any(text::contains)
         if (up || down) {
             val amount = extractNumber(text) ?: when {
                 text.contains("شوي") || text.contains("قليلا") || text.contains("قليل") -> 1
@@ -85,14 +83,12 @@ object VoiceCommandParser {
                 amount.coerceIn(1, 10)
             )
         }
-
         return SahabCommand.Unknown
     }
 
     private fun extractNumber(text: String): Int? {
         Regex("\\d{1,3}").find(text)?.value?.toIntOrNull()?.let { return it }
-        val tokens = text.split(' ')
-        return tokens.firstNotNullOfOrNull { numberWords[it] }
+        return text.split(' ').firstNotNullOfOrNull { numberWords[it] }
     }
 
     private fun normalize(raw: String): String {
