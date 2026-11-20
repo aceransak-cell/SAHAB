@@ -31,14 +31,19 @@ object ScreenResultMemory {
     }
 
     fun resolveCandidateIndex(candidateLabels: List<String>, targetLabel: String): Int? {
-        val target = targetLabel.trim().lowercase().replace(Regex("\\s+"), " ")
-        if (target.isBlank()) return null
+        val targets = targetLabel.split(" · ").map { normalizeResultLabel(it) }.filter { it.isNotBlank() }
+        if (targets.isEmpty()) return null
         val matches = candidateLabels.mapIndexedNotNull { index, raw ->
-            val label = raw.trim().lowercase().replace(Regex("\\s+"), " ")
-            if (label == target || label.contains(target) || target.contains(label)) index else null
+            val label = normalizeResultLabel(raw)
+            if (targets.any { target ->
+                    label == target || label.contains(target) || target.contains(label)
+                }) index else null
         }
-        return matches.singleOrNull()
+        return matches.distinct().singleOrNull()
     }
+
+    private fun normalizeResultLabel(value: String): String =
+        value.trim().lowercase().replace(Regex("\\s+"), " ")
 
     data class Target(val packageName: String, val screenFingerprint: String, val label: String)
     @Volatile private var lastVerifiedTarget: Target? = null
