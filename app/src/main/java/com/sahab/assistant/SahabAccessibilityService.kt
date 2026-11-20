@@ -668,14 +668,18 @@ class SahabAccessibilityService : AccessibilityService() {
 
         val start = field.textSelectionStart
         val end = field.textSelectionEnd
-        if (start < 0 || end < start || end > before.length) return false
-        val expected = before.substring(0, start) + pastedText + before.substring(end)
+        val hasValidSelection = start >= 0 && end >= start && end <= before.length
+        val expected = if (hasValidSelection) {
+            before.substring(0, start) + pastedText + before.substring(end)
+        } else null
         if (expected == before) return false
 
         val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         val refreshed = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
-        if (accepted && refreshed == expected) return true
+        if (accepted && refreshed != null && refreshed != before) return true
 
+        // ACTION_SET_TEXT fallback is safe only when the original selection is known.
+        if (expected == null) return false
         val set = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
@@ -952,10 +956,10 @@ class SahabAccessibilityService : AccessibilityService() {
             else -> return false
         }
         if (!selected.isEnabled || !selected.isVisibleToUser) return false
-        val accepted = selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS) &&
-            selected.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
-            })
+        selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val accepted = selected.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
+        })
         val selectedId = selected.viewIdResourceName.orEmpty()
         val selectedHint = selected.hintText?.toString().orEmpty()
         val actual = rootInActiveWindow?.let { current ->
@@ -1075,8 +1079,10 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun sendCurrentMessage(): Boolean {
         val root = rootInActiveWindow ?: return false
-        val field = findFocusedEditable(root, 0) ?: return false
-        if (field.text?.toString().isNullOrBlank()) return false
+        val editableFields = mutableListOf<AccessibilityNodeInfo>()
+        collectEditableCandidates(root, editableFields, 0)
+        val populatedFields = editableFields.filter { !it.text?.toString().isNullOrBlank() }
+        if (populatedFields.size != 1) return false
 
         val labels = listOf(
             "إرسال", "ارسال", "Send", "إرسال الرسالة", "إرسال الرساله",
