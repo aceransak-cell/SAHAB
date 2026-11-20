@@ -18,6 +18,10 @@ object ArabicOcrEngine {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun recognize(context: Context, bitmap: Bitmap, callback: (String) -> Unit) {
+        recognizeDetailed(context, bitmap) { result -> callback(result.text) }
+    }
+
+    fun recognizeDetailed(context: Context, bitmap: Bitmap, callback: (OcrResult) -> Unit) {
         val appContext = context.applicationContext
         executor.execute {
             val result = try {
@@ -36,17 +40,50 @@ object ArabicOcrEngine {
                         error("تعذر تهيئة محرك OCR العربي")
                     }
                     tess.setImage(bitmap)
-                    normalizeDigits(tess.getUTF8Text()?.trim().orEmpty())
+                    val recognizedText = normalizeDigits(tess.getUTF8Text()?.trim().orEmpty())
+                    val words = readWordGeometry(tess)
+                    OcrResult(
+                        text = recognizedText,
+                        words = words,
+                        meanConfidence = tess.meanConfidence().coerceIn(0, 100)
+                    )
                 } finally {
                     tess.recycle()
                 }
             } catch (error: Exception) {
-                "تعذر تحليل الصورة بالنص العربي: ${error.message ?: "خطأ غير معروف"}"
+                val message = "تعذر تحليل الصورة بالنص العربي: ${error.message ?: "خطأ غير معروف"}"
+                OcrResult(message, emptyList(), 0, message)
             } finally {
                 if (!bitmap.isRecycled) bitmap.recycle()
             }
             mainHandler.post { callback(result) }
         }
+    }
+
+    private fun readWordGeometry(tess: TessBaseAPI): List<OcrWord> {
+        val iterator = tess.resultIterator ?: return emptyList()
+        val output = ArrayList<OcrWord>()
+        val level = TessBaseAPI.PageIteratorLevel.RIL_WORD
+        try {
+            iterator.begin()
+            do {
+                val text = normalizeDigits(iterator.getUTF8Text(level)?.trim().orEmpty())
+                val bounds = iterator.getBoundingRect(level)
+                val confidence = iterator.confidence(level).coerceIn(0f, 100f)
+                if (text.isNotBlank() && bounds.width() > 0 && bounds.height() > 0) {
+                    output.add(
+                        OcrWord(
+                            text = text,
+                            bounds = OcrBounds(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                            confidence = confidence
+                        )
+                    )
+                }
+            } while (iterator.next(level) && output.size < OcrResult.MAX_WORDS)
+        } finally {
+            iterator.delete()
+        }
+        return output
     }
 
     private fun normalizeDigits(value: String): String = value.map { character ->
