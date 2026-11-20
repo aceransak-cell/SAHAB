@@ -108,7 +108,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Preserve OCR bounding boxes and confidence scores.
 - [ ] Improve Arabic/RTL and mixed Arabic-English recognition.
 - [x] Normalize Arabic-Indic and Persian digits in OCR output.
-- [x] Mask password and sensitive verification-code fields before local OCR.\n- [ ] Preserve OCR bounding boxes and confidence scores and exclude sensitive input regions from OCR candidate mapping.
+- [x] Mask password and sensitive verification-code fields before local OCR.
+- [ ] Preserve OCR bounding boxes and confidence scores and exclude sensitive input regions from OCR candidate mapping.
 - [ ] Add icon and visual-layout classification; OCR alone is not visual understanding.
 
 ## Stage 7 — Safety, reliability, and verification
