@@ -315,6 +315,19 @@ class SahabAccessibilityService : AccessibilityService() {
         }, 700L)
     }
 
+    fun clickLabelVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
+        val before = screenFingerprint()
+        val accepted = clickByLabel(target)
+        if (!accepted) {
+            callback(false, false)
+            return
+        }
+        scrollHandler.postDelayed({
+            val after = screenFingerprint()
+            callback(true, before.isNotBlank() && after.isNotBlank() && before != after)
+        }, 700L)
+    }
+
     fun submitSearch(): Boolean {
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0)
@@ -787,6 +800,10 @@ class SahabAccessibilityService : AccessibilityService() {
         fun clickScreenOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
             val service = instance
             if (service == null) callback(false, false) else service.clickOrdinalVerified(index, callback)
+        }
+        fun clickScreenElementVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
+            val service = instance
+            if (service == null) callback(false, false) else service.clickLabelVerified(target, callback)
         }
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
         fun submitSearch(): Boolean = instance?.submitSearch() ?: false
