@@ -11,8 +11,8 @@ android {
         applicationId = "com.sahab.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "0.15.0"
+        versionCode = 20
+        versionName = "0.16.0"
     }
 
     compileOptions {
@@ -26,6 +26,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.core:core-ktx:1.15.0")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     testImplementation("junit:junit:4.13.2")
 }
