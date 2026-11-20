@@ -39,7 +39,7 @@ sealed class SahabCommand {
     data object StopListening : SahabCommand()
     data object ReturnToPreviousApp : SahabCommand()
     data class BrowserTab(val action: BrowserTabAction) : SahabCommand()
-    enum class BrowserTabAction { OPEN_NEW, CLOSE_CURRENT }
+    enum class BrowserTabAction { OPEN_NEW, CLOSE_CURRENT, NEXT, PREVIOUS }
     data class Navigate(val action: Navigation) : SahabCommand()
     data class SystemStatus(val kind: Kind) : SahabCommand() { enum class Kind { BATTERY, TIME } }
     data object ShowLearningSummary : SahabCommand()
@@ -125,6 +125,12 @@ object VoiceCommandParser {
             "اغلق علامة التبويب الحالية", "close tab", "close current tab"
         ).any { text == it || text.contains(it) }) {
             return SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.CLOSE_CURRENT)
+        }
+        if (listOf("انتقل للتبويب التالي", "انتقل الى التبويب التالي", "التبويب التالي", "علامة التبويب التالية", "next tab", "switch to next tab").any { text == it || text.contains(it) }) {
+            return SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.NEXT)
+        }
+        if (listOf("انتقل للتبويب السابق", "انتقل الى التبويب السابق", "التبويب السابق", "علامة التبويب السابقة", "previous tab", "switch to previous tab").any { text == it || text.contains(it) }) {
+            return SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.PREVIOUS)
         }
 
         if (listOf("انهي الاملاء", "انهاء الاملاء", "وقف الاملاء", "اوقف الاملاء", "خلاص املاء", "خلاص كتابة", "انهاء الكتابة الصوتية", "وقف الكتابة الصوتية").any(text::contains)) return SahabCommand.StopDictation
