@@ -1,7 +1,7 @@
 # SAHAB Implementation Progress
 
-**Current source version:** 0.42.0  
-**versionCode:** 46  
+**Current source version:** 0.43.0  
+**versionCode:** 47  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 
@@ -17,6 +17,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 6. **F — Adaptive control:** bounded one-step-at-a-time scrolling, live fingerprint progress checks, stop after one no-progress step.
 7. **G — Learning:** local action-shape counters only, freshness window, evidence-based reliability, bounded retries, no learning from cancellation/ambiguity/unverified outcomes.
 8. **H — Privacy and hardening:** privacy-filtered bounded diagnostics, no persistent screen labels/transcripts/OCR text, temporary context lifetimes, duplicate-send guard, permission/modal pause behavior.
+
+## Browser navigation and interruption recovery in 0.43.0
+
+- Added Arabic and English next/previous browser-tab commands.
+- Kept actions restricted to the fixed browser allowlist and explicit localized/accessibility labels; there is no generic arrow or tab-card fallback.
+- Added a durable interruption marker with step counts, timestamp and foreground package metadata only.
+- Process recovery reports the interrupted step but does not replay any action. The user must issue the task again because task text and payloads are intentionally not persisted.
+- Task completion, explicit cancellation and stop-listening clear the marker.
 
 ## Integration review and correction in 0.42.0
 
@@ -37,5 +45,7 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 
 ## Next work
 
-- Continue the remaining roadmap items: safe next/previous browser-tab selection, resumable task checkpoints across process/app transitions, and the other explicitly unchecked items in `DEVELOPMENT_ROADMAP.md`.
+- Continue deeper browser navigation only where browser-specific accessibility controls can be identified uniquely and safely.
+- True continuation after process death remains intentionally unsupported: storing task text would violate the privacy contract, while replaying an unknown in-flight action could duplicate an irreversible effect.
+- Remaining platform-dependent and physical-device validation items are listed in `DEVELOPMENT_ROADMAP.md`.
 - Do not mark release-ready until the user-run build/tests and the Android 16 / OxygenOS device matrix pass.
