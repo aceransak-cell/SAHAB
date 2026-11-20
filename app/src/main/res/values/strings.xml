@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">سحاب 🌩️</string>
-    <string name="accessibility_service_name">سحاب للتحكم بالتمرير</string>
-    <string name="accessibility_service_description">يسمح لسحاب بتمرير الصفحة الحالية عند طلبك صوتياً.</string>
+    <string name="accessibility_service_name">سحاب لقراءة الشاشة والتحكم</string>
+    <string name="accessibility_service_description">يقرأ سحاب عناصر الشاشة المتاحة، ويتذكر تسميات العناصر لكل تطبيق، وينفذ الضغط والتمرير عند طلبك صوتياً.</string>
 </resources>
