@@ -297,9 +297,7 @@ class SahabVoiceService : Service() {
                                 } else {
                                     saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
                                     handler.postDelayed({
-                                        val submitted = SahabAccessibilityService.clickAnyScreenElement(
-                                            listOf("بحث", "Search", "Go", "بحث في YouTube")
-                                        )
+                                        val submitted = SahabAccessibilityService.submitSearch()
                                         finish(if (submitted) "نفذت البحث داخل تطبيق ${opened.label}. اختر النتيجة التي تريدها."
                                             else "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث.")
                                     }, 450L)
@@ -463,7 +461,7 @@ class SahabVoiceService : Service() {
                 saveStatus("انتهى وضع الإملاء. لن أكتب الكلام العادي بعد الآن.")
             }
             is SahabCommand.Navigate -> {
-                val action = when (command.action) {
+                when (command.action) {
                     SahabCommand.Navigation.HOME -> SahabAccessibilityService.navigate(command.action).also {
                         saveStatus(if (it) "عدت إلى الشاشة الرئيسية." else "تعذر تنفيذ أمر الشاشة الرئيسية. تحقق من تفعيل خدمة إمكانية الوصول.")
                     }
@@ -496,10 +494,10 @@ class SahabVoiceService : Service() {
 
     private fun callContact(name: String) {
         val ordinal = when (name.trim().lowercase().replace(" ", "")) {
-            "الاول", "اول", "الاولى", "اولى", "رقم1", "1" -> 0
-            "الثاني", "الثانية", "ثاني", "ثانيه", "رقم2", "2" -> 1
-            "الثالث", "الثالثة", "ثالث", "رقم3", "3" -> 2
-            "الرابع", "الرابعة", "رابع", "رقم4", "4" -> 3
+            "الاول", "اول", "الاولى", "اولى", "الرقم الاول", "رقم1", "1" -> 0
+            "الثاني", "الثانية", "ثاني", "ثانيه", "الرقم الثاني", "رقم2", "2" -> 1
+            "الثالث", "الثالثة", "ثالث", "الرقم الثالث", "رقم3", "3" -> 2
+            "الرابع", "الرابعة", "رابع", "الرقم الرابع", "رقم4", "4" -> 3
             else -> -1
         }
         if (ordinal >= 0) {
