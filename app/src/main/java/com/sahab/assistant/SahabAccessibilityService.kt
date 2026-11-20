@@ -470,9 +470,9 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun dragBetweenLabels(source: String, destination: String): Boolean {
         val root = rootInActiveWindow ?: return false
-        val start = findVisibleBounds(root, normalizeLabel(source), 0) ?: return false
-        val end = findVisibleBounds(root, normalizeLabel(destination), 0) ?: return false
-        if (start.contains(end.exactCenterX().toInt(), end.exactCenterY().toInt())) return false
+        val start = resolveUniqueScreenTarget(root, normalizeLabel(source))?.bounds ?: return false
+        val end = resolveUniqueScreenTarget(root, normalizeLabel(destination))?.bounds ?: return false
+        if (start == end || start.contains(end.exactCenterX().toInt(), end.exactCenterY().toInt())) return false
         val path = Path().apply {
             moveTo(start.exactCenterX(), start.exactCenterY())
             lineTo(end.exactCenterX(), end.exactCenterY())
@@ -483,54 +483,18 @@ class SahabAccessibilityService : AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
-    private fun findVisibleBounds(node: AccessibilityNodeInfo, wanted: String, depth: Int): Rect? {
-        if (depth > 30 || !node.isVisibleToUser || node.isPassword || node.isEditable) return null
-        val label = normalizeLabel(node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty())
-        if (label.isNotBlank() && (label == wanted || label.contains(wanted))) {
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
-            if (bounds.width() > 0 && bounds.height() > 0) return bounds
-        }
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            val found = findVisibleBounds(child, wanted, depth + 1)
-            if (found != null) return found
-        }
-        return null
-    }
-
     fun longPressByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
-        return longPressMatchingNode(root, normalizeLabel(target), 0)
-    }
-
-    private fun longPressMatchingNode(node: AccessibilityNodeInfo, wanted: String, depth: Int): Boolean {
-        if (depth > 30 || !node.isVisibleToUser || node.isPassword) return false
-        val label = normalizeLabel(node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty())
-        if (label.isNotBlank() && (label == wanted || label.contains(wanted))) {
-            var target: AccessibilityNodeInfo? = node
-            var levels = 0
-            while (target != null && levels < 8 && !target.isClickable) {
-                target = target.parent
-                levels++
-            }
-            val selected = target ?: node
-            if (selected.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return true
-            val bounds = Rect()
-            selected.getBoundsInScreen(bounds)
-            if (bounds.width() > 0 && bounds.height() > 0) {
-                val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
-                val gesture = GestureDescription.Builder()
-                    .addStroke(GestureDescription.StrokeDescription(path, 0L, 850L))
-                    .build()
-                if (dispatchGesture(gesture, null, null)) return true
-            }
+        val selected = resolveUniqueScreenTarget(root, normalizeLabel(target)) ?: return false
+        if (selected.node.isClickable &&
+            selected.node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return true
+        val path = Path().apply {
+            moveTo(selected.bounds.exactCenterX(), selected.bounds.exactCenterY())
         }
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            if (longPressMatchingNode(child, wanted, depth + 1)) return true
-        }
-        return false
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 850L))
+            .build()
+        return dispatchGesture(gesture, null, null)
     }
 
     fun dismissKeyboard(): Boolean {
@@ -905,36 +869,46 @@ class SahabAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun clickUniqueMatchingNode(root: AccessibilityNodeInfo, wanted: String): Boolean? {
-        data class Match(
-            val target: AccessibilityNodeInfo,
-            val bounds: Rect,
-            val score: Int
-        )
-        val matches = mutableListOf<Match>()
+    private data class ResolvedScreenTarget(
+        val node: AccessibilityNodeInfo,
+        val bounds: Rect
+    )
+
+    private fun resolveUniqueScreenTarget(
+        root: AccessibilityNodeInfo,
+        wanted: String
+    ): ResolvedScreenTarget? {
+        val nodes = mutableListOf<ResolvedScreenTarget>()
+        val candidates = mutableListOf<ScreenTargetMatcher.Candidate>()
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 30 || matches.size >= 120 || !node.isVisibleToUser || node.isPassword) return
+            if (depth > 30 || nodes.size >= 180 || !node.isVisibleToUser || node.isPassword) return
             val label = normalizeLabel(
                 node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()
             )
-            if (label.isNotBlank() && (label == wanted || label.contains(wanted))) {
-                var candidate: AccessibilityNodeInfo? = node
+            if (label.isNotBlank()) {
+                var target: AccessibilityNodeInfo? = node
                 var levels = 0
-                while (candidate != null && levels < 8 &&
-                    !(candidate.isClickable && candidate.isEnabled && candidate.isVisibleToUser)) {
-                    candidate = candidate.parent
+                while (target != null && levels < 8 &&
+                    !(target.isClickable && target.isEnabled && target.isVisibleToUser)) {
+                    target = target.parent
                     levels++
                 }
-                val target = candidate ?: node
+                val selected = target ?: node
                 val bounds = Rect()
-                target.getBoundsInScreen(bounds)
+                selected.getBoundsInScreen(bounds)
                 val minTouch = (24f * resources.displayMetrics.density).toInt()
-                if (bounds.width() >= minTouch && bounds.height() >= minTouch &&
-                    (target.isClickable && target.isEnabled || node.isVisibleToUser)) {
-                    val score = if (label == wanted) 100 else 60
-                    val existing = matches.indexOfFirst { it.bounds == bounds }
-                    if (existing < 0) matches.add(Match(target, bounds, score))
-                    else if (score > matches[existing].score) matches[existing] = Match(target, bounds, score)
+                if (selected.isVisibleToUser && !selected.isPassword && selected.isEnabled &&
+                    bounds.width() >= minTouch && bounds.height() >= minTouch
+                ) {
+                    val identity = "${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
+                    nodes.add(ResolvedScreenTarget(selected, Rect(bounds)))
+                    candidates.add(ScreenTargetMatcher.Candidate(
+                        label = label,
+                        identity = identity,
+                        role = selected.className?.toString().orEmpty() + " " + node.className?.toString().orEmpty(),
+                        visible = selected.isVisibleToUser,
+                        enabled = selected.isEnabled
+                    ))
                 }
             }
             for (index in 0 until node.childCount) {
@@ -943,13 +917,14 @@ class SahabAccessibilityService : AccessibilityService() {
             }
         }
         collect(root, 0)
-        if (matches.isEmpty()) return null
-        val bestScore = matches.maxOf { it.score }
-        val best = matches.filter { it.score == bestScore }
-        if (best.size != 1) return false
-        val selected = best.single()
-        if (selected.target.isClickable && selected.target.isEnabled &&
-            selected.target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        val selection = ScreenTargetMatcher.resolve(wanted, candidates) ?: return null
+        return nodes.getOrNull(selection.index)
+    }
+
+    private fun clickUniqueMatchingNode(root: AccessibilityNodeInfo, wanted: String): Boolean? {
+        val selected = resolveUniqueScreenTarget(root, wanted) ?: return null
+        if (selected.node.isClickable &&
+            selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
         val path = Path().apply {
             moveTo(selected.bounds.exactCenterX(), selected.bounds.exactCenterY())
         }
