@@ -24,7 +24,13 @@ object SahabBrain {
         AppTarget(listOf("تيك توك", "tiktok"), "com.zhiliaoapp.musically", "https://www.tiktok.com"),
         AppTarget(listOf("سبوتيفاي", "spotify"), "com.spotify.music", "https://open.spotify.com"),
         AppTarget(listOf("خرائط قوقل", "خرائط جوجل", "google maps"), "com.google.android.apps.maps", "https://maps.google.com"),
-        AppTarget(listOf("جيميل", "gmail", "جي ميل"), "com.google.android.gm", "https://mail.google.com")
+        AppTarget(listOf("جيميل", "gmail", "جي ميل"), "com.google.android.gm", "https://mail.google.com"),
+        AppTarget(listOf("فيسبوك", "facebook"), "com.facebook.katana", "https://www.facebook.com"),
+        AppTarget(listOf("اكس", "تويتر", "twitter", "x"), "com.twitter.android", "https://x.com"),
+        AppTarget(listOf("نتفلكس", "نتفليكس", "netflix"), "com.netflix.mediaclient", "https://www.netflix.com"),
+        AppTarget(listOf("شاهد", "shahid"), "com.mbc.shahid", "https://shahid.mbc.net"),
+        AppTarget(listOf("ويكيبيديا", "wikipedia"), "org.wikipedia", "https://www.wikipedia.org"),
+        AppTarget(listOf("قوقل", "جوجل", "google"), "com.google.android.googlequicksearchbox", "https://www.google.com")
     )
 
     fun plan(raw: String): SahabTaskPlan? {
@@ -38,8 +44,8 @@ object SahabBrain {
             SahabTaskAction.OpenChatGPT, SahabTaskAction.TypeText(question, true), SahabTaskAction.SendMessage
         ))
 
-        val youtubeQuery = Regex("^(?:(?:افتح|شغل|ودني)\\s+)?(?:يوتيوب|يوتوب|youtube)(?:\\s+و)?\\s*(?:ابحث(?:\\s+لي)?(?:\\s+عن)?|دور(?:\\s+لي)?(?:\\s+على)?|شغل)\\s+(.+)$").find(text)
-            ?: Regex("^(?:ابحث|دور)\\s+(?:عن|على)\\s+(.+?)\\s+(?:في|على)\\s+(?:يوتيوب|يوتوب|youtube)$").find(text)
+        val youtubeQuery = Regex("^(?:(?:افتح|شغل|ودني)\\s+)?(?:يوتيوب|يوتوب|youtube)(?:\\s+و)?\\s*(?:ابحث(?:\\s+لي)?(?:\\s+عن)?|دور(?:\\s+لي)?(?:\\s+على)?|شغل|افتح)\\s+(.+)$").find(text)
+            ?: Regex("^(?:ابحث|دور|شغل|افتح)\\s+(?:عن|على)?\\s*(.+?)\\s+(?:في|على)\\s+(?:يوتيوب|يوتوب|youtube)$").find(text)
         val yt = youtubeQuery?.groupValues?.lastOrNull()?.trim()
         if (!yt.isNullOrBlank()) return SahabTaskPlan("البحث في YouTube عن: $yt", listOf(
             SahabTaskAction.OpenUrl("https://www.youtube.com/results?search_query=" + Uri.encode(yt), "نتائج YouTube")
