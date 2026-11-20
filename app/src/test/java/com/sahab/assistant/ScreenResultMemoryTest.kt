@@ -13,6 +13,17 @@ class ScreenResultMemoryTest {
     }
 
     @Test
+    fun resolvesCandidateOnlyWhenThereIsOneUnambiguousMatch() {
+        assertEquals(1, ScreenResultMemory.resolveCandidateIndex(
+            listOf("Settings", "Open the technology channel", "Search"), "technology channel"
+        ))
+        assertNull(ScreenResultMemory.resolveCandidateIndex(
+            listOf("Open channel", "Open channel details"), "Open channel"
+        ))
+        assertNull(ScreenResultMemory.resolveCandidateIndex(listOf("First", "Second"), "Missing"))
+    }
+
+    @Test
     fun resolvesLastVerifiedTargetOnlyOnSameScreen() {
         ScreenResultMemory.rememberTarget("com.example.app", "screen-a", "زر المتابعة")
         assertEquals("زر المتابعة", ScreenResultMemory.resolveReference("com.example.app", "screen-a"))
