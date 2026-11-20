@@ -11,7 +11,7 @@ import java.text.Normalizer
 object ArabicTextNormalizer {
     fun forMatching(raw: String): String {
         if (raw.isBlank()) return ""
-        val compatible = Normalizer.normalize(raw, Normalizer.Form.NFKC)
+        val compatible = Normalizer.normalize(raw, Normalizer.Form.NFKC).replace("%", " بالمية ").replace("٪", " بالمية ")
         val result = StringBuilder(compatible.length)
         compatible.forEach { character ->
             val mapped = when (character) {
