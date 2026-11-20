@@ -39,11 +39,7 @@ class SahabVoiceService : Service() {
         if (active && recognitionInProgress) {
             recognitionInProgress = false
             saveStatus("تأخر رد خدمة الصوت؛ أعيد تهيئة الاستماع...")
-            try {
-                recognizer?.cancel()
-            } catch (_: Exception) {
-                // The recognizer may already have stopped.
-            }
+            resetRecognizer()
             scheduleRecognitionRestart(650L)
         }
     }
