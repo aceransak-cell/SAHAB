@@ -1,13 +1,13 @@
-## 0.22.0 (versionCode 26)
+## 0.23.0 (versionCode 27)
 
-- Remove emoji characters from voice-entered text at the command parser, compound-task planner, and final Accessibility text-injection boundary. Ordinary Arabic/English text, punctuation, and Arabic diacritics are preserved; emoji-only input is rejected as empty.
-- Fix Arabic text-range and drag parsing when speech recognition produces either «إلى» or «الى» (both normalize to supported forms).
-- Fix ordinal selection parsing after Arabic normalization, including «النتيجة الثانية» and related feminine ordinal forms; accept both «نتيجة» and its normalized form «نتيجه».
-- Preserve the user's original text for typing instead of typing the normalized command string; this prevents loss of diacritics and punctuation.
-- Replace the previous emoji-preservation regression test with tests that require emoji removal and exact preservation of ordinary text.
-- Add regression coverage for both common spellings of «إلى» in range selection and drag commands.
-- Bump app version to 0.22.0 (versionCode 26).
-- No Gradle build, tests, or GitHub Actions were run. The user must build and report the first test/build output; earlier Build 7 also reported a separate SkillLearningPolicy reliability test failure that has not yet been rechecked against this source revision.
+- Fix command dispatch precedence: long-press, ordinal selection, and demonstrative-reference commands are now recognized before the generic tap matcher can consume them.
+- Prevent «افتح هذا/هذه/ذلك/تلك» from being misclassified by the compound-task planner as an installed-app launch; unresolved references are routed to the screen-reference action instead of guessing an app.
+- Make skill reliability evidence-based: a skill needs at least five observations and a smoothed success estimate of 70% or higher. A single lucky success can never mark a skill reliable; histories with materially more failures remain untrusted.
+- Remove complete emoji sequences, including skin-tone and ZWJ family sequences and keycap digits, rather than leaving fragments such as a bare digit. Ordinary numeric text, Arabic, punctuation, and diacritics remain intact.
+- Preserve the original dictated payload, including punctuation and Arabic diacritics, when the compound planner prepares ChatGPT questions and write-then-send tasks. Emoji filtering remains applied to the payload.
+- Add regression tests for command precedence, reference routing, composite emoji removal, ordinary number preservation, reliability sample size, failure tolerance, and exact dictated-text preservation.
+- Bump app version to 0.23.0 (versionCode 27).
+- No Gradle build, unit tests, lint, or GitHub Actions were run for this change set. Source-level changes and regression tests are committed; build/test verification is still required.
 
 ## 0.21.0 (versionCode 25)
 
