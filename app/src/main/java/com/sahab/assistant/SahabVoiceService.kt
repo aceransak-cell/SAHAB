@@ -20,11 +20,14 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
 class SahabVoiceService : Service() {
     private var recognizer: SpeechRecognizer? = null
+    private var resultSpeaker: TextToSpeech? = null
     private val handler = Handler(Looper.getMainLooper())
     private var active = false
     private var dictationMode = false
@@ -244,6 +247,33 @@ class SahabVoiceService : Service() {
             old?.destroy()
         } catch (_: Exception) {
             // Ignore teardown errors and recreate on the next cycle.
+        }
+    }
+
+    private fun speakResults(text: String) {
+        if (text.isBlank()) return
+        if (resultSpeaker == null) {
+            resultSpeaker = TextToSpeech(applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    val language = resultSpeaker?.setLanguage(Locale("ar"))
+                    if (language != TextToSpeech.LANG_MISSING_DATA &&
+                        language != TextToSpeech.LANG_NOT_SUPPORTED) {
+                        resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
+                    } else {
+                        saveStatus("لا يتوفر صوت عربي في محرك النطق؛ عرضت النتائج على الشاشة.")
+                    }
+                } else {
+                    saveStatus("تعذر تشغيل محرك النطق؛ عرضت النتائج على الشاشة.")
+                }
+            }
+            return
+        }
+        val language = resultSpeaker?.setLanguage(Locale("ar"))
+        if (language != TextToSpeech.LANG_MISSING_DATA &&
+            language != TextToSpeech.LANG_NOT_SUPPORTED) {
+            resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
+        } else {
+            saveStatus("لا يتوفر صوت عربي في محرك النطق؛ عرضت النتائج على الشاشة.")
         }
     }
 
@@ -640,10 +670,14 @@ class SahabVoiceService : Service() {
             SahabCommand.ReadResults -> {
                 val results = SahabAccessibilityService.readInteractiveResults()
                 SahabDiagnostics.record(this, "READ_RESULTS", results.isNotEmpty())
-                saveStatus(if (results.isEmpty()) "لم أتعرف على نتائج تفاعلية واضحة في الشاشة الحالية."
-                    else "العناصر الظاهرة بالترتيب: " + results.mapIndexed { index, label ->
-                        "${index + 1}: $label"
-                    }.joinToString("؛ "))
+                if (results.isEmpty()) {
+                    saveStatus("لم أتعرف على نتائج تفاعلية واضحة في الشاشة الحالية.")
+                } else {
+                    val spokenResults = results.mapIndexed { index, label -> "${index + 1}: $label" }
+                        .joinToString("؛ ")
+                    saveStatus("العناصر الظاهرة بالترتيب: $spokenResults")
+                    speakResults("النتائج الظاهرة: $spokenResults")
+                }
             }
             SahabCommand.OpenChatGPT -> {
                 val ok = SahabAccessibilityService.launchApp("com.openai.chatgpt")
@@ -795,6 +829,9 @@ class SahabVoiceService : Service() {
         restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
+        resultSpeaker?.stop()
+        resultSpeaker?.shutdown()
+        resultSpeaker = null
         saveListening(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
