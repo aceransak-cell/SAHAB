@@ -1,3 +1,6 @@
+import java.net.URL
+import java.util.zip.ZipInputStream
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,7 +19,7 @@ val prepareArabicVoskModel by tasks.registering {
         val archive = File(temporaryDir, "vosk-model-ar-mgb2-0.4.zip")
         val modelUrl = "https://alphacephei.com/vosk/models/vosk-model-ar-mgb2-0.4.zip"
         logger.lifecycle("Downloading the Arabic Vosk model (about 318 MB) for offline APK packaging...")
-        java.net.URL(modelUrl).openConnection().apply {
+        URL(modelUrl).openConnection().apply {
             connectTimeout = 30_000
             readTimeout = 180_000
         }.getInputStream().use { input ->
@@ -24,7 +27,7 @@ val prepareArabicVoskModel by tasks.registering {
         }
 
         val canonicalRoot = assetsRoot.canonicalFile
-        java.util.zip.ZipInputStream(archive.inputStream().buffered()).use { zip ->
+        ZipInputStream(archive.inputStream().buffered()).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
                 val destination = File(canonicalRoot, entry.name).canonicalFile
