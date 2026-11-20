@@ -338,27 +338,30 @@ class SahabVoiceService : Service() {
                                 finish("فتحت ${opened.label} لكن لم أتعرف على واجهة البحث. لم أفتح المتصفح.")
                                 return
                             }
+                            fun typeAndSubmit() {
+                                val typed = SahabAccessibilityService.typeSearchText(action.query)
+                                if (!typed) {
+                                    handler.postDelayed({ retrySearch(attempt + 1) }, 500L)
+                                    return
+                                }
+                                saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
+                                handler.postDelayed({
+                                    val submitted = SahabAccessibilityService.submitSearch()
+                                    SahabDiagnostics.record(this, "IN_APP_SEARCH", submitted)
+                                    finish(if (submitted) "نفذت البحث داخل تطبيق ${opened.label}. اختر النتيجة التي تريدها."
+                                        else "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث.")
+                                }, 450L)
+                            }
                             val searchOpened = SahabAccessibilityService.clickAnyScreenElement(
                                 AppInteractionProfiles.searchLabels(installed.packageName)
                             )
-                            if (!searchOpened) {
+                            if (searchOpened) {
+                                handler.postDelayed({ typeAndSubmit() }, 650L)
+                            } else if (SahabAccessibilityService.typeSearchText(action.query)) {
+                                typeAndSubmit()
+                            } else {
                                 handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
-                                return
                             }
-                            handler.postDelayed({
-                                val typed = SahabAccessibilityService.typeSearchText(action.query)
-                                if (!typed) {
-                                    retrySearch(attempt + 1)
-                                } else {
-                                    saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
-                                    handler.postDelayed({
-                                        val submitted = SahabAccessibilityService.submitSearch()
-                                        SahabDiagnostics.record(this, "IN_APP_SEARCH", submitted)
-                                        finish(if (submitted) "نفذت البحث داخل تطبيق ${opened.label}. اختر النتيجة التي تريدها."
-                                            else "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث.")
-                                    }, 450L)
-                                }
-                            }, 650L)
                         }
                         handler.postDelayed({
                             if (SahabAccessibilityService.isPackageForeground(installed.packageName)) retrySearch(0)
@@ -422,25 +425,25 @@ class SahabVoiceService : Service() {
                 completion("لم أتعرف على زر البحث في التطبيق الحالي. لم أفتح المتصفح.")
                 return
             }
+            fun typeAndSubmit() {
+                val typed = SahabAccessibilityService.typeSearchText(query)
+                if (!typed) {
+                    handler.postDelayed({ attempt(number + 1) }, 500L)
+                    return
+                }
+                handler.postDelayed({
+                    val submitted = SahabAccessibilityService.submitSearch()
+                    SahabDiagnostics.record(this, "CURRENT_APP_SEARCH", submitted)
+                    completion(if (submitted) "نفذت البحث داخل التطبيق الحالي. راجع النتائج."
+                        else "كتبت عبارة البحث، لكن تعذر تنفيذ البحث تلقائياً.")
+                }, 450L)
+            }
             val opened = SahabAccessibilityService.clickAnyScreenElement(
                 listOf("بحث", "Search", "ابحث", "البحث")
             )
-            if (!opened) {
-                handler.postDelayed({ attempt(number + 1) }, 600L)
-                return
-            }
-            handler.postDelayed({
-                val typed = SahabAccessibilityService.typeSearchText(query)
-                if (!typed) {
-                    attempt(number + 1)
-                } else {
-                    handler.postDelayed({
-                        val submitted = SahabAccessibilityService.submitSearch()
-                        completion(if (submitted) "نفذت البحث داخل التطبيق الحالي. راجع النتائج."
-                            else "كتبت عبارة البحث، لكن تعذر تنفيذ البحث تلقائياً.")
-                    }, 450L)
-                }
-            }, 550L)
+            if (opened) handler.postDelayed({ typeAndSubmit() }, 550L)
+            else if (SahabAccessibilityService.typeSearchText(query)) typeAndSubmit()
+            else handler.postDelayed({ attempt(number + 1) }, 600L)
         }
         attempt(0)
     }
