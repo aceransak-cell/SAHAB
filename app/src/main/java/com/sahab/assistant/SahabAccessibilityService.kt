@@ -166,7 +166,17 @@ class SahabAccessibilityService : AccessibilityService() {
         val minWidth = (90f * resources.displayMetrics.density).toInt()
         val minHeight = (36f * resources.displayMetrics.density).toInt()
         val ordered = ScreenCandidateRanker.orderedIndices(candidates.map { it.second }, minWidth, minHeight)
-        val selected = candidates.getOrNull(ordered.getOrNull(index) ?: return false)?.first ?: return false
+        val packageName = root.packageName?.toString().orEmpty()
+        val contextualLabel = ScreenResultMemory.resolve(packageName, screenFingerprint(), index)
+        val contextualIndex = contextualLabel?.let { wanted ->
+            ordered.firstOrNull { candidateIndex ->
+                val label = normalizeLabel(candidates[candidateIndex].second.label)
+                label == normalizeLabel(wanted) || label.contains(normalizeLabel(wanted)) ||
+                    normalizeLabel(wanted).contains(label)
+            }
+        }
+        val selectedIndex = contextualIndex ?: ordered.getOrNull(index) ?: return false
+        val selected = candidates.getOrNull(selectedIndex)?.first ?: return false
         if (selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
         val bounds = Rect()
         selected.getBoundsInScreen(bounds)
@@ -211,7 +221,9 @@ class SahabAccessibilityService : AccessibilityService() {
             }
         }
         collect(root, 0)
-        return candidates.values.sortedBy { it.first }.map { it.second }.distinct().take(12)
+        val results = candidates.values.sortedBy { it.first }.map { it.second }.distinct().take(12)
+        ScreenResultMemory.update(root.packageName?.toString().orEmpty(), screenFingerprint(), results)
+        return results
     }
 
     private fun screenFingerprint(): String {
