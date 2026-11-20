@@ -553,6 +553,21 @@ class SahabVoiceService : Service() {
                 SahabDiagnostics.record(this, "KEYBOARD_DISMISS", ok)
                 saveStatus(if (ok) "أغلقت لوحة المفاتيح." else "لا يوجد حقل نشط يمكن إغلاق لوحة مفاتيحه.")
             }
+            SahabCommand.CopySelection -> {
+                val ok = SahabAccessibilityService.copyFocusedText()
+                SahabDiagnostics.record(this, "COPY_TEXT", ok)
+                saveStatus(if (ok) "نسخت النص المحدد." else "حدد نصاً داخل حقل قابل للتحرير أولاً.")
+            }
+            SahabCommand.PasteIntoField -> {
+                val ok = SahabAccessibilityService.pasteIntoFocusedField()
+                SahabDiagnostics.record(this, "PASTE_TEXT", ok)
+                saveStatus(if (ok) "لصقت محتوى الحافظة في الحقل النشط." else "افتح حقل كتابة نشطاً وحاول اللصق.")
+            }
+            SahabCommand.SelectAllText -> {
+                val ok = SahabAccessibilityService.selectAllInFocusedField()
+                SahabDiagnostics.record(this, "SELECT_ALL", ok)
+                saveStatus(if (ok) "حددت النص داخل الحقل النشط." else "لم أجد نصاً في حقل كتابة نشط.")
+            }
             is SahabCommand.TypeText -> {
                 val ok = if (dictationMode) {
                     SahabAccessibilityService.appendText(command.text)
