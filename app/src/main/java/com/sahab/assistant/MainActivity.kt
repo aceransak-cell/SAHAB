@@ -91,6 +91,20 @@ class MainActivity : Activity() {
             text = "سجل التشخيص المحلي"
             setOnClickListener { showDiagnostics() }
         }
+        val localSpeechButton = Button(this).apply {
+            text = if (getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
+                    .getBoolean(SahabVoiceService.KEY_LOCAL_ONLY, false))
+                "وضع الصوت: محلي فقط" else "وضع الصوت: محلي أولاً مع السماح بمزود النظام"
+            setOnClickListener {
+                val prefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
+                val localOnly = !prefs.getBoolean(SahabVoiceService.KEY_LOCAL_ONLY, false)
+                prefs.edit().putBoolean(SahabVoiceService.KEY_LOCAL_ONLY, localOnly).apply()
+                text = if (localOnly) "وضع الصوت: محلي فقط" else "وضع الصوت: محلي أولاً مع السماح بمزود النظام"
+                statusText.text = if (prefs.getBoolean(SahabVoiceService.KEY_LISTENING, false))
+                    "تم تغيير التفضيل. أوقف الاستماع وأعد تشغيله لتطبيق المحرك الجديد."
+                else "تم حفظ تفضيل التعرف الصوتي."
+            }
+        }
         transcriptText = TextView(this).apply {
             text = "ستظهر هنا آخر حالة لسحاب. الإملاء والإرسال لا ينفذان إلا بأمر صريح."
             textSize = 16f; setTextColor(0xFF34245E.toInt()); setPadding(16, 22, 16, 22)
@@ -101,7 +115,7 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(0xFF625B71.toInt()); setPadding(8, 24, 8, 8)
         }
         listOf(logo, title, subtitle, statusText, listenButton, accessibilityButton,
-            batteryButton, brightnessButton, contactsButton, appsButton, diagnosticsButton, transcriptText, note).forEach { view ->
+            batteryButton, brightnessButton, contactsButton, appsButton, diagnosticsButton, localSpeechButton, transcriptText, note).forEach { view ->
             content.addView(view, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = 12 })
