@@ -1,3 +1,10 @@
+## 0.29.0 (versionCode 33)
+
+- Fix the screen-brightness percentage range: direct and relative commands now support 1–100% instead of incorrectly capping the display at 10%.
+- Centralize Android 0–255 brightness conversion and percentage clamping in a pure policy with boundary and conversion tests.
+- Remove automatic retries from the compound-task send step. Sending is performed at most once; an accepted-but-unverified send is reported as uncertain and is not counted as a successful learning outcome.
+- No Gradle build, unit tests, lint, GitHub Actions, or device tests were run. Verification remains pending the user's build.
+
 ## 0.28.0 (versionCode 32)
 
 - Make scrolling progress-aware: perform one gesture at a time, compare the live screen fingerprint after each step, and stop immediately when the screen no longer changes.
