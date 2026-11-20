@@ -27,7 +27,7 @@ object ArabicOcrEngine {
                     error("تعذر إنشاء مجلد بيانات OCR")
                 }
                 val model = File(tessDataDirectory, "ara.traineddata")
-                if (!model.exists() || model.length() < 100_000L) {
+                if (!model.exists() || model.length() < 1_000_000L) {
                     downloadArabicModel(model)
                 }
                 val tess = TessBaseAPI()
@@ -78,7 +78,7 @@ object ArabicOcrEngine {
                     }
                 }
             }
-            if (total < 100_000L) error("ملف نموذج OCR غير مكتمل")
+            if (total < 1_000_000L) error("ملف نموذج OCR غير مكتمل")
             if (destination.exists()) destination.delete()
             if (!temporary.renameTo(destination)) error("تعذر حفظ نموذج OCR على الهاتف")
         } finally {
