@@ -5,6 +5,7 @@
 - Add a durable interruption marker containing only step counts, timestamp and foreground package metadata; no task text, query, URL, message body, screen text or screenshot is stored.
 - On process recovery, report the interrupted step and require the user to issue the task again. Unknown in-flight actions are never replayed automatically.
 - Explicit task completion, cancellation and stop-listening clear the interruption marker.
+- Add short-lived SHA-256 idempotency guards for every non-send task step; retain the dedicated payload-aware send guard and allow bounded retries within the same task step.
 - No Gradle build, tests, lint, GitHub Actions, APK installation, or device verification were run.
 
 ## 0.42.0 (versionCode 46)
