@@ -258,7 +258,7 @@ class SahabAccessibilityService : AccessibilityService() {
                     if (bounds.width() >= minWidth && bounds.height() >= minHeight) {
                         val key = "${bounds.top}:${bounds.left}:${bounds.right}:${bounds.bottom}"
                         val existing = candidates[key]
-                        if (existing == null || label.length > existing.second.length) {
+                        if (existing == null || label.length > existing.third.length) {
                             candidates[key] = Triple(bounds.top, bounds.left, label.replace(Regex("\\s+"), " ").take(180))
                         }
                     }
