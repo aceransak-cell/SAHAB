@@ -797,11 +797,16 @@ class SahabVoiceService : Service() {
                     action = MainActivity.ACTION_CAPTURE_QUESTION_PAGE
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
-                try {
-                    startActivity(launch)
+                val opened = SahabAccessibilityService.launchIntent(launch)
+                if (opened) {
                     saveStatus("وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT. قل السؤال التالي لتصوير صفحة أخرى، أو إنهاء وضع الأسئلة للخروج.")
-                } catch (_: Exception) {
-                    saveStatus("تعذر فتح الكاميرا. افتح سحاب وحاول مرة أخرى.")
+                } else {
+                    try {
+                        startActivity(launch)
+                        saveStatus("وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT.")
+                    } catch (_: Exception) {
+                        saveStatus("تعذر فتح الكاميرا من الخلفية. افتح سحاب ثم أعد الأمر.")
+                    }
                 }
             }
             SahabCommand.StopQuestionCapture -> {
