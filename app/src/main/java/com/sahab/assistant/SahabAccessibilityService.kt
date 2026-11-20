@@ -434,7 +434,7 @@ class SahabAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0)
         if (field != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            field.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)) return true
+            field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) return true
         return clickAnyLabel(listOf("بحث", "Search", "Go", "ابحث"))
     }
 
