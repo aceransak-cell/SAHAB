@@ -18,6 +18,19 @@ class OcrGeometryTest {
         assertFalse(OcrWord("نص", OcrBounds(0, 0, 0, 15), 92f).hasUsableGeometry)
     }
 
+    @Test fun groupsWordsIntoLinesWithoutReorderingArabicWords() {
+        val words = listOf(
+            OcrWord("مرحبا", OcrBounds(80, 10, 120, 30), 90f),
+            OcrWord("بك", OcrBounds(40, 12, 70, 31), 80f),
+            OcrWord("السطر", OcrBounds(10, 70, 65, 90), 95f)
+        )
+        val lines = OcrLineGrouper.group(words)
+        assertEquals(2, lines.size)
+        assertEquals("مرحبا بك", lines[0].text)
+        assertEquals("السطر", lines[1].text)
+        assertEquals(85f, lines[0].confidence, 0.01f)
+    }
+
     @Test fun ocrCacheExpiresAndIsScreenScoped() {
         val result = OcrResult("مرحبا", listOf(OcrWord("مرحبا", OcrBounds(1, 2, 20, 30), 90f)), 90)
         ScreenOcrMemory.record("app.one", "screen-a", result, 1000L)
