@@ -3,19 +3,24 @@ package com.sahab.assistant
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
+import android.os.Process
+import android.os.UserHandle
 
 data class InstalledSahabApp(
     val label: String,
     val packageName: String,
-    val launchIntent: Intent
+    val launchIntent: Intent,
+    val userHandle: UserHandle? = null,
+    val profileLabel: String = "الشخصي"
 )
 
 /**
- * Discovers launcher apps visible to Android's package-visibility rules.
- * It deliberately never substitutes a browser URL for an app launch.
+ * Discovers launchable apps in profiles Android exposes to LauncherApps.
+ * It never requests QUERY_ALL_PACKAGES and never substitutes a browser for an app.
  */
 object AppCatalog {
     private val aliases = mapOf(
@@ -54,6 +59,44 @@ object AppCatalog {
     )
 
     fun installedApps(context: Context): List<InstalledSahabApp> {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        if (launcherApps != null) {
+            val discovered = mutableListOf<InstalledSahabApp>()
+            val currentUser = Process.myUserHandle()
+            launcherApps.profiles.forEachIndexed { index, user ->
+                val activities = try {
+                    launcherApps.getActivityList(null, user)
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                val userType = if (Build.VERSION.SDK_INT >= 35) {
+                    try { launcherApps.getLauncherUserInfo(user)?.userType } catch (_: Exception) { null }
+                } else null
+                val profileLabel = ProfileLabelPolicy.label(userType, user == currentUser, index)
+                activities.forEach { activity ->
+                    val packageName = activity.applicationInfo?.packageName ?: return@forEach
+                    val component = activity.componentName
+                    // LauncherApps may synthesize a Settings details entry for an app
+                    // without a launcher activity. Keep only real app launcher components.
+                    if (component.packageName != packageName || packageName == context.packageName) return@forEach
+                    val label = try { activity.label?.toString()?.takeIf { it.isNotBlank() } ?: packageName }
+                        catch (_: Exception) { packageName }
+                    val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).apply {
+                        this.component = component
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    discovered.add(InstalledSahabApp(label, packageName, launch, user, profileLabel))
+                }
+            }
+            if (discovered.isNotEmpty()) {
+                return discovered.distinctBy { app ->
+                    app.packageName + "|" + app.launchIntent.component?.className + "|" +
+                        (app.userHandle?.identifier ?: 0)
+                }.sortedWith(compareBy<InstalledSahabApp> { it.label.lowercase() }.thenBy { it.profileLabel })
+            }
+        }
+
+        // Conservative fallback for devices where LauncherApps is unavailable.
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val matches = try {
             if (Build.VERSION.SDK_INT >= 33) {
@@ -69,12 +112,13 @@ object AppCatalog {
         }
         return matches.mapNotNull { info ->
             val activity = info.activityInfo ?: return@mapNotNull null
+            if (activity.packageName == context.packageName) return@mapNotNull null
             val label = try { info.loadLabel(context.packageManager).toString() } catch (_: Exception) { activity.packageName }
             val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).apply {
                 component = ComponentName(activity.packageName, activity.name)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            InstalledSahabApp(label, activity.packageName, launch)
+            InstalledSahabApp(label, activity.packageName, launch, Process.myUserHandle(), "الشخصي")
         }.distinctBy { it.launchIntent.component }.sortedBy { it.label.lowercase() }
     }
 
@@ -107,7 +151,7 @@ object AppCatalog {
             ?: prefs.getString("choice_$query", null)
         if (preferred != null) {
             val selected = bestMatches.filter { app ->
-                preferred == app.packageName + "|" + app.launchIntent.component?.className
+                preferred == componentChoiceKey(app)
             }
             if (selected.isNotEmpty()) return selected
         }
@@ -115,7 +159,7 @@ object AppCatalog {
     }
 
     fun rememberChoice(context: Context, app: InstalledSahabApp) {
-        val componentKey = app.packageName + "|" + app.launchIntent.component?.className
+        val componentKey = componentChoiceKey(app)
         val prefs = context.getSharedPreferences("sahab_app_choices", Context.MODE_PRIVATE).edit()
         val keys = linkedSetOf(normalize(app.label), normalize(app.packageName.substringAfterLast('.')))
         aliases.forEach { (arabic, english) ->
@@ -125,11 +169,29 @@ object AppCatalog {
         prefs.apply()
     }
 
+    private fun componentChoiceKey(app: InstalledSahabApp): String =
+        app.packageName + "|" + app.launchIntent.component?.className + "|" +
+            (app.userHandle?.identifier ?: 0)
+
     fun find(context: Context, spokenName: String): InstalledSahabApp? =
         findMatches(context, spokenName).singleOrNull()
 
-    fun launch(context: Context, spokenName: String): InstalledSahabApp? {
-        val app = find(context, spokenName) ?: return null
+    fun launch(context: Context, spokenName: String): InstalledSahabApp? =
+        find(context, spokenName)?.let { launch(context, it) }
+
+    fun launch(context: Context, app: InstalledSahabApp): InstalledSahabApp? {
+        val component = app.launchIntent.component ?: return null
+        val currentUser = Process.myUserHandle()
+        val user = app.userHandle ?: currentUser
+        if (user != currentUser) {
+            return try {
+                val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return null
+                launcherApps.startMainActivity(component, user, null, null)
+                app
+            } catch (_: Exception) {
+                null
+            }
+        }
         val launchedByAccessibility = SahabAccessibilityService.launchIntent(app.launchIntent)
         if (launchedByAccessibility) return app
         return try {
@@ -141,9 +203,9 @@ object AppCatalog {
     }
 
     fun normalize(value: String): String = value.lowercase()
-        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+        .replace(Regex("[\u064B-\u065F\u0670]"), "")
         .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
         .replace("ى", "ي").replace("ـ", "")
-        .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
-        .replace(Regex("\\s+"), " ")
+        .replace(Regex("[^\p{L}\p{N}]+"), " ").trim()
+        .replace(Regex("\s+"), " ")
 }
