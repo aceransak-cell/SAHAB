@@ -54,7 +54,7 @@ object VoiceCommandParser {
         if (text.isBlank()) return SahabCommand.Unknown
 
         if (listOf("انهاء وضع الاسئلة", "انهاء وضع التصوير", "اوقف وضع الاسئلة", "اغلق وضع الكاميرا", "انهاء وضع الغش").any(text::contains)) return SahabCommand.StopQuestionCapture
-        if (listOf("انسخ النص", "انسخ نص الصورة", "حلل الصورة", "اختر صورة", "اختار صورة", "استورد صورة").any { text == it || text.startsWith(it + " ") }) return SahabCommand.ImportQuestionImage
+        if (listOf("انسخ نص الصورة", "حلل الصورة", "اختر صورة", "اختار صورة", "استورد صورة").any { text == it || text.startsWith(it + " ") }) return SahabCommand.ImportQuestionImage
         if (listOf("وضعية الغش", "وضع الغش", "افتح الكاميرا", "شغل الكاميرا", "انسخ الاسئلة", "انسخ الاسئله", "صور الاسئلة", "صور الاسئله", "السؤال التالي", "الصفحة التالية").any(text::contains)) return SahabCommand.StartQuestionCapture
 
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع", "وقف سحاب").any(text::contains)) return SahabCommand.StopListening
