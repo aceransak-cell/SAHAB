@@ -18,6 +18,10 @@ object AppInteractionProfiles {
             "com.facebook.katana" -> listOf("بحث", "Search", "ابحث")
             "com.twitter.android" -> listOf("بحث", "Search", "استكشف", "Explore")
             "com.zhiliaoapp.musically" -> listOf("بحث", "Search")
+            "com.spotify.music" -> listOf("بحث", "Search", "Find")
+            "com.reddit.frontpage" -> listOf("بحث", "Search", "ابحث")
+            "com.linkedin.android" -> listOf("بحث", "Search", "وظائف", "Jobs")
+            "com.discord" -> listOf("بحث", "Search", "البحث في الخادم")
             else -> common
         }
     }
@@ -27,6 +31,12 @@ object AppInteractionProfiles {
         "org.telegram.messenger" -> listOf("message", "chat", "رسالة", "محادثة")
         "com.google.android.youtube" -> listOf("video", "result", "فيديو", "نتيجة")
         "com.instagram.android" -> listOf("post", "account", "منشور", "حساب")
+        "com.zhiliaoapp.musically" -> listOf("video", "creator", "فيديو", "منشئ")
+        "com.facebook.katana" -> listOf("post", "group", "page", "منشور", "مجموعة", "صفحة")
+        "com.twitter.android" -> listOf("tweet", "post", "user", "تغريدة", "منشور", "حساب")
+        "com.spotify.music" -> listOf("track", "album", "playlist", "أغنية", "ألبوم")
+        "com.reddit.frontpage" -> listOf("post", "subreddit", "comment", "منشور", "مجتمع", "تعليق")
+        "com.linkedin.android" -> listOf("job", "company", "post", "وظيفة", "شركة", "منشور")
         else -> emptyList()
     }
 }
