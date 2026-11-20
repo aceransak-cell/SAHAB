@@ -166,14 +166,18 @@ class SahabVoiceService : Service() {
                 scheduleRecognitionRestart(5000L)
                 return
             }
-            val speech = recognizer ?: (createPreferredRecognizer() ?: run {
+            // The known-good v5 implementation created a fresh Android recognizer
+            // for every listening cycle. Keep that provider lifecycle: some OEM
+            // speech services leave a reused instance stuck after final results.
+            resetRecognizer()
+            val speech = createPreferredRecognizer() ?: run {
                 recognitionLifecycle.markBackoff()
                 saveStatus("وضع محلي فقط مفعّل، لكن لا يوجد محرك تعرف صوتي محلي متاح. اسمح بمزود النظام أو ثبّت حزمة التعرف دون اتصال.")
                 return
-            }).also { created ->
-                recognizer = created
-                val generation = ++recognizerGeneration
-                created.setRecognitionListener(object : RecognitionListener {
+            }
+            recognizer = speech
+            val generation = ++recognizerGeneration
+            speech.setRecognitionListener(object : RecognitionListener {
                     private fun isCurrentSession(): Boolean =
                         recognizer === created && recognizerGeneration == generation
                     override fun onReadyForSpeech(params: Bundle?) {
@@ -322,7 +326,6 @@ class SahabVoiceService : Service() {
                     }
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
                 })
-            }
             val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 // EXTRA_LANGUAGE is important: the v5 implementation explicitly
@@ -331,9 +334,7 @@ class SahabVoiceService : Service() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000L)
+                // Match v5: leave provider-specific Arabic phrase segmentation at its default.
                 // Ask the selected provider for offline recognition first.
                 // When local-only is disabled, the provider may still fall back
                 // according to its own configuration and network policy.
