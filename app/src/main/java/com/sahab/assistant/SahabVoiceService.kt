@@ -544,9 +544,15 @@ class SahabVoiceService : Service() {
             SahabCommand.BrightnessUp -> adjustBrightness(1)
             SahabCommand.BrightnessDown -> adjustBrightness(-1)
             is SahabCommand.Tap -> {
-                val ok = SahabAccessibilityService.clickScreenElement(command.target)
-                SahabDiagnostics.record(this, "ELEMENT_TAP", ok)
-                saveStatus(if (ok) "أرسلت إجراء الضغط على " + command.target else "لم أجد عنصراً قابلاً للضغط باسم " + command.target)
+                saveStatus("أبحث عن ${command.target} وأتحقق من نتيجة الضغط...")
+                SahabAccessibilityService.clickScreenElementVerified(command.target) { accepted, changed ->
+                    SahabDiagnostics.record(this, "ELEMENT_TAP", accepted && changed)
+                    saveStatus(when {
+                        !accepted -> "لم أجد عنصراً قابلاً للضغط باسم ${command.target}."
+                        changed -> "ضغطت على ${command.target} وتغيرت الشاشة."
+                        else -> "أرسلت الضغط على ${command.target}، لكن لم أتحقق من تغير الشاشة. لن أكرر الإجراء تلقائياً."
+                    })
+                }
             }
             is SahabCommand.TapOrdinal -> {
                 saveStatus("أتحقق من العناصر المرئية قبل اختيار العنصر رقم ${command.index + 1}...")
