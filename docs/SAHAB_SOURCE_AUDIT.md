@@ -112,3 +112,13 @@ The 0.41.0 source contained a compile-time scope defect:
 - Voice parser: corrected the normalized preposition mismatch (على → علي) for long-press, reference tap, ordinal tap and generic tap; added feminine ordinal variants.
 - Text-edit tests: fixed incorrect expected values for the selected range [start, end), and corrected the newline fixture while preserving literal backslash-n content.
 - The new source has not yet passed a full Android Gradle build; do not mark this baseline build-verified until a new CI run completes.
+
+
+## Reference APK comparison — 0.43.3
+
+- The supplied archive contained only `app-debug.apk`; it did not include logcat, recognition transcripts, or source files. The repository's v0.3.0 / versionCode 5 source checkpoint was used as the matching known-good implementation reference.
+- Reference speech path: instantiate a fresh `SpeechRecognizer`, request `EXTRA_LANGUAGE=ar`, start listening, then cancel/destroy and recreate the provider on the next recognition cycle. It did not impose custom silence-window durations.
+- Prior current-source path: reused one recognizer instance between recognition cycles and added short complete/possible/minimum-silence overrides. 0.43.3 restores per-cycle provider recreation, removes those timing overrides, and keeps the newer listener guards, bounded backoff, watchdog, interpretation, dictation and task execution.
+- Reference scroll path: find the active scrollable Accessibility node and invoke `ACTION_SCROLL_FORWARD` for DOWN or `ACTION_SCROLL_BACKWARD` for UP. 0.43.3 restores this as the primary path. The gesture fallback now moves the finger opposite to content movement.
+- Home, Back and Recents are newer global Accessibility actions and remain available; they were not replaced by the v5 scroll implementation.
+- Regression tests were added for legacy scroll phrases and newer system-navigation commands. They have not been executed in this session. The new source has not been built or device-tested.
