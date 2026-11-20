@@ -1097,6 +1097,34 @@ class SahabVoiceService : Service() {
                 dictationMode = false
                 saveStatus("انتهى وضع الإملاء. لن أكتب الكلام العادي بعد الآن.")
             }
+            is SahabCommand.BrowserTab -> {
+                val packageName = SahabAccessibilityService.currentPackage()
+                if (!BrowserTabPolicy.supports(packageName)) {
+                    saveStatus("افتح Chrome أو متصفحاً مدعوماً أولاً، ثم أعد أمر التبويب.")
+                } else {
+                    val before = SahabAccessibilityService.currentScreenSignature()
+                    val labels = BrowserTabPolicy.labels(command.action)
+                    val clicked = labels.any { SahabAccessibilityService.clickByLabel(it) }
+                    if (!clicked) {
+                        saveStatus("لم أجد زر التبويب المطلوب بشكل واضح؛ لم أضغط أي عنصر بديل.")
+                    } else {
+                        handler.postDelayed({
+                            val after = SahabAccessibilityService.currentScreenSignature()
+                            val verified = after.isNotBlank() && after != before
+                            SahabDiagnostics.record(this, "BROWSER_TAB_ACTION", verified)
+                            saveStatus(if (verified) {
+                                if (command.action == SahabCommand.BrowserTabAction.OPEN_NEW) {
+                                    "تم فتح علامة تبويب جديدة."
+                                } else {
+                                    "تم إغلاق علامة التبويب الحالية."
+                                }
+                            } else {
+                                "قبل المتصفح طلب التبويب، لكن لم أتحقق من تغير الشاشة. افحص المتصفح."
+                            })
+                        }, 700L)
+                    }
+                }
+            }
             SahabCommand.ReturnToPreviousApp -> {
                 val previousPackage = SahabAccessibilityService.previousAppPackage()
                 if (previousPackage.isNullOrBlank()) {
