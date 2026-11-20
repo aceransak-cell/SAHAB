@@ -33,6 +33,15 @@ class SahabBrainTest {
     }
 
     @Test
+    fun preservesOriginalArabicQuestionWhenConjunctionIsJoined() {
+        val plan = SahabBrain.plan("افتح شات جي بي تي واسأله عن السَّلَامُ، كيف حالك؟ ❤️")
+        assertEquals(
+            SahabTaskAction.TypeText("السَّلَامُ، كيف حالك؟", true),
+            plan?.actions?.get(1)
+        )
+    }
+
+    @Test
     fun stripsEmojiFromCompoundWriteAndSend() {
         val plan = SahabBrain.plan("اكتب مرحباً ❤️ ثم ارسل")
         assertEquals(SahabTaskAction.TypeText("مرحباً"), plan?.actions?.first())
