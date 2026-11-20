@@ -73,6 +73,18 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun keepsImageImportDistinctFromClipboardCopy() {
+        assertEquals(SahabCommand.ImportQuestionImage, VoiceCommandParser.parse("اختر صورة"))
+        assertEquals(SahabCommand.ImportQuestionImage, VoiceCommandParser.parse("انسخ نص الصورة"))
+        assertEquals(SahabCommand.CopySelection, VoiceCommandParser.parse("انسخ النص"))
+    }
+
+    @Test
+    fun preservesEmojiInTypedTextCommand() {
+        assertEquals(SahabCommand.TypeText("مرحباً ❤️ 👍🏽"), VoiceCommandParser.parse("اكتب مرحباً ❤️ 👍🏽"))
+    }
+
+    @Test
     fun recognizesLongPress() {
         assertEquals(SahabCommand.LongPress("الصورة"), VoiceCommandParser.parse("اضغط مطولاً على الصورة"))
     }
