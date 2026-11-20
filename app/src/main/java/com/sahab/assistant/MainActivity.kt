@@ -140,6 +140,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("التطبيقات المثبتة على الهاتف")
             .setItems(labels.toTypedArray()) { _, which ->
+                AppCatalog.rememberChoice(this, apps[which])
                 try {
                     startActivity(apps[which].launchIntent)
                     statusText.text = "طلبت فتح " + apps[which].label
