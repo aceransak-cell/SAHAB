@@ -133,7 +133,8 @@ class MainActivity : Activity() {
         }
         val labelCounts = apps.groupingBy { it.label }.eachCount()
         val labels = apps.map { app ->
-            if ((labelCounts[app.label] ?: 0) > 1) app.label + " · " + app.packageName.substringAfterLast('.')
+            if ((labelCounts[app.label] ?: 0) > 1) app.label + " · " +
+                (app.launchIntent.component?.className?.substringAfterLast('.') ?: app.packageName.substringAfterLast('.'))
             else app.label
         }
         AlertDialog.Builder(this)
