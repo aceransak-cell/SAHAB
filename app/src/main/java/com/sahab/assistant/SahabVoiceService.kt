@@ -790,6 +790,25 @@ class SahabVoiceService : Service() {
                     speakResults("النتائج الظاهرة: $spokenResults")
                 }
             }
+            SahabCommand.StartQuestionCapture -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(KEY_QUESTION_CAPTURE_MODE, true).apply()
+                val launch = Intent(this, MainActivity::class.java).apply {
+                    action = MainActivity.ACTION_CAPTURE_QUESTION_PAGE
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                try {
+                    startActivity(launch)
+                    saveStatus("وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT. قل السؤال التالي لتصوير صفحة أخرى، أو إنهاء وضع الأسئلة للخروج.")
+                } catch (_: Exception) {
+                    saveStatus("تعذر فتح الكاميرا. افتح سحاب وحاول مرة أخرى.")
+                }
+            }
+            SahabCommand.StopQuestionCapture -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(KEY_QUESTION_CAPTURE_MODE, false).apply()
+                saveStatus("أنهيت وضع تصوير الأسئلة.")
+            }
             SahabCommand.OpenChatGPT -> {
                 val ok = SahabAccessibilityService.launchApp("com.openai.chatgpt")
                 saveStatus(if (ok) "طلبت فتح ChatGPT" else "تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
@@ -1029,6 +1048,7 @@ class SahabVoiceService : Service() {
         const val KEY_STATUS = "last_status"
         const val KEY_PENDING_CONTACT = "pending_contact_name"
         const val KEY_CONTACT_CHOICES = "contact_number_choices"
+        const val KEY_QUESTION_CAPTURE_MODE = "question_capture_mode"
         private const val CHANNEL_ID = "sahab_voice"
         private const val NOTIFICATION_ID = 204
     }
