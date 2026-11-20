@@ -97,20 +97,36 @@ class SahabVoiceService : Service() {
     }
 
     private fun createPreferredRecognizer(): SpeechRecognizer? {
+        val localOnly = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getBoolean(KEY_LOCAL_ONLY, false)
+
+        // Match the proven 0.3.0 (versionCode 5) path by default:
+        // use Android's configured speech provider, which can select its best
+        // available Arabic model. Do not force a separate on-device engine
+        // merely because the device advertises one.
+        if (!localOnly) {
+            usingOnDeviceRecognizer = false
+            return SpeechRecognizer.createSpeechRecognizer(this)
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val available = try { SpeechRecognizer.isOnDeviceRecognitionAvailable(this) } catch (_: Exception) { false }
+            val available = try {
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+            } catch (_: Exception) {
+                false
+            }
             if (available) {
-                try {
+                return try {
                     usingOnDeviceRecognizer = true
-                    return SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+                    SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
                 } catch (_: Exception) {
                     usingOnDeviceRecognizer = false
+                    null
                 }
             }
         }
         usingOnDeviceRecognizer = false
-        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_LOCAL_ONLY, false)) return null
-        return SpeechRecognizer.createSpeechRecognizer(this)
+        return null
     }
 
     private fun startRecognition() {
@@ -208,17 +224,16 @@ class SahabVoiceService : Service() {
             }
             val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                // EXTRA_LANGUAGE is important: the v5 implementation explicitly
+                // requested Arabic. LANGUAGE_PREFERENCE alone is only a hint.
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, usingOnDeviceRecognizer)
-                if (Build.VERSION.SDK_INT >= 34) {
-                    putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
-                    putStringArrayListExtra(
-                        RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
-                        arrayListOf("ar-SA", "en-US", "ru-RU", "sv-SE")
-                    )
-                }
+                // Ask the selected provider for offline recognition first.
+                // When local-only is disabled, the provider may still fall back
+                // according to its own configuration and network policy.
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
             handler.removeCallbacks(restartRecognition)
             recognitionInProgress = true
