@@ -258,6 +258,15 @@ class SahabAccessibilityService : AccessibilityService() {
         return findFocusedEditable(root, 0) != null
     }
 
+    fun isPackageForeground(packageName: String): Boolean {
+        return rootInActiveWindow?.packageName?.toString() == packageName
+    }
+
+    fun hasExternalWindow(): Boolean {
+        val current = rootInActiveWindow?.packageName?.toString() ?: return false
+        return current != "com.sahab.assistant"
+    }
+
     fun sendCurrentMessage(): Boolean {
         return clickByLabel("إرسال") || clickByLabel("Send") ||
             clickByLabel("إرسال الرسالة") || clickByLabel("Submit")
@@ -401,6 +410,8 @@ class SahabAccessibilityService : AccessibilityService() {
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
         fun hasFocusedTextField(): Boolean = instance?.hasFocusedTextField() ?: false
+        fun isPackageForeground(packageName: String): Boolean = instance?.isPackageForeground(packageName) ?: false
+        fun hasExternalWindow(): Boolean = instance?.hasExternalWindow() ?: false
         fun sendMessage(): Boolean = instance?.sendCurrentMessage() ?: false
         fun controlMedia(action: SahabCommand.MediaAction): Boolean = instance?.controlMedia(action) ?: false
         fun launchApp(packageName: String): Boolean = instance?.launchPackage(packageName) ?: false
