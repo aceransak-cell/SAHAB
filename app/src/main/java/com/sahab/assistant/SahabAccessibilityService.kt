@@ -263,6 +263,16 @@ class SahabAccessibilityService : AccessibilityService() {
             clickByLabel("إرسال الرسالة") || clickByLabel("Submit")
     }
 
+    fun controlMedia(action: SahabCommand.MediaAction): Boolean {
+        val labels = when (action) {
+            SahabCommand.MediaAction.PLAY -> listOf("تشغيل الفيديو", "استئناف", "تشغيل", "Play", "Resume")
+            SahabCommand.MediaAction.PAUSE -> listOf("إيقاف مؤقت", "إيقاف الفيديو", "إيقاف", "Pause")
+            SahabCommand.MediaAction.MUTE -> listOf("كتم الصوت", "Mute")
+            SahabCommand.MediaAction.UNMUTE -> listOf("إلغاء كتم الصوت", "تشغيل الصوت", "Unmute")
+        }
+        return labels.any { clickByLabel(it) }
+    }
+
     private fun rememberInteractiveNodes(packageName: String, root: AccessibilityNodeInfo) {
         val prefs = getSharedPreferences("app_learning_memory", MODE_PRIVATE)
         val key = "interactive_$packageName"
@@ -392,6 +402,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
         fun hasFocusedTextField(): Boolean = instance?.hasFocusedTextField() ?: false
         fun sendMessage(): Boolean = instance?.sendCurrentMessage() ?: false
+        fun controlMedia(action: SahabCommand.MediaAction): Boolean = instance?.controlMedia(action) ?: false
         fun launchApp(packageName: String): Boolean = instance?.launchPackage(packageName) ?: false
         fun launchIntent(intent: android.content.Intent): Boolean = instance?.launchExternalIntent(intent) ?: false
         fun isEnabled(): Boolean = instance != null
