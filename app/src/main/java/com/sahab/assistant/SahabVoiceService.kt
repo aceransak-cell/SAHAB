@@ -1043,6 +1043,7 @@ class SahabVoiceService : Service() {
         }
         if (ordinal >= 0) {
             val contact = PendingContactMemory.get(ordinal)
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_PENDING_CONTACT).apply()
             if (contact == null) {
                 saveStatus("لا توجد قائمة اختيار حديثة. اطلب الاتصال باسم الشخص أولاً.")
                 return
