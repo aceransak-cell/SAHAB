@@ -107,11 +107,7 @@ class SahabAccessibilityService : AccessibilityService() {
                         }
                         redactSensitiveRegions(bitmap)
                         ArabicOcrEngine.recognize(this@SahabAccessibilityService, bitmap) { ocrText ->
-                            val combined = listOf(accessibilityText, ocrText)
-                                .filter { it.isNotBlank() }
-                                .distinct()
-                                .joinToString("\n")
-                            callback(combined)
+                            callback(ScreenTextFusion.merge(accessibilityText, ocrText))
                         }
                     }
 
