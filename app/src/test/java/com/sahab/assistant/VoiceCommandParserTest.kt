@@ -90,8 +90,25 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun removesCompositeEmojiWithoutDamagingNumbersOrArabic() {
+        assertEquals("اتصل بي على 123", VoiceCommandParser.removeEmoji("اتصل بي على 1️⃣2️⃣3️⃣"))
+        assertEquals("مرحبا بالعالم", VoiceCommandParser.removeEmoji("مرحبا 👨‍👩‍👧‍👦 بالعالم"))
+        assertEquals("تمام", VoiceCommandParser.removeEmoji("تمام 👍🏽"))
+        assertEquals("سعره 25$", VoiceCommandParser.removeEmoji("سعره 25$"))
+    }
+
+    @Test
     fun recognizesLongPress() {
         assertEquals(SahabCommand.LongPress("الصورة"), VoiceCommandParser.parse("اضغط مطولاً على الصورة"))
+    }
+
+    @Test
+    fun specializedTapCommandsTakePrecedenceOverGenericTap() {
+        assertEquals(SahabCommand.LongPress("الصورة"), VoiceCommandParser.parse("اضغط مطولاً على الصورة"))
+        assertEquals(SahabCommand.TapOrdinal(1), VoiceCommandParser.parse("اضغط على النتيجة الثانية"))
+        assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("اضغط على ذلك"))
+        assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("افتح هذا"))
+        assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("اختار هذه"))
     }
 
     @Test
