@@ -1,3 +1,11 @@
+## 0.43.3 (versionCode 50)
+
+- Restore the proven v0.3.0 / versionCode 5 speech-provider lifecycle: create a fresh Android SpeechRecognizer for each listening cycle, explicitly request Arabic, and avoid aggressive silence-window overrides.
+- Restore native Accessibility scrolling as the primary path using ACTION_SCROLL_FORWARD/BACKWARD; use touch gestures only as fallback and correct their direction relative to «اطلع» / «انزل».
+- Preserve current intent interpretation, task planning, verified Home/Back/Recents navigation, dictation, OCR, and other newer capabilities.
+- Add parser regression coverage for the version-5 scroll phrases and the newer system-navigation commands.
+- Source change only; no Gradle build, unit tests, Actions run, APK install, or device verification has been performed.
+
 ## 0.43.2 (versionCode 49)
 
 - Fix Arabic voice-command matching after normalization maps alef maqsura (ى) to ya (ي): long-press, demonstrative taps, ordinal taps, and generic taps now accept the normalized form.
