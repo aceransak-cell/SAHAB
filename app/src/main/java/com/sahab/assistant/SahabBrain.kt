@@ -40,6 +40,7 @@ object SahabBrain {
 
         val youtubeQuery = Regex("^(?:(?:افتح|شغل|ودني)\\s+)?(?:يوتيوب|يوتوب|youtube)(?:\\s+و)?\\s*(?:ابحث(?:\\s+لي)?(?:\\s+عن)?|دور(?:\\s+لي)?(?:\\s+على)?|شغل|افتح)\\s+(.+)$").find(text)
             ?: Regex("^(?:ابحث|دور|شغل|افتح)\\s+(?:عن|على)?\\s*(.+?)\\s+(?:في|على)\\s+(?:يوتيوب|يوتوب|youtube)$").find(text)
+            ?: Regex("^(?:ابحث|دور)(?:\\s+لي)?\\s+(?:في|على)\\s+(?:يوتيوب|يوتوب|youtube)\\s+(?:عن|على)\\s+(.+)$").find(text)
         val yt = youtubeQuery?.groupValues?.lastOrNull()?.trim()
         if (!yt.isNullOrBlank()) return SahabTaskPlan("البحث داخل تطبيق YouTube عن: $yt", listOf(
             SahabTaskAction.SearchInApp("يوتيوب", yt)
