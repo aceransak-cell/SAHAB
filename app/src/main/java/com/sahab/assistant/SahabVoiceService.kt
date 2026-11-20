@@ -343,6 +343,16 @@ class SahabVoiceService : Service() {
                                 finish("فتحت ${opened.label} لكن لم أتعرف على واجهة البحث. لم أفتح المتصفح.")
                                 return
                             }
+                            if (!SahabAccessibilityService.isPackageForeground(installed.packageName)) {
+                                if (taskState.retry(12)) {
+                                    taskState.waiting()
+                                    saveStatus("أنتظر ظهور ${opened.label} في المقدمة قبل التفاعل معه...")
+                                    handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
+                                } else {
+                                    finish("لم أتحقق من ظهور ${opened.label} في المقدمة؛ أوقفت البحث لحماية التطبيق المفتوح.")
+                                }
+                                return
+                            }
                             fun typeAndSubmit(alreadyTyped: Boolean = false) {
                                 val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(action.query)
                                 if (!typed) {
