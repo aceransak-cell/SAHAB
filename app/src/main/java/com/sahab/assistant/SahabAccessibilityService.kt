@@ -28,6 +28,9 @@ class SahabAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val packageName = event?.packageName?.toString() ?: return
         val root = rootInActiveWindow ?: return
+        if (ScreenContextMemory.currentPackage(this)?.let { it != packageName } == true) {
+            ScreenResultMemory.clear()
+        }
         ScreenContextMemory.capture(this, event, root)
         rememberInteractiveNodes(packageName, root)
     }
