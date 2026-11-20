@@ -79,6 +79,8 @@ object AppCatalog {
 
     fun launch(context: Context, spokenName: String): InstalledSahabApp? {
         val app = find(context, spokenName) ?: return null
+        val launchedByAccessibility = SahabAccessibilityService.launchIntent(app.launchIntent)
+        if (launchedByAccessibility) return app
         return try {
             context.startActivity(app.launchIntent)
             app
