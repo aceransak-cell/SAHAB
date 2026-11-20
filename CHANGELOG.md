@@ -1,6 +1,6 @@
 ## 0.22.0 (versionCode 26)
 
-- Remove emoji characters from voice-entered text before typing. Ordinary Arabic/English text, punctuation, and Arabic diacritics are preserved; emoji-only input is rejected as empty.
+- Remove emoji characters from voice-entered text at the command parser, compound-task planner, and final Accessibility text-injection boundary. Ordinary Arabic/English text, punctuation, and Arabic diacritics are preserved; emoji-only input is rejected as empty.
 - Fix Arabic text-range and drag parsing when speech recognition produces either «إلى» or «الى» (both normalize to supported forms).
 - Fix ordinal selection parsing after Arabic normalization, including «النتيجة الثانية» and related feminine ordinal forms; accept both «نتيجة» and its normalized form «نتيجه».
 - Preserve the user's original text for typing instead of typing the normalized command string; this prevents loss of diacritics and punctuation.
