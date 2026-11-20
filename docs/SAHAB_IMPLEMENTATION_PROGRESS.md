@@ -1,7 +1,7 @@
 # SAHAB Implementation Progress
 
-**Current source version:** 0.40.0  
-**versionCode:** 44  
+**Current source version:** 0.41.0  
+**versionCode:** 45  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 
@@ -90,7 +90,7 @@
 - The system speech-recognition provider may process audio remotely. EXTRA_PREFER_OFFLINE remains a hint; strict local-only recognition depends on a compatible on-device provider.
 
 
-### Release 0.40.0 — Work and cloned profile discovery
+### Release 0.41.0 — Work and cloned profile discovery
 - Switched launcher discovery to Android LauncherApps for all profiles exposed to the calling user.
 - Added profile-specific labels for personal, managed/work, cloned, private, and otherwise exposed profiles.
 - Profile identity is included in app-choice memory so matching package names across profiles remain distinct.
@@ -100,10 +100,17 @@
 - Profile behavior remains unverified until tested on a device with a work or cloned profile configured.
 
 
-### Release 0.40.0 — Previous-app recovery
+### Release 0.41.0 — Previous-app recovery
 - Added a process-memory-only history of the last two external foreground app package names.
 - Excluded SAHAB, Android System UI, launchers, keyboards, and permission controllers.
 - Added the natural Arabic command «ارجع للتطبيق السابق».
 - The target is resolved through profile-aware AppCatalog matching. If multiple personal/work/clone copies exist, SAHAB asks for a choice rather than guessing.
 - Home/SAHAB foreground returns the most recently observed external app; a command spoken inside an app resolves the app before it.
 - Context expires after 30 minutes and stores package names only, not screen contents.
+
+
+### Release 0.41.0 — Browser tab controls
+- Added explicit new-tab and close-current-tab commands for Chrome, Samsung Internet, Firefox, Brave, and Edge.
+- Restricts actions to an explicit browser package allowlist and accessible localized labels.
+- Requires a unique clickable target and checks the screen signature after the action; if ambiguous or unverified, it does not report success.
+- Next/previous tab selection remains open because browser tab ordering and active-tab semantics vary by version.
