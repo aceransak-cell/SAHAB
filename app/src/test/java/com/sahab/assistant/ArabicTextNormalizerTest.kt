@@ -27,4 +27,13 @@ class ArabicTextNormalizerTest {
     fun doesNotCollapseArabicTaMarbutaIntoHa() {
         assertEquals("مدرسة", ArabicTextNormalizer.forMatching("مَدْرَسَة"))
     }
+
+    @Test
+    fun preservesDomainAndUrlSeparatorsForWebsiteMatching() {
+        assertEquals(
+            "افتح https://example.com/path",
+            ArabicTextNormalizer.forMatching("افتح https://example.com/path")
+        )
+        assertEquals("افتح example.com", ArabicTextNormalizer.forMatching("افتح example.com"))
+    }
 }
