@@ -1,3 +1,14 @@
+## 0.24.0 (versionCode 28)
+
+- Audit the current architecture and record the baseline findings in `docs/SAHAB_SOURCE_AUDIT.md`.
+- Add a shared Arabic matching normalizer for Arabic/Persian digits, Arabic letter variants, diacritics, tatweel, compatibility forms and punctuation. Original dictated text remains separate and unchanged.
+- Introduce a typed intent interpretation boundary that classifies compound plans and existing single commands into product-level intent domains without executing Android actions itself.
+- Route final SpeechRecognizer results through the typed interpreter while preserving the deterministic parser/planner as compatibility backends.
+- Add metadata-only short-lived dialogue context. It stores intent category and screen/app identity only, never transcripts, typed content, screenshots or clipboard contents.
+- Expire screen result and last-target references after 30 seconds, and reject clock rollback, package mismatch and screen-fingerprint mismatch before reusing a reference.
+- Add regression tests for Arabic normalization, original payload preservation, intent classification, incomplete commands, metadata context expiry, and stale screen references.
+- No Gradle build, unit tests, lint, GitHub Actions, or device tests were run. Verification remains pending user build.
+
 ## 0.23.0 (versionCode 27)
 
 - Fix command dispatch precedence: long-press, ordinal selection, and demonstrative-reference commands are now recognized before the generic tap matcher can consume them.
