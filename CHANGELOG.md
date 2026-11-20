@@ -2,7 +2,7 @@
 
 - Remove emoji characters from voice-entered text before typing. Ordinary Arabic/English text, punctuation, and Arabic diacritics are preserved; emoji-only input is rejected as empty.
 - Fix Arabic text-range and drag parsing when speech recognition produces either «إلى» or «الى» (both normalize to supported forms).
-- Fix ordinal selection parsing after Arabic normalization, including «الثانية» and related feminine ordinal forms.
+- Fix ordinal selection parsing after Arabic normalization, including «النتيجة الثانية» and related feminine ordinal forms; accept both «نتيجة» and its normalized form «نتيجه».
 - Preserve the user's original text for typing instead of typing the normalized command string; this prevents loss of diacritics and punctuation.
 - Replace the previous emoji-preservation regression test with tests that require emoji removal and exact preservation of ordinary text.
 - Add regression coverage for both common spellings of «إلى» in range selection and drag commands.
