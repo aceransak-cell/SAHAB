@@ -380,17 +380,82 @@ class SahabAccessibilityService : AccessibilityService() {
         fraction: Float,
         callback: (Boolean, Boolean) -> Unit
     ) {
-        val before = screenFingerprint()
-        val boundedSteps = steps.coerceIn(1, 10)
-        val accepted = scroll(direction, boundedSteps, fraction)
-        if (!accepted) {
-            callback(false, false)
-            return
+        val plan = AdaptiveScrollPolicy.plan(steps, fraction)
+        val monitor = ScrollProgressMonitor(plan)
+        var previousFingerprint = screenFingerprint()
+        var finished = false
+
+        fun finish() {
+            if (finished) return
+            finished = true
+            val result = monitor.result()
+            callback(result.first, result.second)
         }
-        scrollHandler.postDelayed({
-            val after = screenFingerprint()
-            callback(true, before.isNotBlank() && after.isNotBlank() && before != after)
-        }, boundedSteps * 430L + 350L)
+
+        fun observeStep(accepted: Boolean) {
+            scrollHandler.postDelayed({
+                if (finished || instance !== this) return@postDelayed
+                val after = screenFingerprint()
+                val continueScrolling = monitor.observe(accepted, previousFingerprint, after)
+                previousFingerprint = after
+                if (continueScrolling) performNextStep() else finish()
+            }, 220L)
+        }
+
+        fun fallbackScrollable(root: AccessibilityNodeInfo) {
+            val scrollable = findScrollableNode(root) ?: root
+            val action = if (direction == SahabCommand.Direction.DOWN)
+                AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+            else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            val accepted = scrollable.performAction(action)
+            if (accepted) observeStep(true)
+            else {
+                monitor.observe(false, previousFingerprint, screenFingerprint())
+                finish()
+            }
+        }
+
+        fun performGesture(root: AccessibilityNodeInfo) {
+            val metrics = resources.displayMetrics
+            val width = metrics.widthPixels.toFloat()
+            val height = metrics.heightPixels.toFloat()
+            val distance = (height * plan.fraction).coerceAtMost(height * 0.82f)
+            val centerY = height * 0.50f
+            val fromY = if (direction == SahabCommand.Direction.UP) centerY + distance / 2f
+                else centerY - distance / 2f
+            val toY = if (direction == SahabCommand.Direction.UP) centerY - distance / 2f
+                else centerY + distance / 2f
+            val path = Path().apply {
+                moveTo(width * 0.5f, fromY)
+                lineTo(width * 0.5f, toY)
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 260L))
+                .build()
+            val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    if (instance === this@SahabAccessibilityService) observeStep(true)
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    if (instance === this@SahabAccessibilityService) fallbackScrollable(root)
+                }
+            }, null)
+            if (!dispatched) fallbackScrollable(root)
+        }
+
+        fun performNextStep() {
+            if (finished || instance !== this) return
+            val root = rootInActiveWindow
+            if (root == null) {
+                monitor.observe(false, previousFingerprint, "")
+                finish()
+                return
+            }
+            performGesture(root)
+        }
+
+        performNextStep()
     }
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
