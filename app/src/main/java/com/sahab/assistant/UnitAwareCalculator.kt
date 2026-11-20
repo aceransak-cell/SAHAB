@@ -58,15 +58,19 @@ object UnitAwareCalculator {
         val text = normalizeText(question)
         if (!listOf("حول", "تحويل", "كم يساوي").any(text::contains)) return null
         val number = """([+-]?\d+(?:\.\d+)?)"""
-        val pattern = Regex("""(?:حول|تحويل|كم يساوي)\s*$number\s*(.+?)\s*(?:الى|إلى|لـ|ل)\s*(.+)$""")
+        val pattern = Regex("""(?:حول(?:\s+لي)?|تحويل|كم يساوي)\s*$number\s*(.+?)\s+(?:الى|إلى|لـ|بال|ب)\s*(.+)$""")
         val match = pattern.find(text) ?: return null
         val value = match.groupValues[1].toDoubleOrNull() ?: return null
-        val from = aliases[normalizeUnit(match.groupValues[2])] ?: return null
-        val to = aliases[normalizeUnit(match.groupValues[3])] ?: return null
+        val from = resolveUnit(match.groupValues[2]) ?: return null
+        val to = resolveUnit(match.groupValues[3]) ?: return null
         if (from.dimension != to.dimension) {
             return "لا يمكن التحويل مباشرة بين " + from.symbol + " و" + to.symbol + " لأنهما من بُعدين مختلفين."
         }
-        val converted = (value * from.factor + from.offset - to.offset) / to.factor
+        val baseValue = value * from.factor + from.offset
+        if (from.dimension == "temperature" && baseValue < 0.0) {
+            return "درجة الحرارة لا يمكن أن تقل عن الصفر المطلق."
+        }
+        val converted = (baseValue - to.offset) / to.factor
         if (!converted.isFinite() || kotlin.math.abs(converted) > 1.0e18) return null
         return format(value) + " " + from.symbol + " = " + format(converted) + " " + to.symbol + "."
     }
@@ -85,7 +89,13 @@ object UnitAwareCalculator {
         .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
         .replace(Regex("\\s+"), " ").trim()
 
+    private fun resolveUnit(raw: String): UnitDef? {
+        val key = normalizeUnit(raw)
+        return aliases[key] ?: aliases[key.removePrefix("ال")]
+    }
+
     private fun normalizeUnit(raw: String): String = normalizeText(raw)
+        .replace("ـ", "")
         .replace(Regex("[^\\p{L}\\p{N}]+"), "")
 
     private fun format(value: Double): String =
