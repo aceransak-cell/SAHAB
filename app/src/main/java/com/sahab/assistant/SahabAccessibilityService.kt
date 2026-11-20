@@ -110,6 +110,39 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun clickAnyLabel(labels: List<String>): Boolean = labels.any { clickByLabel(it) }
 
+    fun clickOrdinal(index: Int): Boolean {
+        if (index !in 0..9) return false
+        val root = rootInActiveWindow ?: return false
+        val candidates = mutableListOf<Pair<AccessibilityNodeInfo, Rect>>()
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 30 || candidates.size >= 300 || !node.isVisibleToUser || node.isPassword) return
+            val label = (node.text?.toString().orEmpty() + node.contentDescription?.toString().orEmpty()).trim()
+            if ((node.isClickable || node.isFocusable) && label.isNotBlank()) {
+                var target: AccessibilityNodeInfo? = node
+                var levels = 0
+                while (target != null && levels < 8 && !target.isClickable) {
+                    target = target.parent
+                    levels++
+                }
+                val bounds = Rect()
+                (target ?: node).getBoundsInScreen(bounds)
+                if (bounds.width() > 0 && bounds.height() > 0 &&
+                    candidates.none { it.second == bounds }) candidates.add((target ?: node) to bounds)
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { collect(it, depth + 1) }
+        }
+        collect(root, 0)
+        val ordered = candidates.sortedWith(compareBy<Pair<AccessibilityNodeInfo, Rect>> { it.second.top }.thenBy { it.second.left })
+        val selected = ordered.getOrNull(index)?.first ?: return false
+        if (selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        val bounds = Rect()
+        selected.getBoundsInScreen(bounds)
+        if (bounds.width() <= 0 || bounds.height() <= 0) return false
+        val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
+        return dispatchGesture(GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L)).build(), null, null)
+    }
+
     fun submitSearch(): Boolean {
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0)
@@ -464,6 +497,7 @@ class SahabAccessibilityService : AccessibilityService() {
             instance?.scroll(direction, steps) ?: false
         fun navigate(action: SahabCommand.Navigation): Boolean = instance?.performNavigation(action) ?: false
         fun clickAnyScreenElement(labels: List<String>): Boolean = instance?.clickAnyLabel(labels) ?: false
+        fun clickScreenOrdinal(index: Int): Boolean = instance?.clickOrdinal(index) ?: false
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
         fun submitSearch(): Boolean = instance?.submitSearch() ?: false
         fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
