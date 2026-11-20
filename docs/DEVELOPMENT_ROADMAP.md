@@ -100,7 +100,6 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add explicit local-only / system-provider preference in settings.
 - [ ] Add Arabic dialect and noisy-environment evaluation.
 - [ ] Improve speech/text segmentation for long utterances and command-versus-dictation classification.
-- [ ] Evaluate Arabic dialects and noisy-room performance on the target device.
 - [ ] Add audio focus recovery and device-specific battery/background diagnostics.
 
 ## Stage 6 — OCR and visual understanding
