@@ -1,4 +1,5 @@
 import java.net.URL
+import java.net.URLConnection
 import java.util.zip.ZipInputStream
 
 plugins {
@@ -8,7 +9,7 @@ plugins {
 
 val voskAssetsDir = layout.buildDirectory.dir("generated/assets/voskArabic")
 val prepareArabicVoskModel by tasks.registering {
-    outputs.dir(voskAssetsDir)
+    outputs.file(layout.buildDirectory.file("generated/assets/voskArabic/vosk-model-ar-mgb2-0.4/.complete"))
     doLast {
         val assetsRoot = voskAssetsDir.get().asFile
         val modelComplete = File(assetsRoot, "vosk-model-ar-mgb2-0.4/.complete")
@@ -19,10 +20,10 @@ val prepareArabicVoskModel by tasks.registering {
         val archive = File(temporaryDir, "vosk-model-ar-mgb2-0.4.zip")
         val modelUrl = "https://alphacephei.com/vosk/models/vosk-model-ar-mgb2-0.4.zip"
         logger.lifecycle("Downloading the Arabic Vosk model (about 318 MB) for offline APK packaging...")
-        URL(modelUrl).openConnection().apply {
-            connectTimeout = 30_000
-            readTimeout = 180_000
-        }.getInputStream().use { input ->
+        val connection: URLConnection = URL(modelUrl).openConnection()
+        connection.connectTimeout = 30_000
+        connection.readTimeout = 180_000
+        connection.getInputStream().use { input ->
             archive.outputStream().buffered().use { output -> input.copyTo(output) }
         }
 
