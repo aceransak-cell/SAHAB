@@ -71,14 +71,14 @@ object VoiceCommandParser {
         }
         if (listOf("اخف لوحة المفاتيح", "اخفي لوحة المفاتيح", "اغلق لوحة المفاتيح", "سكر الكيبورد", "اخف الكيبورد", "dismiss keyboard").any { text == it || text.contains(it) }) return SahabCommand.DismissKeyboard
         if (listOf("حدد الكل", "حدد النص كله", "اختار الكل", "select all").any { text == it || text.contains(it) }) return SahabCommand.SelectAllText
-        val selectionRange = Regex("^(?:حدد|ظلل|ظلّل)\\s+من\\s+(.+?)\\s+الى\\s+(.+)$").find(text)
+        val selectionRange = Regex("^(?:حدد|ظلل|ظلّل)\\s+من\\s+(.+?)\\s+(?:الى|الي)\\s+(.+)$").find(text)
         if (selectionRange != null) return SahabCommand.SelectTextRange(
             selectionRange.groupValues[1].trim(), selectionRange.groupValues[2].trim()
         )
         if (listOf("انسخ المحدد", "انسخ", "copy").any { text == it || text.startsWith(it + " ") }) return SahabCommand.CopySelection
         if (listOf("الصق النص", "الصق", "لصق", "paste").any { text == it || text.startsWith(it + " ") }) return SahabCommand.PasteIntoField
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "الرئيسية", "افتح الرئيسية", "روح للرئيسية", "اذهب للرئيسية", "افتح الصفحة الرئيسية", "ارجع للرئيسية", "home").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.HOME)
-        if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "زر الرجوع", "ارجع للصفحة السابقة", "ارجع خطوة", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.BACK)
+        if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "الي الخلف", "زر الرجوع", "ارجع للصفحة السابقة", "ارجع خطوة", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.BACK)
         if (listOf("التطبيقات المفتوحة", "التطبيقات الأخيرة", "التطبيقات الاخيرة", "افتح التطبيقات", "التطبيقات الحديثة", "recent apps").any { text == it || text.contains(it) }) return SahabCommand.Navigate(SahabCommand.Navigation.RECENTS)
 
         if (listOf("انهي الاملاء", "انهاء الاملاء", "وقف الاملاء", "اوقف الاملاء", "خلاص املاء", "خلاص كتابة", "انهاء الكتابة الصوتية", "وقف الكتابة الصوتية").any(text::contains)) return SahabCommand.StopDictation
@@ -103,10 +103,17 @@ object VoiceCommandParser {
 
         if (listOf("اقرا النتائج", "اقرأ النتائج", "اقرا عناصر النتائج", "ما هي النتائج", "اقرأ الخيارات").any(text::contains)) return SahabCommand.ReadResults
         if (listOf("اقرا الشاشة", "اقرا لي الشاشة", "ماذا على الشاشة", "اقرا الصفحة").any(text::contains)) return SahabCommand.ReadScreen
-        val typeMatch = Regex("^(?:اكتب(?: لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
-        if (typeMatch != null && typeMatch.groupValues[1].isNotBlank()) return SahabCommand.TypeText(typeMatch.groupValues[1].trim())
 
-        val dragMatch = Regex("^(?:اسحب|انقل|حرك)\\s+من\\s+(.+?)\\s+الى\\s+(.+)$").find(text)
+        val typeMatch = Regex("^(?:اكتب(?:\\s+لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
+        if (typeMatch != null && typeMatch.groupValues[1].isNotBlank()) {
+            val rawTypeMatch = Regex("^(?:اكتب(?:\\s+لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(raw.trim())
+            val requestedText = rawTypeMatch?.groupValues?.get(1)?.trim().orEmpty()
+            val cleanText = removeEmoji(requestedText)
+            if (cleanText.isNotBlank()) return SahabCommand.TypeText(cleanText)
+            return SahabCommand.Unknown
+        }
+
+        val dragMatch = Regex("^(?:اسحب|انقل|حرك)\\s+من\\s+(.+?)\\s+(?:الى|الي)\\s+(.+)$").find(text)
         if (dragMatch != null) {
             return SahabCommand.Drag(dragMatch.groupValues[1].trim(), dragMatch.groupValues[2].trim())
         }
@@ -120,12 +127,12 @@ object VoiceCommandParser {
             return SahabCommand.TapReference
         }
 
-        val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+على)?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(اول|اولى|ثاني|ثانية|ثالث|ثالثة|رابع|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
+        val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+على)?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(اول|اولى|ثاني|ثانيه|ثالث|ثالثه|رابع|رابعه)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
         if (ordinalTap != null) {
             val index = when (ordinalTap.groupValues[1]) {
                 "اول", "اولى" -> 0
-                "ثاني", "ثانية" -> 1
-                "ثالث", "ثالثة" -> 2
+                "ثاني", "ثانيه" -> 1
+                "ثالث", "ثالثه" -> 2
                 else -> 3
             }
             return SahabCommand.TapOrdinal(index)
@@ -162,6 +169,31 @@ object VoiceCommandParser {
                 amount.coerceIn(1, 10), fraction)
         }
         return SahabCommand.Unknown
+    }
+
+    private fun removeEmoji(value: String): String {
+        val result = StringBuilder()
+        var index = 0
+        while (index < value.length) {
+            val codePoint = value.codePointAt(index)
+            val isEmoji = codePoint in 0x1F000..0x1FAFF ||
+                codePoint in 0x1FC00..0x1FFFD ||
+                codePoint in 0x2600..0x27BF ||
+                codePoint in 0x2300..0x23FF ||
+                codePoint in 0x1F1E6..0x1F1FF ||
+                codePoint in 0x1F3FB..0x1F3FF ||
+                codePoint == 0x00A9 || codePoint == 0x00AE ||
+                codePoint == 0x203C || codePoint == 0x2049 ||
+                codePoint == 0x2122 || codePoint == 0x2139 ||
+                codePoint == 0x3030 || codePoint == 0x303D ||
+                codePoint == 0x3297 || codePoint == 0x3299 ||
+                codePoint == 0x200D || codePoint == 0x20E3 ||
+                codePoint in 0xFE00..0xFE0F ||
+                codePoint in 0xE0020..0xE007F
+            if (!isEmoji) result.appendCodePoint(codePoint)
+            index += Character.charCount(codePoint)
+        }
+        return result.toString().replace(Regex("\\s+"), " ").trim()
     }
 
     private fun extractNumber(text: String): Int? {
