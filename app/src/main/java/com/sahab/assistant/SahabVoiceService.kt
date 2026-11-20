@@ -1130,7 +1130,7 @@ class SahabVoiceService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_sahab)
-            .setContentTitle("سحاب 🌩️")
+            .setContentTitle("سحاب")
             .setContentText(message.take(120))
             .setContentIntent(open)
             .setOngoing(true)
