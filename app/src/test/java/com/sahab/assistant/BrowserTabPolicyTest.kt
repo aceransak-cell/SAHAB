@@ -16,5 +16,7 @@ class BrowserTabPolicyTest {
     @Test fun exposesExplicitAccessibleLabelsOnly() {
         assertTrue(BrowserTabPolicy.labels(SahabCommand.BrowserTabAction.OPEN_NEW).contains("New tab"))
         assertTrue(BrowserTabPolicy.labels(SahabCommand.BrowserTabAction.CLOSE_CURRENT).contains("Close tab"))
+        assertTrue(BrowserTabPolicy.labels(SahabCommand.BrowserTabAction.NEXT).contains("Next tab"))
+        assertTrue(BrowserTabPolicy.labels(SahabCommand.BrowserTabAction.PREVIOUS).contains("Previous tab"))
     }
 }
