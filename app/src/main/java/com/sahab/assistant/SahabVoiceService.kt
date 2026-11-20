@@ -1098,7 +1098,7 @@ class SahabVoiceService : Service() {
                 saveStatus("انتهى وضع الإملاء. لن أكتب الكلام العادي بعد الآن.")
             }
             SahabCommand.ReturnToPreviousApp -> {
-                val previousPackage = AppFocusMemory.previousPackage()
+                val previousPackage = SahabAccessibilityService.previousAppPackage()
                 if (previousPackage.isNullOrBlank()) {
                     saveStatus("لا يوجد تطبيق سابق حديث يمكن الرجوع إليه.")
                 } else {
