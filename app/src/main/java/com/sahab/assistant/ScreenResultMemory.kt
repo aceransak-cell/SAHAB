@@ -2,28 +2,44 @@ package com.sahab.assistant
 
 /**
  * Short-lived in-memory context for the most recently read result list.
- * It is invalidated by package or screen changes and is never persisted.
+ * It is invalidated by package/screen changes and is never persisted.
  */
 object ScreenResultMemory {
+    private const val MAX_AGE_MILLIS = 30_000L
+
     data class Snapshot(
         val packageName: String,
         val screenFingerprint: String,
-        val labels: List<String>
+        val labels: List<String>,
+        val capturedAtMillis: Long
     )
 
     @Volatile private var latest: Snapshot? = null
 
     @Synchronized
-    fun update(packageName: String, screenFingerprint: String, labels: List<String>) {
+    fun update(
+        packageName: String,
+        screenFingerprint: String,
+        labels: List<String>,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
         latest = if (packageName.isNotBlank() && screenFingerprint.isNotBlank() && labels.isNotEmpty()) {
-            Snapshot(packageName, screenFingerprint, labels.take(12).toList())
+            Snapshot(packageName, screenFingerprint, labels.take(12).toList(), nowMillis)
         } else null
     }
 
     @Synchronized
-    fun resolve(packageName: String, screenFingerprint: String, index: Int): String? {
+    fun resolve(
+        packageName: String,
+        screenFingerprint: String,
+        index: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String? {
         val snapshot = latest ?: return null
-        if (snapshot.packageName != packageName || snapshot.screenFingerprint != screenFingerprint) {
+        if (isExpired(snapshot.capturedAtMillis, nowMillis) ||
+            snapshot.packageName != packageName ||
+            snapshot.screenFingerprint != screenFingerprint
+        ) {
             latest = null
             return null
         }
@@ -45,19 +61,37 @@ object ScreenResultMemory {
     private fun normalizeResultLabel(value: String): String =
         value.trim().lowercase().replace(Regex("\\s+"), " ")
 
-    data class Target(val packageName: String, val screenFingerprint: String, val label: String)
+    data class Target(
+        val packageName: String,
+        val screenFingerprint: String,
+        val label: String,
+        val capturedAtMillis: Long
+    )
     @Volatile private var lastVerifiedTarget: Target? = null
 
     @Synchronized
-    fun rememberTarget(packageName: String, screenFingerprint: String, label: String) {
-        lastVerifiedTarget = if (packageName.isNotBlank() && screenFingerprint.isNotBlank() && label.isNotBlank())
-            Target(packageName, screenFingerprint, label.take(180)) else null
+    fun rememberTarget(
+        packageName: String,
+        screenFingerprint: String,
+        label: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        lastVerifiedTarget = if (
+            packageName.isNotBlank() && screenFingerprint.isNotBlank() && label.isNotBlank()
+        ) Target(packageName, screenFingerprint, label.take(180), nowMillis) else null
     }
 
     @Synchronized
-    fun resolveReference(packageName: String, screenFingerprint: String): String? {
+    fun resolveReference(
+        packageName: String,
+        screenFingerprint: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String? {
         val target = lastVerifiedTarget ?: return null
-        if (target.packageName != packageName || target.screenFingerprint != screenFingerprint) {
+        if (isExpired(target.capturedAtMillis, nowMillis) ||
+            target.packageName != packageName ||
+            target.screenFingerprint != screenFingerprint
+        ) {
             lastVerifiedTarget = null
             return null
         }
@@ -69,4 +103,7 @@ object ScreenResultMemory {
         latest = null
         lastVerifiedTarget = null
     }
+
+    private fun isExpired(capturedAtMillis: Long, nowMillis: Long): Boolean =
+        nowMillis < capturedAtMillis || nowMillis - capturedAtMillis > MAX_AGE_MILLIS
 }
