@@ -77,9 +77,9 @@ class SahabVoiceService : Service() {
     private fun startRecognition() {
         if (!active) return
         try {
-            recognizer?.destroy()
-            recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { speech ->
-                speech.setRecognitionListener(object : RecognitionListener {
+            val speech = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { created ->
+                recognizer = created
+                created.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) { saveStatus("سحاب يستمع...") }
                     override fun onBeginningOfSpeech() { saveStatus("أسمع أمرك...") }
                     override fun onRmsChanged(rmsdB: Float) = Unit
@@ -95,7 +95,7 @@ class SahabVoiceService : Service() {
                         val reason = when (error) {
                             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "مشكلة اتصال بخدمة التعرف الصوتي"
                             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "لم ألتقط أمراً واضحاً؛ أعد المحاولة"
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "خدمة الصوت مشغولة؛ أعيد تشغيلها"
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "خدمة الصوت مشغولة؛ أعيد تشغيل الاستماع"
                             else -> "تعثر التعرف الصوتي (رمز $error)"
                         }
                         saveStatus(reason)
@@ -120,16 +120,16 @@ class SahabVoiceService : Service() {
                     override fun onPartialResults(partialResults: Bundle?) = Unit
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
                 })
-                val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
-                }
-                speech.startListening(request)
             }
+            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            }
+            speech.startListening(request)
         } catch (_: SecurityException) {
             saveStatus("فقد سحاب إذن استخدام الميكروفون")
             stopListening()
