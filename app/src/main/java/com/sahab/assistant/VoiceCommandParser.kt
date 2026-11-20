@@ -39,6 +39,10 @@ sealed class SahabCommand {
     data object StopListening : SahabCommand()
     data class Navigate(val action: Navigation) : SahabCommand()
     data class SystemStatus(val kind: Kind) : SahabCommand() { enum class Kind { BATTERY, TIME } }
+    data object ShowLearningSummary : SahabCommand()
+    data object ClearLearningMemory : SahabCommand()
+    data object ShowDiagnostics : SahabCommand()
+    data object ClearDiagnostics : SahabCommand()
     data class AcademicQuestion(val query: String) : SahabCommand()
     enum class Navigation { HOME, BACK, RECENTS }
     data object Unknown : SahabCommand()
@@ -72,6 +76,10 @@ object VoiceCommandParser {
         if (listOf("كم الساعة", "كم الوقت", "الوقت الحالي", "الساعة الان", "وش الوقت").any(text::contains)) {
             return SahabCommand.SystemStatus(SahabCommand.SystemStatus.Kind.TIME)
         }
+        if (listOf("اعرض ذاكرة التعلم", "اعرض ملخص التعلم", "ملخص المهارات", "ماذا تعلم سحاب").any(text::contains)) return SahabCommand.ShowLearningSummary
+        if (listOf("امسح ذاكرة التعلم", "احذف ذاكرة التعلم", "صفّر ذاكرة التعلم", "صفر ذاكرة التعلم").any(text::contains)) return SahabCommand.ClearLearningMemory
+        if (listOf("اعرض سجل التشخيص", "اعرض التشخيص", "اعرض سجل الاخطاء", "سجل الاخطاء").any(text::contains)) return SahabCommand.ShowDiagnostics
+        if (listOf("امسح سجل التشخيص", "احذف سجل التشخيص").any(text::contains)) return SahabCommand.ClearDiagnostics
         if (listOf("معادلة", "قانون", "اشرح", "ما هي", "ماهي", "احسب", "سرعة الضوء", "التصبن", "التصوبن").any(text::contains)) {
             return SahabCommand.AcademicQuestion(raw.trim())
         }
