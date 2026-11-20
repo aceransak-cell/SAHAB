@@ -10,7 +10,7 @@ object AdaptiveScrollPolicy {
     private const val MAX_STEPS = 10
     private const val MIN_FRACTION = 0.20f
     private const val MAX_FRACTION = 0.85f
-    private const val DEFAULT_NO_PROGRESS_LIMIT = 2 // allow at least 2 no-progress steps
+    private const val DEFAULT_NO_PROGRESS_LIMIT = 1 // stop after the first accepted attempt that shows no progress
 
     data class Plan(
         val maxSteps: Int,
