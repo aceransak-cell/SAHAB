@@ -32,6 +32,7 @@ class SahabVoiceService : Service() {
     private var previousSystemVolume: Int? = null
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
+    private var usingOnDeviceRecognizer = false
     private var consecutiveRecognitionErrors = 0
     private var lastPartialTranscript = ""
     private val restartRecognition = Runnable {
@@ -90,6 +91,22 @@ class SahabVoiceService : Service() {
         }
     }
 
+    private fun createPreferredRecognizer(): SpeechRecognizer {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val available = try { SpeechRecognizer.isOnDeviceRecognitionAvailable(this) } catch (_: Exception) { false }
+            if (available) {
+                try {
+                    usingOnDeviceRecognizer = true
+                    return SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+                } catch (_: Exception) {
+                    usingOnDeviceRecognizer = false
+                }
+            }
+        }
+        usingOnDeviceRecognizer = false
+        return SpeechRecognizer.createSpeechRecognizer(this)
+    }
+
     private fun startRecognition() {
         if (!active || recognitionInProgress) return
         try {
@@ -98,12 +115,12 @@ class SahabVoiceService : Service() {
                 scheduleRecognitionRestart(5000L)
                 return
             }
-            val speech = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { created ->
+            val speech = recognizer ?: createPreferredRecognizer().also { created ->
                 recognizer = created
                 created.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
                         consecutiveRecognitionErrors = 0
-                        saveStatus("سحاب يستمع...")
+                        saveStatus(if (usingOnDeviceRecognizer) "سحاب يستمع محلياً على الجهاز..." else "سحاب يستمع عبر مزود الصوت المتاح...")
                     }
                     override fun onBeginningOfSpeech() {
                         handler.removeCallbacks(recognitionWatchdog)
@@ -180,7 +197,7 @@ class SahabVoiceService : Service() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, usingOnDeviceRecognizer)
             }
             handler.removeCallbacks(restartRecognition)
             recognitionInProgress = true
@@ -211,6 +228,7 @@ class SahabVoiceService : Service() {
     private fun resetRecognizer() {
         val old = recognizer
         recognizer = null
+        usingOnDeviceRecognizer = false
         recognitionInProgress = false
         try {
             old?.cancel()
