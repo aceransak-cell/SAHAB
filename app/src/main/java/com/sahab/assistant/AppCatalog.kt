@@ -70,6 +70,9 @@ object AppCatalog {
         val alias = aliases.entries.firstOrNull { normalize(it.key) == wanted }?.value
         val query = alias ?: wanted
         return apps.firstOrNull { normalize(it.label) == query }
+            ?: apps.firstOrNull { app -> aliases.any { (arabic, english) ->
+                english == query && normalize(app.label) == normalize(arabic)
+            } }
             ?: apps.firstOrNull { normalize(it.label).contains(query) || query.contains(normalize(it.label)) }
             ?: apps.firstOrNull { normalize(it.packageName.substringAfterLast('.')).contains(query) }
     }
