@@ -57,7 +57,7 @@ object ChemicalEquationBalancer {
         val terms = raw.trim().split("+").map { it.trim() }
         if (terms.isEmpty() || terms.any { it.isBlank() }) return null
         return terms.map { term ->
-            val match = Regex("""^(?:\d+\s*)?([A-Z][a-z]?\d*)$""").matchEntire(term)
+            val match = Regex("""^(?:\d+\s*)?([A-Z][A-Za-z0-9]*)$""").matchEntire(term)
                 ?: return null
             match.groupValues[1]
         }.also { if (it.distinct().size != it.size) return null }
