@@ -7,6 +7,7 @@
 - Do not train skill failures from cancellation, ambiguity, missing permissions or unattempted steps. Only explicit verified outcomes update the counters.
 - Mark old learning records as untrusted in summaries and reset their counters when new evidence arrives after the 90-day freshness window.
 - Add voice commands to inspect/clear local learning statistics and inspect/clear the privacy-safe diagnostics log.
+- Require a recent same-app dialogue context before acting on demonstrative screen references such as «اضغط هذا»; the target snapshot must still pass its own screen-fingerprint check.
 - Remove persistent cross-session storage of interactive labels from other apps. The old label cache is purged on service startup; target selection now uses only the live Accessibility tree and ambiguity-aware matching.
 - Keep contact disambiguation choices in process memory for five minutes instead of persisting contact names and phone numbers in SharedPreferences.
 - Stop persisting partial/final transcripts, screen OCR text, read-result labels, academic answers and named screen targets in the service status store. Screen-reading and result text are delivered through the active speech/UI flow.
