@@ -767,9 +767,9 @@ class SahabVoiceService : Service() {
                 SahabAccessibilityService.clickScreenElementVerified(command.target) { accepted, changed ->
                     SahabDiagnostics.record(this, "ELEMENT_TAP", accepted && changed)
                     saveStatus(when {
-                        !accepted -> "لم أجد عنصراً قابلاً للضغط باسم ${command.target}."
-                        changed -> "ضغطت على ${command.target} وتغيرت الشاشة."
-                        else -> "أرسلت الضغط على ${command.target}، لكن لم أتحقق من تغير الشاشة. لن أكرر الإجراء تلقائياً."
+                        !accepted -> "لم أجد عنصراً واضحاً قابلاً للضغط."
+                        changed -> "ضغطت على العنصر وتغيرت الشاشة."
+                        else -> "أرسلت الضغط، لكن لم أتحقق من تغير الشاشة. لن أكرر الإجراء تلقائياً."
                     })
                 }
             }
@@ -789,8 +789,8 @@ class SahabVoiceService : Service() {
                     SahabDiagnostics.record(this, "LONG_PRESS", accepted && changed)
                     saveStatus(when {
                         !accepted -> "لم أجد العنصر المطلوب للضغط المطول."
-                        changed -> "نفذت الضغط المطول على ${command.target} وتغيرت الشاشة."
-                        else -> "أرسلت الضغط المطول على ${command.target}، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
+                        changed -> "نفذت الضغط المطول وتغيرت الشاشة."
+                        else -> "أرسلت الضغط المطول، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
                     })
                 }
             }
@@ -799,7 +799,7 @@ class SahabVoiceService : Service() {
                     SahabDiagnostics.record(this, "DRAG", accepted && changed)
                     saveStatus(when {
                         !accepted -> "لم أتعرف على موضعي العنصرين للسحب."
-                        changed -> "نفذت السحب من ${command.source} إلى ${command.destination} وتغيرت الشاشة."
+                        changed -> "نفذت السحب وتغيرت الشاشة."
                         else -> "أرسلت السحب، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
                     })
                 }
