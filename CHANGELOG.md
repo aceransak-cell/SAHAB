@@ -1,3 +1,11 @@
+## 0.36.0 (versionCode 40)
+
+- Expand offline app-aware result ranking for TikTok, Facebook, X, Spotify, Reddit, LinkedIn, Snapchat, Discord, and Pinterest.
+- Add a generic semantic ranking profile for unknown apps so result rows/cards can outrank toolbars and navigation without relying only on screen position.
+- Extend app-specific search labels and result-container hints while retaining ambiguity rejection.
+- Add regression tests for generic result ranking and TikTok result prioritization.
+- No build, tests, lint, Actions, or device verification were run.
+
 ## 0.35.0 (versionCode 39)
 
 - Add offline unit-aware conversions for length, mass, volume, time, speed, temperature, pressure, and energy.
