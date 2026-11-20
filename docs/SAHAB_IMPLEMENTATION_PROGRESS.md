@@ -1,4 +1,13 @@
-## Build 11 correction in 0.43.2
+## 0.43.3 — restored reference execution paths
+
+- Reference artifact: user-supplied `SAHAB-debug-5.zip`, containing `app-debug.apk` only. The APK corresponds to the v0.3.0 / versionCode 5 source checkpoint.
+- Speech: the reference creates and destroys a `SpeechRecognizer` for each recognition cycle, requests Arabic with `EXTRA_LANGUAGE=ar`, and leaves provider silence segmentation at defaults. 0.43.3 restores that lifecycle while retaining current command interpretation, watchdog, diagnostics, and task execution.
+- Scrolling: the reference uses `ACTION_SCROLL_FORWARD` for DOWN and `ACTION_SCROLL_BACKWARD` for UP. 0.43.3 restores native scroll actions as primary; corrected-direction gestures are fallback only.
+- Home/Back/Recents and all newer task-planning features remain in place.
+- Added regression coverage for «اطلع شوي»، «انزل شوي»، «ارجع»، «الرئيسية»، and «افتح التطبيقات».
+- No build, test, Actions run, APK installation, or physical-device verification has been performed.
+
+## Build 11 correction in 0.43.3
 
 - Build 11 ran on commit 5bc898f34df67c67c0ae011bc23ee3fce1b7f373. Kotlin compilation, APK assembly and lint succeeded; unit tests completed 155 with 9 failures.
 - Brightness: corrected 1..100 ↔ 1..255 conversion with endpoint-preserving integer arithmetic and full percentage round-trip tests.
@@ -18,7 +27,7 @@
 # SAHAB Implementation Progress
 
 **Current source version:** 0.43.2  
-**versionCode:** 49  
+**versionCode:** 50  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 
