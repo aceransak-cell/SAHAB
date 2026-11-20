@@ -35,5 +35,6 @@ class ArabicTextNormalizerTest {
             ArabicTextNormalizer.forMatching("افتح https://example.com/path")
         )
         assertEquals("افتح example.com", ArabicTextNormalizer.forMatching("افتح example.com"))
+        assertEquals("افتح example.com", ArabicTextNormalizer.forMatching("افتح example.com."))
     }
 }
