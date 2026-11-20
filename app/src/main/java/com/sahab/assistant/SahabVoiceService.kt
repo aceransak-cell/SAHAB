@@ -22,8 +22,6 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import org.json.JSONArray
-import org.json.JSONObject
 
 class SahabVoiceService : Service() {
     private var recognizer: SpeechRecognizer? = null
@@ -1041,40 +1039,37 @@ class SahabVoiceService : Service() {
             else -> -1
         }
         if (ordinal >= 0) {
-            val saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_CONTACT_CHOICES, null)
-            if (saved != null) {
-                try {
-                    val choices = JSONArray(saved)
-                    if (ordinal < choices.length()) {
-                        val choice = choices.getJSONObject(ordinal)
-                        val contact = SahabContactMatch(choice.getString("name"), choice.getString("phone"))
-                        val opened = SahabAccessibilityService.launchIntent(
-                            Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
-                        )
-                        if (opened) getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_CONTACT_CHOICES).apply()
-                        saveStatus(if (opened) "فتحت الرقم الذي اخترته. راجع الرقم وأكد الاتصال."
-                            else "تعذر فتح شاشة الاتصال للرقم المختار.")
-                        return
-                    }
-                } catch (_: Exception) {
-                    saveStatus("تعذر استعادة قائمة الأرقام السابقة. أعد طلب اسم جهة الاتصال.")
-                    return
-                }
+            val contact = PendingContactMemory.get(ordinal)
+            if (contact == null) {
+                saveStatus("لا توجد قائمة اختيار حديثة. اطلب الاتصال باسم الشخص أولاً.")
+                return
             }
-            saveStatus("لا توجد قائمة أرقام سابقة للاختيار. اطلب الاتصال باسم الشخص أولاً.")
+            val opened = SahabAccessibilityService.launchIntent(
+                Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
+            )
+            if (opened) PendingContactMemory.clear()
+            saveStatus(if (opened) "جهزت شاشة الاتصال للرقم المختار. راجع الرقم وأكد الاتصال."
+                else "تعذر فتح شاشة الاتصال للرقم المختار.")
             return
         }
+
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            PendingContactMemory.clear()
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString(KEY_PENDING_CONTACT, name).apply()
-            saveStatus("افتح سحاب وامنحه إذن جهات الاتصال لإكمال طلب الاتصال")
+            saveStatus("افتح سحاب وامنحه إذن جهات الاتصال لإكمال طلب الاتصال.")
             return
         }
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_CONTACT_CHOICES).apply()
+
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_PENDING_CONTACT).apply()
         val matches = try { ContactLookup.find(this, name) } catch (_: Exception) { emptyList() }
         when (matches.size) {
-            0 -> saveStatus("لم أجد جهة الاتصال المطلوبة.")
+            0 -> {
+                PendingContactMemory.clear()
+                saveStatus("لم أجد جهة الاتصال المطلوبة.")
+            }
             1 -> {
+                PendingContactMemory.clear()
                 val contact = matches.first()
                 val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
                 val opened = SahabAccessibilityService.launchIntent(intent)
@@ -1087,12 +1082,8 @@ class SahabVoiceService : Service() {
                 }
             }
             else -> {
-                val json = JSONArray()
-                matches.forEach { match ->
-                    json.put(JSONObject().put("name", match.name).put("phone", match.phone))
-                }
+                PendingContactMemory.store(matches)
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString(KEY_CONTACT_CHOICES, json.toString())
                     .putString(KEY_PENDING_CONTACT, name).apply()
                 saveStatus("وجدت عدة أرقام مطابقة. قل: اتصل بالأول أو اتصل بالثاني لاختيار الرقم.")
             }
@@ -1202,7 +1193,6 @@ class SahabVoiceService : Service() {
         const val KEY_LOCAL_ONLY = "local_only"
         const val KEY_STATUS = "last_status"
         const val KEY_PENDING_CONTACT = "pending_contact_name"
-        const val KEY_CONTACT_CHOICES = "contact_number_choices"
         const val KEY_QUESTION_CAPTURE_MODE = "question_capture_mode"
         private const val CHANNEL_ID = "sahab_voice"
         private const val NOTIFICATION_ID = 204
