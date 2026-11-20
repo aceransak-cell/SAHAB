@@ -20,7 +20,7 @@ sealed class SahabCommand {
 object VoiceCommandParser {
     private val numberWords = mapOf(
         "واحد" to 1, "واحدة" to 1, "احد" to 1, "احدى" to 1,
-        "اثنين" to 2, "اثنان" to 2, "ثنين" to 2, "صفحتين" to 2, "صفحتان" to 2,
+        "اثنين" to 2, "اثنان" to 2, "اثنتين" to 2, "اثنتان" to 2, "ثنين" to 2, "تنين" to 2, "صفحتين" to 2, "صفحتان" to 2,
         "ثلاثة" to 3, "ثلاث" to 3, "اربعة" to 4, "اربع" to 4,
         "خمسة" to 5, "خمس" to 5, "ستة" to 6, "ست" to 6,
         "سبعة" to 7, "سبع" to 7, "ثمانية" to 8, "ثمان" to 8,
@@ -68,7 +68,7 @@ object VoiceCommandParser {
         }
 
         val brightnessMentioned = listOf(
-            "اضاءة", "الاضاءة", "سطوع", "السطوع", "النور",
+            "اضاءة", "الاضاءة", "سطوع", "السطوع", "النور", "نور",
             "بالمية", "بالمائه", "بالمئة", "في الميه", "في المئة"
         ).any(text::contains)
         if (brightnessMentioned) {
