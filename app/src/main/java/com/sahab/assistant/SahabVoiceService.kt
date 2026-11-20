@@ -644,6 +644,11 @@ class SahabVoiceService : Service() {
     private fun searchCurrentApp(query: String, generation: Long, completion: (String, Boolean) -> Unit) {
         fun attempt(number: Int) {
             if (!taskRunning || generation != taskGeneration) return
+            val modalState = SahabAccessibilityService.currentModalState()
+            if (modalState.blocksAutomation) {
+                completion(modalState.userMessage, false)
+                return
+            }
             if (number >= 5) {
                 completion("لم أتعرف على زر البحث في التطبيق الحالي. لم أفتح المتصفح.", false)
                 return
