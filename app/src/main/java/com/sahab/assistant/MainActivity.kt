@@ -14,17 +14,13 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.Gravity
-import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
-import java.util.Locale
 
 class MainActivity : Activity() {
-
     private var speechRecognizer: SpeechRecognizer? = null
     private var listening = false
     private lateinit var statusText: TextView
@@ -33,10 +29,7 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val brightnessCap = 10
     private var pendingContactName: String? = null
-
-    private val restartListening = Runnable {
-        if (listening) startRecognition()
-    }
+    private val restartListening = Runnable { if (listening) startRecognition() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,40 +45,23 @@ class MainActivity : Activity() {
             setPadding(28, 36, 28, 28)
             setBackgroundColor(0xFFF5F2FA.toInt())
         }
-
-        val logo = TextView(this).apply {
-            text = "🌩️"
-            textSize = 64f
-            gravity = Gravity.CENTER
-        }
+        val logo = TextView(this).apply { text = "🌩️"; textSize = 64f; gravity = Gravity.CENTER }
         val title = TextView(this).apply {
-            text = "سحاب"
-            textSize = 32f
-            setTextColor(0xFF34245E.toInt())
-            gravity = Gravity.CENTER
+            text = "سحاب"; textSize = 32f; setTextColor(0xFF34245E.toInt()); gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
-            text = "مساعدك الصوتي للتحكم بالهاتف"
-            textSize = 16f
-            setTextColor(0xFF625B71.toInt())
-            gravity = Gravity.CENTER
+            text = "مساعدك الصوتي للتحكم بالهاتف"; textSize = 16f
+            setTextColor(0xFF625B71.toInt()); gravity = Gravity.CENTER
         }
         statusText = TextView(this).apply {
-            text = "جاهز"
-            textSize = 17f
-            gravity = Gravity.CENTER
-            setPadding(8, 28, 8, 18)
+            text = "جاهز"; textSize = 17f; gravity = Gravity.CENTER; setPadding(8, 28, 8, 18)
         }
         listenButton = Button(this).apply {
-            text = "ابدأ الاستماع"
-            textSize = 18f
-            setOnClickListener { toggleListening() }
+            text = "ابدأ الاستماع"; textSize = 18f; setOnClickListener { toggleListening() }
         }
         val accessibilityButton = Button(this).apply {
-            text = "تفعيل صلاحية التمرير"
-            setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
+            text = "تفعيل قراءة الشاشة والتحكم"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
         val batteryButton = Button(this).apply {
             text = "إعدادات البطارية وتحسين الطاقة"
@@ -98,31 +74,24 @@ class MainActivity : Activity() {
         val brightnessButton = Button(this).apply {
             text = "السماح بالتحكم بالإضاءة"
             setOnClickListener {
-                val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
                     data = Uri.parse("package:$packageName")
-                }
-                startActivity(intent)
+                })
             }
         }
         transcriptText = TextView(this).apply {
-            text = "الكلام الذي يسمعه سحاب سيظهر هنا."
-            textSize = 16f
-            setTextColor(0xFF34245E.toInt())
-            setPadding(16, 22, 16, 22)
+            text = "الكلام الذي يسمعه سحاب ونتائج قراءة الشاشة ستظهر هنا."
+            textSize = 16f; setTextColor(0xFF34245E.toInt()); setPadding(16, 22, 16, 22)
             setBackgroundColor(0xFFEAE5F4.toInt())
         }
         val note = TextView(this).apply {
-            text = "النسخة التجريبية: الاستماع يعمل أثناء فتح التطبيق. فعّل خدمة إمكانية الوصول للتمرير. سقف الإضاءة مضبوط على 10%."
-            textSize = 13f
-            setTextColor(0xFF625B71.toInt())
-            setPadding(8, 24, 8, 8)
+            text = "الأوامر الصوتية تعمل أثناء نشاط التطبيق. فعّل خدمة إمكانية الوصول لقراءة عناصر الشاشة والضغط عليها والتمرير. سقف الإضاءة 10%."
+            textSize = 13f; setTextColor(0xFF625B71.toInt()); setPadding(8, 24, 8, 8)
         }
-
         listOf(logo, title, subtitle, statusText, listenButton, accessibilityButton,
             batteryButton, brightnessButton, transcriptText, note).forEach { view ->
             content.addView(view, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = 12 })
         }
         scroll.addView(content)
@@ -136,16 +105,12 @@ class MainActivity : Activity() {
     }
 
     private fun toggleListening() {
-        if (listening) {
-            stopListening()
-        } else {
+        if (listening) stopListening() else {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                requestAudioPermissionIfNeeded()
-                return
+                requestAudioPermissionIfNeeded(); return
             }
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                statusText.text = "لا تتوفر خدمة التعرف على الصوت في الهاتف"
-                return
+                statusText.text = "لا تتوفر خدمة التعرف على الصوت في الهاتف"; return
             }
             listening = true
             listenButton.text = "إيقاف الاستماع"
@@ -160,17 +125,11 @@ class MainActivity : Activity() {
             speechRecognizer?.destroy()
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
                 recognizer.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        statusText.text = "أنا أسمعك..."
-                    }
-                    override fun onBeginningOfSpeech() {
-                        statusText.text = "أستمع إلى كلامك..."
-                    }
+                    override fun onReadyForSpeech(params: Bundle?) { statusText.text = "أنا أسمعك..." }
+                    override fun onBeginningOfSpeech() { statusText.text = "أستمع إلى كلامك..." }
                     override fun onRmsChanged(rmsdB: Float) = Unit
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
-                    override fun onEndOfSpeech() {
-                        statusText.text = "أحلل الأمر..."
-                    }
+                    override fun onEndOfSpeech() { statusText.text = "أحلل الأمر..." }
                     override fun onError(error: Int) {
                         if (listening) handler.postDelayed(restartListening, 700)
                     }
@@ -205,11 +164,20 @@ class MainActivity : Activity() {
         when (command) {
             is SahabCommand.Scroll -> {
                 val success = SahabAccessibilityService.scrollCurrentScreen(command.direction, command.steps)
-                statusText.text = if (success) "تم تنفيذ التمرير" else "فعّل صلاحية التمرير أولاً"
+                statusText.text = if (success) "تم التمرير \${command.steps} خطوة" else "فعّل خدمة إمكانية الوصول أولاً"
             }
             is SahabCommand.Brightness -> setBrightness(command.percent)
-            SahabCommand.BrightnessUp -> setBrightness(10)
-            SahabCommand.BrightnessDown -> setBrightness(1)
+            is SahabCommand.BrightnessAdjust -> adjustBrightness(command.delta)
+            SahabCommand.BrightnessUp -> adjustBrightness(1)
+            SahabCommand.BrightnessDown -> adjustBrightness(-1)
+            is SahabCommand.Tap -> {
+                val success = SahabAccessibilityService.clickScreenElement(command.target)
+                statusText.text = if (success) "ضغطت على: \${command.target}" else "لم أجد عنصراً قابلاً للضغط باسم: \${command.target}"
+            }
+            SahabCommand.ReadScreen -> {
+                transcriptText.text = SahabAccessibilityService.readScreen()
+                statusText.text = "تمت قراءة عناصر الشاشة المتاحة"
+            }
             SahabCommand.OpenChatGPT -> openChatGPT()
             is SahabCommand.CallContact -> callContactByName(command.name)
             SahabCommand.StopListening -> stopListening()
@@ -217,13 +185,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun adjustBrightness(delta: Int) {
+        if (!Settings.System.canWrite(this)) {
+            statusText.text = "اسمح لسحاب بتعديل إعدادات النظام أولاً"
+            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            })
+            return
+        }
+        val current = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 10)
+        val currentPercent = (current * 100 / 255).coerceIn(1, brightnessCap)
+        setBrightness((currentPercent + delta).coerceIn(1, brightnessCap))
+    }
+
     private fun setBrightness(percent: Int) {
         if (!Settings.System.canWrite(this)) {
             statusText.text = "اسمح لسحاب بتعديل إعدادات النظام أولاً"
-            val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
                 data = Uri.parse("package:$packageName")
-            }
-            startActivity(intent)
+            })
             return
         }
         val safePercent = percent.coerceIn(1, brightnessCap)
@@ -239,13 +219,15 @@ class MainActivity : Activity() {
             statusText.text = "اسمح لسحاب بالوصول إلى جهات الاتصال لتنفيذ الطلب"
             return
         }
-        val matches = try { ContactLookup.find(this, name) } catch (_: SecurityException) { emptyList<SahabContactMatch>() }
+        val matches = try { ContactLookup.find(this, name) }
+            catch (_: SecurityException) { emptyList<SahabContactMatch>() }
         when (matches.size) {
             0 -> statusText.text = "لم أجد جهة اتصال باسم $name"
             1 -> openDialer(matches.first())
             else -> AlertDialog.Builder(this).setTitle("أي شخص تقصد؟")
-                .setItems(matches.map { it.name + " — " + it.phone }.toTypedArray()) { _, which -> openDialer(matches[which]) }
-                .setNegativeButton("إلغاء", null).show()
+                .setItems(matches.map { it.name + " — " + it.phone }.toTypedArray()) { _, which ->
+                    openDialer(matches[which])
+                }.setNegativeButton("إلغاء", null).show()
         }
     }
 
@@ -254,23 +236,23 @@ class MainActivity : Activity() {
         startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone))))
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 101) {
             val name = pendingContactName
             pendingContactName = null
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && name != null) callContactByName(name)
-            else statusText.text = "لم تمنح إذن جهات الاتصال"
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && name != null) {
+                callContactByName(name)
+            } else statusText.text = "لم تمنح إذن جهات الاتصال"
         }
     }
+
     private fun openChatGPT() {
         val launch = packageManager.getLaunchIntentForPackage("com.openai.chatgpt")
-        if (launch != null) {
-            stopListening()
-            startActivity(launch)
-        } else {
-            statusText.text = "تطبيق ChatGPT غير مثبت"
-        }
+        if (launch != null) startActivity(launch)
+        else statusText.text = "تطبيق ChatGPT غير مثبت"
     }
 
     private fun stopListening() {
