@@ -1,3 +1,15 @@
+## 0.25.0 (versionCode 29)
+
+- Add an explicit recognition lifecycle state machine covering stopped, idle, starting, listening, finalizing, backoff and speech-output phases.
+- Reject duplicate recognition starts while a session is active or while speech output is in progress.
+- Bind RecognitionListener callbacks to the recognizer instance generation so callbacks from a cancelled/destroyed recognizer cannot mutate the new session.
+- Recreate the recognizer before resuming after spoken feedback, preventing a cancelled recognizer instance from being reused.
+- Keep retry/backoff and the Arabic recognition request/provider choice intact; do not force a different speech provider.
+- Declare Android's SpeechRecognizer service intent in package visibility queries for Android 11+.
+- Add pure unit tests for legal lifecycle transitions, duplicate-start rejection, backoff recovery, speech-output gating and terminal stop behavior.
+- Android's SpeechRecognizer provider may stream audio to remote servers; EXTRA_PREFER_OFFLINE is a provider hint, not a guarantee of local-only processing. Strict local-only remains dependent on Android reporting an on-device recognizer as available.
+- No Gradle build, unit tests, lint, GitHub Actions, or device tests were run. Verification remains pending user build.
+
 ## 0.24.0 (versionCode 28)
 
 - Audit the current architecture and record the baseline findings in `docs/SAHAB_SOURCE_AUDIT.md`.
