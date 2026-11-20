@@ -42,6 +42,12 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun doesNotTreatVolumeAdjustmentAsScrolling() {
+        assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("ارفع الصوت"))
+        assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("نزل الصوت"))
+    }
+
+    @Test
     fun recognizesContactCallIntent() {
         val command = VoiceCommandParser.parse("اتصل بأحمد")
         assertTrue(command is SahabCommand.CallContact)
