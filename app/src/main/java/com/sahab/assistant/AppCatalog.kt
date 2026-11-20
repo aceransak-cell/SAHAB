@@ -192,7 +192,7 @@ object AppCatalog {
         } catch (_: Exception) {
             -1L
         }
-        return if (serial >= 0L) "serial:$serial" else "handle:\${user.hashCode()}"
+        return if (serial >= 0L) "serial:$serial" else "handle:${user.hashCode()}"
     }
 
     fun find(context: Context, spokenName: String): InstalledSahabApp? =
