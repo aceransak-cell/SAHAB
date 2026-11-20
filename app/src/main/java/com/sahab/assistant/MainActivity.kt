@@ -3,6 +3,7 @@ package com.sahab.assistant
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -35,6 +36,7 @@ class MainActivity : Activity() {
     private var pendingCameraFile: File? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var isUiBusy = false
+    private var pendingAssistLaunch = false
 
     // --- Lifecycle ---
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,6 +72,7 @@ class MainActivity : Activity() {
 
     private fun handleLaunchAction(intent: Intent?) {
         when (intent?.action) {
+            Intent.ACTION_ASSIST -> startListeningFromAssist()
             ACTION_CAPTURE_QUESTION_PAGE -> captureTextImage()
             ACTION_PICK_QUESTION_IMAGE -> pickQuestionImage()
         }
@@ -109,6 +112,10 @@ class MainActivity : Activity() {
         localSpeechButton = Button(this).apply {
             text = localModeLabel()
             setOnClickListener { withBusyGuard { toggleLocalSpeechMode() } }
+        }
+        val assistantRoleButton = Button(this).apply {
+            text = "تعيين سحاب كمساعد Android الافتراضي"
+            setOnClickListener { requestAssistantRole() }
         }
         val accessibilityButton = Button(this).apply {
             text = "تفعيل قراءة الشاشة والتحكم"
@@ -171,7 +178,7 @@ class MainActivity : Activity() {
         }
 
         val views = listOf(
-            logo, title, subtitle, statusText, listenButton, localSpeechButton,
+            logo, title, subtitle, statusText, listenButton, assistantRoleButton, localSpeechButton,
             accessibilityButton, batteryButton, brightnessButton, contactsButton,
             diagnosticsButton, learningButton, installedAppsButton, transcriptText, note
         )
@@ -189,6 +196,55 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    // --- Android assistant integration ---
+    private fun requestAssistantRole() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            statusText.text = "تعيين المساعد الافتراضي يحتاج Android 10 أو أحدث."
+            return
+        }
+        val roleManager = getSystemService(RoleManager::class.java)
+        if (!roleManager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+            statusText.text = "ميزة المساعد الافتراضي غير متاحة من نظام Android على هذا الجهاز."
+            return
+        }
+        if (roleManager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+            statusText.text = "سحاب معيّن بالفعل كمساعد Android الافتراضي."
+            return
+        }
+        try {
+            startActivityForResult(
+                roleManager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),
+                REQUEST_ASSISTANT_ROLE
+            )
+        } catch (error: Exception) {
+            statusText.text = "تعذر طلب تعيين سحاب كمساعد افتراضي: ${error.message ?: "خطأ غير معروف"}"
+        }
+    }
+
+    private fun startListeningFromAssist() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingAssistLaunch = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
+            statusText.text = "اسمح لسحاب باستخدام الميكروفون لإكمال الاستدعاء."
+            return
+        }
+        val alreadyListening = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
+            .getBoolean(SahabVoiceService.KEY_LISTENING, false)
+        if (alreadyListening) {
+            statusText.text = "سحاب يعمل بالفعل ويستقبل الأوامر."
+            return
+        }
+        try {
+            startForegroundService(
+                Intent(this, SahabVoiceService::class.java).setAction(SahabVoiceService.ACTION_START)
+            )
+            statusText.text = "تم استدعاء سحاب من Android. جارٍ تشغيل الاستماع..."
+            listenButton.text = "إيقاف الاستماع"
+        } catch (error: Exception) {
+            statusText.text = "استُدعي سحاب، لكن تعذر تشغيل الميكروفون: ${error.message ?: "تحقق من الأذونات"}"
+        }
+    }
 
     // --- Actions ---
     private fun toggleLocalSpeechMode() {
@@ -286,6 +342,15 @@ class MainActivity : Activity() {
         if (isFinishing || isDestroyed) return
 
         when (requestCode) {
+            REQUEST_ASSISTANT_ROLE -> {
+                val held = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
+                statusText.text = if (held) {
+                    "تم تعيين سحاب كمساعد Android الافتراضي. يمكنك استدعاؤه من زر/إيماءة المساعد في الهاتف."
+                } else {
+                    "لم يتم تعيين سحاب كمساعد افتراضي. يمكنك المحاولة مجدداً من الزر."
+                }
+            }
             REQUEST_PICK_QUESTION_IMAGE -> {
                 if (resultCode != RESULT_OK || data?.data == null) {
                     statusText.text = "لم يتم اختيار صورة."
@@ -602,7 +667,14 @@ class MainActivity : Activity() {
                 PackageManager.PERMISSION_GRANTED
             statusText.text = if (granted) "إذن الميكروفون متاح." else "يحتاج سحاب إلى إذن الميكروفون."
             if (granted) {
+                if (pendingAssistLaunch) {
+                    pendingAssistLaunch = false
+                    window.decorView.post { startListeningFromAssist() }
+                }
                 window.decorView.post { continueFirstRunSpecialAccessSetup() }
+            } else if (pendingAssistLaunch) {
+                pendingAssistLaunch = false
+                statusText.text = "لم يُمنح إذن الميكروفون؛ لم يبدأ سحاب الاستماع."
             }
         }
         if (requestCode == REQUEST_CONTACTS) {
@@ -621,5 +693,6 @@ class MainActivity : Activity() {
         private const val REQUEST_CONTACTS = 102
         private const val REQUEST_CAMERA_CAPTURE = 104
         private const val REQUEST_PICK_QUESTION_IMAGE = 105
+        private const val REQUEST_ASSISTANT_ROLE = 106
     }
 }
