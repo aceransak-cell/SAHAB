@@ -28,14 +28,26 @@ object AppCatalog {
         "خرائط قوقل" to "maps", "خرائط جوجل" to "maps",
         "جيميل" to "gmail", "جي ميل" to "gmail",
         "فيسبوك" to "facebook",
-        "اكس" to "x", "تويتر" to "x",
+        "اكس" to "twitter", "تويتر" to "twitter",
         "نتفلكس" to "netflix", "نتفليكس" to "netflix",
         "شاهد" to "shahid",
         "ويكيبيديا" to "wikipedia",
         "قوقل" to "google", "جوجل" to "google",
         "شات جي بي تي" to "chatgpt", "شات جيبتي" to "chatgpt",
         "شات جيب تي" to "chatgpt", "جي بي تي" to "chatgpt",
-        "كروم" to "chrome"
+        "كروم" to "chrome",
+        "سناب" to "snapchat", "سناب شات" to "snapchat",
+        "ماسنجر" to "messenger",
+        "ثريدز" to "threads",
+        "لينكد ان" to "linkedin", "لينكدإن" to "linkedin",
+        "ديسكورد" to "discord",
+        "ريديت" to "reddit",
+        "بينترست" to "pinterest",
+        "زوم" to "zoom",
+        "تيمز" to "teams",
+        "متجر بلاي" to "play store", "متجر جوجل" to "play store",
+        "الاعدادات" to "settings", "الإعدادات" to "settings",
+        "الملفات" to "files"
     )
 
     fun installedApps(context: Context): List<InstalledSahabApp> {
