@@ -100,7 +100,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] No screen upload or screenshot persistence.
 - [ ] Add action-level verification and duplicate-action suppression across app transitions.
 - [x] Add local diagnostic log with privacy filtering and bounded retention.
-- [ ] Expand unit tests to app matching and task state transitions.
+- [ ] Add unit tests for installed-app matching and ambiguity resolution.
+- [x] Add task state-machine tests for checkpoints, cancellation, and bounded retries.
 - [x] Add initial parser tests for scrolling, navigation, ordinal selection, explicit send, and contact commands.
 - [ ] Complete manual device test matrix on Android 16 / OxygenOS before claiming release readiness.
 
