@@ -9,8 +9,6 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -24,23 +22,8 @@ import org.vosk.Recognizer
 import org.vosk.android.RecognitionListener as VoskRecognitionListener
 import org.vosk.android.SpeechService
 import org.vosk.android.StorageService
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 
 class SahabVoiceService : Service() {
-    private var resultSpeaker: TextToSpeech? = null
-    private var speechAudioFocusRequest: AudioFocusRequest? = null
-    private var speechResumeCallback: (() -> Unit)? = null
-    private val speechAudioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        if (change == AudioManager.AUDIOFOCUS_LOSS ||
-            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-        ) {
-            handler.post {
-                resultSpeaker?.stop()
-                speechResumeCallback?.invoke()
-            }
-        }
-    }
     private val handler = Handler(Looper.getMainLooper())
     private var active = false
     private var dictationMode = false
@@ -359,131 +342,6 @@ class SahabVoiceService : Service() {
         try { oldSpeech?.stop() } catch (_: Exception) { }
         try { oldSpeech?.shutdown() } catch (_: Exception) { }
         try { oldRecognizer?.close() } catch (_: Exception) { }
-    }
-
-    private fun speakResults(text: String, styleContext: String = text) {
-        if (text.isBlank() || !active) return
-        recognitionResultHandled = true
-        recognitionInProgress = false
-        recognitionLifecycle.markSpeaking()
-        handler.removeCallbacks(recognitionWatchdog)
-        resetRecognizer()
-        var resumed = false
-        fun resumeListening() {
-            if (resumed) return
-            resumed = true
-            speechResumeCallback = null
-            abandonSpeechAudioFocus()
-            recognitionResultHandled = false
-            handler.post {
-                if (active) {
-                    recognitionLifecycle.resumeAfterSpeech()
-                    startRecognition()
-                }
-            }
-        }
-        speechResumeCallback = ::resumeListening
-        // Respect the phone's quiet state and the user's media-volume threshold.
-        // Commands still execute; only spoken feedback is suppressed.
-        if (!isVoiceOutputAllowed()) {
-            resumeListening()
-            return
-        }
-        if (!requestSpeechAudioFocus()) {
-            saveStatus("لم أحصل على أولوية الصوت للنطق؛ أتابع الاستماع دون مقاطعة الصوت الآخر.")
-            resumeListening()
-            return
-        }
-        if (resultSpeaker == null) {
-            resultSpeaker = TextToSpeech(applicationContext) { status ->
-                if (resumed) return@TextToSpeech
-                if (status == TextToSpeech.SUCCESS) {
-                    resultSpeaker?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) = Unit
-                        override fun onDone(utteranceId: String?) = resumeListening()
-                        override fun onError(utteranceId: String?) = resumeListening()
-                        override fun onStop(utteranceId: String?, interrupted: Boolean) = resumeListening()
-                    })
-                    val language = resultSpeaker?.setLanguage(SpeechLanguagePolicy.localeFor(text, resultSpeaker))
-                    if (language != TextToSpeech.LANG_MISSING_DATA &&
-                        language != TextToSpeech.LANG_NOT_SUPPORTED) {
-                        applyAutomaticVoiceStyle(styleContext)
-                        val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
-                        if (result == TextToSpeech.ERROR) resumeListening()
-                    } else {
-                        saveStatus("لا توجد بيانات صوت عربية جاهزة. افتح إعدادات تحويل النص إلى كلام في Android، واختر محركاً مثل Speech Services by Google، ثم نزّل بيانات الصوت العربي.")
-                        resumeListening()
-                    }
-                } else {
-                    saveStatus("تعذر تشغيل محرك النطق؛ عرضت النتائج على الشاشة.")
-                    resumeListening()
-                }
-            }
-            return
-        }
-        val language = resultSpeaker?.setLanguage(SpeechLanguagePolicy.localeFor(text, resultSpeaker))
-        if (language != TextToSpeech.LANG_MISSING_DATA &&
-            language != TextToSpeech.LANG_NOT_SUPPORTED) {
-            applyAutomaticVoiceStyle(styleContext)
-            val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
-            if (result == TextToSpeech.ERROR) resumeListening()
-        } else {
-            saveStatus("لا توجد بيانات صوت عربية جاهزة. افتح إعدادات تحويل النص إلى كلام في Android، واختر محركاً مثل Speech Services by Google، ثم نزّل بيانات الصوت العربي.")
-            resumeListening()
-        }
-    }
-
-    private fun requestSpeechAudioFocus(): Boolean {
-        return try {
-            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
-                .setOnAudioFocusChangeListener(speechAudioFocusListener, handler)
-                .setWillPauseWhenDucked(false)
-                .build()
-            if (audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                speechAudioFocusRequest = request
-                true
-            } else {
-                false
-            }
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private fun abandonSpeechAudioFocus() {
-        val request = speechAudioFocusRequest ?: return
-        speechAudioFocusRequest = null
-        try {
-            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            audio.abandonAudioFocusRequest(request)
-        } catch (_: Exception) {
-            // Focus may already have been released by the system.
-        }
-    }
-
-    private fun isVoiceOutputAllowed(): Boolean {
-        return try {
-            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return false
-            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-            max > 0 && current.toFloat() / max >= 0.2f
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private fun applyAutomaticVoiceStyle(contextText: String) {
-        val style = VoicePersonaPolicy.styleFor(contextText)
-        resultSpeaker?.setPitch(style.pitch)
-        resultSpeaker?.setSpeechRate(style.speechRate)
     }
 
     private fun saveStatusQuietly(value: String) {
@@ -1053,8 +911,7 @@ class SahabVoiceService : Service() {
                 SahabDiagnostics.record(this, "SCREEN_READ_REQUESTED")
                 saveStatus("ألتقط الشاشة وأحلل النصوص العربية محلياً...")
                 SahabAccessibilityService.readScreenWithOcr { result ->
-                    saveStatus("اكتمل تحليل الشاشة محلياً. أقرأ النص المتاح الآن.")
-                    speakResults(result)
+                    saveStatus(if (result.isBlank()) "لم أستخرج نصاً واضحاً من الشاشة." else result)
                 }
             }
             SahabCommand.ReadResults -> {
@@ -1065,8 +922,7 @@ class SahabVoiceService : Service() {
                 } else {
                     val spokenResults = results.mapIndexed { index, label -> "${index + 1}: $label" }
                         .joinToString("؛ ")
-                    saveStatus("تعرفت على العناصر الظاهرة. أقرأها بالترتيب.")
-                    speakResults("النتائج الظاهرة: $spokenResults")
+                    saveStatus("النتائج الظاهرة: $spokenResults")
                 }
             }
             SahabCommand.StartQuestionCapture -> {
@@ -1208,7 +1064,6 @@ class SahabVoiceService : Service() {
                     SahabCommand.SystemStatus.Kind.TIME -> SystemStatusHelper.currentTime()
                 }
                 saveStatus(answer)
-                speakResults(answer)
             }
             SahabCommand.ShowLearningSummary -> {
                 saveStatus(SkillMemory.summary(this))
@@ -1227,8 +1082,7 @@ class SahabVoiceService : Service() {
             }
             is SahabCommand.AcademicQuestion -> {
                 val answer = AcademicKnowledge.answer(command.query)
-                saveStatus("أعددت الإجابة. أقرأها الآن.")
-                speakResults(answer, command.query)
+                saveStatus(answer)
             }
             SahabCommand.StopListening -> stopListening()
             SahabCommand.CancelTask -> {
@@ -1358,11 +1212,6 @@ class SahabVoiceService : Service() {
         resetRecognizer()
         voskModel?.close()
         voskModel = null
-        resultSpeaker?.stop()
-        resultSpeaker?.shutdown()
-        resultSpeaker = null
-        speechResumeCallback = null
-        abandonSpeechAudioFocus()
         saveListening(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -1416,11 +1265,6 @@ class SahabVoiceService : Service() {
         resetRecognizer()
         voskModel?.close()
         voskModel = null
-        resultSpeaker?.stop()
-        resultSpeaker?.shutdown()
-        resultSpeaker = null
-        speechResumeCallback = null
-        abandonSpeechAudioFocus()
         saveListening(false)
         super.onDestroy()
     }
