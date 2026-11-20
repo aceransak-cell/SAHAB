@@ -125,11 +125,12 @@ class SahabAccessibilityService : AccessibilityService() {
                     target = target.parent
                     levels++
                 }
-                if (target?.isClickable == true && target.isVisibleToUser) {
+                val clickableTarget = target
+                if (clickableTarget != null && clickableTarget.isClickable && clickableTarget.isVisibleToUser) {
                     val bounds = Rect()
-                    target.getBoundsInScreen(bounds)
+                    clickableTarget.getBoundsInScreen(bounds)
                     if (bounds.width() > 0 && bounds.height() > 0 &&
-                        candidates.none { it.second == bounds }) candidates.add(target to bounds)
+                        candidates.none { it.second == bounds }) candidates.add(clickableTarget to bounds)
                 }
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { collect(it, depth + 1) }
