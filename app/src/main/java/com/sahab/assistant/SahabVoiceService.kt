@@ -581,6 +581,7 @@ class SahabVoiceService : Service() {
                         val opened = SahabAccessibilityService.launchIntent(
                             Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
                         )
+                        if (opened) getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_CONTACT_CHOICES).apply()
                         saveStatus(if (opened) "فتحت الرقم ${ordinal + 1} لـ ${contact.name}. راجع الرقم وأكد الاتصال."
                             else "تعذر فتح شاشة الاتصال للرقم المختار.")
                         return
@@ -599,6 +600,7 @@ class SahabVoiceService : Service() {
             saveStatus("افتح سحاب وامنحه إذن جهات الاتصال لإكمال طلب الاتصال")
             return
         }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_CONTACT_CHOICES).apply()
         val matches = try { ContactLookup.find(this, name) } catch (_: Exception) { emptyList() }
         when (matches.size) {
             0 -> saveStatus("لم أجد جهة اتصال باسم " + name)
