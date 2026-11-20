@@ -315,7 +315,8 @@ class SahabAccessibilityService : AccessibilityService() {
                 if (clickable != null && clickable.isClickable && clickable.isEnabled && clickable.isVisibleToUser) {
                     val bounds = Rect()
                     clickable.getBoundsInScreen(bounds)
-                    val plausibleContainer = bounds.width() >= minWidth && bounds.height() >= minHeight &&
+                    val plausibleContainer = bounds.width() > 0 && bounds.height() > 0 &&
+                        bounds.width() >= minWidth && bounds.height() >= minHeight &&
                         bounds.width() <= (metrics.widthPixels * 0.99f).toInt() &&
                         bounds.height() <= (metrics.heightPixels * 0.82f).toInt()
                     if (plausibleContainer) {
@@ -355,18 +356,21 @@ class SahabAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return ""
         val parts = ArrayList<String>()
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 24 || parts.size >= 350 || !node.isVisibleToUser || node.isPassword) return
+            if (depth > 24 || parts.size >= 350 || node.isPassword) return
+            if (depth > 0 && !node.isVisibleToUser) return
             val text = (node.text?.toString().orEmpty() + " " +
                 node.contentDescription?.toString().orEmpty()).trim()
             if (text.isNotBlank() || node.isClickable || node.isScrollable) {
                 val bounds = Rect()
                 node.getBoundsInScreen(bounds)
-                parts.add(listOf(
-                    node.className?.toString().orEmpty(),
-                    text.take(100),
-                    bounds.left, bounds.top, bounds.right, bounds.bottom,
-                    node.isClickable, node.isScrollable
-                ).joinToString("|"))
+                if (bounds.width() > 0 && bounds.height() > 0) {
+                    parts.add(listOf(
+                        node.className?.toString().orEmpty(),
+                        text.take(100),
+                        bounds.left, bounds.top, bounds.right, bounds.bottom,
+                        node.isClickable, node.isScrollable
+                    ).joinToString("|"))
+                }
             }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
@@ -593,6 +597,17 @@ class SahabAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
 
+        fun readClipboard(): String? = try {
+            clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(this)?.toString()
+        } catch (_: Exception) { null }
+
+        fun isReasonableCopy(value: String?, sourceText: String?): Boolean {
+            if (value.isNullOrBlank() || value.length > 100_000) return false
+            val source = sourceText.orEmpty()
+            return source.isBlank() || source.contains(value)
+        }
+
         fun selectedText(node: AccessibilityNodeInfo): String? {
             if (node.isPassword) return null
             val value = node.text?.toString().orEmpty()
@@ -604,41 +619,33 @@ class SahabAccessibilityService : AccessibilityService() {
         }
 
         fun writeAndVerify(value: String): Boolean {
-            if (value.isBlank()) return false
+            if (value.isBlank() || value.length > 100_000) return false
             return try {
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("SAHAB", value))
-                clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() == value
-            } catch (_: Exception) {
-                false
-            }
+                readClipboard() == value
+            } catch (_: Exception) { false }
+        }
+
+        fun copyNode(node: AccessibilityNodeInfo): Boolean {
+            val previous = readClipboard()
+            val accepted = node.performAction(AccessibilityNodeInfo.ACTION_COPY)
+            if (!accepted) return false
+            // No blocking wait on Android's main accessibility thread. A delayed
+            // clipboard update may produce a safe false negative, never stale success.
+            val copied = readClipboard()
+            return copied != previous && isReasonableCopy(copied, node.text?.toString())
         }
 
         val field = findFocusedEditable(root, 0)
         if (field != null) {
             selectedText(field)?.let { return writeAndVerify(it) }
-            val previous = try {
-                clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-            } catch (_: Exception) { null }
-            val accepted = field.performAction(AccessibilityNodeInfo.ACTION_COPY)
-            val copied = try {
-                clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-            } catch (_: Exception) { null }
-            if (accepted && !copied.isNullOrBlank() && copied != previous) return true
+            if (copyNode(field)) return true
         }
 
         fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean {
             if (depth > 30 || !node.isVisibleToUser || node.isPassword) return false
             selectedText(node)?.let { return writeAndVerify(it) }
-            if (node.isFocused) {
-                val previous = try {
-                    clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-                } catch (_: Exception) { null }
-                val accepted = node.performAction(AccessibilityNodeInfo.ACTION_COPY)
-                val copied = try {
-                    clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-                } catch (_: Exception) { null }
-                if (accepted && !copied.isNullOrBlank() && copied != previous) return true
-            }
+            if (node.isFocused && copyNode(node)) return true
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
                 if (visit(child, depth + 1)) return true
@@ -652,26 +659,23 @@ class SahabAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
         val before = field.text?.toString().orEmpty()
-        val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        val refreshed = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
-        // A changed field is evidence that paste had an effect, even on
-        // Android versions that restrict background clipboard reads.
-        if (accepted && refreshed != null && refreshed != before) return true
-
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
         val pastedText = try {
             clipboard.primaryClip?.takeIf { it.itemCount > 0 }
                 ?.getItemAt(0)?.coerceToText(this)?.toString()
         } catch (_: Exception) { null } ?: return false
-        if (pastedText.isEmpty()) return false
+        if (pastedText.isEmpty() || pastedText.length > 100_000) return false
 
-        // A positive performAction result is not proof of a paste. If the
-        // clipboard operation was rejected, fall back only when selection
-        // offsets are available so the original caret/selection is preserved.
         val start = field.textSelectionStart
         val end = field.textSelectionEnd
         if (start < 0 || end < start || end > before.length) return false
         val expected = before.substring(0, start) + pastedText + before.substring(end)
+        if (expected == before) return false
+
+        val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        val refreshed = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
+        if (accepted && refreshed == expected) return true
+
         val set = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
@@ -783,6 +787,12 @@ class SahabAccessibilityService : AccessibilityService() {
         }
         val selection = ScreenTargetMatcher.resolve(target, candidates) ?: return false
         val selected = buckets.values.elementAtOrNull(selection.index) ?: return false
+        if (!selected.node.isVisibleToUser || !selected.node.isEnabled) return false
+        val currentBounds = Rect()
+        selected.node.getBoundsInScreen(currentBounds)
+        if (currentBounds.width() <= 0 || currentBounds.height() <= 0 ||
+            currentBounds != selected.bounds
+        ) return false
         if (selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
         val path = Path().apply {
             moveTo(selected.bounds.exactCenterX(), selected.bounds.exactCenterY())
@@ -906,7 +916,16 @@ class SahabAccessibilityService : AccessibilityService() {
         val cleanValue = VoiceCommandParser.removeEmoji(value)
         if (cleanValue.isBlank()) return false
         val root = rootInActiveWindow ?: return false
-        if (root.packageName?.toString() != "com.openai.chatgpt") return false
+        val packageName = root.packageName?.toString().orEmpty()
+        val supportedPackages = setOf(
+            "com.openai.chatgpt",
+            "com.deepseek.chat",
+            "com.google.android.apps.bard",
+            "com.google.android.apps.gemini",
+            "com.anthropic.claude"
+        )
+        if (packageName !in supportedPackages) return false
+
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         collectEditableCandidates(root, candidates, 0)
         if (candidates.isEmpty()) return false
@@ -920,30 +939,34 @@ class SahabAccessibilityService : AccessibilityService() {
             ).joinToString(" ").lowercase()
             return when {
                 listOf("message", "ask anything", "اسأل", "اسال", "رسالة", "اكتب رسالتك",
-                    "prompt", "composer", "message_input").any(label::contains) -> 10
+                    "prompt", "composer", "message_input", "chat input", "type a message").any(label::contains) -> 10
                 else -> 0
             }
         }
 
         val ranked = candidates.map { it to score(it) }.sortedByDescending { it.second }
         val bestScore = ranked.first().second
-        val selected = if (bestScore > 0 && ranked.count { it.second == bestScore } == 1) {
-            ranked.first().first
-        } else {
-            return false
+        val selected = when {
+            bestScore > 0 && ranked.count { it.second == bestScore } == 1 -> ranked.first().first
+            candidates.size == 1 -> candidates.single()
+            else -> return false
         }
-        selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        val accepted = selected.performAction(
-            AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply {
+        if (!selected.isEnabled || !selected.isVisibleToUser) return false
+        val accepted = selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS) &&
+            selected.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
-            }
-        )
+            })
+        val selectedId = selected.viewIdResourceName.orEmpty()
+        val selectedHint = selected.hintText?.toString().orEmpty()
         val actual = rootInActiveWindow?.let { current ->
             val refreshed = mutableListOf<AccessibilityNodeInfo>()
             collectEditableCandidates(current, refreshed, 0)
-            refreshed.firstOrNull { score(it) > 0 && score(it) == bestScore }?.text?.toString()
+            val matches = refreshed.filter {
+                if (selectedId.isNotBlank()) it.viewIdResourceName == selectedId
+                else if (selectedHint.isNotBlank()) it.hintText?.toString() == selectedHint
+                else refreshed.size == 1
+            }
+            matches.singleOrNull()?.text?.toString()
         }
         return accepted && actual == cleanValue
     }
@@ -1001,15 +1024,32 @@ class SahabAccessibilityService : AccessibilityService() {
     private fun readFocusedFieldText(): String? {
         val root = rootInActiveWindow ?: return null
         val field = findFocusedEditable(root, 0) ?: return null
-        if (field.isPassword) return null
+        if (field.isPassword || !field.isVisibleToUser) return null
         return field.text?.toString()
+    }
+
+    fun typeIntoFocusedFieldVerified(value: String): Pair<Boolean, String?> {
+        val cleanValue = VoiceCommandParser.removeEmoji(value)
+        if (cleanValue.isEmpty()) return false to null
+        val root = rootInActiveWindow ?: return false to null
+        val field = findFocusedEditable(root, 0) ?: return false to null
+        if (!field.isEnabled || !field.isVisibleToUser) return false to null
+        val accepted = field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
+            }
+        )
+        val actual = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
+        return (accepted && actual == cleanValue) to actual
     }
 
     fun currentModalState(): ModalState {
         val root = rootInActiveWindow ?: return ModalState.NONE
         val labels = ArrayList<String>()
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 12 || labels.size >= 120 || !node.isVisibleToUser || node.isPassword) return
+            if (depth > 20 || labels.size >= 200 || node.isPassword) return
+            if (depth > 0 && !node.isVisibleToUser) return
             node.text?.toString()?.takeIf { it.isNotBlank() }?.let(labels::add)
             node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(labels::add)
             for (index in 0 until node.childCount) {
@@ -1034,8 +1074,21 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun sendCurrentMessage(): Boolean {
-        return clickByLabel("إرسال") || clickByLabel("Send") ||
-            clickByLabel("إرسال الرسالة") || clickByLabel("Submit")
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        if (field.text?.toString().isNullOrBlank()) return false
+
+        val labels = listOf(
+            "إرسال", "ارسال", "Send", "إرسال الرسالة", "إرسال الرساله",
+            "Submit", "إرسل", "ارسل"
+        )
+        for (label in labels) {
+            val selected = resolveUniqueScreenTarget(root, normalizeLabel(label)) ?: continue
+            val node = selected.node
+            if (!node.isEnabled || !node.isVisibleToUser || !node.isClickable) continue
+            if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        }
+        return false
     }
 
     fun controlMedia(action: SahabCommand.MediaAction): Boolean {
@@ -1128,10 +1181,11 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     private fun collectVisibleText(node: AccessibilityNodeInfo, output: MutableSet<String>, depth: Int) {
-        if (depth > 30 || output.size >= 500) return
+        if (depth > 30 || output.size >= 500 || node.isPassword) return
+        if (depth > 0 && !node.isVisibleToUser) return
         val text = node.text?.toString()?.trim().orEmpty()
         val description = node.contentDescription?.toString()?.trim().orEmpty()
-        if (text.isNotBlank() && !node.isPassword) output.add(text)
+        if (text.isNotBlank()) output.add(text)
         if (description.isNotBlank()) output.add(description)
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
@@ -1162,6 +1216,7 @@ class SahabAccessibilityService : AccessibilityService() {
     fun launchExternalIntent(intent: android.content.Intent): Boolean {
         return try {
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(packageManager) == null) return false
             startActivity(intent)
             true
         } catch (_: Exception) {
@@ -1241,6 +1296,8 @@ class SahabAccessibilityService : AccessibilityService() {
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
         fun readFocusedFieldText(): String? = instance?.readFocusedFieldText()
+        fun typeFocusedFieldVerified(value: String): Pair<Boolean, String?> =
+            instance?.typeIntoFocusedFieldVerified(value) ?: (false to null)
         fun hasFocusedTextField(): Boolean = instance?.hasFocusedTextField() ?: false
         fun currentModalState(): ModalState = instance?.currentModalState() ?: ModalState.NONE
         fun previousAppPackage(): String? = AppFocusMemory.previousPackage(currentPackage())
