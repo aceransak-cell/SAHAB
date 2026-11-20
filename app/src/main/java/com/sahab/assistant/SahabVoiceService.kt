@@ -253,7 +253,9 @@ class SahabVoiceService : Service() {
         val previous = previousSystemVolume ?: return
         try {
             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            audio.setStreamVolume(AudioManager.STREAM_SYSTEM, previous, 0)
+            if (audio.getStreamVolume(AudioManager.STREAM_SYSTEM) == 0) {
+                audio.setStreamVolume(AudioManager.STREAM_SYSTEM, previous, 0)
+            }
         } catch (_: Exception) {
             // Keep shutdown safe if the device blocks volume restoration.
         } finally {
