@@ -535,9 +535,17 @@ class SahabVoiceService : Service() {
         }
         when (command) {
             is SahabCommand.Scroll -> {
-                val ok = SahabAccessibilityService.scrollCurrentScreen(command.direction, command.steps, command.fraction)
-                SahabDiagnostics.record(this, "SCROLL", ok)
-                saveStatus(if (ok) "بدأت التمرير حتى " + command.steps + " خطوات" else "تعذر التمرير. تحقق من خدمة إمكانية الوصول.")
+                saveStatus("أنفذ التمرير وأتحقق من تحرك الشاشة...")
+                SahabAccessibilityService.scrollCurrentScreenVerified(
+                    command.direction, command.steps, command.fraction
+                ) { accepted, changed ->
+                    SahabDiagnostics.record(this, "SCROLL", accepted && changed)
+                    saveStatus(when {
+                        !accepted -> "تعذر بدء التمرير. تحقق من خدمة إمكانية الوصول."
+                        changed -> "تم التمرير وتغير محتوى الشاشة."
+                        else -> "أرسلت إيماءة التمرير، لكن لم أتحقق من تغير الشاشة. لم أكررها تلقائياً."
+                    })
+                }
             }
             is SahabCommand.Brightness -> setBrightness(command.percent)
             is SahabCommand.BrightnessAdjust -> adjustBrightness(command.delta)
