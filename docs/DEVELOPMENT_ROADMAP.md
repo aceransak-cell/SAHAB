@@ -100,7 +100,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Group descendant Accessibility text under its clickable result-row/card ancestor and expose each grouped row as one result candidate; ordinal clicks resolve the grouped label against a unique visible primary label and refuse ambiguity. Real-app ordering still requires device validation.
 - [x] Add package-aware candidate ranking using positive result evidence and negative navigation/search-chrome evidence plus Accessibility roles/IDs; this remains ranking, not full container extraction.
 - [x] Add explicit previous-app recovery using a short-lived package-only foreground history and profile-aware app launch.
-- [ ] Add safe multi-step browser navigation and tab handling; exact in-app task restoration remains Android/app-dependent.
+- [x] Add safe explicit new-tab and close-current-tab actions for a fixed browser allowlist, with unique accessible targets and screen-change verification.
+- [ ] Add next/previous tab selection and deeper browser navigation; exact tab ordering differs across browser versions.
 
 ## Stage 4 — Intent, context, and task planning
 
