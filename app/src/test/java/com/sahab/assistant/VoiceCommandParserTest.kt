@@ -89,6 +89,25 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun recognizesBatteryAndTimeQueries() {
+        assertEquals(
+            SahabCommand.SystemStatus(SahabCommand.SystemStatus.Kind.BATTERY),
+            VoiceCommandParser.parse("كم نسبة البطارية")
+        )
+        assertEquals(
+            SahabCommand.SystemStatus(SahabCommand.SystemStatus.Kind.TIME),
+            VoiceCommandParser.parse("كم الساعة الآن")
+        )
+    }
+
+    @Test
+    fun recognizesAcademicQuestions() {
+        assertEquals("ما معادلة التصبن؟",
+            (VoiceCommandParser.parse("ما معادلة التصبن؟") as SahabCommand.AcademicQuestion).query)
+        assertTrue(VoiceCommandParser.parse("ما هي سرعة الضوء") is SahabCommand.AcademicQuestion)
+    }
+
+    @Test
     fun recognizesContactCallIntent() {
         val command = VoiceCommandParser.parse("اتصل بأحمد")
         assertTrue(command is SahabCommand.CallContact)
