@@ -1,0 +1,60 @@
+package com.sahab.assistant
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TextEditingPolicyTest {
+    @Test
+    fun deletesPreviousArabicWordAndItsTrailingWhitespace() {
+        assertEquals("مرحبا ", TextEditingPolicy.deletePreviousWord("مرحبا بالعالم  ", 15))
+        assertEquals("hello ", TextEditingPolicy.deletePreviousWord("hello world", 11))
+    }
+
+    @Test
+    fun handlesSupplementaryCharactersBeforeCursor() {
+        assertEquals("hello ", TextEditingPolicy.deletePreviousWord("hello 😀world", 13))
+    }
+
+    @Test
+    fun deletesOnlyAValidSelectedRange() {
+        assertEquals("ac", TextEditingPolicy.deleteSelection("abcd", 1, 3))
+        assertNull(TextEditingPolicy.deleteSelection("abcd", -1, 2))
+    }
+
+    @Test
+    fun insertsAtSelectionOrCursor() {
+        assertEquals("ab\nfg", TextEditingPolicy.insertAtSelection("abcdef", "\n", 2, 4))
+        assertEquals("abcdef\n", TextEditingPolicy.insertAtSelection("abcdef", "\n", -1, -1))
+    }
+
+    @Test
+    fun replacesOnlyAnUnambiguousOccurrence() {
+        assertEquals("hello SAHAB", TextEditingPolicy.replaceUnique("hello world", "world", "SAHAB"))
+        assertNull(TextEditingPolicy.replaceUnique("one two one", "one", "three"))
+        assertNull(TextEditingPolicy.replaceUnique("hello", "missing", "new"))
+    }
+}
+
+class TextEditHistoryTest {
+    @Test
+    fun undoRequiresSameFieldAndExactExpectedCurrentText() {
+        TextEditHistory.clear()
+        TextEditHistory.record("app", "field", "before", "after", 1_000L)
+        assertEquals("before", TextEditHistory.undoValue("app", "field", "after", 2_000L))
+        assertNull(TextEditHistory.undoValue("app", "other", "after", 2_000L))
+        assertNull(TextEditHistory.undoValue("app", "field", "manually changed", 2_000L))
+        TextEditHistory.clear()
+    }
+
+    @Test
+    fun undoExpiresAndRejectsClockRollback() {
+        TextEditHistory.clear()
+        TextEditHistory.record("app", "field", "before", "after", 1_000L)
+        assertEquals("before", TextEditHistory.undoValue("app", "field", "after", 61_000L))
+        assertNull(TextEditHistory.undoValue("app", "field", "after", 61_001L))
+        TextEditHistory.record("app", "field", "before", "after", 1_000L)
+        assertNull(TextEditHistory.undoValue("app", "field", "after", 999L))
+        TextEditHistory.clear()
+    }
+}
