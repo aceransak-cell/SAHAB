@@ -327,7 +327,7 @@ class SahabVoiceService : Service() {
                                 return
                             }
                             val searchOpened = SahabAccessibilityService.clickAnyScreenElement(
-                                listOf("بحث", "Search", "ابحث", "Search YouTube", "البحث")
+                                AppInteractionProfiles.searchLabels(installed.packageName)
                             )
                             if (!searchOpened) {
                                 handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
