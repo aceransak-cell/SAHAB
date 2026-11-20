@@ -29,6 +29,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildInterface()
         requestRequiredPermissions()
+        if (intent?.action == ACTION_CAPTURE_QUESTION_PAGE) captureTextImage()
     }
 
     override fun onResume() {
@@ -175,6 +176,9 @@ class MainActivity : Activity() {
         CameraOcrEngine.recognize(this, image) { extracted ->
             image.delete()
             showExtractedText(extracted)
+            if (extracted.isNotBlank() && !extracted.startsWith("تعذر استخراج النص:")) {
+                sendExtractedTextToChatGPT(extracted)
+            }
         }
     }
 
@@ -203,6 +207,37 @@ class MainActivity : Activity() {
             .setNegativeButton("إغلاق", null)
             .show()
         statusText.text = "اكتمل استخراج النص محلياً؛ لم تُرفع الصورة إلى خادم."
+    }
+
+    private fun sendExtractedTextToChatGPT(extracted: String) {
+        val prompt = """
+            Пожалуйста, реши это задание и объясни ответ простыми словами на русском языке.
+            Дай краткое решение по шагам. Сначала напиши готовый ответ, затем коротко объясни ход решения.
+            Если текст содержит несколько вопросов, пронумеруй ответы.
+
+            Текст задания:
+            $extracted
+        """.trimIndent()
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, prompt)
+            setPackage("com.openai.chatgpt")
+        }
+        try {
+            startActivity(share)
+            statusText.text = "فتحت ChatGPT والنص مع التوجيه جاهز. اضغط إرسال داخل المحادثة."
+        } catch (_: Exception) {
+            val fallback = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, prompt)
+            }
+            try {
+                startActivity(Intent.createChooser(fallback, "إرسال الأسئلة إلى ChatGPT"))
+                statusText.text = "اختر ChatGPT من قائمة المشاركة؛ النص والتوجيه جاهزان."
+            } catch (_: Exception) {
+                statusText.text = "تعذر فتح المشاركة. يمكنك نسخ النص يدوياً."
+            }
+        }
     }
 
     private fun showInstalledApps() {
@@ -353,6 +388,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val ACTION_CAPTURE_QUESTION_PAGE = "com.sahab.assistant.action.CAPTURE_QUESTION_PAGE"
         private const val REQUEST_INITIAL = 100
         private const val REQUEST_AUDIO = 101
         private const val REQUEST_CONTACTS = 102
