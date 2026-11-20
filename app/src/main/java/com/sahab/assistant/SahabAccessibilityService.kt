@@ -110,6 +110,14 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun clickAnyLabel(labels: List<String>): Boolean = labels.any { clickByLabel(it) }
 
+    fun submitSearch(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0)
+        if (field != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            field.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)) return true
+        return clickAnyLabel(listOf("بحث", "Search", "Go", "ابحث"))
+    }
+
     fun typeIntoSearchField(value: String): Boolean {
         if (value.isBlank()) return false
         val root = rootInActiveWindow ?: return false
@@ -457,6 +465,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun navigate(action: SahabCommand.Navigation): Boolean = instance?.performNavigation(action) ?: false
         fun clickAnyScreenElement(labels: List<String>): Boolean = instance?.clickAnyLabel(labels) ?: false
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
+        fun submitSearch(): Boolean = instance?.submitSearch() ?: false
         fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
         fun readScreenWithOcr(callback: (String) -> Unit) {
             val service = instance
