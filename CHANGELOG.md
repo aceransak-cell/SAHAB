@@ -1,15 +1,3 @@
-# Changelog
-
-## 0.12.0
-
-- Added package-aware ranking for visible clickable candidates in YouTube, Chrome, WhatsApp, Telegram, Gmail, Maps, and Instagram using app vocabulary and Accessibility metadata.
-- Added bounded local skill outcome memory with generic task-type success/failure aggregates and smoothed confidence indicators.
-- Task outcome memory excludes transcripts, queries, messages, screen text, screenshots, and contact details.
-- Added unit tests for app-aware ranking and the learning confidence/reliability policy.
-- This is an adaptive experience foundation, not a self-modifying AI model. Automatic source-code changes, autonomous installation, and unrestricted network learning are not enabled.
-- Full result-container extraction, dialect evaluation, OCR geometry, broad semantic planning, and device verification remain incomplete.
-- No Gradle build, tests, or GitHub Actions were run automatically.
-
 ## 0.11.0 (versionCode 13)
 - إضافة قراءة العناصر التفاعلية الظاهرة بأمر «اقرأ النتائج»، بترتيب الشاشة من الأعلى للأسفل ومن اليسار لليمين، مع نطقها بصوت عربي عند توفره.
 - إضافة ذاكرة نتائج مؤقتة داخل الذاكرة فقط؛ تربط «افتح النتيجة الثانية» بآخر قائمة نتائج مقروءة، وتُبطلها عند تغير التطبيق أو بصمة الشاشة.

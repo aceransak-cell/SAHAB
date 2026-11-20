@@ -91,6 +91,10 @@ class MainActivity : Activity() {
             text = "سجل التشخيص المحلي"
             setOnClickListener { showDiagnostics() }
         }
+        val learningButton = Button(this).apply {
+            text = "ذاكرة التعلم الذكي"
+            setOnClickListener { showLearningMemory() }
+        }
         val localSpeechButton = Button(this).apply {
             text = if (getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
                     .getBoolean(SahabVoiceService.KEY_LOCAL_ONLY, false))
@@ -115,7 +119,7 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(0xFF625B71.toInt()); setPadding(8, 24, 8, 8)
         }
         listOf(logo, title, subtitle, statusText, listenButton, accessibilityButton,
-            batteryButton, brightnessButton, contactsButton, appsButton, diagnosticsButton, localSpeechButton, transcriptText, note).forEach { view ->
+            batteryButton, brightnessButton, contactsButton, appsButton, diagnosticsButton, learningButton, localSpeechButton, transcriptText, note).forEach { view ->
             content.addView(view, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = 12 })
@@ -159,6 +163,18 @@ class MainActivity : Activity() {
             .setPositiveButton("مسح السجل") { _, _ ->
                 SahabDiagnostics.clear(this)
                 statusText.text = "تم مسح سجل التشخيص المحلي."
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun showLearningMemory() {
+        AlertDialog.Builder(this)
+            .setTitle("ذاكرة التعلم المحلي")
+            .setMessage(SkillMemory.summary(this))
+            .setPositiveButton("مسح ذاكرة الخبرة") { _, _ ->
+                SkillMemory.clear(this)
+                statusText.text = "تم مسح إحصاءات التعلم المحلي."
             }
             .setNegativeButton("إغلاق", null)
             .show()

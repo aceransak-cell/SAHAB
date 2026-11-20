@@ -105,3 +105,12 @@
 
 ## البناء
 البناء يدوي فقط؛ لا توجد عمليات بناء تلقائية عند رفع الملفات.
+
+
+## Local adaptive learning (0.12.0)
+
+SAHAB records bounded aggregate outcomes for multi-step task types and exposes success/failure counts with a smoothed confidence indicator in **ذاكرة التعلم الذكي**. This memory is stored on-device and can be cleared from the app.
+
+The learning memory deliberately excludes transcripts, search queries, messages, visible screen text, screenshots, and contact details. It is an experience signal for future retry/planning improvements, not a self-modifying language model. The app does not rewrite its own source, install packages, or send private screen content to a server.
+
+Visible result candidates are ranked with package-specific vocabulary and Accessibility metadata. This is a first ranking layer; true app-specific result-container extraction and validation against real app versions remain roadmap work.

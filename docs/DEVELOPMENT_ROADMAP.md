@@ -79,8 +79,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, and TikTok.
 - [ ] Add deeper app-specific flows beyond search-label discovery.
 - [x] Read visible labeled interactive candidates and resolve ordinal selection against a fresh in-memory list for the same screen.
-- [ ] Add true app-specific result-container extraction and validate ordering for each supported app.
-- [x] Add package-aware candidate ranking using app vocabulary and Accessibility roles/IDs; this is ranking, not full container extraction.
+- [ ] Add app-specific result-container extraction and validate ordering for each supported app.
 - [ ] Add safe multi-step navigation, tab handling, and return-to-previous-app behavior.
 
 ## Stage 4 — Intent, context, and task planning
@@ -93,7 +92,6 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Add cross-app recovery and verified contextual references.
 - [ ] Add natural-language paraphrase coverage and ambiguity clarification.
 - [ ] Add on-device semantic model evaluation; optional network model must remain opt-in and never receive screenshots or private text by default.
-- [x] Add privacy-minimized local skill outcome memory with success/failure counts and smoothed confidence estimates.
 
 ## Stage 5 — Speech and dictation
 
@@ -130,7 +128,6 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add initial parser tests for scrolling, navigation, ordinal selection, explicit send, and contact commands.
 - [x] Create the manual device test matrix for Android 16 / OxygenOS.
 - [ ] Execute and pass the full manual device test matrix before claiming release readiness.
-- [x] Record aggregate task outcomes without persisting transcripts, queries, messages, screen text, screenshots, or contact data.
 
 ## Release discipline
 

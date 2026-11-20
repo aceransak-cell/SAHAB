@@ -319,7 +319,7 @@ class SahabVoiceService : Service() {
             if (!taskRunning) return
             taskRunning = false
             taskState.complete()
-            val outcomeSucceeded = succeeded || listOf("انتهيت من تنفيذ", "فتحت تطبيق", "نفذت البحث", "تم إرسال السؤال", "فتحت نتائج").any(message::startsWith)
+            val outcomeSucceeded = succeeded || listOf("انتهيت من تنفيذ", "فتحت تطبيق", "فتحت ", "نفذت البحث", "تم إرسال السؤال", "فتحت نتائج").any(message::startsWith)
             SkillMemory.recordOutcome(this, learningSkillId, outcomeSucceeded)
             SahabDiagnostics.record(this, "TASK_FINISHED", outcomeSucceeded)
             saveStatus(message)
