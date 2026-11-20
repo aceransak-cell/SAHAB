@@ -5,6 +5,12 @@ package com.sahab.assistant
  * Android AccessibilityNodeInfo text-selection arguments.
  */
 object TextEditingPolicy {
+    fun append(value: String, addition: String, maxLength: Int = 10_000): String? {
+        val separator = if (value.isBlank() || value.endsWith(" ") || value.endsWith("\\n")) "" else " "
+        val result = value + separator + addition.trim()
+        return result.takeIf { it.length <= maxLength.coerceAtLeast(0) }
+    }
+
     fun deletePreviousWord(value: String, cursor: Int): String? {
         val end = cursor.coerceIn(0, value.length)
         if (end == 0) return null
