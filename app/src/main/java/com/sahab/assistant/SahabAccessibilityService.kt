@@ -1,7 +1,10 @@
 package com.sahab.assistant
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
+import android.view.Display
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -56,6 +59,45 @@ class SahabAccessibilityService : AccessibilityService() {
         collectVisibleText(root, lines, 0)
         return if (lines.isEmpty()) "لم أجد نصوصاً أو عناصر مقروءة في الشاشة الحالية."
         else lines.take(200).joinToString("\n")
+    }
+
+    fun readCurrentScreenWithOcr(callback: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            callback(readCurrentScreen() + "\nميزة OCR تحتاج Android 11 أو أحدث.")
+            return
+        }
+        val accessibilityText = readCurrentScreen()
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: ScreenshotResult) {
+                        val hardwareBuffer = screenshot.hardwareBuffer
+                        val bitmap = try {
+                            Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
+                                ?.copy(Bitmap.Config.ARGB_8888, false)
+                        } finally {
+                            hardwareBuffer.close()
+                        }
+                        if (bitmap == null) {
+                            callback(accessibilityText + "\nتعذر تحويل لقطة الشاشة إلى صورة.")
+                            return
+                        }
+                        ArabicOcrEngine.recognize(this@SahabAccessibilityService, bitmap) { ocrText ->
+                            val combined = listOf(accessibilityText, ocrText)
+                                .filter { it.isNotBlank() }
+                                .distinct()
+                                .joinToString("\n")
+                            callback(combined)
+                        }
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        callback(accessibilityText + "\nتعذر التقاط الشاشة لتحليل OCR (رمز $errorCode).")
+                    }
+                })
+        } catch (error: Exception) {
+            callback(accessibilityText + "\nتعذر بدء التقاط الشاشة: ${error.message ?: "خطأ غير معروف"}")
+        }
     }
 
     fun clickByLabel(target: String): Boolean {
@@ -244,6 +286,11 @@ class SahabAccessibilityService : AccessibilityService() {
         fun scrollCurrentScreen(direction: SahabCommand.Direction, steps: Int): Boolean =
             instance?.scroll(direction, steps) ?: false
         fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
+        fun readScreenWithOcr(callback: (String) -> Unit) {
+            val service = instance
+            if (service == null) callback("خدمة إمكانية الوصول غير مفعلة.")
+            else service.readCurrentScreenWithOcr(callback)
+        }
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
         fun sendMessage(): Boolean = instance?.sendCurrentMessage() ?: false
