@@ -77,6 +77,8 @@ class SahabVoiceService : Service() {
 
     private fun startListening() {
         if (active) return
+        localRecognitionUnavailable = false
+        localLanguageVerified = false
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             saveStatus("إذن الميكروفون غير متاح. افتح سحاب وامنح الإذن.")
             stopSelf()
