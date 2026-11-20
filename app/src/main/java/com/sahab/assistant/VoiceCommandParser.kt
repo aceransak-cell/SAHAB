@@ -14,6 +14,7 @@ sealed class SahabCommand {
     data class CallContact(val name: String) : SahabCommand()
     data object StartDictation : SahabCommand()
     data object StopDictation : SahabCommand()
+    data object CancelTask : SahabCommand()
     data object StopListening : SahabCommand()
     data object Unknown : SahabCommand()
     enum class Direction { UP, DOWN }
@@ -36,6 +37,10 @@ object VoiceCommandParser {
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع", "وقف سحاب").any(text::contains)) {
             return SahabCommand.StopListening
         }
+        if (listOf("الغ المهمة", "الغ الطلب", "وقف المهمة", "اوقف المهمة", "تراجع عن المهمة", "الغ الامر").any(text::contains)) {
+            return SahabCommand.CancelTask
+        }
+
         if (listOf(
                 "انهي الاملاء", "انهاء الاملاء", "وقف الاملاء", "اوقف الاملاء",
                 "خلاص املاء", "خلاص كتابة", "انهاء الكتابة الصوتية", "وقف الكتابة الصوتية"
