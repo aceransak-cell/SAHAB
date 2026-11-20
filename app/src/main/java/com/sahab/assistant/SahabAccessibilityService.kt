@@ -243,42 +243,39 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun readInteractiveResults(): List<String> {
         val root = rootInActiveWindow ?: return emptyList()
-        val candidates = linkedMapOf<String, Triple<Int, Int, String>>()
+        val candidates = linkedMapOf<String, AppResultAdapter.Candidate>()
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 30 || candidates.size >= 80 || !node.isVisibleToUser || node.isPassword) return
-            val label = (node.text?.toString().orEmpty() + " " +
-                node.contentDescription?.toString().orEmpty()).trim()
+            if (depth > 30 || candidates.size >= 120 || !node.isVisibleToUser || node.isPassword) return
+            val label = (node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()).trim()
             if (label.length >= 3) {
                 var target: AccessibilityNodeInfo? = node
                 var levels = 0
-                while (target != null && levels < 8 && !target.isClickable) {
-                    target = target.parent
-                    levels++
-                }
+                while (target != null && levels < 8 && !target.isClickable) { target = target.parent; levels++ }
                 val clickable = target
-                if (clickable != null && clickable.isClickable && clickable.isEnabled) {
+                if (clickable != null && clickable.isClickable && clickable.isEnabled && clickable.isVisibleToUser) {
                     val bounds = Rect()
                     clickable.getBoundsInScreen(bounds)
                     val minWidth = (90f * resources.displayMetrics.density).toInt()
                     val minHeight = (36f * resources.displayMetrics.density).toInt()
                     if (bounds.width() >= minWidth && bounds.height() >= minHeight) {
                         val key = "${bounds.top}:${bounds.left}:${bounds.right}:${bounds.bottom}"
-                        val existing = candidates[key]
-                        if (existing == null || label.length > existing.third.length) {
-                            candidates[key] = Triple(bounds.top, bounds.left, label.replace(Regex("\\s+"), " ").take(180))
-                        }
+                        val item = AppResultAdapter.Candidate(
+                            label.replace(Regex("\\s+"), " ").take(180),
+                            clickable.className?.toString().orEmpty() + " " + node.className?.toString().orEmpty(),
+                            clickable.viewIdResourceName.orEmpty() + " " + node.viewIdResourceName.orEmpty(),
+                            bounds.top, bounds.left
+                        )
+                        val previous = candidates[key]
+                        if (previous == null || item.label.length > previous.label.length) candidates[key] = item
                     }
                 }
             }
-            for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                collect(child, depth + 1)
-            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let { collect(it, depth + 1) }
         }
         collect(root, 0)
-        val results = candidates.values.sortedWith(compareBy<Triple<Int, Int, String>> { it.first }.thenBy { it.second })
-            .map { it.third }.distinct().take(12)
-        ScreenResultMemory.update(root.packageName?.toString().orEmpty(), screenFingerprint(), results)
+        val packageName = root.packageName?.toString().orEmpty()
+        val results = AppResultAdapter.rank(packageName, candidates.values.toList()).map { it.label }.distinct().take(12)
+        ScreenResultMemory.update(packageName, screenFingerprint(), results)
         return results
     }
 
