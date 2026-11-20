@@ -5,6 +5,7 @@ sealed class SahabCommand {
     data class Brightness(val percent: Int) : SahabCommand()
     data class BrightnessAdjust(val delta: Int) : SahabCommand()
     data class Tap(val target: String) : SahabCommand()
+    data class TapOrdinal(val index: Int) : SahabCommand()
     data class TypeText(val text: String) : SahabCommand()
     data object SendMessage : SahabCommand()
     data object ReadScreen : SahabCommand()
@@ -67,6 +68,17 @@ object VoiceCommandParser {
         if (listOf("اقرا الشاشة", "اقرا لي الشاشة", "ماذا على الشاشة", "اقرا الصفحة").any(text::contains)) return SahabCommand.ReadScreen
         val typeMatch = Regex("^(?:اكتب(?: لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
         if (typeMatch != null && typeMatch.groupValues[1].isNotBlank()) return SahabCommand.TypeText(typeMatch.groupValues[1].trim())
+
+        val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+على)?\\s+(?:ال)?(اول|اولى|ثاني|ثانية|ثالث|ثالثة|رابع|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
+        if (ordinalTap != null) {
+            val index = when (ordinalTap.groupValues[1]) {
+                "اول", "اولى" -> 0
+                "ثاني", "ثانية" -> 1
+                "ثالث", "ثالثة" -> 2
+                else -> 3
+            }
+            return SahabCommand.TapOrdinal(index)
+        }
 
         val tapMatch = Regex("^(?:اضغط|اكبس|انقر)(?:\\s+على)?\\s+(.+)$").find(text)
         if (tapMatch != null && tapMatch.groupValues[1].isNotBlank()) return SahabCommand.Tap(tapMatch.groupValues[1].trim())
