@@ -1102,7 +1102,7 @@ class SahabVoiceService : Service() {
                 if (previousPackage.isNullOrBlank()) {
                     saveStatus("لا يوجد تطبيق سابق حديث يمكن الرجوع إليه.")
                 } else {
-                    val matches = AppCatalog.findMatches(this, previousPackage)
+                    val matches = AppCatalog.findMatches(this, previousPackage, honorSavedChoice = false)
                     when {
                         matches.isEmpty() -> saveStatus("التطبيق السابق لم يعد متاحاً أو لم يعد ظاهراً في قائمة Android.")
                         matches.size > 1 -> saveStatus("وجدت أكثر من نسخة للتطبيق السابق. اختر النسخة المطلوبة من قائمة التطبيقات المثبتة.")
