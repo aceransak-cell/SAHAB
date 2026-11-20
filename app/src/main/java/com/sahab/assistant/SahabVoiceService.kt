@@ -548,6 +548,12 @@ class SahabVoiceService : Service() {
                 SahabDiagnostics.record(this, "LONG_PRESS", ok)
                 saveStatus(if (ok) "نفذت ضغطة مطولة على ${command.target}." else "لم أجد العنصر المطلوب للضغط المطول.")
             }
+            is SahabCommand.Drag -> {
+                val ok = SahabAccessibilityService.dragScreenElements(command.source, command.destination)
+                SahabDiagnostics.record(this, "DRAG", ok)
+                saveStatus(if (ok) "أرسلت إيماءة سحب من ${command.source} إلى ${command.destination}."
+                    else "لم أتعرف على موضعي العنصرين للسحب.")
+            }
             SahabCommand.DismissKeyboard -> {
                 val ok = SahabAccessibilityService.dismissKeyboard()
                 SahabDiagnostics.record(this, "KEYBOARD_DISMISS", ok)
