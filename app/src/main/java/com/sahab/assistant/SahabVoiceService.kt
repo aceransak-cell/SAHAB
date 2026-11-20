@@ -197,16 +197,28 @@ class SahabVoiceService : Service() {
                             saveStatusQuietly("أسمع: $partial")
                         }
                     }
+                    override fun onLanguageDetection(results: Bundle) {
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            val tag = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)
+                            if (!tag.isNullOrBlank()) saveStatusQuietly("سحاب يتعرف على الكلام باللغة: $tag")
+                        }
+                    }
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
                 })
             }
             val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, usingOnDeviceRecognizer)
+                if (Build.VERSION.SDK_INT >= 34) {
+                    putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                    putStringArrayListExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
+                        arrayListOf("ar-SA", "en-US", "ru-RU", "sv-SE")
+                    )
+                }
             }
             handler.removeCallbacks(restartRecognition)
             recognitionInProgress = true
