@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.2
+
+- Improved app-aware candidate ranking by balancing result-specific vocabulary against common search, toolbar, navigation, and app-chrome signals.
+- Added a regression test ensuring a search control does not outrank a YouTube video result solely because it contains search-related text.
+- This is still candidate ranking over Accessibility-visible nodes, not full structural extraction of each app's result containers.
+- No Gradle build, tests, or GitHub Actions were run.
+
+# Changelog
+
 ## 0.13.1
 
 - Fixed a safety edge case in ordinal result selection: when a fresh spoken result list supplies the target meaning, SAHAB no longer falls back to a different geometric ordering if the semantic label cannot be matched uniquely.
