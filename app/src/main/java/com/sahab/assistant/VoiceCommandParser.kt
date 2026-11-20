@@ -37,6 +37,7 @@ sealed class SahabCommand {
     data object StopDictation : SahabCommand()
     data object CancelTask : SahabCommand()
     data object StopListening : SahabCommand()
+    data object ReturnToPreviousApp : SahabCommand()
     data class Navigate(val action: Navigation) : SahabCommand()
     data class SystemStatus(val kind: Kind) : SahabCommand() { enum class Kind { BATTERY, TIME } }
     data object ShowLearningSummary : SahabCommand()
@@ -105,6 +106,11 @@ object VoiceCommandParser {
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "الرئيسية", "افتح الرئيسية", "روح للرئيسية", "اذهب للرئيسية", "افتح الصفحة الرئيسية", "ارجع للرئيسية", "home").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.HOME)
         if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "الي الخلف", "زر الرجوع", "ارجع للصفحة السابقة", "ارجع خطوة", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.BACK)
         if (listOf("التطبيقات المفتوحة", "التطبيقات الأخيرة", "التطبيقات الاخيرة", "افتح التطبيقات", "التطبيقات الحديثة", "recent apps").any { text == it || text.contains(it) }) return SahabCommand.Navigate(SahabCommand.Navigation.RECENTS)
+        if (listOf(
+            "ارجع للتطبيق السابق", "عد الى التطبيق السابق", "عد للتطبيق السابق",
+            "رجعني للتطبيق السابق", "افتح التطبيق السابق", "ارجع للتطبيق اللي كنت فيه",
+            "ارجع للتطبيق الاخير", "التطبيق الذي كنت فيه"
+        ).any { text == it || text.contains(it) }) return SahabCommand.ReturnToPreviousApp
 
         if (listOf("انهي الاملاء", "انهاء الاملاء", "وقف الاملاء", "اوقف الاملاء", "خلاص املاء", "خلاص كتابة", "انهاء الكتابة الصوتية", "وقف الكتابة الصوتية").any(text::contains)) return SahabCommand.StopDictation
         if (listOf("ابدأ الاملاء", "ابدا الاملاء", "شغل الاملاء", "فعل الاملاء", "خليني املي", "خلني املي", "ابدأ الكتابة الصوتية", "ابدا الكتابة الصوتية", "ادخل وضع الاملاء", "وضع الاملاء").any(text::contains)) return SahabCommand.StartDictation
