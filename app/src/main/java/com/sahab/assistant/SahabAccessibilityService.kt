@@ -239,6 +239,32 @@ class SahabAccessibilityService : AccessibilityService() {
         return performGlobalAction(GLOBAL_ACTION_BACK)
     }
 
+    fun copyFocusedText(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        return field.performAction(AccessibilityNodeInfo.ACTION_COPY)
+    }
+
+    fun pasteIntoFocusedField(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        return field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+    }
+
+    fun selectAllInFocusedField(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        val length = field.text?.length ?: return false
+        if (length <= 0) return false
+        return field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_SELECTION,
+            Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, length)
+            }
+        )
+    }
+
     fun clickByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val wanted = normalizeLabel(target)
@@ -568,6 +594,9 @@ class SahabAccessibilityService : AccessibilityService() {
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
         fun longPressScreenElement(target: String): Boolean = instance?.longPressByLabel(target) ?: false
         fun dismissKeyboard(): Boolean = instance?.dismissKeyboard() ?: false
+        fun copyFocusedText(): Boolean = instance?.copyFocusedText() ?: false
+        fun pasteIntoFocusedField(): Boolean = instance?.pasteIntoFocusedField() ?: false
+        fun selectAllInFocusedField(): Boolean = instance?.selectAllInFocusedField() ?: false
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
         fun typeIntoMessageField(value: String): Boolean = instance?.typeIntoMessageField(value) ?: false
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
