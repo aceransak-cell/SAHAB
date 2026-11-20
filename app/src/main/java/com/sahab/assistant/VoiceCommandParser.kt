@@ -6,6 +6,7 @@ sealed class SahabCommand {
     data class BrightnessAdjust(val delta: Int) : SahabCommand()
     data class Tap(val target: String) : SahabCommand()
     data class LongPress(val target: String) : SahabCommand()
+    data class Drag(val source: String, val destination: String) : SahabCommand()
     data object DismissKeyboard : SahabCommand()
     data object CopySelection : SahabCommand()
     data object PasteIntoField : SahabCommand()
@@ -77,6 +78,11 @@ object VoiceCommandParser {
         if (listOf("اقرا الشاشة", "اقرا لي الشاشة", "ماذا على الشاشة", "اقرا الصفحة").any(text::contains)) return SahabCommand.ReadScreen
         val typeMatch = Regex("^(?:اكتب(?: لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
         if (typeMatch != null && typeMatch.groupValues[1].isNotBlank()) return SahabCommand.TypeText(typeMatch.groupValues[1].trim())
+
+        val dragMatch = Regex("^(?:اسحب|انقل|حرك)\\s+من\\s+(.+?)\\s+الى\\s+(.+)$").find(text)
+        if (dragMatch != null) {
+            return SahabCommand.Drag(dragMatch.groupValues[1].trim(), dragMatch.groupValues[2].trim())
+        }
 
         val longPressMatch = Regex("^(?:اضغط مطولا|اضغط مطول|اضغط باستمرار|اكبس مطول)(?:\\s+على)?\\s+(.+)$").find(text)
         if (longPressMatch != null && longPressMatch.groupValues[1].isNotBlank()) {
