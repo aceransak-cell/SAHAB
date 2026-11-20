@@ -1088,6 +1088,7 @@ class SahabVoiceService : Service() {
         taskGeneration++
         taskState.cancel()
         recognitionInProgress = false
+        handler.removeCallbacks(restoreRecognitionBeeps)
         restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
