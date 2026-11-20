@@ -1,3 +1,13 @@
+## 0.41.0 (versionCode 45)
+
+- Add explicit new-tab and close-current-tab commands for Chrome, Samsung Internet, Firefox, Brave, and Edge.
+- Restrict browser tab actions to a fixed browser package allowlist; SAHAB will not search for a generic plus or close icon.
+- Use localized accessible labels, require an unambiguous clickable target, and verify a screen-signature change before reporting success.
+- If the target is missing or ambiguous, stop without pressing a substitute control.
+- Add parser and browser-policy regression tests.
+- Next/previous tab selection and full browser-specific navigation remain open because tab ordering and active-tab state differ across browser versions.
+- No build, tests, lint, Actions, or device verification were run.
+
 ## 0.40.0 (versionCode 44)
 
 - Track the last two external foreground app package names in process memory, excluding SAHAB, launchers, system UI, keyboards, and permission controllers.
