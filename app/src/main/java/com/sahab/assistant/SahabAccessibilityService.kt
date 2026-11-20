@@ -539,8 +539,38 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun copyFocusedText(): Boolean {
         val root = rootInActiveWindow ?: return false
-        val field = findFocusedEditable(root, 0) ?: return false
-        return field.performAction(AccessibilityNodeInfo.ACTION_COPY)
+        val field = findFocusedEditable(root, 0)
+        if (field != null && field.performAction(AccessibilityNodeInfo.ACTION_COPY)) return true
+
+        var copied = false
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (copied || depth > 30 || !node.isVisibleToUser || node.isPassword) return
+            val value = node.text?.toString().orEmpty()
+            val start = node.textSelectionStart
+            val end = node.textSelectionEnd
+            if (value.isNotBlank() && start >= 0 && end > start && end <= value.length) {
+                val selected = value.substring(start, end)
+                if (selected.isNotBlank()) {
+                    try {
+                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("SAHAB", selected))
+                        copied = true
+                        return
+                    } catch (_: Exception) { }
+                }
+            }
+            if (node.isFocused && node.performAction(AccessibilityNodeInfo.ACTION_COPY)) {
+                copied = true
+                return
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+                if (copied) return
+            }
+        }
+        visit(root, 0)
+        return copied
     }
 
     fun pasteIntoFocusedField(): Boolean {
