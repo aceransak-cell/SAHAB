@@ -75,23 +75,37 @@ object AppCatalog {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             InstalledSahabApp(label, activity.packageName, launch)
-        }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
+        }.distinctBy { it.launchIntent.component }.sortedBy { it.label.lowercase() }
     }
 
-    fun find(context: Context, spokenName: String): InstalledSahabApp? {
-        val cleanedName = spokenName.trim().removePrefix("تطبيق ").removePrefix("التطبيق ").removePrefix("برنامج ").removePrefix("البرنامج ")
+    fun findMatches(context: Context, spokenName: String): List<InstalledSahabApp> {
+        val cleanedName = spokenName.trim().removePrefix("تطبيق ").removePrefix("التطبيق ")
+            .removePrefix("برنامج ").removePrefix("البرنامج ")
         val wanted = normalize(cleanedName)
-        if (wanted.isBlank()) return null
+        if (wanted.isBlank()) return emptyList()
+        val aliasEntry = aliases.entries.firstOrNull { normalize(it.key) == wanted }
+        val query = aliasEntry?.value ?: wanted
         val apps = installedApps(context)
-        val alias = aliases.entries.firstOrNull { normalize(it.key) == wanted }?.value
-        val query = alias ?: wanted
-        return apps.firstOrNull { normalize(it.label) == query }
-            ?: apps.firstOrNull { app -> aliases.any { (arabic, english) ->
-                english == query && normalize(app.label) == normalize(arabic)
-            } }
-            ?: apps.firstOrNull { normalize(it.label).contains(query) || query.contains(normalize(it.label)) }
-            ?: apps.firstOrNull { normalize(it.packageName).contains(query) }
+        fun score(app: InstalledSahabApp): Int {
+            val label = normalize(app.label)
+            val packageName = normalize(app.packageName)
+            return when {
+                label == query || packageName == query -> 100
+                aliasEntry != null && label == normalize(aliasEntry.key) -> 100
+                packageName.substringAfterLast(' ') == query -> 90
+                label.startsWith(query) || query.startsWith(label) -> 75
+                label.contains(query) || query.contains(label) -> 60
+                packageName.contains(query) -> 45
+                else -> 0
+            }
+        }
+        val ranked = apps.map { it to score(it) }.filter { it.second > 0 }
+        val best = ranked.maxOfOrNull { it.second } ?: return emptyList()
+        return ranked.filter { it.second == best }.map { it.first }
     }
+
+    fun find(context: Context, spokenName: String): InstalledSahabApp? =
+        findMatches(context, spokenName).singleOrNull()
 
     fun launch(context: Context, spokenName: String): InstalledSahabApp? {
         val app = find(context, spokenName) ?: return null
