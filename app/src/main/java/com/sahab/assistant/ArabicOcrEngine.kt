@@ -24,6 +24,8 @@ object ArabicOcrEngine {
     fun recognizeDetailed(context: Context, bitmap: Bitmap, callback: (OcrResult) -> Unit) {
         val appContext = context.applicationContext
         executor.execute {
+            val imageWidth = bitmap.width
+            val imageHeight = bitmap.height
             val result = try {
                 val dataDirectory = File(appContext.filesDir, "tesseract")
                 val tessDataDirectory = File(dataDirectory, "tessdata")
@@ -45,7 +47,9 @@ object ArabicOcrEngine {
                     OcrResult(
                         text = recognizedText,
                         words = words,
-                        meanConfidence = tess.meanConfidence().coerceIn(0, 100)
+                        meanConfidence = tess.meanConfidence().coerceIn(0, 100),
+                        imageWidth = imageWidth,
+                        imageHeight = imageHeight
                     )
                 } finally {
                     tess.recycle()
