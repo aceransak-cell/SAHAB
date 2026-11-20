@@ -372,13 +372,22 @@ class SahabAccessibilityService : AccessibilityService() {
         val label = normalizeLabel(
             node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()
         )
-        if (label.isNotBlank() && (label == wanted || label.contains(wanted))) {
+        if (node.isVisibleToUser && label.isNotBlank() && (label == wanted || label.contains(wanted))) {
             var candidate: AccessibilityNodeInfo? = node
             var levels = 0
             while (candidate != null && levels < 8) {
                 if (candidate.isClickable && candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
                 candidate = candidate.parent
                 levels++
+            }
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (bounds.width() > 0 && bounds.height() > 0) {
+                val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
+                val gesture = GestureDescription.Builder()
+                    .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
+                    .build()
+                if (dispatchGesture(gesture, null, null)) return true
             }
         }
         for (index in 0 until node.childCount) {
