@@ -33,7 +33,6 @@ class SahabAccessibilityService : AccessibilityService() {
             TextEditHistory.clear()
         }
         ScreenContextMemory.capture(this, event, root)
-        rememberInteractiveNodes(packageName, root)
     }
 
     override fun onInterrupt() = Unit
@@ -697,64 +696,7 @@ class SahabAccessibilityService : AccessibilityService() {
     fun clickByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val wanted = normalizeLabel(target)
-        clickUniqueMatchingNode(root, wanted)?.let { return it }
-
-        val packageName = root.packageName?.toString() ?: return false
-        val learned = getSharedPreferences("app_learning_memory", MODE_PRIVATE)
-            .getStringSet("interactive_" + packageName, emptySet()) ?: emptySet()
-        val learnedIds = learned.mapNotNull { descriptor ->
-            val parts = descriptor.split("|", limit = 4)
-            if (parts.size >= 2 && (parts[0] == wanted || parts[0].contains(wanted))) {
-                parts[1].takeIf { it.isNotBlank() }
-            } else null
-        }.toSet()
-        if (learnedIds.isEmpty() || countLearnedIdMatches(root, learnedIds, 0) != 1) return false
-        return clickByViewId(root, learnedIds, 0)
-    }
-
-    private fun countLearnedIdMatches(
-        node: AccessibilityNodeInfo,
-        learnedIds: Set<String>,
-        depth: Int
-    ): Int {
-        if (depth > 30) return 0
-        var count = if (node.viewIdResourceName?.let { it in learnedIds } == true) 1 else 0
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            count += countLearnedIdMatches(child, learnedIds, depth + 1)
-            if (count > 1) return count
-        }
-        return count
-    }
-
-    private fun clickByViewId(
-        node: AccessibilityNodeInfo,
-        learnedIds: Set<String>,
-        depth: Int
-    ): Boolean {
-        if (depth > 30) return false
-        if (node.viewIdResourceName?.let { it in learnedIds } == true) {
-            var candidate: AccessibilityNodeInfo? = node
-            var levels = 0
-            while (candidate != null && levels < 8) {
-                if (candidate.isClickable && candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-                candidate = candidate.parent
-                levels++
-            }
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
-            if (node.isVisibleToUser && bounds.width() > 0 && bounds.height() > 0) {
-                val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
-                val gesture = GestureDescription.Builder()
-                    .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L)).build()
-                if (dispatchGesture(gesture, null, null)) return true
-            }
-        }
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            if (clickByViewId(child, learnedIds, depth + 1)) return true
-        }
-        return false
+        return clickUniqueMatchingNode(root, wanted) == true
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
@@ -981,44 +923,6 @@ class SahabAccessibilityService : AccessibilityService() {
             SahabCommand.MediaAction.UNMUTE -> listOf("إلغاء كتم الصوت", "تشغيل الصوت", "Unmute")
         }
         return labels.any { clickByLabel(it) }
-    }
-
-    private fun rememberInteractiveNodes(packageName: String, root: AccessibilityNodeInfo) {
-        val prefs = getSharedPreferences("app_learning_memory", MODE_PRIVATE)
-        val key = "interactive_$packageName"
-        val remembered = LinkedHashSet(prefs.getStringSet(key, emptySet()) ?: emptySet())
-        val previous = remembered.toSet()
-        collectInteractiveDescriptors(root, remembered, 0)
-        while (remembered.size > 250) remembered.remove(remembered.first())
-        if (remembered != previous) prefs.edit().putStringSet(key, remembered).apply()
-    }
-
-    private fun collectInteractiveDescriptors(
-        node: AccessibilityNodeInfo,
-        output: LinkedHashSet<String>,
-        depth: Int
-    ) {
-        if (depth > 30 || output.size >= 350) return
-        if ((node.isClickable || node.isFocusable) && !node.isPassword && !node.isEditable) {
-            val label = normalizeLabel(
-                node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()
-            ).trim()
-            if (label.isNotBlank()) {
-                val bounds = Rect()
-                node.getBoundsInScreen(bounds)
-                val descriptor = listOf(
-                    label.take(100),
-                    node.viewIdResourceName.orEmpty().take(120),
-                    node.className?.toString().orEmpty().take(100),
-                    "${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
-                ).joinToString("|")
-                output.add(descriptor)
-            }
-        }
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            collectInteractiveDescriptors(child, output, depth + 1)
-        }
     }
 
     private data class ResolvedScreenTarget(
