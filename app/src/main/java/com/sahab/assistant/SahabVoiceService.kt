@@ -598,7 +598,7 @@ class SahabVoiceService : Service() {
                 }
                 is SahabTaskAction.SearchCurrentApp -> {
                     SahabDiagnostics.record(this, "CURRENT_APP_SEARCH")
-                    searchCurrentApp(action.query, generation) { message, verified -> finish(message, verified) }
+                    searchCurrentApp(action.query, generation, adaptiveRetryBudget) { message, verified -> finish(message, verified) }
                 }
                 is SahabTaskAction.SearchInApp -> {
                     val matches = AppCatalog.findMatches(this, action.spokenName)
@@ -744,7 +744,12 @@ class SahabVoiceService : Service() {
         runStep(0)
     }
 
-    private fun searchCurrentApp(query: String, generation: Long, completion: (String, Boolean) -> Unit) {
+    private fun searchCurrentApp(
+        query: String,
+        generation: Long,
+        retryBudget: Int,
+        completion: (String, Boolean) -> Unit
+    ) {
         fun attempt(number: Int) {
             if (!taskRunning || generation != taskGeneration) return
             val modalState = SahabAccessibilityService.currentModalState()
@@ -760,7 +765,7 @@ class SahabVoiceService : Service() {
                 if (!taskRunning || generation != taskGeneration) return
                 val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(query)
                 if (!typed) {
-                    if (!taskState.retry(adaptiveRetryBudget)) {
+                    if (!taskState.retry(retryBudget)) {
                         completion("بلغ البحث حد إعادة المحاولة الآمن.", false)
                         return
                     }
@@ -790,7 +795,7 @@ class SahabVoiceService : Service() {
             )
             if (opened) handler.postDelayed({ typeAndSubmit() }, 550L)
             else if (SahabAccessibilityService.typeSearchText(query)) typeAndSubmit(true)
-            else if (taskState.retry(adaptiveRetryBudget)) {
+            else if (taskState.retry(retryBudget)) {
                 taskState.waiting()
                 handler.postDelayed({ attempt(number + 1) }, 600L)
             } else completion("بلغ البحث حد إعادة المحاولة الآمن.", false)
