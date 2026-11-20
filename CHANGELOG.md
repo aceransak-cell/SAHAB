@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.1
+
+- Fixed a safety edge case in ordinal result selection: when a fresh spoken result list supplies the target meaning, SAHAB no longer falls back to a different geometric ordering if the semantic label cannot be matched uniquely.
+- Added pure matching tests for unique, ambiguous, and missing targets.
+- This reduces the risk of opening a different item than the one the user selected.
+- No Gradle build, tests, or GitHub Actions were run.
+
+# Changelog
+
 ## 0.13.0
 
 - Added demonstrative voice references («هذا»، «هذه»، «ذلك»، «تلك»).
