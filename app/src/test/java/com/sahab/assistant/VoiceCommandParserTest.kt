@@ -165,4 +165,16 @@ class VoiceCommandParserTest {
             VoiceCommandParser.parse("استبدل كلمة السَّلَامُ بـ مرحباً بالعالم!")
         )
     }
+
+    @Test
+    fun recognizesNaturalSmallScrollPhrases() {
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.UP, 1, 0.25f),
+            VoiceCommandParser.parse("ارفع شوي")
+        )
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.DOWN, 1, 0.25f),
+            VoiceCommandParser.parse("نزل شوي")
+        )
+    }
 }
