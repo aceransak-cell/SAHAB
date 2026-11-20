@@ -439,7 +439,8 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun typeIntoSearchField(value: String): Boolean {
-        if (value.isBlank()) return false
+        val cleanValue = VoiceCommandParser.removeEmoji(value)
+        if (cleanValue.isBlank()) return false
         val root = rootInActiveWindow ?: return false
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         collectEditableCandidates(root, candidates, 0)
@@ -463,7 +464,7 @@ class SahabAccessibilityService : AccessibilityService() {
         selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         return selected.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
         })
     }
 
@@ -726,19 +727,21 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
-        if (value.isEmpty()) return false
+        val cleanValue = VoiceCommandParser.removeEmoji(value)
+        if (cleanValue.isEmpty()) return false
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
         val accepted = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue) }
         )
         val actual = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
-        return accepted && actual == value
+        return accepted && actual == cleanValue
     }
 
     fun typeIntoMessageField(value: String): Boolean {
-        if (value.isBlank()) return false
+        val cleanValue = VoiceCommandParser.removeEmoji(value)
+        if (cleanValue.isBlank()) return false
         val root = rootInActiveWindow ?: return false
         if (root.packageName?.toString() != "com.openai.chatgpt") return false
         val candidates = mutableListOf<AccessibilityNodeInfo>()
@@ -771,7 +774,7 @@ class SahabAccessibilityService : AccessibilityService() {
         val accepted = selected.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
             }
         )
         val actual = rootInActiveWindow?.let { current ->
@@ -779,7 +782,7 @@ class SahabAccessibilityService : AccessibilityService() {
             collectEditableCandidates(current, refreshed, 0)
             refreshed.firstOrNull { score(it) > 0 && score(it) == bestScore }?.text?.toString()
         }
-        return accepted && actual == value
+        return accepted && actual == cleanValue
     }
 
     private fun collectEditableCandidates(
@@ -818,12 +821,13 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun appendToFocusedField(value: String): Boolean {
-        if (value.isBlank()) return false
+        val cleanValue = VoiceCommandParser.removeEmoji(value)
+        if (cleanValue.isBlank()) return false
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
         val current = field.text?.toString().orEmpty()
         val separator = if (current.isBlank() || current.endsWith(" ")) "" else " "
-        val combined = (current + separator + value.trim()).take(10000)
+        val combined = (current + separator + cleanValue.trim()).take(10000)
         val accepted = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
