@@ -574,6 +574,11 @@ class SahabVoiceService : Service() {
                 SahabDiagnostics.record(this, "SELECT_ALL", ok)
                 saveStatus(if (ok) "حددت النص داخل الحقل النشط." else "لم أجد نصاً في حقل كتابة نشط.")
             }
+            is SahabCommand.SelectTextRange -> {
+                val ok = SahabAccessibilityService.selectTextRange(command.startText, command.endText)
+                SahabDiagnostics.record(this, "SELECT_TEXT_RANGE", ok)
+                saveStatus(if (ok) "حددت المقطع المطلوب." else "لم أجد الكلمتين المحددتين داخل حقل الكتابة النشط.")
+            }
             is SahabCommand.TypeText -> {
                 val ok = if (dictationMode) {
                     SahabAccessibilityService.appendText(command.text)
