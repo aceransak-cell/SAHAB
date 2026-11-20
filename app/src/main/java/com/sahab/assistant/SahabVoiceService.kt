@@ -154,7 +154,11 @@ class SahabVoiceService : Service() {
                     }
                 }
                 is SahabTaskAction.TypeText -> {
-                    val typed = SahabAccessibilityService.typeIntoMessageField(action.text)
+                    val typed = if (action.chatComposerOnly) {
+                        SahabAccessibilityService.typeIntoMessageField(action.text)
+                    } else {
+                        SahabAccessibilityService.typeText(action.text)
+                    }
                     if (!typed && fieldAttempts < 4) {
                         fieldAttempts++
                         saveStatus("أنتظر ظهور خانة الرسالة وأحاول تحديدها...")
