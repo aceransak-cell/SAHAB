@@ -446,6 +446,11 @@ class SahabVoiceService : Service() {
                 finish("توقفت المهمة لأن الاستماع لم يعد نشطاً.")
                 return
             }
+            val modalState = SahabAccessibilityService.currentModalState()
+            if (modalState.blocksAutomation) {
+                finish(modalState.userMessage)
+                return
+            }
             if (index >= plan.actions.size) {
                 finish("انتهيت من تنفيذ خطوات المهمة.", true)
                 return
@@ -511,6 +516,11 @@ class SahabVoiceService : Service() {
                         saveStatus("أرسلت طلب فتح ${opened.label}. أتحقق من ظهور التطبيق...")
                         fun retrySearch(attempt: Int) {
                             if (!taskRunning || generation != taskGeneration) return
+                            val modalState = SahabAccessibilityService.currentModalState()
+                            if (modalState.blocksAutomation) {
+                                finish(modalState.userMessage)
+                                return
+                            }
                             if (attempt >= 5) {
                                 finish("فتحت ${opened.label} لكن لم أتعرف على واجهة البحث. لم أفتح المتصفح.")
                                 return
