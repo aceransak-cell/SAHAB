@@ -160,7 +160,11 @@ class SahabVoiceService : Service() {
                 val opened = SahabAccessibilityService.launchIntent(intent)
                 saveStatus(if (opened) "فتح الاتصال مع " + contact.name + ". راجع الرقم وأكد الاتصال." else "تعذر فتح شاشة الاتصال.")
             }
-            else -> saveStatus("وجدت أكثر من جهة باسم مشابه. افتح سحاب واختر الشخص الصحيح.")
+            else -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(KEY_PENDING_CONTACT, name).apply()
+                saveStatus("وجدت أكثر من جهة باسم مشابه. اضغط إشعار سحاب لاختيار الشخص الصحيح.")
+            }
         }
     }
 
@@ -246,6 +250,7 @@ class SahabVoiceService : Service() {
         const val PREFS = "sahab_voice_state"
         const val KEY_LISTENING = "listening"
         const val KEY_STATUS = "last_status"
+        const val KEY_PENDING_CONTACT = "pending_contact_name"
         private const val CHANNEL_ID = "sahab_voice"
         private const val NOTIFICATION_ID = 204
     }
