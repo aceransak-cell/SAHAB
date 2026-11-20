@@ -69,7 +69,7 @@ object VoiceCommandParser {
 
         val brightnessMentioned = listOf(
             "اضاءة", "الاضاءة", "سطوع", "السطوع", "النور", "نور",
-            "بالمية", "بالمائه", "بالمئة", "في الميه", "في المئة"
+            "بالمية", "بالمائه", "بالمئة", "بالمئه", "بالمائة", "في الميه", "في المئة"
         ).any(text::contains)
         if (brightnessMentioned) {
             val number = extractNumber(text)
