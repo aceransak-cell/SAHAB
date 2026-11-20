@@ -1,3 +1,14 @@
+## 0.26.0 (versionCode 30)
+
+- Add a shared ambiguity-aware screen target matcher for named tap, long-press and drag operations.
+- Require a unique best visible, enabled target; ambiguous labels and equally plausible matches now fail closed instead of selecting the first tree node.
+- Deduplicate descendants that share the same clickable bounds while preserving distinct on-screen targets as separate candidates.
+- Reuse the same target resolver for drag source and destination, preventing first-match coordinate selection when labels are duplicated.
+- Add local Accessibility/OCR text fusion that preserves Accessibility reading order and adds only OCR lines not already represented; short numeric lines remain distinct.
+- Add regression tests for exact-versus-partial matches, ambiguous targets, duplicate clickable containers, disabled/hidden candidates, Arabic diacritics and OCR line fusion.
+- Keep screen labels in short-lived in-memory result context only; result/target references expire after 30 seconds and are scoped to the same package and screen fingerprint.
+- No Gradle build, unit tests, lint, GitHub Actions, or device tests were run. Verification remains pending user build.
+
 ## 0.25.0 (versionCode 29)
 
 - Add an explicit recognition lifecycle state machine covering stopped, idle, starting, listening, finalizing, backoff and speech-output phases.
