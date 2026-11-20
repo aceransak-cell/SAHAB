@@ -22,7 +22,6 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -281,7 +280,7 @@ class SahabVoiceService : Service() {
                         override fun onError(utteranceId: String?) = resumeListening()
                         override fun onStop(utteranceId: String?, interrupted: Boolean) = resumeListening()
                     })
-                    val language = resultSpeaker?.setLanguage(Locale("ar"))
+                    val language = resultSpeaker?.setLanguage(SpeechLanguagePolicy.localeFor(text, resultSpeaker))
                     if (language != TextToSpeech.LANG_MISSING_DATA &&
                         language != TextToSpeech.LANG_NOT_SUPPORTED) {
                         applyAutomaticVoiceStyle(styleContext)
@@ -298,7 +297,7 @@ class SahabVoiceService : Service() {
             }
             return
         }
-        val language = resultSpeaker?.setLanguage(Locale("ar"))
+        val language = resultSpeaker?.setLanguage(SpeechLanguagePolicy.localeFor(text, resultSpeaker))
         if (language != TextToSpeech.LANG_MISSING_DATA &&
             language != TextToSpeech.LANG_NOT_SUPPORTED) {
             applyAutomaticVoiceStyle(styleContext)
