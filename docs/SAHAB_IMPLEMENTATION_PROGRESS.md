@@ -1,7 +1,7 @@
 # SAHAB Implementation Progress
 
-**Current source version:** 0.28.0  
-**versionCode:** 32  
+**Current source version:** 0.37.0  
+**versionCode:** 41  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 
@@ -58,3 +58,33 @@
 8. Sending remains explicit; writing alone never sends.
 9. Contact disambiguation choices expire and do not remain in persistent preferences.
 10. Inspect and clear local learning/diagnostics using the new voice commands.
+
+
+## Source extensions after 0.28.0
+
+### Releases 0.29.0–0.30.0 — Reliability and guarded interaction
+- Corrected the brightness percentage conversion from an accidental 1–10% cap to the full 1–100% range.
+- Removed automatic retry of compound sends and added a short-lived SHA-256 duplicate-send guard across recognition sessions.
+- Added conservative detection of Android permission prompts and app dialogs; automation pauses without selecting the prompt.
+- Added detailed Tesseract word geometry and confidence scores, scoped to a 30-second in-memory cache tied to package and screen signature.
+
+### Releases 0.31.0–0.34.0 — Visual targeting and dictation safety
+- Grouped OCR words into RTL-preserving lines and mapped high-confidence OCR lines only to live clickable Accessibility containers.
+- Kept Accessibility tree matching as the primary path; OCR is a fallback only after an explicit screen-read request and never taps an arbitrary image coordinate.
+- Made dictation literal-first; command-like speech is typed unless prefixed with «يا سحاب». Stop/cancel controls remain available.
+- Added transient duplicate-send suppression; no message body is persisted in the guard.
+
+### Releases 0.35.0–0.37.0 — Academic and speech reliability
+- Added offline dimension-safe unit conversion for eight common measurement dimensions.
+- Added a formula parser and coefficient solver for ten reviewed classroom reaction patterns; unsupported reactions are refused.
+- Added source-checked academic references in SAHAB_ACADEMIC_REFERENCES.md.
+- Expanded generic and app-specific result ranking for additional social, media, and community apps.
+- Added transient Android audio focus around TTS, interruption recovery, and longer silence windows for Arabic recognition.
+
+## Current verification boundary
+
+- Current source baseline is 0.37.0 / versionCode 41.
+- Source edits and regression tests are committed, but no Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device test has been run.
+- The next release gate is a user-run build and complete test report. Device-only items in DEVELOPMENT_ROADMAP.md remain open until the APK is installed and exercised.
+- Arabic + English Tesseract models are downloaded to app-private storage on first screen-OCR use; recognition is local after model setup. Screenshot and OCR text are not uploaded.
+- The system speech-recognition provider may process audio remotely. EXTRA_PREFER_OFFLINE remains a hint; strict local-only recognition depends on a compatible on-device provider.
