@@ -24,6 +24,13 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun recognizesDemonstrativeReferencesWithoutGuessingTarget() {
+        assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("افتح هذا"))
+        assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("اضغط على ذلك"))
+        assertEquals(SahabCommand.TapReference, VoiceCommandParser.parse("اختار هذه"))
+    }
+
+    @Test
     fun recognizesOrdinalResultSelection() {
         assertEquals(SahabCommand.TapOrdinal(1), VoiceCommandParser.parse("اضغط على النتيجة الثانية"))
     }
