@@ -89,7 +89,7 @@ class SahabVoiceService : Service() {
     }
 
     private fun startRecognition() {
-        if (!active) return
+        if (!active || recognitionInProgress) return
         try {
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
                 saveStatus("لا يوجد محرك تعرف صوتي متاح على الجهاز.")
