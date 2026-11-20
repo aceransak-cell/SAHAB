@@ -122,7 +122,7 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFFEAE5F4.toInt())
         }
         val note = TextView(this).apply {
-            text = "يعمل الاستماع عبر خدمة ميكروفون أمامية مع إشعار دائم بعد تشغيله من هنا. فعّل إمكانية الوصول لقراءة الشاشة والضغط والتمرير. قد يقيّد Android أو الشركة المصنّعة استمرار الخدمة. سقف الإضاءة 10%."
+            text = "يعمل الاستماع عبر خدمة ميكروفون أمامية مع إشعار دائم بعد تشغيله من هنا. فعّل إمكانية الوصول لقراءة الشاشة والضغط والتمرير. قد يقيّد Android أو الشركة المصنّعة استمرار الخدمة. يمكن التحكم بالسطوع بين 1% و100%."
             textSize = 13f; setTextColor(0xFF625B71.toInt()); setPadding(8, 24, 8, 8)
         }
         listOf(logo, title, subtitle, statusText, listenButton, accessibilityButton,
@@ -309,17 +309,23 @@ class MainActivity : Activity() {
         }
         val labelCounts = apps.groupingBy { it.label }.eachCount()
         val labels = apps.map { app ->
-            if ((labelCounts[app.label] ?: 0) > 1) app.label + " · " +
-                (app.launchIntent.component?.className?.substringAfterLast('.') ?: app.packageName.substringAfterLast('.'))
-            else app.label
+            val duplicateSuffix = if ((labelCounts[app.label] ?: 0) > 1) {
+                " · " + (app.launchIntent.component?.className?.substringAfterLast('.') ?: app.packageName.substringAfterLast('.'))
+            } else ""
+            val profileSuffix = if (app.profileLabel == "الشخصي") "" else " · " + app.profileLabel
+            app.label + profileSuffix + duplicateSuffix
         }
         AlertDialog.Builder(this)
             .setTitle("التطبيقات المثبتة على الهاتف")
             .setItems(labels.toTypedArray()) { _, which ->
                 AppCatalog.rememberChoice(this, apps[which])
                 try {
-                    startActivity(apps[which].launchIntent)
-                    statusText.text = "طلبت فتح " + apps[which].label
+                    val opened = AppCatalog.launch(this, apps[which])
+                    statusText.text = if (opened != null) {
+                        "طلبت فتح " + apps[which].label + " · " + apps[which].profileLabel
+                    } else {
+                        "تعذر فتح " + apps[which].label + " في " + apps[which].profileLabel
+                    }
                 } catch (_: Exception) {
                     statusText.text = "تعذر فتح " + apps[which].label
                 }
