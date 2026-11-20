@@ -186,3 +186,17 @@ class VoiceCommandParserTest {
         assertEquals(SahabCommand.ClearDiagnostics, VoiceCommandParser.parse("امسح سجل التشخيص"))
     }
 }
+
+
+class ReturnToPreviousAppCommandTest {
+    @org.junit.Test fun recognizesNaturalPreviousAppPhrases() {
+        org.junit.Assert.assertEquals(
+            SahabCommand.ReturnToPreviousApp,
+            VoiceCommandParser.parse("ارجع للتطبيق السابق")
+        )
+        org.junit.Assert.assertEquals(
+            SahabCommand.ReturnToPreviousApp,
+            VoiceCommandParser.parse("رجعني للتطبيق اللي كنت فيه")
+        )
+    }
+}
