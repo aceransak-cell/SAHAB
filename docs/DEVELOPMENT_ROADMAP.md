@@ -2,6 +2,20 @@
 
 This roadmap is the persistent implementation contract for the full seven-stage SAHAB upgrade. Keep existing working behavior unless a change is required to fix a documented defect.
 
+## Release 0.15.0 — Automatic interaction and academic foundations
+
+- [x] Add voice commands for battery percentage/charging state and current time, with optional TTS response.
+- [x] Suppress TTS whenever ringer mode is silent/vibrate or media volume is below 10; keep command execution active.
+- [x] Select TTS pitch and rate automatically from request context; no manual persona controls or extra buttons.
+- [x] Add bounded offline arithmetic with precedence, parentheses, Arabic-Indic digits, percentages, and invalid/division-by-zero rejection.
+- [x] Add curated safe chemistry and physics knowledge, including saponification and speed of light.
+- [x] Add a small mathematics formula set and refuse dangerous chemistry/weapon/poison preparation requests.
+- [x] Add unit tests for parsing, arithmetic, academic answers, and voice-style policy.
+- [ ] Expand the curated scientific corpus with cited academic references and unit-aware calculations.
+- [ ] Add a chemistry equation-balancing engine limited to benign classroom reactions and a reviewed allowlist.
+- [ ] Verify voice gating, battery/time readings, and Arabic TTS on the physical device.
+- [x] Keep builds, tests, and GitHub Actions manual.
+
 ## Release 0.11.0 — Verified interaction and contextual results
 
 - [x] Read visible labeled interactive results aloud on request.
