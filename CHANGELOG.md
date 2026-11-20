@@ -1,3 +1,13 @@
+## 0.20.0 (versionCode 24)
+
+- Remove the visible camera and installed-apps buttons from the main screen while retaining the camera/OCR and app-catalog functions for internal and voice-command flows.
+- Copy successful local OCR output to the device clipboard before continuing the existing ChatGPT handoff; no OCR image or text is uploaded to a SAHAB server.
+- Extend voice copy to attempt copying selected text from visible, non-editable accessibility nodes as well as focused editable fields.
+- Start the first-run special-access flow after microphone permission: guide the user to grant modify-system-settings access for brightness and enable SAHAB Accessibility for screen reading/control. Android still requires the user to confirm these protected settings manually; the camera app handles its own camera permission.
+- Tighten TTS language selection so Arabic text is not silently spoken using an unrelated default voice when Arabic voice data is missing.
+- Mute system and notification audio streams while the listening service is active to suppress common recognizer start/end chimes, then restore their previous levels on shutdown. Android/OEM speech providers may still emit sounds on other audio streams; this cannot be guaranteed away through the public SpeechRecognizer API.
+- No Gradle build, tests, or GitHub Actions were run; manual device verification is required.
+
 ## 0.19.0 (versionCode 23)
 
 - Restore the proven version 5 speech-recognition path by using Android's configured speech provider by default instead of forcing the dedicated on-device recognizer whenever one is advertised.
