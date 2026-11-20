@@ -30,6 +30,7 @@ class SahabAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (ScreenContextMemory.currentPackage(this)?.let { it != packageName } == true) {
             ScreenResultMemory.clear()
+            TextEditHistory.clear()
         }
         ScreenContextMemory.capture(this, event, root)
         rememberInteractiveNodes(packageName, root)
@@ -39,6 +40,7 @@ class SahabAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         scrollHandler.removeCallbacksAndMessages(null)
+        TextEditHistory.clear()
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -691,12 +693,106 @@ class SahabAccessibilityService : AccessibilityService() {
         if (cleanValue.isEmpty()) return false
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
+        val before = field.text?.toString().orEmpty()
+        return applyVerifiedTextEdit(field, before, cleanValue)
+    }
+
+    fun deletePreviousWordInFocusedField(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        val before = field.text?.toString().orEmpty()
+        val cursor = field.textSelectionEnd.takeIf { it in 0..before.length } ?: before.length
+        val expected = TextEditingPolicy.deletePreviousWord(before, cursor) ?: return false
+        return applyVerifiedTextEdit(field, before, expected)
+    }
+
+    fun deleteSelectionInFocusedField(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        val before = field.text?.toString().orEmpty()
+        val expected = TextEditingPolicy.deleteSelection(
+            before, field.textSelectionStart, field.textSelectionEnd
+        ) ?: return false
+        return applyVerifiedTextEdit(field, before, expected)
+    }
+
+    fun clearFocusedField(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        val before = field.text?.toString().orEmpty()
+        if (before.isEmpty()) return false
+        return applyVerifiedTextEdit(field, before, "")
+    }
+
+    fun insertNewLineInFocusedField(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        if (!field.isMultiLine) return false
+        val before = field.text?.toString().orEmpty()
+        val expected = TextEditingPolicy.insertAtSelection(
+            before, "\\n", field.textSelectionStart, field.textSelectionEnd
+        )
+        if (expected == before) return false
+        return applyVerifiedTextEdit(field, before, expected)
+    }
+
+    fun replaceTextInFocusedField(oldText: String, newText: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        val before = field.text?.toString().orEmpty()
+        val cleanReplacement = VoiceCommandParser.removeEmoji(newText)
+        val expected = TextEditingPolicy.replaceUnique(before, oldText, cleanReplacement) ?: return false
+        return applyVerifiedTextEdit(field, before, expected)
+    }
+
+    fun undoLastTextEdit(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
+        val packageName = root.packageName?.toString().orEmpty()
+        val identity = textFieldIdentity(field)
+        val current = field.text?.toString().orEmpty()
+        val previous = TextEditHistory.undoValue(packageName, identity, current) ?: return false
+        val restored = applyVerifiedTextEdit(field, current, previous, recordUndo = false)
+        if (restored) TextEditHistory.consume()
+        return restored
+    }
+
+    private fun applyVerifiedTextEdit(
+        field: AccessibilityNodeInfo,
+        before: String,
+        expected: String,
+        recordUndo: Boolean = true
+    ): Boolean {
+        if (field.isPassword || expected.length > 10_000) return false
+        val root = rootInActiveWindow ?: return false
+        val packageName = root.packageName?.toString().orEmpty()
+        if (packageName.isBlank()) return false
+        val identity = textFieldIdentity(field)
         val accepted = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue) }
+            Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, expected)
+            }
         )
         val actual = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
-        return accepted && actual == cleanValue
+        val verified = accepted && actual == expected
+        if (verified && recordUndo) {
+            TextEditHistory.record(packageName, identity, before, expected)
+        }
+        return verified
+    }
+
+    private fun textFieldIdentity(field: AccessibilityNodeInfo): String {
+        val viewId = field.viewIdResourceName.orEmpty()
+        if (viewId.isNotBlank()) return viewId
+        val bounds = Rect()
+        field.getBoundsInScreen(bounds)
+        return listOf(
+            field.className?.toString().orEmpty(),
+            field.hintText?.toString().orEmpty(),
+            field.contentDescription?.toString().orEmpty(),
+            bounds.left, bounds.top, bounds.right, bounds.bottom
+        ).joinToString("|")
     }
 
     fun typeIntoMessageField(value: String): Boolean {
@@ -786,16 +882,9 @@ class SahabAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
         val current = field.text?.toString().orEmpty()
-        val separator = if (current.isBlank() || current.endsWith(" ")) "" else " "
+        val separator = if (current.isBlank() || current.endsWith(" ") || current.endsWith("\\n")) "" else " "
         val combined = (current + separator + cleanValue.trim()).take(10000)
-        val accepted = field.performAction(
-            AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, combined)
-            }
-        )
-        val actual = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
-        return accepted && actual == combined
+        return applyVerifiedTextEdit(field, current, combined)
     }
 
     fun hasFocusedTextField(): Boolean {
@@ -1046,6 +1135,13 @@ class SahabAccessibilityService : AccessibilityService() {
         fun selectAllInFocusedField(): Boolean = instance?.selectAllInFocusedField() ?: false
         fun selectTextRange(startText: String, endText: String): Boolean =
             instance?.selectTextRangeInFocusedField(startText, endText) ?: false
+        fun deletePreviousWord(): Boolean = instance?.deletePreviousWordInFocusedField() ?: false
+        fun deleteSelection(): Boolean = instance?.deleteSelectionInFocusedField() ?: false
+        fun deleteAllText(): Boolean = instance?.clearFocusedField() ?: false
+        fun insertNewLine(): Boolean = instance?.insertNewLineInFocusedField() ?: false
+        fun replaceText(oldText: String, newText: String): Boolean =
+            instance?.replaceTextInFocusedField(oldText, newText) ?: false
+        fun undoTextEdit(): Boolean = instance?.undoLastTextEdit() ?: false
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
         fun typeIntoMessageField(value: String): Boolean = instance?.typeIntoMessageField(value) ?: false
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
