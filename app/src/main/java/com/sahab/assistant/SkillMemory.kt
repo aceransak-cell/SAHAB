@@ -46,6 +46,13 @@ object SkillLearningPolicy {
             else -> 2
         }
     }
+    fun isReliable(
+        successes: Int,
+        failures: Int,
+        updatedAt: Long,
+        nowMillis: Long
+    ): Boolean = isEvidenceFresh(updatedAt, nowMillis) && isReliable(successes, failures)
+
     fun isReliable(successes: Int, failures: Int): Boolean {
         if (successes < 0 || failures < 0) return false
         val safeSuccesses = successes
@@ -118,8 +125,21 @@ object SkillMemory {
         return buildString {
             append("مهارات مرصودة: ").append(records.size).append("\n\n")
             records.take(20).forEach { item ->
+                val now = System.currentTimeMillis()
+                val fresh = SkillLearningPolicy.isEvidenceFresh(item.updatedAt, now)
                 val confidence = (SkillLearningPolicy.confidence(item.successes, item.failures) * 100).toInt()
+                val trust = when {
+                    !fresh -> "الأدلة قديمة؛ لا تعتمد عليها"
+                    SkillLearningPolicy.isReliable(item.successes, item.failures, item.updatedAt, now) ->
+                        "موثوقة بعد تكرار النجاح"
+                    else -> "تحتاج إلى ملاحظات إضافية"
+                }
                 append(item.skillId.replace('_', ' ')).append("\nنجاح: ").append(item.successes)
+                    .append(" · تعثر: ").append(item.failures)
+                    .append(if (fresh) " · مؤشر الثقة: $confidence%" else "")
+                    .append("\n").append(trust).append("\n\n")
+            }
+            append(item.skillId.replace('_', ' ')).append("\nنجاح: ").append(item.successes)
                     .append(" · تعثر: ").append(item.failures).append(" · مؤشر الثقة: ").append(confidence).append("%\n\n")
             }
             append("إحصاءات محلية فقط؛ لا تحفظ الكلام أو الرسائل أو الشاشة أو الصور أو بيانات الاتصال.")
