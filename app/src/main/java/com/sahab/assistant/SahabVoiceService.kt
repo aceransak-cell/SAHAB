@@ -224,8 +224,6 @@ class SahabVoiceService : Service() {
                                 DictationModePolicy.stripWakePrefix(spoken)
                             } else spoken
                             val interpretation = SahabIntentInterpreter.interpret(commandInput)
-                            val recognizedPlan = interpretation.taskPlan != null ||
-                                interpretation.command != SahabCommand.Unknown
                             val executeDuringDictation = !dictationWasActive ||
                                 DictationModePolicy.shouldExecute(
                                     spoken, interpretation.command, interpretation.taskPlan != null
@@ -244,6 +242,11 @@ class SahabVoiceService : Service() {
                             ) {
                                 saveStatus("انتهى الإملاء. لم أنفذ العبارة كأمر لأن حقل الكتابة لم يعد نشطاً.")
                             } else {
+                                if (dictationWasActive &&
+                                    !DictationModePolicy.isAlwaysAllowed(interpretation.command)
+                                ) {
+                                    dictationMode = false
+                                }
                                 saveStatus("استلمت أمراً صوتياً؛ أحلله الآن.")
                                 val currentPackage = SahabAccessibilityService.currentPackage()
                                 val priorContext = DialogueContextMemory.current(currentPackage)
