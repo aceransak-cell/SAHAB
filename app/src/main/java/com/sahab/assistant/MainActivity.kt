@@ -42,6 +42,13 @@ class MainActivity : Activity() {
     // --- Lifecycle ---
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val speechPrefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
+        if (!speechPrefs.getBoolean(SahabVoiceService.KEY_LOCAL_ONLY_INITIALIZED, false)) {
+            speechPrefs.edit()
+                .putBoolean(SahabVoiceService.KEY_LOCAL_ONLY, true)
+                .putBoolean(SahabVoiceService.KEY_LOCAL_ONLY_INITIALIZED, true)
+                .apply()
+        }
         buildInterface()
         requestRequiredPermissions()
         handleLaunchAction(intent)
@@ -253,7 +260,7 @@ class MainActivity : Activity() {
     // --- Actions ---
     private fun toggleLocalSpeechMode() {
         val prefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
-        val localOnly = !prefs.getBoolean(SahabVoiceService.KEY_LOCAL_ONLY, false)
+        val localOnly = !prefs.getBoolean(SahabVoiceService.KEY_LOCAL_ONLY, true)
         prefs.edit().putBoolean(SahabVoiceService.KEY_LOCAL_ONLY, localOnly).apply()
         localSpeechButton.text = localModeLabel()
         statusText.text = if (prefs.getBoolean(SahabVoiceService.KEY_LISTENING, false)) {
@@ -265,7 +272,7 @@ class MainActivity : Activity() {
 
     private fun localModeLabel(): String {
         val localOnly = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
-            .getBoolean(SahabVoiceService.KEY_LOCAL_ONLY, false)
+            .getBoolean(SahabVoiceService.KEY_LOCAL_ONLY, true)
         return if (localOnly) "وضع الصوت: محلي فقط"
         else "وضع الصوت: محلي أولاً مع السماح بمزود النظام"
     }
