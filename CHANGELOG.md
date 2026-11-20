@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.0 (versionCode 18)
+
+- Group Accessibility descendant text under its clickable result-row/card ancestor, so a title, subtitle, and preview can be read as one result item.
+- Keep app-specific semantic ranking, now applied to grouped result candidates rather than isolated descendant labels.
+- Expand Arabic task phrasing for current-app search, app search, and writing a question to ChatGPT.
+- Make skill learning evidence-based: task success is recorded only when the relevant external effect is explicitly verified; search submission without readable results is not counted as verified success.
+- Add task-generation guards so delayed callbacks from cancelled or superseded tasks cannot continue into a later task.
+- Add regression tests for grouped result labels and new Arabic task paraphrases.
+- Real-app result ordering, OEM behavior, and task execution remain unverified until manual device testing.
+- No Gradle build, tests, or GitHub Actions were run.
+
+# Changelog
+
 ## 0.13.2
 
 - Improved app-aware candidate ranking by balancing result-specific vocabulary against common search, toolbar, navigation, and app-chrome signals.
