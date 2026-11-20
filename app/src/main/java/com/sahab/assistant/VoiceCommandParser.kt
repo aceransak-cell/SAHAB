@@ -18,9 +18,8 @@ sealed class SahabCommand {
     data object StopDictation : SahabCommand()
     data object CancelTask : SahabCommand()
     data object StopListening : SahabCommand()
-    data object GoHome : SahabCommand()
-    data object GoBack : SahabCommand()
-    data object OpenRecents : SahabCommand()
+    data class Navigate(val action: Navigation) : SahabCommand()
+    enum class Navigation { HOME, BACK, RECENTS }
     data object Unknown : SahabCommand()
     enum class Direction { UP, DOWN }
 }
@@ -41,9 +40,9 @@ object VoiceCommandParser {
 
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع", "وقف سحاب").any(text::contains)) return SahabCommand.StopListening
         if (listOf("الغ المهمة", "الغ الطلب", "وقف المهمة", "اوقف المهمة", "تراجع عن المهمة", "الغ الامر").any(text::contains)) return SahabCommand.CancelTask
-        if (listOf("الشاشة الرئيسية", "الرئيسية", "افتح الرئيسية", "روح للرئيسية", "اذهب للرئيسية", "home").any { text == it || text.endsWith(" $it") }) return SahabCommand.GoHome
-        if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "زر الرجوع", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.GoBack
-        if (listOf("التطبيقات المفتوحة", "التطبيقات الأخيرة", "التطبيقات الاخيرة", "افتح التطبيقات", "التطبيقات الحديثة", "recent apps").any { text == it || text.contains(it) }) return SahabCommand.OpenRecents
+        if (listOf("الشاشة الرئيسية", "الرئيسية", "افتح الرئيسية", "روح للرئيسية", "اذهب للرئيسية", "home").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.HOME)
+        if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "زر الرجوع", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.BACK)
+        if (listOf("التطبيقات المفتوحة", "التطبيقات الأخيرة", "التطبيقات الاخيرة", "افتح التطبيقات", "التطبيقات الحديثة", "recent apps").any { text == it || text.contains(it) }) return SahabCommand.Navigate(SahabCommand.Navigation.RECENTS)
 
         if (listOf("انهي الاملاء", "انهاء الاملاء", "وقف الاملاء", "اوقف الاملاء", "خلاص املاء", "خلاص كتابة", "انهاء الكتابة الصوتية", "وقف الكتابة الصوتية").any(text::contains)) return SahabCommand.StopDictation
         if (listOf("ابدأ الاملاء", "ابدا الاملاء", "شغل الاملاء", "فعل الاملاء", "خليني املي", "خلني املي", "ابدأ الكتابة الصوتية", "ابدا الكتابة الصوتية", "ادخل وضع الاملاء", "وضع الاملاء").any(text::contains)) return SahabCommand.StartDictation
