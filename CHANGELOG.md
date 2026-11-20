@@ -1,3 +1,12 @@
+## 0.18.0 (versionCode 22)
+
+- Support both question-image paths: launch the camera from a voice command, or choose an existing photo/screenshot with «انسخ النص».
+- Route both paths through the same local Arabic/English/Russian OCR pipeline; the selected image is copied to temporary app cache and deleted after processing.
+- Automatically open ChatGPT, place the OCR text with the Russian step-by-step prompt into its message composer, and invoke Send through the enabled Accessibility service.
+- Report limitations instead of claiming delivery when ChatGPT is unavailable, Accessibility is disabled, or the composer/Send control cannot be identified.
+- Keep the original question-capture mode and its next-page command.
+- No Gradle build, tests, or GitHub Actions were run; manual device verification is required.
+
 ## 0.17.0 (versionCode 21)
 
 - Add voice aliases for question capture: "وضعية الغش" (joking alias only), "افتح الكاميرا", "انسخ الأسئلة", and "السؤال التالي".
