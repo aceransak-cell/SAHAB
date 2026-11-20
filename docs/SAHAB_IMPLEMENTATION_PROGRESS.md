@@ -4,7 +4,7 @@
 - Speech: the reference creates and destroys a `SpeechRecognizer` for each recognition cycle, requests Arabic with `EXTRA_LANGUAGE=ar`, and leaves provider silence segmentation at defaults. 0.43.3 restores that lifecycle while retaining current command interpretation, watchdog, diagnostics, and task execution.
 - Scrolling: the reference uses `ACTION_SCROLL_FORWARD` for DOWN and `ACTION_SCROLL_BACKWARD` for UP. 0.43.3 restores native scroll actions as primary; corrected-direction gestures are fallback only.
 - Home/Back/Recents and all newer task-planning features remain in place.
-- Added regression coverage for «اطلع شوي»، «انزل شوي»، «ارجع»، «الرئيسية»، and «افتح التطبيقات».
+- Added parser and intent-interpreter regression coverage for «اطلع شوي»، «انزل شوي»، «ارجع»، «الرئيسية»، and «افتح التطبيقات».
 - No build, test, Actions run, APK installation, or physical-device verification has been performed.
 
 ## Build 11 correction baseline (0.43.2)
