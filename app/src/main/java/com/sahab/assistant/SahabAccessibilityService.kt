@@ -454,7 +454,8 @@ class SahabAccessibilityService : AccessibilityService() {
                 } else {
                     AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
                 }
-                if (root.performAction(action)) observeStep(true)
+                val scrollable = findScrollableNode(root) ?: root
+                if (scrollable.performAction(action)) observeStep(true)
                 else {
                     monitor.observe(false, previousFingerprint, screenFingerprint())
                     finish()
