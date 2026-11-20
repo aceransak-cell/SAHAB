@@ -51,6 +51,8 @@ class SahabVoiceService : Service() {
     private var recognizerGeneration = 0L
     private var previousSystemVolume: Int? = null
     private var previousNotificationVolume: Int? = null
+    private var previousSystemMuted: Boolean? = null
+    private var previousNotificationMuted: Boolean? = null
     private val restoreRecognitionBeeps = Runnable { restoreSystemVolume() }
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
@@ -167,6 +169,7 @@ class SahabVoiceService : Service() {
             // for every listening cycle. Keep that provider lifecycle: some OEM
             // speech services leave a reused instance stuck after final results.
             resetRecognizer()
+            usingOnDeviceRecognizer = false
             val speech = createPreferredRecognizer() ?: run {
                 recognitionLifecycle.markBackoff()
                 saveStatus("وضع محلي فقط مفعّل، لكن لا يوجد محرك تعرف صوتي محلي متاح. اسمح بمزود النظام أو ثبّت حزمة التعرف دون اتصال.")
@@ -181,6 +184,7 @@ class SahabVoiceService : Service() {
                         if (!isCurrentSession()) return
                         recognitionLifecycle.markListening()
                         consecutiveRecognitionErrors = 0
+                        muteRecognitionChimeWindow()
                         saveStatus(if (usingOnDeviceRecognizer) "سحاب يستمع محلياً على الجهاز..." else "سحاب يستمع عبر مزود الصوت المتاح...")
                     }
                     override fun onBeginningOfSpeech() {
@@ -200,6 +204,7 @@ class SahabVoiceService : Service() {
                     override fun onError(error: Int) {
                         if (!isCurrentSession() || !active || recognitionResultHandled) return
                         recognitionInProgress = false
+                        recognitionResultHandled = false
                         recognitionLifecycle.markBackoff()
                         handler.removeCallbacks(recognitionWatchdog)
                         if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
@@ -343,7 +348,6 @@ class SahabVoiceService : Service() {
             lastPartialTranscript = ""
             handler.removeCallbacks(recognitionWatchdog)
             handler.postDelayed(recognitionWatchdog, 45000L)
-            muteRecognitionChimeWindow()
             speech.startListening(request)
         } catch (_: SecurityException) {
             recognitionInProgress = false
@@ -373,6 +377,7 @@ class SahabVoiceService : Service() {
         recognizer = null
         usingOnDeviceRecognizer = false
         recognitionInProgress = false
+        recognitionResultHandled = true
         try {
             old?.cancel()
         } catch (_: Exception) {
@@ -398,9 +403,9 @@ class SahabVoiceService : Service() {
             resumed = true
             speechResumeCallback = null
             abandonSpeechAudioFocus()
+            recognitionResultHandled = false
             handler.post {
                 if (active) {
-                    recognitionResultHandled = false
                     recognitionLifecycle.resumeAfterSpeech()
                     startRecognition()
                 }
@@ -495,8 +500,10 @@ class SahabVoiceService : Service() {
     private fun isVoiceOutputAllowed(): Boolean {
         return try {
             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
-                audio.getStreamVolume(AudioManager.STREAM_MUSIC) >= 10
+            if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return false
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            max > 0 && current.toFloat() / max >= 0.2f
         } catch (_: Exception) {
             false
         }
@@ -738,8 +745,20 @@ class SahabVoiceService : Service() {
                     } else {
                         fieldAttempts = 0
                         lastTypedText = action.text
-                        saveStatus("كتبت النص. أنتقل إلى الخطوة التالية...")
-                        handler.postDelayed({ runStep(index + 1) }, 500L)
+                        saveStatus("كتبت النص. أتحقق من ظهوره في الحقل...")
+                        handler.postDelayed({
+                            if (!taskRunning || generation != taskGeneration) return@postDelayed
+                            val actualText = SahabAccessibilityService.readFocusedFieldText().orEmpty().trim()
+                            val expectedText = action.text.trim()
+                            val verified = actualText.isNotBlank() &&
+                                (actualText.contains(expectedText) || expectedText.contains(actualText))
+                            if (verified) {
+                                saveStatus("تأكدت من ظهور النص. أنتقل إلى الخطوة التالية...")
+                                runStep(index + 1)
+                            } else {
+                                finish("لم أتحقق من ظهور النص في حقل الكتابة. لن أرسل شيئاً.", false)
+                            }
+                        }, 300L)
                     }
                 }
                 SahabTaskAction.SendMessage -> {
@@ -751,6 +770,7 @@ class SahabVoiceService : Service() {
                         finish("تجاهلت محاولة إرسال مكررة خلال ثوانٍ قليلة لحماية المحادثة.")
                         return
                     }
+                    val beforeSignature = SahabAccessibilityService.currentScreenSignature()
                     val sendAccepted = SahabAccessibilityService.sendMessage()
                     if (!sendAccepted) {
                         finish("لم أتحقق من تنفيذ الإرسال؛ أبقيت المهمة متوقفة لتجنب إرسال مكرر.")
@@ -758,8 +778,11 @@ class SahabVoiceService : Service() {
                         saveStatus("أرسلت طلب الإرسال مرة واحدة. أتحقق من ظهور الرسالة...")
                         handler.postDelayed({
                             if (!taskRunning || generation != taskGeneration) return@postDelayed
-                            val verified = lastTypedText.isNotBlank() &&
+                            val afterSignature = SahabAccessibilityService.currentScreenSignature()
+                            val signatureChanged = afterSignature != null && afterSignature != beforeSignature
+                            val textAppeared = lastTypedText.isNotBlank() &&
                                 SahabAccessibilityService.screenContainsText(lastTypedText)
+                            val verified = signatureChanged && textAppeared
                             finish(
                                 if (verified) "تم إرسال السؤال وظهر نصه في المحادثة."
                                 else "أُرسل طلب الإرسال مرة واحدة، لكن لم أتحقق من ظهور الرسالة. راجع المحادثة يدوياً.",
@@ -856,15 +879,19 @@ class SahabVoiceService : Service() {
     private fun silenceRecognitionBeeps() {
         try {
             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            if (previousSystemVolume == null) {
+            if (previousSystemMuted == null) {
                 previousSystemVolume = audio.getStreamVolume(AudioManager.STREAM_SYSTEM)
-                if (previousSystemVolume != 0) audio.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0)
+                previousSystemMuted = audio.isStreamMute(AudioManager.STREAM_SYSTEM)
             }
-            if (previousNotificationVolume == null) {
+            if (previousNotificationMuted == null) {
                 previousNotificationVolume = audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
-                if (previousNotificationVolume != 0) {
-                    audio.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0)
-                }
+                previousNotificationMuted = audio.isStreamMute(AudioManager.STREAM_NOTIFICATION)
+            }
+            if (previousSystemMuted == false) {
+                audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0)
+            }
+            if (previousNotificationMuted == false) {
+                audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_MUTE, 0)
             }
         } catch (_: Exception) {
             // Some device policies do not allow muting every system audio stream.
@@ -874,21 +901,19 @@ class SahabVoiceService : Service() {
     private fun restoreSystemVolume() {
         try {
             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            previousSystemVolume?.let { previous ->
-                if (audio.getStreamVolume(AudioManager.STREAM_SYSTEM) == 0 && previous > 0) {
-                    audio.setStreamVolume(AudioManager.STREAM_SYSTEM, previous, 0)
-                }
+            if (previousSystemMuted == false && audio.isStreamMute(AudioManager.STREAM_SYSTEM)) {
+                audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0)
             }
-            previousNotificationVolume?.let { previous ->
-                if (audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) == 0 && previous > 0) {
-                    audio.setStreamVolume(AudioManager.STREAM_NOTIFICATION, previous, 0)
-                }
+            if (previousNotificationMuted == false && audio.isStreamMute(AudioManager.STREAM_NOTIFICATION)) {
+                audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_UNMUTE, 0)
             }
         } catch (_: Exception) {
             // Keep shutdown safe if the device blocks volume restoration.
         } finally {
             previousSystemVolume = null
             previousNotificationVolume = null
+            previousSystemMuted = null
+            previousNotificationMuted = null
         }
     }
 
@@ -1243,6 +1268,12 @@ class SahabVoiceService : Service() {
                 taskGeneration++
                 taskState.cancel()
                 TaskCheckpointStore.clear(this)
+                if (active) {
+                    recognitionResultHandled = false
+                    handler.postDelayed({
+                        if (active && !recognitionInProgress) startRecognition()
+                    }, 200L)
+                }
                 SahabDiagnostics.record(this, "TASK_CANCELLED")
                 saveStatus("ألغيت المهمة الحالية بناءً على طلبك.")
             }
