@@ -90,7 +90,7 @@ object SahabIntentInterpreter {
     }
 
     private fun domainForCommand(command: SahabCommand): SahabIntentDomain = when (command) {
-        is SahabCommand.OpenChatGPT -> SahabIntentDomain.CHAT_ASSISTANT
+        SahabCommand.OpenChatGPT -> SahabIntentDomain.CHAT_ASSISTANT
         is SahabCommand.TypeText -> SahabIntentDomain.TEXT_ENTRY
         SahabCommand.SendMessage, SahabCommand.CopySelection, SahabCommand.PasteIntoField,
         SahabCommand.SelectAllText, is SahabCommand.SelectTextRange, SahabCommand.DismissKeyboard ->
