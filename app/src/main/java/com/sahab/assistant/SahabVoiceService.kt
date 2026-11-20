@@ -255,31 +255,43 @@ class SahabVoiceService : Service() {
                 SahabTaskAction.OpenChatGPT -> {
                     val opened = AppCatalog.launch(this, "شات جي بي تي")
                     if (opened != null) {
-                        saveStatus("فتحت تطبيق ChatGPT. أنتظر ظهور خانة الرسالة...")
-                        handler.postDelayed({ runStep(index + 1) }, 1600L)
+                        saveStatus("أرسلت طلب فتح ChatGPT. أتحقق من ظهوره...")
+                        handler.postDelayed({
+                            if (SahabAccessibilityService.isPackageForeground(opened.packageName)) {
+                                saveStatus("ظهر تطبيق ChatGPT. أنتظر خانة الرسالة...")
+                                runStep(index + 1)
+                            } else finish("تم العثور على ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. لم أكتب أو أرسل شيئاً.")
+                        }, 1300L)
                     } else {
                         finish("لم أجد تطبيق ChatGPT مثبتاً أو تعذر تشغيله. لم أفتح المتصفح تلقائياً.")
                     }
                 }
                 is SahabTaskAction.OpenInstalledApp -> {
-                    val opened = AppCatalog.launch(this, action.spokenName)
-                    if (opened != null) {
-                        finish("فتحت تطبيق ${opened.label} المثبت على الهاتف.")
+                    val installed = AppCatalog.find(this, action.spokenName)
+                    if (installed == null) {
+                        finish("لم أجد تطبيقاً مثبتاً باسم ${action.spokenName}. لم أفتح المتصفح.")
                     } else {
-                        val known = AppCatalog.find(this, action.spokenName)
-                        finish(if (known == null) "لم أجد تطبيقاً مثبتاً باسم ${action.spokenName}. لم أفتح المتصفح."
-                            else "وجدت ${known.label} لكنه لم يفتح. لم أفتح المتصفح.")
+                        val opened = AppCatalog.launch(this, action.spokenName)
+                        if (opened == null) finish("وجدت ${installed.label} لكنه لم يفتح. لم أفتح المتصفح.")
+                        else handler.postDelayed({
+                            finish(if (SahabAccessibilityService.isPackageForeground(installed.packageName))
+                                "فتحت تطبيق ${installed.label} وتأكدت من ظهوره."
+                            else "أرسلت طلب فتح ${installed.label}، لكن لم أتحقق من ظهوره في المقدمة.")
+                        }, 1100L)
                     }
                 }
                 is SahabTaskAction.SearchCurrentApp -> {
                     searchCurrentApp(action.query) { message -> finish(message) }
                 }
                 is SahabTaskAction.SearchInApp -> {
-                    val opened = AppCatalog.launch(this, action.spokenName)
-                    if (opened == null) {
-                        finish("تطبيق ${action.spokenName} غير مثبت أو تعذر تشغيله. لم أستخدم المتصفح.")
+                    val installed = AppCatalog.find(this, action.spokenName)
+                    val opened = if (installed == null) null else AppCatalog.launch(this, action.spokenName)
+                    if (installed == null) {
+                        finish("تطبيق ${action.spokenName} غير مثبت. لم أستخدم المتصفح.")
+                    } else if (opened == null) {
+                        finish("وجدت ${installed.label} لكنه تعذر تشغيله. لم أستخدم المتصفح.")
                     } else {
-                        saveStatus("فتحت ${opened.label}. أبحث عن زر البحث داخل التطبيق...")
+                        saveStatus("أرسلت طلب فتح ${opened.label}. أتحقق من ظهور التطبيق...")
                         fun retrySearch(attempt: Int) {
                             if (!taskRunning) return
                             if (attempt >= 5) {
@@ -307,7 +319,10 @@ class SahabVoiceService : Service() {
                                 }
                             }, 650L)
                         }
-                        handler.postDelayed({ retrySearch(0) }, 1200L)
+                        handler.postDelayed({
+                            if (SahabAccessibilityService.isPackageForeground(installed.packageName)) retrySearch(0)
+                            else finish("لم أتحقق من ظهور ${installed.label} في المقدمة؛ أوقفت البحث ولم أفتح المتصفح.")
+                        }, 1200L)
                     }
                 }
                 is SahabTaskAction.OpenUrl -> {
