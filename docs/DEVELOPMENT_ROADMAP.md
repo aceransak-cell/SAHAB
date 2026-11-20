@@ -8,7 +8,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Disambiguate matching installed-app names instead of selecting the first fuzzy match.
 - [x] Retain multiple launcher activities for the same package where Android exposes them.
 - [x] Add offline search-label profiles for common apps.
-- [x] Add calibrated quarter-, half-, and full-screen swipe commands.\n- [x] Add named long-press and focused-keyboard dismissal commands.
+- [x] Add calibrated quarter-, half-, and full-screen swipe commands.
+- [x] Add named long-press and focused-keyboard dismissal commands.
 - [x] Add a local-only speech recognition preference with an explicit system-provider fallback option.
 - [x] Add a bounded privacy-filtered local diagnostics log and UI to view/clear it.
 - [x] Add initial unit tests for voice command parsing.
@@ -47,7 +48,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] First-to-fourth visible interactive result selection.
 - [ ] Complete semantic ranking by role and current screen context (visibility, enabled state, labels, and minimum touch bounds are now filtered).
 - [ ] Verify state changes after click/scroll; retry only with a fresh screen snapshot.
-- [x] Add long press, calibrated swipe gestures, and keyboard dismissal.\n- [ ] Add drag, text selection, copy, and paste.
+- [x] Add long press, calibrated swipe gestures, and keyboard dismissal.
+- [ ] Add drag, text selection, copy, and paste.
 - [x] Replace coarse scroll steps with calibrated quarter/half/full-screen movement using bounded gesture distances.
 - [ ] Add robust modal and permission state handling.
 
@@ -66,7 +68,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Local rule-based task planner for ChatGPT, app opening, and app search.
 - [x] Structural screen context (package, window class, structural signature).
 - [ ] Add contextual references (this/that/second result) linked to the last verified action.
-- [x] Add an in-memory task state machine with step checkpoints, cancellation, and bounded retry tracking.\n- [ ] Add cross-app recovery and verified contextual references.
+- [x] Add an in-memory task state machine with step checkpoints, cancellation, and bounded retry tracking.
+- [ ] Add cross-app recovery and verified contextual references.
 - [ ] Add natural-language paraphrase coverage and ambiguity clarification.
 - [ ] Add on-device semantic model evaluation; optional network model must remain opt-in and never receive screenshots or private text by default.
 
@@ -84,7 +87,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Local Tesseract Arabic OCR path.
 - [x] Combine OCR output with Accessibility text on explicit screen-read request.
 - [ ] Preserve OCR bounding boxes and confidence scores.
-- [ ] Improve Arabic/RTL and mixed Arabic-English recognition.\n- [x] Normalize Arabic-Indic and Persian digits in OCR output.
+- [ ] Improve Arabic/RTL and mixed Arabic-English recognition.
+- [x] Normalize Arabic-Indic and Persian digits in OCR output.
 - [ ] Use OCR boxes as candidates only after checking they are not password or sensitive input fields.
 - [ ] Add icon and visual-layout classification; OCR alone is not visual understanding.
 
