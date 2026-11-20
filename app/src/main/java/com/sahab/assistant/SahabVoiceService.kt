@@ -651,8 +651,13 @@ class SahabVoiceService : Service() {
                 }
                 SahabTaskAction.SendMessage -> {
                     // Sending is irreversible from SAHAB's point of view.
-                    // Never retry it automatically: an uncertain Accessibility
-                    // result must not create duplicate messages.
+                    // Never retry it automatically or replay the same payload
+                    // across recognizer sessions during the duplicate window.
+                    val sendKey = "SEND|${SahabAccessibilityService.currentPackage().orEmpty()}|$lastTypedText"
+                    if (!RecentActionGuard.allow(sendKey)) {
+                        finish("تجاهلت محاولة إرسال مكررة خلال ثوانٍ قليلة لحماية المحادثة.")
+                        return
+                    }
                     val sendAccepted = SahabAccessibilityService.sendMessage()
                     if (!sendAccepted) {
                         finish("لم أتحقق من تنفيذ الإرسال؛ أبقيت المهمة متوقفة لتجنب إرسال مكرر.")
@@ -934,9 +939,14 @@ class SahabVoiceService : Service() {
                 saveStatus(if (ok) "أدخلت النص في الحقل النشط" else "افتح حقل الكتابة واضغط عليه أولاً")
             }
             SahabCommand.SendMessage -> {
+                val sendKey = "SEND|${SahabAccessibilityService.currentPackage().orEmpty()}"
+                if (!RecentActionGuard.allow(sendKey, windowMillis = 1800L)) {
+                    saveStatus("تجاهلت تكرار أمر الإرسال خلال لحظات قليلة.")
+                    return
+                }
                 val ok = SahabAccessibilityService.sendMessage()
                 SahabDiagnostics.record(this, "EXPLICIT_SEND", ok)
-                saveStatus(if (ok) "تم الضغط على زر الإرسال بناءً على طلبك" else "لم أجد زر إرسال")
+                saveStatus(if (ok) "ضغطت زر الإرسال بناءً على طلبك." else "لم أجد زر إرسال.")
             }
             is SahabCommand.MediaControl -> {
                 val ok = SahabAccessibilityService.controlMedia(command.action)
