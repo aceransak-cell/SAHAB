@@ -80,7 +80,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, and TikTok.
 - [ ] Add deeper app-specific flows beyond search-label discovery.
 - [x] Read visible labeled interactive candidates and resolve ordinal selection against a fresh in-memory list for the same screen.
-- [x] Group descendant Accessibility text under its clickable result-row/card ancestor and expose each grouped row as one result candidate; real-app ordering still requires device validation.
+- [x] Group descendant Accessibility text under its clickable result-row/card ancestor and expose each grouped row as one result candidate; ordinal clicks resolve the grouped label against a unique visible primary label and refuse ambiguity. Real-app ordering still requires device validation.
 - [x] Add package-aware candidate ranking using positive result evidence and negative navigation/search-chrome evidence plus Accessibility roles/IDs; this remains ranking, not full container extraction.
 - [ ] Add safe multi-step navigation, tab handling, and return-to-previous-app behavior.
 
