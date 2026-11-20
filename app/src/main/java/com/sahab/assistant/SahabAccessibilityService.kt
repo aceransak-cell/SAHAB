@@ -599,17 +599,19 @@ class SahabAccessibilityService : AccessibilityService() {
     fun pasteIntoFocusedField(): Boolean {
         val root = rootInActiveWindow ?: return false
         val field = findFocusedEditable(root, 0) ?: return false
+        val before = field.text?.toString().orEmpty()
+        val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        val refreshed = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
+        // A changed field is evidence that paste had an effect, even on
+        // Android versions that restrict background clipboard reads.
+        if (accepted && refreshed != null && refreshed != before) return true
+
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
         val pastedText = try {
             clipboard.primaryClip?.takeIf { it.itemCount > 0 }
                 ?.getItemAt(0)?.coerceToText(this)?.toString()
         } catch (_: Exception) { null } ?: return false
         if (pastedText.isEmpty()) return false
-
-        val before = field.text?.toString().orEmpty()
-        val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        val refreshed = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
-        if (accepted && refreshed != null && refreshed != before && refreshed.contains(pastedText)) return true
 
         // A positive performAction result is not proof of a paste. If the
         // clipboard operation was rejected, fall back only when selection
