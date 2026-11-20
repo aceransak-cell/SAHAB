@@ -5,6 +5,8 @@ sealed class SahabCommand {
     data class Brightness(val percent: Int) : SahabCommand()
     data class BrightnessAdjust(val delta: Int) : SahabCommand()
     data class Tap(val target: String) : SahabCommand()
+    data class LongPress(val target: String) : SahabCommand()
+    data object DismissKeyboard : SahabCommand()
     data class TapOrdinal(val index: Int) : SahabCommand()
     data class TypeText(val text: String) : SahabCommand()
     data object SendMessage : SahabCommand()
@@ -41,6 +43,7 @@ object VoiceCommandParser {
 
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع", "وقف سحاب").any(text::contains)) return SahabCommand.StopListening
         if (listOf("الغ المهمة", "الغ الطلب", "وقف المهمة", "اوقف المهمة", "تراجع عن المهمة", "الغ الامر").any(text::contains)) return SahabCommand.CancelTask
+        if (listOf("اخف لوحة المفاتيح", "اخفي لوحة المفاتيح", "اغلق لوحة المفاتيح", "سكر الكيبورد", "اخف الكيبورد", "dismiss keyboard").any { text == it || text.contains(it) }) return SahabCommand.DismissKeyboard
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "الرئيسية", "افتح الرئيسية", "روح للرئيسية", "اذهب للرئيسية", "افتح الصفحة الرئيسية", "ارجع للرئيسية", "home").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.HOME)
         if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "زر الرجوع", "ارجع للصفحة السابقة", "ارجع خطوة", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.BACK)
         if (listOf("التطبيقات المفتوحة", "التطبيقات الأخيرة", "التطبيقات الاخيرة", "افتح التطبيقات", "التطبيقات الحديثة", "recent apps").any { text == it || text.contains(it) }) return SahabCommand.Navigate(SahabCommand.Navigation.RECENTS)
@@ -68,6 +71,11 @@ object VoiceCommandParser {
         if (listOf("اقرا الشاشة", "اقرا لي الشاشة", "ماذا على الشاشة", "اقرا الصفحة").any(text::contains)) return SahabCommand.ReadScreen
         val typeMatch = Regex("^(?:اكتب(?: لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
         if (typeMatch != null && typeMatch.groupValues[1].isNotBlank()) return SahabCommand.TypeText(typeMatch.groupValues[1].trim())
+
+        val longPressMatch = Regex("^(?:اضغط مطولا|اضغط مطول|اضغط باستمرار|اكبس مطول)(?:\\s+على)?\\s+(.+)$").find(text)
+        if (longPressMatch != null && longPressMatch.groupValues[1].isNotBlank()) {
+            return SahabCommand.LongPress(longPressMatch.groupValues[1].trim())
+        }
 
         val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+على)?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(اول|اولى|ثاني|ثانية|ثالث|ثالثة|رابع|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
         if (ordinalTap != null) {
