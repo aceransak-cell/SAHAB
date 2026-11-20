@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    name: Build SAHAB APK
+    name: Build and diagnose SAHAB
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -37,18 +37,47 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build Debug APK
-        if: inputs.build_type == 'debug'
-        run: gradle :app:assembleDebug --stacktrace
+      - name: Run all diagnostics and build tasks
+        id: diagnostics
+        shell: bash
+        run: |
+          set +e
+          if [ "${{ inputs.build_type }}" = "release" ]; then
+            TASKS=":app:testReleaseUnitTest :app:lintRelease :app:assembleRelease"
+          else
+            TASKS=":app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
+          fi
 
-      - name: Build Release APK
-        if: inputs.build_type == 'release'
-        run: gradle :app:assembleRelease --stacktrace
+          echo "Running independent validation/build tasks with Gradle --continue:"
+          echo "$TASKS"
+          set -o pipefail
+          gradle --continue $TASKS --stacktrace --warning-mode all --console=plain 2>&1 | tee build-diagnostics.log
+          BUILD_STATUS=${PIPESTATUS[0]}
+
+          echo "build_status=$BUILD_STATUS" >> "$GITHUB_OUTPUT"
+          echo "Gradle exit code: $BUILD_STATUS"
+          exit 0
+
+      - name: Upload complete build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SAHAB-diagnostics-${{ inputs.build_type }}-${{ github.run_number }}
+          path: build-diagnostics.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload APK artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SAHAB-${{ inputs.build_type }}-${{ github.run_number }}
           path: app/build/outputs/apk/${{ inputs.build_type }}/app-${{ inputs.build_type }}.apk
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
+
+      - name: Mark run failed if any Gradle task failed
+        if: always() && steps.diagnostics.outputs.build_status != '0'
+        run: |
+          echo "One or more Gradle tasks failed. Download the diagnostics artifact to review all reported errors."
+          exit 1
