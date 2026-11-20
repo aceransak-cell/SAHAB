@@ -1,3 +1,11 @@
+## 0.33.0 (versionCode 37)
+
+- When an explicit «يا سحاب» command interrupts dictation, end dictation mode before carrying out the command so later speech cannot be appended to a newly focused field by accident.
+- Keep ordinary speech literal during dictation, including phrases that resemble app commands, navigation, brightness, editing, and sending.
+- Expand screen OCR from Arabic-only to Arabic + English recognition so mixed-language app screens and Latin labels can be read and mapped locally.
+- Preserve the local-only processing path; language models are downloaded to app-private storage on first OCR use and screenshots/text remain on-device.
+- No build, tests, lint, Actions, or device verification were run.
+
 ## 0.32.0 (versionCode 36)
 
 - Make dictation literal-first: phrases that resemble app launches, navigation, screen controls, editing, or send commands are appended as dictated text instead of being executed.
