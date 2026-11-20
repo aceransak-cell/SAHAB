@@ -127,9 +127,9 @@ class SahabVoiceService : Service() {
 
     private fun createPreferredRecognizer(): SpeechRecognizer? {
         val localOnly = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getBoolean(KEY_LOCAL_ONLY, false)
+            .getBoolean(KEY_LOCAL_ONLY, true)
 
-        // Match the proven 0.3.0 (versionCode 5) path by default:
+        // Keep recognition local-only by default; the system/network provider is opt-in.
         // use Android's configured speech provider, which can select its best
         // available Arabic model. Do not force a separate on-device engine
         // merely because the device advertises one.
@@ -170,7 +170,8 @@ class SahabVoiceService : Service() {
             usingOnDeviceRecognizer = false
             val speech = createPreferredRecognizer() ?: run {
                 recognitionLifecycle.markBackoff()
-                saveStatus("وضع محلي فقط مفعّل، لكن لا يوجد محرك تعرف صوتي محلي متاح. اسمح بمزود النظام أو ثبّت حزمة التعرف دون اتصال.")
+                saveStatus("وضع محلي فقط مفعّل، لكن محرك التعرف المحلي غير متاح. ثبّت بيانات التعرف العربية دون اتصال من إعدادات تحويل الكلام إلى نص.")
+                scheduleRecognitionRestart(15000L)
                 return
             }
             recognizer = speech
@@ -1455,6 +1456,7 @@ class SahabVoiceService : Service() {
         const val PREFS = "sahab_voice_state"
         const val KEY_LISTENING = "listening"
         const val KEY_LOCAL_ONLY = "local_only"
+        const val KEY_LOCAL_ONLY_INITIALIZED = "local_only_initialized"
         const val KEY_STATUS = "last_status"
         const val KEY_PENDING_CONTACT = "pending_contact_name"
         const val KEY_QUESTION_CAPTURE_MODE = "question_capture_mode"
