@@ -11,8 +11,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 object ArabicOcrEngine {
-    private const val MODEL_URL =
-        "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata"
+    private val LANGUAGES = listOf("ara", "eng")
     private const val MAX_MODEL_BYTES = 30L * 1024L * 1024L
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -32,14 +31,16 @@ object ArabicOcrEngine {
                 if (!tessDataDirectory.exists() && !tessDataDirectory.mkdirs()) {
                     error("تعذر إنشاء مجلد بيانات OCR")
                 }
-                val model = File(tessDataDirectory, "ara.traineddata")
-                if (!model.exists() || model.length() < 1_000_000L) {
-                    downloadArabicModel(model)
+                LANGUAGES.forEach { language ->
+                    val model = File(tessDataDirectory, "$language.traineddata")
+                    if (!model.exists() || model.length() < 1_000_000L) {
+                        downloadLanguageModel(language, model)
+                    }
                 }
                 val tess = TessBaseAPI()
                 try {
-                    if (!tess.init(dataDirectory.absolutePath, "ara")) {
-                        error("تعذر تهيئة محرك OCR العربي")
+                    if (!tess.init(dataDirectory.absolutePath, LANGUAGES.joinToString("+"))) {
+                        error("تعذر تهيئة محرك OCR العربي والإنجليزي")
                     }
                     tess.setImage(bitmap)
                     val recognizedText = normalizeDigits(tess.getUTF8Text()?.trim().orEmpty())
@@ -98,10 +99,11 @@ object ArabicOcrEngine {
         }
     }.joinToString("")
 
-    private fun downloadArabicModel(destination: File) {
+    private fun downloadLanguageModel(language: String, destination: File) {
+        val modelUrl = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/$language.traineddata"
         val temporary = File(destination.parentFile, destination.name + ".download")
         if (temporary.exists()) temporary.delete()
-        val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(modelUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
             requestMethod = "GET"
@@ -110,7 +112,7 @@ object ArabicOcrEngine {
         try {
             connection.connect()
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                error("تعذر تنزيل نموذج اللغة العربية: HTTP ${connection.responseCode}")
+                error("تعذر تنزيل نموذج OCR للغة $language: HTTP ${connection.responseCode}")
             }
             val declaredLength = connection.contentLengthLong
             if (declaredLength > MAX_MODEL_BYTES) error("حجم نموذج OCR أكبر من الحد المسموح")
@@ -127,7 +129,7 @@ object ArabicOcrEngine {
                     }
                 }
             }
-            if (total < 1_000_000L) error("ملف نموذج OCR غير مكتمل")
+            if (total < 1_000_000L) error("ملف نموذج OCR للغة $language غير مكتمل")
             if (destination.exists()) destination.delete()
             if (!temporary.renameTo(destination)) error("تعذر حفظ نموذج OCR على الهاتف")
         } finally {
