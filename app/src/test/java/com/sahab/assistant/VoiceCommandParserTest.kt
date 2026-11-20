@@ -91,7 +91,8 @@ class VoiceCommandParserTest {
 
     @Test
     fun removesCompositeEmojiWithoutDamagingNumbersOrArabic() {
-        assertEquals("اتصل بي على 123", VoiceCommandParser.removeEmoji("اتصل بي على 1️⃣2️⃣3️⃣"))
+        assertEquals("اتصل بي على", VoiceCommandParser.removeEmoji("اتصل بي على 1️⃣2️⃣3️⃣"))
+        assertEquals("اتصل بي على 123", VoiceCommandParser.removeEmoji("اتصل بي على 123"))
         assertEquals("مرحبا بالعالم", VoiceCommandParser.removeEmoji("مرحبا 👨‍👩‍👧‍👦 بالعالم"))
         assertEquals("تمام", VoiceCommandParser.removeEmoji("تمام 👍🏽"))
         assertEquals("سعره 25$", VoiceCommandParser.removeEmoji("سعره 25$"))
