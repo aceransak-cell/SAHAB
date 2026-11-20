@@ -1,3 +1,11 @@
+## 0.37.0 (versionCode 41)
+
+- Add transient Android audio-focus handling around spoken responses; release focus on completion, TTS failure, interruption, or service shutdown.
+- On external focus loss, stop narration and resume recognition safely without duplicate resume callbacks.
+- Preserve the silent/vibrate and media-volume gate before requesting audio focus; denied focus suppresses speech but does not stop command execution.
+- Increase recognizer end-of-speech tolerance for longer Arabic utterances while keeping provider control over the final segmentation.
+- No build, tests, lint, Actions, or device verification were run. Audio-focus behavior and silence extras still require device/provider validation.
+
 ## 0.36.0 (versionCode 40)
 
 - Expand offline app-aware result ranking for TikTok, Facebook, X, Spotify, Reddit, LinkedIn, Snapchat, Discord, and Pinterest.
