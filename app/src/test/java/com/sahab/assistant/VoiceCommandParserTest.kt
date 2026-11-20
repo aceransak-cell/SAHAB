@@ -177,4 +177,12 @@ class VoiceCommandParserTest {
             VoiceCommandParser.parse("نزل شوي")
         )
     }
+
+    @Test
+    fun recognizesLocalLearningAndDiagnosticsControls() {
+        assertEquals(SahabCommand.ShowLearningSummary, VoiceCommandParser.parse("اعرض ذاكرة التعلم"))
+        assertEquals(SahabCommand.ClearLearningMemory, VoiceCommandParser.parse("امسح ذاكرة التعلم"))
+        assertEquals(SahabCommand.ShowDiagnostics, VoiceCommandParser.parse("اعرض سجل التشخيص"))
+        assertEquals(SahabCommand.ClearDiagnostics, VoiceCommandParser.parse("امسح سجل التشخيص"))
+    }
 }
