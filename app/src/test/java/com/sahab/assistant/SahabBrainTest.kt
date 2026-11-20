@@ -25,4 +25,16 @@ class SahabBrainTest {
         assertEquals(3, plan?.actions?.size)
         assertEquals(SahabTaskAction.OpenChatGPT, plan?.actions?.first())
     }
+
+    @Test
+    fun stripsEmojiFromChatAssistantQuestion() {
+        val plan = SahabBrain.plan("افتح شات جي بي تي واسأله عن الطقس ❤️")
+        assertEquals(SahabTaskAction.TypeText("الطقس", true), plan?.actions?.get(1))
+    }
+
+    @Test
+    fun stripsEmojiFromCompoundWriteAndSend() {
+        val plan = SahabBrain.plan("اكتب مرحباً ❤️ ثم ارسل")
+        assertEquals(SahabTaskAction.TypeText("مرحبا"), plan?.actions?.first())
+    }
 }
