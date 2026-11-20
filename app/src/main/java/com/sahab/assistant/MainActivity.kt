@@ -2,6 +2,7 @@ package com.sahab.assistant
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -31,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var listenButton: Button
     private val handler = Handler(Looper.getMainLooper())
     private val brightnessCap = 10
+    private var pendingContactName: String? = null
 
     private val restartListening = Runnable {
         if (listening) startRecognition()
@@ -85,6 +87,14 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
         }
+        val batteryButton = Button(this).apply {
+            text = "إعدادات البطارية وتحسين الطاقة"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
+                })
+            }
+        }
         val brightnessButton = Button(this).apply {
             text = "السماح بالتحكم بالإضاءة"
             setOnClickListener {
@@ -109,7 +119,7 @@ class MainActivity : Activity() {
         }
 
         listOf(logo, title, subtitle, statusText, listenButton, accessibilityButton,
-            brightnessButton, transcriptText, note).forEach { view ->
+            batteryButton, brightnessButton, transcriptText, note).forEach { view ->
             content.addView(view, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
