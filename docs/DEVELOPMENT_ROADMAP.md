@@ -1,0 +1,93 @@
+# SAHAB Intelligence Roadmap
+
+This roadmap is the persistent implementation contract for the full seven-stage SAHAB upgrade. Keep existing working behavior unless a change is required to fix a documented defect.
+
+## Release 0.9.0 — Core foundation committed
+
+- [x] Discover launcher applications through Android PackageManager and MAIN/LAUNCHER package visibility.
+- [x] Resolve common Arabic aliases and installed launcher labels.
+- [x] Never silently fall back to a browser when an app launch was requested.
+- [x] Open a website only when the user explicitly asks for a site or supplies a direct domain.
+- [x] Prefer Android on-device speech recognition when available; use the system recognizer otherwise.
+- [x] Add Home, Back, and Recents global accessibility actions.
+- [x] Add visible-node gesture fallback when an app exposes no clickable ancestor.
+- [x] Add ordinal selection for visible interactive results.
+- [x] Add YouTube and generic named-app search flows using the app's own search UI.
+- [x] Add explicit search in the current app.
+- [x] Store structural screen context locally without persisting visible text or screenshots.
+- [x] Support spoken ordinal choice for multiple contact numbers; keep the final call confirmation with the user.
+- [x] Preserve the existing speech watchdog, OCR, dictation, brightness, media, and explicit-send behavior.
+- [x] Keep builds and GitHub Actions manual.
+
+## Stage 1 — App intelligence
+
+- [x] Dynamic launcher discovery without QUERY_ALL_PACKAGES.
+- [x] Arabic aliases for common apps.
+- [ ] Add a user-visible installed-app index and disambiguation when multiple labels match.
+- [ ] Handle work profiles, cloned apps, dual-app environments, and launchers with multiple activities.
+- [ ] Verify foreground package after every launch and expose a precise failure reason.
+
+## Stage 2 — Screen interaction and navigation
+
+- [x] Home, Back, Recents.
+- [x] Label-based click and gesture fallback.
+- [x] Search-field typing and IME submit.
+- [x] First-to-fourth visible interactive result selection.
+- [ ] Rank click candidates by role, bounds, text, enabled state, and current screen context.
+- [ ] Verify state changes after click/scroll; retry only with a fresh screen snapshot.
+- [ ] Add long press, swipe gestures, drag, text selection, copy, paste, and keyboard dismissal.
+- [ ] Replace coarse scroll steps with calibrated quarter/half/full-screen movement.
+- [ ] Add robust modal, permission, and keyboard state handling.
+
+## Stage 3 — App adapters and browsing
+
+- [x] Generic app launch and generic app-search task skeleton.
+- [x] YouTube in-app search path.
+- [ ] Validate YouTube UI labels and keyboard behavior on real devices and app versions.
+- [ ] Add focused adapters for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, and other frequently used apps.
+- [ ] Support search result reading and contextual ordinal selection with app-specific result containers.
+- [ ] Add safe multi-step navigation, tab handling, and return-to-previous-app behavior.
+
+## Stage 4 — Intent, context, and task planning
+
+- [x] Local rule-based task planner for ChatGPT, app opening, and app search.
+- [x] Structural screen context (package, window class, structural signature).
+- [ ] Add contextual references (this/that/second result) linked to the last verified action.
+- [ ] Add a task state machine with checkpoints, cancellation, bounded retries, and recovery.
+- [ ] Add natural-language paraphrase coverage and ambiguity clarification.
+- [ ] Add on-device semantic model evaluation; optional network model must remain opt-in and never receive screenshots or private text by default.
+
+## Stage 5 — Speech and dictation
+
+- [x] Continuous speech loop with watchdog, backoff, partial transcript display, and duplicate-result guard.
+- [x] Prefer on-device Android recognizer when available.
+- [ ] Add explicit local-only / system-provider preference in settings.
+- [ ] Add Arabic dialect and noisy-environment evaluation.
+- [ ] Improve speech/text segmentation for long utterances and command-versus-dictation classification.
+- [ ] Add audio focus recovery and device-specific battery/background diagnostics.
+
+## Stage 6 — OCR and visual understanding
+
+- [x] Local Tesseract Arabic OCR path.
+- [x] Combine OCR output with Accessibility text on explicit screen-read request.
+- [ ] Preserve OCR bounding boxes and confidence scores.
+- [ ] Improve Arabic/RTL, mixed Arabic-English, and Arabic/Western digit recognition.
+- [ ] Use OCR boxes as candidates only after checking they are not password or sensitive input fields.
+- [ ] Add icon and visual-layout classification; OCR alone is not visual understanding.
+
+## Stage 7 — Safety, reliability, and verification
+
+- [x] Explicit send behavior and ACTION_DIAL call confirmation.
+- [x] No automatic browser fallback for app requests.
+- [x] No screen upload or screenshot persistence.
+- [ ] Add action-level verification and duplicate-action suppression across app transitions.
+- [ ] Add local diagnostic log with privacy filtering and bounded retention.
+- [ ] Add unit tests for intent parsing, app matching, and task state transitions.
+- [ ] Complete manual device test matrix on Android 16 / OxygenOS before claiming release readiness.
+
+## Release discipline
+
+- Increment versionCode and versionName for each meaningful release.
+- Read current files before every edit and preserve existing working features.
+- Never run Gradle build, tests, or GitHub Actions automatically.
+- Report unverified behavior as unverified until the user tests the APK.
