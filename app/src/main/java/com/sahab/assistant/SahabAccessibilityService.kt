@@ -227,7 +227,7 @@ class SahabAccessibilityService : AccessibilityService() {
         depth: Int
     ): Boolean {
         if (depth > 30 || node.isPassword) return false
-        val visible = normalizeLabel(node.text?.toString().orEmpty())
+        val visible = if (node.isEditable) "" else normalizeLabel(node.text?.toString().orEmpty())
         if (visible.contains(wanted)) return true
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
