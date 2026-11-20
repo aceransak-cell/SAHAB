@@ -7,11 +7,13 @@ data class SkillOutcome(val skillId: String, val successes: Int, val failures: I
 
 object SkillLearningPolicy {
     fun confidence(successes: Int, failures: Int): Float {
-        val s = successes.coerceAtLeast(0); val f = failures.coerceAtLeast(0)
-        return (s + 1f) / (s + f + 2f)
+        val s = successes.coerceAtLeast(0).toDouble()
+        val f = failures.coerceAtLeast(0).toDouble()
+        return ((s + 1.0) / (s + f + 2.0)).toFloat()
     }
     fun retryBudget(successes: Int, failures: Int): Int {
-        if (successes.coerceAtLeast(0) + failures.coerceAtLeast(0) < 3) return 2
+        val observations = successes.coerceAtLeast(0).toLong() + failures.coerceAtLeast(0).toLong()
+        if (observations < 3L) return 2
         return when {
             confidence(successes, failures) >= 0.80f -> 3
             confidence(successes, failures) <= 0.35f -> 1
@@ -19,13 +21,14 @@ object SkillLearningPolicy {
         }
     }
     fun isReliable(successes: Int, failures: Int): Boolean {
-        val safeSuccesses = successes.coerceAtLeast(0)
-        val safeFailures = failures.coerceAtLeast(0)
-        val observations = safeSuccesses + safeFailures
+        if (successes < 0 || failures < 0) return false
+        val safeSuccesses = successes
+        val safeFailures = failures
+        val observations = safeSuccesses.toLong() + safeFailures.toLong()
         // A skill is not trusted from a lucky first run. Require five observations
         // and a smoothed success estimate of at least 70%; one failure among five
         // remains acceptable, while 4/2 and weaker histories remain untrusted.
-        return observations >= 5 && confidence(safeSuccesses, safeFailures) >= 0.70f
+        return observations >= 5L && confidence(safeSuccesses, safeFailures) >= 0.70f
     }
 }
 
