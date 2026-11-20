@@ -18,5 +18,11 @@ object BrowserTabPolicy {
         SahabCommand.BrowserTabAction.CLOSE_CURRENT -> listOf(
             "إغلاق علامة التبويب", "إغلاق التبويب الحالي", "Close tab", "Close current tab"
         )
+        SahabCommand.BrowserTabAction.NEXT -> listOf(
+            "التبويب التالي", "علامة التبويب التالية", "Next tab", "Switch to next tab"
+        )
+        SahabCommand.BrowserTabAction.PREVIOUS -> listOf(
+            "التبويب السابق", "علامة التبويب السابقة", "Previous tab", "Switch to previous tab"
+        )
     }
 }
