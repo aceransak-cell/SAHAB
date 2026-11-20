@@ -101,7 +101,28 @@ object AppCatalog {
         }
         val ranked = apps.map { it to score(it) }.filter { it.second > 0 }
         val best = ranked.maxOfOrNull { it.second } ?: return emptyList()
-        return ranked.filter { it.second == best }.map { it.first }
+        val bestMatches = ranked.filter { it.second == best }.map { it.first }
+        val prefs = context.getSharedPreferences("sahab_app_choices", Context.MODE_PRIVATE)
+        val preferred = prefs.getString("choice_$wanted", null)
+            ?: prefs.getString("choice_$query", null)
+        if (preferred != null) {
+            val selected = bestMatches.filter { app ->
+                preferred == app.packageName + "|" + app.launchIntent.component?.className
+            }
+            if (selected.isNotEmpty()) return selected
+        }
+        return bestMatches
+    }
+
+    fun rememberChoice(context: Context, app: InstalledSahabApp) {
+        val componentKey = app.packageName + "|" + app.launchIntent.component?.className
+        val prefs = context.getSharedPreferences("sahab_app_choices", Context.MODE_PRIVATE).edit()
+        val keys = linkedSetOf(normalize(app.label), normalize(app.packageName.substringAfterLast('.')))
+        aliases.forEach { (arabic, english) ->
+            if (normalize(english) == normalize(app.packageName.substringAfterLast('.'))) keys.add(normalize(arabic))
+        }
+        keys.filter { it.isNotBlank() }.forEach { key -> prefs.putString("choice_$key", componentKey) }
+        prefs.apply()
     }
 
     fun find(context: Context, spokenName: String): InstalledSahabApp? =
