@@ -30,8 +30,28 @@ object ScreenResultMemory {
         return snapshot.labels.getOrNull(index)
     }
 
+    data class Target(val packageName: String, val screenFingerprint: String, val label: String)
+    @Volatile private var lastVerifiedTarget: Target? = null
+
+    @Synchronized
+    fun rememberTarget(packageName: String, screenFingerprint: String, label: String) {
+        lastVerifiedTarget = if (packageName.isNotBlank() && screenFingerprint.isNotBlank() && label.isNotBlank())
+            Target(packageName, screenFingerprint, label.take(180)) else null
+    }
+
+    @Synchronized
+    fun resolveReference(packageName: String, screenFingerprint: String): String? {
+        val target = lastVerifiedTarget ?: return null
+        if (target.packageName != packageName || target.screenFingerprint != screenFingerprint) {
+            lastVerifiedTarget = null
+            return null
+        }
+        return target.label
+    }
+
     @Synchronized
     fun clear() {
         latest = null
+        lastVerifiedTarget = null
     }
 }
