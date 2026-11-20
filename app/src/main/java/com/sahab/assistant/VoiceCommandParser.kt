@@ -69,7 +69,7 @@ object VoiceCommandParser {
         val typeMatch = Regex("^(?:اكتب(?: لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
         if (typeMatch != null && typeMatch.groupValues[1].isNotBlank()) return SahabCommand.TypeText(typeMatch.groupValues[1].trim())
 
-        val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+على)?\\s+(?:ال)?(اول|اولى|ثاني|ثانية|ثالث|ثالثة|رابع|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
+        val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+على)?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(اول|اولى|ثاني|ثانية|ثالث|ثالثة|رابع|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
         if (ordinalTap != null) {
             val index = when (ordinalTap.groupValues[1]) {
                 "اول", "اولى" -> 0
