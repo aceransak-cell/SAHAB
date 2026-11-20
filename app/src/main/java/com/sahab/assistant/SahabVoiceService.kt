@@ -91,7 +91,7 @@ class SahabVoiceService : Service() {
         }
     }
 
-    private fun createPreferredRecognizer(): SpeechRecognizer {
+    private fun createPreferredRecognizer(): SpeechRecognizer? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val available = try { SpeechRecognizer.isOnDeviceRecognitionAvailable(this) } catch (_: Exception) { false }
             if (available) {
@@ -104,6 +104,7 @@ class SahabVoiceService : Service() {
             }
         }
         usingOnDeviceRecognizer = false
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_LOCAL_ONLY, false)) return null
         return SpeechRecognizer.createSpeechRecognizer(this)
     }
 
@@ -115,7 +116,10 @@ class SahabVoiceService : Service() {
                 scheduleRecognitionRestart(5000L)
                 return
             }
-            val speech = recognizer ?: createPreferredRecognizer().also { created ->
+            val speech = recognizer ?: (createPreferredRecognizer() ?: run {
+                saveStatus("وضع محلي فقط مفعّل، لكن لا يوجد محرك تعرف صوتي محلي متاح. اسمح بمزود النظام أو ثبّت حزمة التعرف دون اتصال.")
+                return
+            }).also { created ->
                 recognizer = created
                 created.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
@@ -734,6 +738,7 @@ class SahabVoiceService : Service() {
         const val ACTION_STOP = "com.sahab.assistant.action.STOP_LISTENING"
         const val PREFS = "sahab_voice_state"
         const val KEY_LISTENING = "listening"
+        const val KEY_LOCAL_ONLY = "local_only"
         const val KEY_STATUS = "last_status"
         const val KEY_PENDING_CONTACT = "pending_contact_name"
         const val KEY_CONTACT_CHOICES = "contact_number_choices"
