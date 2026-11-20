@@ -111,6 +111,8 @@ object SahabIntentInterpreter {
         SahabCommand.StopQuestionCapture -> SahabIntentDomain.CAMERA_OR_OCR
         is SahabCommand.CallContact -> SahabIntentDomain.CONTACT_ACTION
         is SahabCommand.SystemStatus -> SahabIntentDomain.SYSTEM_INFORMATION
+        SahabCommand.ShowLearningSummary, SahabCommand.ClearLearningMemory,
+        SahabCommand.ShowDiagnostics, SahabCommand.ClearDiagnostics -> SahabIntentDomain.TASK_CONTROL
         is SahabCommand.AcademicQuestion -> SahabIntentDomain.ACADEMIC_QUERY
         SahabCommand.CancelTask, SahabCommand.StopListening -> SahabIntentDomain.TASK_CONTROL
         SahabCommand.Unknown -> SahabIntentDomain.UNKNOWN
