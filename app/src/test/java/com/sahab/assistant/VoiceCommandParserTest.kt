@@ -40,6 +40,26 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun restoresVersionFiveScrollPhrasesAndKeepsSystemNavigation() {
+        val up = VoiceCommandParser.parse("اطلع شوي")
+        assertTrue(up is SahabCommand.Scroll)
+        assertEquals(SahabCommand.Direction.UP, (up as SahabCommand.Scroll).direction)
+
+        val down = VoiceCommandParser.parse("انزل شوي")
+        assertTrue(down is SahabCommand.Scroll)
+        assertEquals(SahabCommand.Direction.DOWN, (down as SahabCommand.Scroll).direction)
+
+        assertEquals(SahabCommand.Direction.UP,
+            (VoiceCommandParser.parse("اصعد") as SahabCommand.Scroll).direction)
+        assertEquals(SahabCommand.Direction.DOWN,
+            (VoiceCommandParser.parse("نزل") as SahabCommand.Scroll).direction)
+
+        assertEquals(SahabCommand.Navigate(SahabCommand.Navigation.BACK), VoiceCommandParser.parse("ارجع"))
+        assertEquals(SahabCommand.Navigate(SahabCommand.Navigation.HOME), VoiceCommandParser.parse("الرئيسية"))
+        assertEquals(SahabCommand.Navigate(SahabCommand.Navigation.RECENTS), VoiceCommandParser.parse("افتح التطبيقات"))
+    }
+
+    @Test
     fun recognizesHomeNavigation() {
         assertEquals(
             SahabCommand.Navigate(SahabCommand.Navigation.HOME),
