@@ -65,7 +65,7 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun typeIntoFocusedField(value: String): Boolean {
         val root = rootInActiveWindow ?: return false
-        val field = findFocusedEditable(root, 0) ?: findFirstEditable(root, 0) ?: return false
+        val field = findFocusedEditable(root, 0) ?: return false
         return field.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
