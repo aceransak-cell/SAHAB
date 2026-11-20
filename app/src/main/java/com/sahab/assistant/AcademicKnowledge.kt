@@ -15,7 +15,7 @@ object AcademicKnowledge {
         AcademicMathEngine.answer(question)?.let { return it }
 
         return when {
-            listOf("التصبن", "الصابون", "saponification").any(text::contains) ->
+            listOf("التصبن", "التصوبن", "الصابون", "saponification").any(text::contains) ->
                 "معادلة التصبّن بصورة مبسطة: ثلاثي الغليسريد زائد ثلاثة جزيئات من هيدروكسيد الصوديوم ينتج الغليسرول وثلاثة أملاح صوديوم للأحماض الدهنية، وهي الصابون. بالصيغة الرمزية: C3H5(OOCR)3 + 3 NaOH → C3H5(OH)3 + 3 RCOONa. هذه معادلة عامة؛ تختلف مجموعة R باختلاف الحمض الدهني."
 
             listOf("سرعة الضوء", "الضوء في الفراغ", "ثابت الضوء").any(text::contains) ->
