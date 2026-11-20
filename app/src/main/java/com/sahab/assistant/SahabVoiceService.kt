@@ -415,7 +415,11 @@ class SahabVoiceService : Service() {
             SahabCommand.BrightnessDown -> adjustBrightness(-1)
             is SahabCommand.Tap -> {
                 val ok = SahabAccessibilityService.clickScreenElement(command.target)
-                saveStatus(if (ok) "ضغطت على " + command.target else "لم أجد عنصراً قابلاً للضغط باسم " + command.target)
+                saveStatus(if (ok) "أرسلت إجراء الضغط على " + command.target else "لم أجد عنصراً قابلاً للضغط باسم " + command.target)
+            }
+            is SahabCommand.TapOrdinal -> {
+                val ok = SahabAccessibilityService.clickScreenOrdinal(command.index)
+                saveStatus(if (ok) "أرسلت إجراء اختيار العنصر رقم ${command.index + 1}." else "لم أجد عنصراً واضحاً بالترتيب المطلوب.")
             }
             is SahabCommand.TypeText -> {
                 val ok = if (dictationMode) {
