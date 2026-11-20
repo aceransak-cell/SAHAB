@@ -80,7 +80,7 @@ class SahabAccessibilityService : AccessibilityService() {
         depth: Int
     ): Boolean {
         if (depth > 30) return false
-        if (node.viewIdResourceName in learnedIds) {
+        if (node.viewIdResourceName?.let { it in learnedIds } == true) {
             var candidate: AccessibilityNodeInfo? = node
             var levels = 0
             while (candidate != null && levels < 8) {
