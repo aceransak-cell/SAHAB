@@ -58,11 +58,11 @@ object AppCatalog {
         val matches = try {
             if (Build.VERSION.SDK_INT >= 33) {
                 context.packageManager.queryIntentActivities(
-                    intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+                    intent, PackageManager.ResolveInfoFlags.of(0L)
                 )
             } else {
                 @Suppress("DEPRECATION")
-                context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                context.packageManager.queryIntentActivities(intent, 0)
             }
         } catch (_: Exception) {
             emptyList<ResolveInfo>()
