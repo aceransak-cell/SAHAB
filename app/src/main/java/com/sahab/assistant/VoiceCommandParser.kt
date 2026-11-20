@@ -11,6 +11,7 @@ sealed class SahabCommand {
     data object CopySelection : SahabCommand()
     data object PasteIntoField : SahabCommand()
     data object SelectAllText : SahabCommand()
+    data class SelectTextRange(val startText: String, val endText: String) : SahabCommand()
     data class TapOrdinal(val index: Int) : SahabCommand()
     data class TypeText(val text: String) : SahabCommand()
     data object SendMessage : SahabCommand()
@@ -49,6 +50,10 @@ object VoiceCommandParser {
         if (listOf("الغ المهمة", "الغ الطلب", "وقف المهمة", "اوقف المهمة", "تراجع عن المهمة", "الغ الامر").any(text::contains)) return SahabCommand.CancelTask
         if (listOf("اخف لوحة المفاتيح", "اخفي لوحة المفاتيح", "اغلق لوحة المفاتيح", "سكر الكيبورد", "اخف الكيبورد", "dismiss keyboard").any { text == it || text.contains(it) }) return SahabCommand.DismissKeyboard
         if (listOf("حدد الكل", "حدد النص كله", "اختار الكل", "select all").any { text == it || text.contains(it) }) return SahabCommand.SelectAllText
+        val selectionRange = Regex("^(?:حدد|ظلل|ظلّل)\\s+من\\s+(.+?)\\s+الى\\s+(.+)$").find(text)
+        if (selectionRange != null) return SahabCommand.SelectTextRange(
+            selectionRange.groupValues[1].trim(), selectionRange.groupValues[2].trim()
+        )
         if (listOf("انسخ النص", "انسخ المحدد", "انسخ", "copy").any { text == it || text.startsWith(it + " ") }) return SahabCommand.CopySelection
         if (listOf("الصق النص", "الصق", "لصق", "paste").any { text == it || text.startsWith(it + " ") }) return SahabCommand.PasteIntoField
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "الرئيسية", "افتح الرئيسية", "روح للرئيسية", "اذهب للرئيسية", "افتح الصفحة الرئيسية", "ارجع للرئيسية", "home").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.HOME)
