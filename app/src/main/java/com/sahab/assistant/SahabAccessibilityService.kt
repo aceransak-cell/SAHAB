@@ -200,6 +200,45 @@ class SahabAccessibilityService : AccessibilityService() {
         })
     }
 
+    fun longPressByLabel(target: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        return longPressMatchingNode(root, normalizeLabel(target), 0)
+    }
+
+    private fun longPressMatchingNode(node: AccessibilityNodeInfo, wanted: String, depth: Int): Boolean {
+        if (depth > 30 || !node.isVisibleToUser || node.isPassword) return false
+        val label = normalizeLabel(node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty())
+        if (label.isNotBlank() && (label == wanted || label.contains(wanted))) {
+            var target: AccessibilityNodeInfo? = node
+            var levels = 0
+            while (target != null && levels < 8 && !target.isClickable) {
+                target = target.parent
+                levels++
+            }
+            val selected = target ?: node
+            if (selected.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return true
+            val bounds = Rect()
+            selected.getBoundsInScreen(bounds)
+            if (bounds.width() > 0 && bounds.height() > 0) {
+                val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
+                val gesture = GestureDescription.Builder()
+                    .addStroke(GestureDescription.StrokeDescription(path, 0L, 850L))
+                    .build()
+                if (dispatchGesture(gesture, null, null)) return true
+            }
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            if (longPressMatchingNode(child, wanted, depth + 1)) return true
+        }
+        return false
+    }
+
+    fun dismissKeyboard(): Boolean {
+        if (!hasFocusedTextField()) return false
+        return performGlobalAction(GLOBAL_ACTION_BACK)
+    }
+
     fun clickByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val wanted = normalizeLabel(target)
@@ -527,6 +566,8 @@ class SahabAccessibilityService : AccessibilityService() {
             else service.readCurrentScreenWithOcr(callback)
         }
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
+        fun longPressScreenElement(target: String): Boolean = instance?.longPressByLabel(target) ?: false
+        fun dismissKeyboard(): Boolean = instance?.dismissKeyboard() ?: false
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
         fun typeIntoMessageField(value: String): Boolean = instance?.typeIntoMessageField(value) ?: false
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
