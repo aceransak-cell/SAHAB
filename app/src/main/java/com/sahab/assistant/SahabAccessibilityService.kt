@@ -48,21 +48,37 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun scroll(direction: SahabCommand.Direction, steps: Int, fraction: Float): Boolean {
-        // Keep the proven v5 behavior: use the active app's native scroll
-        // container first instead of injecting a screen-wide touch gesture.
-        val action = if (direction == SahabCommand.Direction.DOWN) {
-            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-        } else {
-            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        // Match v5: dispatch a real vertical swipe first, one step at a time.
+        val metrics = resources.displayMetrics
+        val width = metrics.widthPixels.toFloat()
+        val height = metrics.heightPixels.toFloat()
+        val distance = (height * fraction.coerceIn(0.20f, 0.85f)).coerceAtMost(height * 0.82f)
+        val centerY = height * 0.50f
+        val fromY = if (direction == SahabCommand.Direction.UP) centerY + distance / 2f else centerY - distance / 2f
+        val toY = if (direction == SahabCommand.Direction.UP) centerY - distance / 2f else centerY + distance / 2f
+        var accepted = false
+        fun performNext(remaining: Int) {
+            val currentRoot = rootInActiveWindow ?: return
+            val path = Path().apply { moveTo(width * 0.5f, fromY); lineTo(width * 0.5f, toY) }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 260L))
+                .build()
+            val dispatched = dispatchGesture(gesture, null, null)
+            if (dispatched) {
+                accepted = true
+                if (remaining > 1) scrollHandler.postDelayed({ performNext(remaining - 1) }, 420L)
+            } else {
+                val scrollable = findScrollableNode(currentRoot) ?: currentRoot
+                val action = if (direction == SahabCommand.Direction.DOWN)
+                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                if (scrollable.performAction(action)) {
+                    accepted = true
+                    if (remaining > 1) scrollHandler.postDelayed({ performNext(remaining - 1) }, 420L)
+                }
+            }
         }
-        var performed = false
-        repeat(steps.coerceIn(1, 10)) {
-            val currentRoot = rootInActiveWindow ?: return performed
-            val scrollable = findScrollableNode(currentRoot) ?: currentRoot
-            if (!scrollable.performAction(action)) return performed
-            performed = true
-        }
-        return performed
+        performNext(steps.coerceIn(1, 10))
+        return accepted
     }
 
     fun readCurrentScreen(): String {
@@ -393,21 +409,20 @@ class SahabAccessibilityService : AccessibilityService() {
             }, 300L)
         }
 
-        fun performGestureFallback() {
+        fun performV5Gesture(root: AccessibilityNodeInfo) {
             val metrics = resources.displayMetrics
             val width = metrics.widthPixels.toFloat()
             val height = metrics.heightPixels.toFloat()
-            val distance = (height * plan.fraction).coerceAtMost(height * 0.82f)
+            val distance = (height * plan.fraction.coerceIn(0.20f, 0.85f)).coerceAtMost(height * 0.82f)
             val centerY = height * 0.50f
 
-            // Finger direction is opposite to content direction:
-            // DOWN scrolls content forward by swiping upward; UP uses a downward swipe.
-            val fromY = if (direction == SahabCommand.Direction.DOWN) {
+            // Preserve v5's spoken-direction mapping and swipe geometry exactly.
+            val fromY = if (direction == SahabCommand.Direction.UP) {
                 centerY + distance / 2f
             } else {
                 centerY - distance / 2f
             }
-            val toY = if (direction == SahabCommand.Direction.DOWN) {
+            val toY = if (direction == SahabCommand.Direction.UP) {
                 centerY - distance / 2f
             } else {
                 centerY + distance / 2f
@@ -432,8 +447,18 @@ class SahabAccessibilityService : AccessibilityService() {
                 }
             }, null)
             if (!dispatched) {
-                monitor.observe(false, previousFingerprint, screenFingerprint())
-                finish()
+                // Same fallback order as v5: native Accessibility action only
+                // when Android refuses to dispatch the touch gesture.
+                val action = if (direction == SahabCommand.Direction.DOWN) {
+                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                } else {
+                    AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                }
+                if (root.performAction(action)) observeStep(true)
+                else {
+                    monitor.observe(false, previousFingerprint, screenFingerprint())
+                    finish()
+                }
             }
         }
 
@@ -446,16 +471,9 @@ class SahabAccessibilityService : AccessibilityService() {
                     monitor.observe(false, previousFingerprint, "")
                     finish()
                 } else {
-                    // Prefer the exact v5 Accessibility action. Only use a
-                    // corrected-direction gesture when no native scroll action is accepted.
-                    val scrollable = findScrollableNode(root) ?: root
-                    val action = if (direction == SahabCommand.Direction.DOWN) {
-                        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                    } else {
-                        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                    }
-                    if (scrollable.performAction(action)) observeStep(true)
-                    else performGestureFallback()
+                    // v5's working path dispatches the swipe first. Native
+                    // Accessibility scrolling is only a fallback if dispatch is rejected.
+                    performV5Gesture(root)
                 }
             }
         }
