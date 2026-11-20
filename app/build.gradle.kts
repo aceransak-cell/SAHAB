@@ -42,6 +42,10 @@ val prepareArabicVoskModel by tasks.registering {
             }
         }
 
+        require(File(assetsRoot, "vosk-model-ar-mgb2-0.4/uuid").isFile) {
+            "The downloaded Vosk archive does not contain the required model uuid file."
+        }
+
         File(assetsRoot, "vosk-model-ar-mgb2-0.4/.complete").apply {
             parentFile?.mkdirs()
             writeText("vosk-model-ar-mgb2-0.4")
