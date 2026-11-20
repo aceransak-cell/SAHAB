@@ -48,36 +48,21 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun scroll(direction: SahabCommand.Direction, steps: Int, fraction: Float): Boolean {
-        val metrics = resources.displayMetrics
-        val width = metrics.widthPixels.toFloat()
-        val height = metrics.heightPixels.toFloat()
-        val distance = (height * fraction.coerceIn(0.20f, 0.85f)).coerceAtMost(height * 0.82f)
-        val centerY = height * 0.50f
-        val fromY = if (direction == SahabCommand.Direction.UP) centerY + distance / 2f else centerY - distance / 2f
-        val toY = if (direction == SahabCommand.Direction.UP) centerY - distance / 2f else centerY + distance / 2f
-        var accepted = false
-        fun performNext(remaining: Int) {
-            val currentRoot = rootInActiveWindow ?: return
-            val path = Path().apply { moveTo(width * 0.5f, fromY); lineTo(width * 0.5f, toY) }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 260L))
-                .build()
-            val dispatched = dispatchGesture(gesture, null, null)
-            if (dispatched) {
-                accepted = true
-                if (remaining > 1) scrollHandler.postDelayed({ performNext(remaining - 1) }, 420L)
-            } else {
-                val scrollable = findScrollableNode(currentRoot) ?: currentRoot
-                val action = if (direction == SahabCommand.Direction.DOWN)
-                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                if (scrollable.performAction(action)) {
-                    accepted = true
-                    if (remaining > 1) scrollHandler.postDelayed({ performNext(remaining - 1) }, 420L)
-                }
-            }
+        // Keep the proven v5 behavior: use the active app's native scroll
+        // container first instead of injecting a screen-wide touch gesture.
+        val action = if (direction == SahabCommand.Direction.DOWN) {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+        } else {
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         }
-        performNext(steps.coerceIn(1, 10))
-        return accepted
+        var performed = false
+        repeat(steps.coerceIn(1, 10)) {
+            val currentRoot = rootInActiveWindow ?: return performed
+            val scrollable = findScrollableNode(currentRoot) ?: currentRoot
+            if (!scrollable.performAction(action)) return performed
+            performed = true
+        }
+        return performed
     }
 
     fun readCurrentScreen(): String {
@@ -405,32 +390,28 @@ class SahabAccessibilityService : AccessibilityService() {
                 val continueScrolling = monitor.observe(accepted, previousFingerprint, after)
                 previousFingerprint = after
                 if (continueScrolling) performNextStep() else finish()
-            }, 220L)
+            }, 300L)
         }
 
-        fun fallbackScrollable(root: AccessibilityNodeInfo) {
-            val scrollable = findScrollableNode(root) ?: root
-            val action = if (direction == SahabCommand.Direction.DOWN)
-                AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-            else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-            val accepted = scrollable.performAction(action)
-            if (accepted) observeStep(true)
-            else {
-                monitor.observe(false, previousFingerprint, screenFingerprint())
-                finish()
-            }
-        }
-
-        fun performGesture(root: AccessibilityNodeInfo) {
+        fun performGestureFallback() {
             val metrics = resources.displayMetrics
             val width = metrics.widthPixels.toFloat()
             val height = metrics.heightPixels.toFloat()
             val distance = (height * plan.fraction).coerceAtMost(height * 0.82f)
             val centerY = height * 0.50f
-            val fromY = if (direction == SahabCommand.Direction.UP) centerY + distance / 2f
-                else centerY - distance / 2f
-            val toY = if (direction == SahabCommand.Direction.UP) centerY - distance / 2f
-                else centerY + distance / 2f
+
+            // Finger direction is opposite to content direction:
+            // DOWN scrolls content forward by swiping upward; UP uses a downward swipe.
+            val fromY = if (direction == SahabCommand.Direction.DOWN) {
+                centerY + distance / 2f
+            } else {
+                centerY - distance / 2f
+            }
+            val toY = if (direction == SahabCommand.Direction.DOWN) {
+                centerY - distance / 2f
+            } else {
+                centerY + distance / 2f
+            }
             val path = Path().apply {
                 moveTo(width * 0.5f, fromY)
                 lineTo(width * 0.5f, toY)
@@ -444,10 +425,16 @@ class SahabAccessibilityService : AccessibilityService() {
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription) {
-                    if (instance === this@SahabAccessibilityService) fallbackScrollable(root)
+                    if (instance === this@SahabAccessibilityService && !finished) {
+                        monitor.observe(false, previousFingerprint, screenFingerprint())
+                        finish()
+                    }
                 }
             }, null)
-            if (!dispatched) fallbackScrollable(root)
+            if (!dispatched) {
+                monitor.observe(false, previousFingerprint, screenFingerprint())
+                finish()
+            }
         }
 
         performNextStep = {
@@ -459,7 +446,16 @@ class SahabAccessibilityService : AccessibilityService() {
                     monitor.observe(false, previousFingerprint, "")
                     finish()
                 } else {
-                    performGesture(root)
+                    // Prefer the exact v5 Accessibility action. Only use a
+                    // corrected-direction gesture when no native scroll action is accepted.
+                    val scrollable = findScrollableNode(root) ?: root
+                    val action = if (direction == SahabCommand.Direction.DOWN) {
+                        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    } else {
+                        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                    }
+                    if (scrollable.performAction(action)) observeStep(true)
+                    else performGestureFallback()
                 }
             }
         }
