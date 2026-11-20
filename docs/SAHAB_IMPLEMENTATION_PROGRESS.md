@@ -24,6 +24,7 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Kept actions restricted to the fixed browser allowlist and explicit localized/accessibility labels; there is no generic arrow or tab-card fallback.
 - Added a durable interruption marker with step counts, timestamp and foreground package metadata only.
 - Process recovery reports the interrupted step but does not replay any action. The user must issue the task again because task text and payloads are intentionally not persisted.
+- Added in-process SHA-256 duplicate-action guards for every non-send task step; send retains its separate payload-aware duplicate guard. Retries inside the same task step remain possible.
 - Task completion, explicit cancellation and stop-listening clear the marker.
 
 ## Integration review and correction in 0.42.0
