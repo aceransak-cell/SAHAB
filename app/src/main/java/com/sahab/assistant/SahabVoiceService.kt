@@ -115,6 +115,15 @@ class SahabVoiceService : Service() {
     }
 
     private fun executeCommand(command: SahabCommand, spoken: String) {
+        if (dictationMode &&
+            command !is SahabCommand.StartDictation &&
+            command !is SahabCommand.StopDictation &&
+            command != SahabCommand.StopListening &&
+            !SahabAccessibilityService.hasFocusedTextField()
+        ) {
+            dictationMode = false
+            saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.")
+        }
         when (command) {
             is SahabCommand.Scroll -> {
                 val ok = SahabAccessibilityService.scrollCurrentScreen(command.direction, command.steps)
