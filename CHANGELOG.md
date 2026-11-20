@@ -1,3 +1,17 @@
+## 0.27.0 (versionCode 31)
+
+- Add voice editing commands for deleting the previous word, deleting selected text, clearing the active field, inserting a newline in multiline fields, replacing a unique phrase, and undoing SAHAB's last verified edit.
+- Implement text transformations as pure, testable operations using Android-compatible UTF-16 selection offsets and Unicode code-point boundaries.
+- Verify every edit by reading the focused field after ACTION_SET_TEXT; do not report success based only on Accessibility accepting the action.
+- Make phrase replacement fail closed when the requested source phrase is missing or appears more than once.
+- Restrict newline insertion to fields exposed as multiline by Accessibility.
+- Add one process-memory-only undo record, scoped to package, field identity/bounds, exact post-edit value and a 60-second lifetime. It is never persisted and cannot overwrite later manual edits.
+- Prevent dictation append from truncating an existing field when the 10,000-character safety limit would be exceeded.
+- Keep draft writing separate from explicit message submission; no new command sends automatically.
+- Remove emoji from the main SAHAB logo text and ongoing notification title.
+- Add parser, text transformation, undo-safety and typed-intent regression tests.
+- No Gradle build, unit tests, lint, GitHub Actions, or device tests were run. Verification remains pending user build.
+
 ## 0.26.0 (versionCode 30)
 
 - Add a shared ambiguity-aware screen target matcher for named tap, long-press and drag operations.
