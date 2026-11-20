@@ -42,6 +42,11 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun recognizesReadResultsCommand() {
+        assertEquals(SahabCommand.ReadResults, VoiceCommandParser.parse("اقرأ النتائج"))
+    }
+
+    @Test
     fun recognizesTextRangeSelection() {
         assertEquals(SahabCommand.SelectTextRange("البداية", "النهاية"),
             VoiceCommandParser.parse("حدد من البداية إلى النهاية"))
