@@ -200,6 +200,37 @@ class SahabAccessibilityService : AccessibilityService() {
         })
     }
 
+    fun dragBetweenLabels(source: String, destination: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val start = findVisibleBounds(root, normalizeLabel(source), 0) ?: return false
+        val end = findVisibleBounds(root, normalizeLabel(destination), 0) ?: return false
+        if (start.contains(end.exactCenterX().toInt(), end.exactCenterY().toInt())) return false
+        val path = Path().apply {
+            moveTo(start.exactCenterX(), start.exactCenterY())
+            lineTo(end.exactCenterX(), end.exactCenterY())
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 700L))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    private fun findVisibleBounds(node: AccessibilityNodeInfo, wanted: String, depth: Int): Rect? {
+        if (depth > 30 || !node.isVisibleToUser || node.isPassword || node.isEditable) return null
+        val label = normalizeLabel(node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty())
+        if (label.isNotBlank() && (label == wanted || label.contains(wanted))) {
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (bounds.width() > 0 && bounds.height() > 0) return bounds
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findVisibleBounds(child, wanted, depth + 1)
+            if (found != null) return found
+        }
+        return null
+    }
+
     fun longPressByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         return longPressMatchingNode(root, normalizeLabel(target), 0)
@@ -593,6 +624,8 @@ class SahabAccessibilityService : AccessibilityService() {
         }
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
         fun longPressScreenElement(target: String): Boolean = instance?.longPressByLabel(target) ?: false
+        fun dragScreenElements(source: String, destination: String): Boolean =
+            instance?.dragBetweenLabels(source, destination) ?: false
         fun dismissKeyboard(): Boolean = instance?.dismissKeyboard() ?: false
         fun copyFocusedText(): Boolean = instance?.copyFocusedText() ?: false
         fun pasteIntoFocusedField(): Boolean = instance?.pasteIntoFocusedField() ?: false
