@@ -59,7 +59,7 @@ object VoiceCommandParser {
         if (listOf("كم الساعة", "كم الوقت", "الوقت الحالي", "الساعة الان", "وش الوقت").any(text::contains)) {
             return SahabCommand.SystemStatus(SahabCommand.SystemStatus.Kind.TIME)
         }
-        if (listOf("معادلة", "قانون", "اشرح", "ما هي", "ماهي", "احسب", "سرعة الضوء", "التصبن").any(text::contains)) {
+        if (listOf("معادلة", "قانون", "اشرح", "ما هي", "ماهي", "احسب", "سرعة الضوء", "التصبن", "التصوبن").any(text::contains)) {
             return SahabCommand.AcademicQuestion(raw.trim())
         }
         if (listOf("اخف لوحة المفاتيح", "اخفي لوحة المفاتيح", "اغلق لوحة المفاتيح", "سكر الكيبورد", "اخف الكيبورد", "dismiss keyboard").any { text == it || text.contains(it) }) return SahabCommand.DismissKeyboard
