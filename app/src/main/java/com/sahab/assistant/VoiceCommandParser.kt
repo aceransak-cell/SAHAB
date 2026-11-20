@@ -12,6 +12,8 @@ sealed class SahabCommand {
     data object BrightnessDown : SahabCommand()
     data object OpenChatGPT : SahabCommand()
     data class CallContact(val name: String) : SahabCommand()
+    data object StartDictation : SahabCommand()
+    data object StopDictation : SahabCommand()
     data object StopListening : SahabCommand()
     data object Unknown : SahabCommand()
     enum class Direction { UP, DOWN }
@@ -30,8 +32,22 @@ object VoiceCommandParser {
     fun parse(raw: String): SahabCommand {
         val text = normalize(raw)
         if (text.isBlank()) return SahabCommand.Unknown
-        if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع").any(text::contains)) {
+
+        if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع", "وقف سحاب").any(text::contains)) {
             return SahabCommand.StopListening
+        }
+        if (listOf(
+                "انهي الاملاء", "انهاء الاملاء", "وقف الاملاء", "اوقف الاملاء",
+                "خلاص املاء", "خلاص كتابة", "انهاء الكتابة الصوتية", "وقف الكتابة الصوتية"
+            ).any(text::contains)) {
+            return SahabCommand.StopDictation
+        }
+        if (listOf(
+                "ابدأ الاملاء", "ابدا الاملاء", "شغل الاملاء", "فعل الاملاء",
+                "خليني املي", "خلني املي", "ابدأ الكتابة الصوتية", "ابدا الكتابة الصوتية",
+                "ادخل وضع الاملاء", "وضع الاملاء"
+            ).any(text::contains)) {
+            return SahabCommand.StartDictation
         }
 
         val openVerb = listOf("افتح", "فتح", "شغل", "روح", "اذهب", "ودني", "انتقل").any(text::contains)
@@ -80,11 +96,11 @@ object VoiceCommandParser {
 
         val up = listOf(
             "اطلع", "اصعد", "فوق", "للاعلي", "ارفع", "اسحب فوق", "مرر فوق",
-            "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه"
+            "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه", "طلع فوق", "فوق شوي"
         ).any(text::contains)
         val down = listOf(
             "انزل", "نزل", "تحت", "للاسفل", "اسحب تحت", "مرر لاسفل",
-            "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه"
+            "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه", "تحت شوي", "انزل شوي"
         ).any(text::contains)
         if (up || down) {
             val amount = extractNumber(text) ?: when {
