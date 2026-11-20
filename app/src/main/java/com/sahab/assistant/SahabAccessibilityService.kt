@@ -127,10 +127,10 @@ class SahabAccessibilityService : AccessibilityService() {
     fun clickOrdinal(index: Int): Boolean {
         if (index !in 0..9) return false
         val root = rootInActiveWindow ?: return false
-        val candidates = mutableListOf<Pair<AccessibilityNodeInfo, Rect>>()
+        val candidates = mutableListOf<Pair<AccessibilityNodeInfo, ScreenCandidateRanker.Candidate>>()
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 30 || candidates.size >= 300 || !node.isVisibleToUser || node.isPassword) return
-            val label = (node.text?.toString().orEmpty() + node.contentDescription?.toString().orEmpty()).trim()
+            val label = (node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()).trim()
             if (label.isNotBlank()) {
                 var target: AccessibilityNodeInfo? = node
                 var levels = 0
@@ -138,22 +138,35 @@ class SahabAccessibilityService : AccessibilityService() {
                     target = target.parent
                     levels++
                 }
-                val clickableTarget = target
-                if (clickableTarget != null && clickableTarget.isClickable &&
-                    clickableTarget.isEnabled && clickableTarget.isVisibleToUser) {
+                val clickable = target
+                if (clickable != null && clickable.isClickable && clickable.isEnabled && clickable.isVisibleToUser) {
                     val bounds = Rect()
-                    clickableTarget.getBoundsInScreen(bounds)
-                    val minWidth = (40f * resources.displayMetrics.density).toInt()
-                    val minHeight = (24f * resources.displayMetrics.density).toInt()
+                    clickable.getBoundsInScreen(bounds)
+                    val minWidth = (90f * resources.displayMetrics.density).toInt()
+                    val minHeight = (36f * resources.displayMetrics.density).toInt()
                     if (bounds.width() >= minWidth && bounds.height() >= minHeight &&
-                        candidates.none { it.second == bounds }) candidates.add(clickableTarget to bounds)
+                        candidates.none { it.second.top == bounds.top && it.second.left == bounds.left &&
+                            it.second.width == bounds.width() && it.second.height == bounds.height() }) {
+                        candidates.add(clickable to ScreenCandidateRanker.Candidate(
+                            label = label,
+                            top = bounds.top,
+                            left = bounds.left,
+                            width = bounds.width(),
+                            height = bounds.height(),
+                            role = clickable.className?.toString().orEmpty() + " " + node.className?.toString().orEmpty(),
+                            enabled = clickable.isEnabled,
+                            visible = clickable.isVisibleToUser
+                        ))
+                    }
                 }
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { collect(it, depth + 1) }
         }
         collect(root, 0)
-        val ordered = candidates.sortedWith(compareBy<Pair<AccessibilityNodeInfo, Rect>> { it.second.top }.thenBy { it.second.left })
-        val selected = ordered.getOrNull(index)?.first ?: return false
+        val minWidth = (90f * resources.displayMetrics.density).toInt()
+        val minHeight = (36f * resources.displayMetrics.density).toInt()
+        val ordered = ScreenCandidateRanker.orderedIndices(candidates.map { it.second }, minWidth, minHeight)
+        val selected = candidates.getOrNull(ordered.getOrNull(index) ?: return false)?.first ?: return false
         if (selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
         val bounds = Rect()
         selected.getBoundsInScreen(bounds)
@@ -161,6 +174,46 @@ class SahabAccessibilityService : AccessibilityService() {
         val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
         return dispatchGesture(GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L)).build(), null, null)
+    }
+
+    private fun screenFingerprint(): String {
+        val root = rootInActiveWindow ?: return ""
+        val parts = ArrayList<String>()
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24 || parts.size >= 350 || !node.isVisibleToUser || node.isPassword) return
+            val text = (node.text?.toString().orEmpty() + " " +
+                node.contentDescription?.toString().orEmpty()).trim()
+            if (text.isNotBlank() || node.isClickable || node.isScrollable) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                parts.add(listOf(
+                    node.className?.toString().orEmpty(),
+                    text.take(100),
+                    bounds.left, bounds.top, bounds.right, bounds.bottom,
+                    node.isClickable, node.isScrollable
+                ).joinToString("|"))
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child, depth + 1)
+            }
+        }
+        collect(root, 0)
+        return (root.packageName?.toString().orEmpty() + "|" +
+            root.className?.toString().orEmpty() + "|" + parts.joinToString(";")).hashCode().toString()
+    }
+
+    fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
+        val before = screenFingerprint()
+        val accepted = clickOrdinal(index)
+        if (!accepted) {
+            callback(false, false)
+            return
+        }
+        scrollHandler.postDelayed({
+            val after = screenFingerprint()
+            callback(true, before.isNotBlank() && after.isNotBlank() && before != after)
+        }, 700L)
     }
 
     fun submitSearch(): Boolean {
@@ -632,6 +685,10 @@ class SahabAccessibilityService : AccessibilityService() {
         fun navigate(action: SahabCommand.Navigation): Boolean = instance?.performNavigation(action) ?: false
         fun clickAnyScreenElement(labels: List<String>): Boolean = instance?.clickAnyLabel(labels) ?: false
         fun clickScreenOrdinal(index: Int): Boolean = instance?.clickOrdinal(index) ?: false
+        fun clickScreenOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
+            val service = instance
+            if (service == null) callback(false, false) else service.clickOrdinalVerified(index, callback)
+        }
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
         fun submitSearch(): Boolean = instance?.submitSearch() ?: false
         fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
