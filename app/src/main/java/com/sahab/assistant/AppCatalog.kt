@@ -122,7 +122,11 @@ object AppCatalog {
         }.distinctBy { it.launchIntent.component }.sortedBy { it.label.lowercase() }
     }
 
-    fun findMatches(context: Context, spokenName: String): List<InstalledSahabApp> {
+    fun findMatches(
+        context: Context,
+        spokenName: String,
+        honorSavedChoice: Boolean = true
+    ): List<InstalledSahabApp> {
         val cleanedName = spokenName.trim().removePrefix("تطبيق ").removePrefix("التطبيق ")
             .removePrefix("برنامج ").removePrefix("البرنامج ")
         val wanted = normalize(cleanedName)
@@ -147,8 +151,9 @@ object AppCatalog {
         val best = ranked.maxOfOrNull { it.second } ?: return emptyList()
         val bestMatches = ranked.filter { it.second == best }.map { it.first }
         val prefs = context.getSharedPreferences("sahab_app_choices", Context.MODE_PRIVATE)
-        val preferred = prefs.getString("choice_$wanted", null)
-            ?: prefs.getString("choice_$query", null)
+        val preferred = if (honorSavedChoice) {
+            prefs.getString("choice_$wanted", null) ?: prefs.getString("choice_$query", null)
+        } else null
         if (preferred != null) {
             val selected = bestMatches.filter { app ->
                 val currentKey = componentChoiceKey(app)
