@@ -66,7 +66,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Arabic aliases for common apps.
 - [x] Add a user-visible installed-app index and disambiguation when multiple labels match.
 - [x] Retain multiple launcher activities for the same package when Android exposes them.
-- [ ] Handle separate work profiles and cloned-app profiles when Android exposes their package visibility and launch context; current discovery covers the caller's visible launcher profile only.
+- [x] Discover launchable apps across profiles returned by LauncherApps and launch the selected profile-specific component when Android exposes it.
+- [ ] Validate work-profile and cloned-app discovery/launch on a device that actually has those profiles configured.
 - [x] Verify foreground package after app launch and before in-app search interaction; expose a clear failure status.
 
 ## Stage 2 — Screen interaction and navigation
