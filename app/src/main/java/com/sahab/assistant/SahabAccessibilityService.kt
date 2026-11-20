@@ -24,6 +24,7 @@ class SahabAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val packageName = event?.packageName?.toString() ?: return
         val root = rootInActiveWindow ?: return
+        ScreenContextMemory.capture(this, event, root)
         rememberInteractiveNodes(packageName, root)
     }
 
@@ -518,6 +519,8 @@ class SahabAccessibilityService : AccessibilityService() {
         fun controlMedia(action: SahabCommand.MediaAction): Boolean = instance?.controlMedia(action) ?: false
         fun launchApp(packageName: String): Boolean = instance?.launchPackage(packageName) ?: false
         fun launchIntent(intent: android.content.Intent): Boolean = instance?.launchExternalIntent(intent) ?: false
+        fun currentPackage(): String? = instance?.let { ScreenContextMemory.currentPackage(it) }
+        fun currentScreenSignature(): String? = instance?.let { ScreenContextMemory.currentSignature(it) }
         fun isEnabled(): Boolean = instance != null
     }
 }
