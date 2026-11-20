@@ -224,4 +224,15 @@ class BrowserTabCommandTest {
             VoiceCommandParser.parse("close tab")
         )
     }
+
+    @org.junit.Test fun recognizesNextAndPreviousTabCommands() {
+        org.junit.Assert.assertEquals(
+            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.NEXT),
+            VoiceCommandParser.parse("انتقل للتبويب التالي")
+        )
+        org.junit.Assert.assertEquals(
+            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.PREVIOUS),
+            VoiceCommandParser.parse("previous tab")
+        )
+    }
 }
