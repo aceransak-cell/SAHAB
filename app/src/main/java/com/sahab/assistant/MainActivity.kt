@@ -3,11 +3,14 @@ package com.sahab.assistant
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.core.content.FileProvider
+import java.io.File
 import android.provider.Settings
 import android.speech.SpeechRecognizer
 import android.view.Gravity
@@ -20,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var transcriptText: TextView
     private lateinit var listenButton: Button
+    private var pendingCameraFile: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +87,10 @@ class MainActivity : Activity() {
                 } else statusText.text = "إذن جهات الاتصال مفعّل"
             }
         }
+        val cameraButton = Button(this).apply {
+            text = "📷 تصوير واستخراج النص (عربي / English / Русский)"
+            setOnClickListener { captureTextImage() }
+        }
         val appsButton = Button(this).apply {
             text = "التطبيقات المثبتة"
             setOnClickListener { showInstalledApps() }
@@ -119,13 +127,82 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(0xFF625B71.toInt()); setPadding(8, 24, 8, 8)
         }
         listOf(logo, title, subtitle, statusText, listenButton, accessibilityButton,
-            batteryButton, brightnessButton, contactsButton, appsButton, diagnosticsButton, learningButton, localSpeechButton, transcriptText, note).forEach { view ->
+            batteryButton, brightnessButton, contactsButton, cameraButton, appsButton, diagnosticsButton, learningButton, localSpeechButton, transcriptText, note).forEach { view ->
             content.addView(view, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = 12 })
         }
         scroll.addView(content)
         setContentView(scroll)
+    }
+
+
+    private fun captureTextImage() {
+        try {
+            val directory = File(cacheDir, "camera").apply { mkdirs() }
+            val image = File.createTempFile("sahab_capture_", ".jpg", directory)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", image)
+            pendingCameraFile = image
+            val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                clipData = ClipData.newUri(contentResolver, "SAHAB camera image", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            if (intent.resolveActivity(packageManager) == null) {
+                image.delete()
+                pendingCameraFile = null
+                statusText.text = "لا يوجد تطبيق كاميرا متاح."
+                return
+            }
+            startActivityForResult(intent, REQUEST_CAMERA_CAPTURE)
+            statusText.text = "التقط الصورة؛ سيحلل سحاب النص محلياً."
+        } catch (error: Exception) {
+            statusText.text = "تعذر فتح الكاميرا: ${error.message ?: "خطأ"}"
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_CAMERA_CAPTURE) return
+        val image = pendingCameraFile
+        pendingCameraFile = null
+        if (resultCode != RESULT_OK || image == null || !image.exists() || image.length() == 0L) {
+            image?.delete()
+            statusText.text = "تم إلغاء التصوير أو لم تُحفظ الصورة."
+            return
+        }
+        statusText.text = "أحلل الصورة محلياً بالعربية والإنجليزية والروسية..."
+        CameraOcrEngine.recognize(this, image) { extracted ->
+            image.delete()
+            showExtractedText(extracted)
+        }
+    }
+
+    private fun showExtractedText(extracted: String) {
+        val body = TextView(this).apply {
+            text = extracted
+            textSize = 16f
+            setTextIsSelectable(true)
+            setPadding(24, 16, 24, 16)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("النص المستخرج")
+            .setView(ScrollView(this).apply { addView(body) })
+            .setPositiveButton("نسخ النص") { _, _ ->
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("SAHAB OCR", extracted))
+                statusText.text = "نُسخ النص المستخرج."
+            }
+            .setNeutralButton("مشاركة النص") { _, _ ->
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "نص مستخرج من صورة. أريد فهمه وشرحه لأغراض الدراسة والمراجعة:\n\n$extracted")
+                }
+                startActivity(Intent.createChooser(share, "مشاركة النص المستخرج"))
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+        statusText.text = "اكتمل استخراج النص محلياً؛ لم تُرفع الصورة إلى خادم."
     }
 
     private fun showInstalledApps() {
@@ -279,5 +356,6 @@ class MainActivity : Activity() {
         private const val REQUEST_INITIAL = 100
         private const val REQUEST_AUDIO = 101
         private const val REQUEST_CONTACTS = 102
+        private const val REQUEST_CAMERA_CAPTURE = 104
     }
 }
