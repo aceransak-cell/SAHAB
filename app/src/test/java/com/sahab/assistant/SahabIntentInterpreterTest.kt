@@ -52,4 +52,16 @@ class SahabIntentInterpreterTest {
         assertEquals(null, DialogueContextMemory.current("app.one", 50_001L))
         DialogueContextMemory.clear()
     }
+
+    @Test
+    fun classifiesTextCorrectionAndEditingAsTextEditingIntents() {
+        assertEquals(
+            SahabIntentDomain.TEXT_EDITING,
+            SahabIntentInterpreter.interpret("استبدل كلمة خطأ بـ صحيح").domain
+        )
+        assertEquals(
+            SahabIntentDomain.TEXT_EDITING,
+            SahabIntentInterpreter.interpret("احذف الكلمة السابقة").domain
+        )
+    }
 }
