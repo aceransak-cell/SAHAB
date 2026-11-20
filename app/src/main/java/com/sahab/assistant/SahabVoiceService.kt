@@ -249,6 +249,7 @@ class SahabVoiceService : Service() {
     private fun executePlan(plan: SahabTaskPlan) {
         if (taskRunning) return
         taskRunning = true
+        SahabDiagnostics.record(this, "TASK_STARTED")
         var lastTypedText = ""
         var fieldAttempts = 0
         var sendAttempts = 0
@@ -257,6 +258,7 @@ class SahabVoiceService : Service() {
         fun finish(message: String) {
             if (!taskRunning) return
             taskRunning = false
+            SahabDiagnostics.record(this, "TASK_FINISHED")
             saveStatus(message)
         }
 
@@ -285,16 +287,20 @@ class SahabVoiceService : Service() {
                     }
                 }
                 is SahabTaskAction.OpenInstalledApp -> {
-                    val installed = AppCatalog.find(this, action.spokenName)
-                    if (installed == null) {
+                    val matches = AppCatalog.findMatches(this, action.spokenName)
+                    val installed = matches.singleOrNull()
+                    if (installed == null && matches.size > 1) {
+                        finish("وجدت أكثر من تطبيق مطابق: ${matches.take(5).joinToString("، ") { it.label }}. استخدم زر التطبيقات المثبتة واختر التطبيق المقصود.")
+                    } else if (installed == null) {
                         finish("لم أجد تطبيقاً مثبتاً باسم ${action.spokenName}. لم أفتح المتصفح.")
                     } else {
                         val opened = AppCatalog.launch(this, action.spokenName)
                         if (opened == null) finish("وجدت ${installed.label} لكنه لم يفتح. لم أفتح المتصفح.")
                         else handler.postDelayed({
-                            finish(if (SahabAccessibilityService.isPackageForeground(installed.packageName))
-                                "فتحت تطبيق ${installed.label} وتأكدت من ظهوره."
-                            else "أرسلت طلب فتح ${installed.label}، لكن لم أتحقق من ظهوره في المقدمة.")
+                            val verified = SahabAccessibilityService.isPackageForeground(installed.packageName)
+                            SahabDiagnostics.record(this, "APP_LAUNCH", verified)
+                            finish(if (verified) "فتحت تطبيق ${installed.label} وتأكدت من ظهوره."
+                                else "أرسلت طلب فتح ${installed.label}، لكن لم أتحقق من ظهوره في المقدمة.")
                         }, 1100L)
                     }
                 }
@@ -302,9 +308,12 @@ class SahabVoiceService : Service() {
                     searchCurrentApp(action.query) { message -> finish(message) }
                 }
                 is SahabTaskAction.SearchInApp -> {
-                    val installed = AppCatalog.find(this, action.spokenName)
+                    val matches = AppCatalog.findMatches(this, action.spokenName)
+                    val installed = matches.singleOrNull()
                     val opened = if (installed == null) null else AppCatalog.launch(this, action.spokenName)
-                    if (installed == null) {
+                    if (installed == null && matches.size > 1) {
+                        finish("وجدت أكثر من تطبيق مطابق: ${matches.take(5).joinToString("، ") { it.label }}. اختر التطبيق من زر التطبيقات المثبتة ثم أعد أمر البحث.")
+                    } else if (installed == null) {
                         finish("تطبيق ${action.spokenName} غير مثبت. لم أستخدم المتصفح.")
                     } else if (opened == null) {
                         finish("وجدت ${installed.label} لكنه تعذر تشغيله. لم أستخدم المتصفح.")
@@ -473,6 +482,7 @@ class SahabVoiceService : Service() {
         when (command) {
             is SahabCommand.Scroll -> {
                 val ok = SahabAccessibilityService.scrollCurrentScreen(command.direction, command.steps)
+                SahabDiagnostics.record(this, "SCROLL", ok)
                 saveStatus(if (ok) "بدأت التمرير حتى " + command.steps + " خطوات" else "تعذر التمرير. تحقق من خدمة إمكانية الوصول.")
             }
             is SahabCommand.Brightness -> setBrightness(command.percent)
@@ -481,10 +491,12 @@ class SahabVoiceService : Service() {
             SahabCommand.BrightnessDown -> adjustBrightness(-1)
             is SahabCommand.Tap -> {
                 val ok = SahabAccessibilityService.clickScreenElement(command.target)
+                SahabDiagnostics.record(this, "ELEMENT_TAP", ok)
                 saveStatus(if (ok) "أرسلت إجراء الضغط على " + command.target else "لم أجد عنصراً قابلاً للضغط باسم " + command.target)
             }
             is SahabCommand.TapOrdinal -> {
                 val ok = SahabAccessibilityService.clickScreenOrdinal(command.index)
+                SahabDiagnostics.record(this, "ORDINAL_TAP", ok)
                 saveStatus(if (ok) "أرسلت إجراء اختيار العنصر رقم ${command.index + 1}." else "لم أجد عنصراً واضحاً بالترتيب المطلوب.")
             }
             is SahabCommand.TypeText -> {
