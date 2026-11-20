@@ -60,7 +60,7 @@ object VoiceCommandParser {
         if (listOf("اكتم الصوت", "كتم الصوت", "اسكت الفيديو", "mute").any(text::contains)) return SahabCommand.MediaControl(SahabCommand.MediaAction.MUTE)
         if (listOf("الغاء كتم الصوت", "افتح الصوت", "ارفع الصوت", "unmute").any(text::contains)) return SahabCommand.MediaControl(SahabCommand.MediaAction.UNMUTE)
         if (listOf("اوقف الفيديو", "وقف الفيديو", "ايقاف الفيديو", "وقف التشغيل", "اوقف التشغيل", "pause").any { text == it || text.startsWith(it + " ") }) return SahabCommand.MediaControl(SahabCommand.MediaAction.PAUSE)
-        if (listOf("شغل الفيديو", "استأنف الفيديو", "استأنف", "اكمل الفيديو", "اكمل التشغيل", "تابع الفيديو", "play").any { text == it || text.startsWith(it + " ") }) return SahabCommand.MediaControl(SahabCommand.MediaAction.PLAY)
+        if (listOf("شغل الفيديو", "استأنف الفيديو", "استأنف", "استانف الفيديو", "استانف", "اكمل الفيديو", "اكمل التشغيل", "تابع الفيديو", "play").any { text == it || text.startsWith(it + " ") }) return SahabCommand.MediaControl(SahabCommand.MediaAction.PLAY)
 
         val openVerb = listOf("افتح", "فتح", "شغل", "روح", "اذهب", "ودني", "انتقل").any { text.startsWith(it + " ") || text == it }
         val chatAliases = listOf(
