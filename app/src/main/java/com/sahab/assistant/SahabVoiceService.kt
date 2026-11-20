@@ -343,8 +343,8 @@ class SahabVoiceService : Service() {
                                 finish("فتحت ${opened.label} لكن لم أتعرف على واجهة البحث. لم أفتح المتصفح.")
                                 return
                             }
-                            fun typeAndSubmit() {
-                                val typed = SahabAccessibilityService.typeSearchText(action.query)
+                            fun typeAndSubmit(alreadyTyped: Boolean = false) {
+                                val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(action.query)
                                 if (!typed) {
                                     if (!taskState.retry(12)) {
                                         finish("بلغت المهمة حد إعادة المحاولة الآمن.")
@@ -368,7 +368,7 @@ class SahabVoiceService : Service() {
                             if (searchOpened) {
                                 handler.postDelayed({ typeAndSubmit() }, 650L)
                             } else if (SahabAccessibilityService.typeSearchText(action.query)) {
-                                typeAndSubmit()
+                                typeAndSubmit(true)
                             } else if (taskState.retry(12)) {
                                 taskState.waiting()
                                 handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
@@ -443,8 +443,8 @@ class SahabVoiceService : Service() {
                 completion("لم أتعرف على زر البحث في التطبيق الحالي. لم أفتح المتصفح.")
                 return
             }
-            fun typeAndSubmit() {
-                val typed = SahabAccessibilityService.typeSearchText(query)
+            fun typeAndSubmit(alreadyTyped: Boolean = false) {
+                val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(query)
                 if (!typed) {
                     if (!taskState.retry(12)) {
                         completion("بلغ البحث حد إعادة المحاولة الآمن.")
@@ -465,7 +465,7 @@ class SahabVoiceService : Service() {
                 listOf("بحث", "Search", "ابحث", "البحث")
             )
             if (opened) handler.postDelayed({ typeAndSubmit() }, 550L)
-            else if (SahabAccessibilityService.typeSearchText(query)) typeAndSubmit()
+            else if (SahabAccessibilityService.typeSearchText(query)) typeAndSubmit(true)
             else if (taskState.retry(12)) {
                 taskState.waiting()
                 handler.postDelayed({ attempt(number + 1) }, 600L)
