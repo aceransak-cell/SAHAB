@@ -24,20 +24,20 @@ object SahabBrain {
                 "التطبيقات الأخيرة", "التطبيقات الاخيرة", "التطبيقات الحديثة").any(text::contains)) return null
         if (Regex("^(?:افتح|اختار|اختر|اضغط|انقر)(?:\\s+على)?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(?:اول|اولى|ثاني|ثانية|ثالث|ثالثة|رابع|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").matches(text)) return null
         val aliases = chatAliases.sortedByDescending { it.length }.joinToString("|") { Regex.escape(normalize(it)) }
-        val ask = Regex("^(?:افتح\\s+)?(?:$aliases)\\s*(?:و\\s*)?(?:اساله|اسال|قل\\s+له|قول\\s+له)\\s*(?:عن\\s*)?(.+)$").find(text)
+        val ask = Regex("^(?:افتح\\s+)?(?:$aliases)\\s*(?:و\\s*)?(?:اساله|اسال|قل\\s+له|قول\\s+له|اكتب\\s+له)\\s*(?:عن\\s*)?(.+)$").find(text)
             ?: Regex("^اسال\\s+(?:$aliases)\\s*(?:عن\\s*)?(.+)$").find(text)
         val question = ask?.groupValues?.get(1)?.trim()?.trimStart(':', '،', ' ')
         if (!question.isNullOrBlank()) return SahabTaskPlan("فتح تطبيق ChatGPT وطرح السؤال", listOf(
             SahabTaskAction.OpenChatGPT, SahabTaskAction.TypeText(question, true), SahabTaskAction.SendMessage
         ))
 
-        val currentAppQuery = Regex("^(?:ابحث|دور)(?:\\s+لي)?\\s+(?:هنا|في التطبيق|في الشاشة الحالية)\\s+(?:عن|على)?\\s*(.+)$").find(text)
+        val currentAppQuery = Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:هنا|في التطبيق|في الشاشة الحالية|داخل التطبيق الحالي)\\s+(?:عن|على)?\\s*(.+)$").find(text)
         val currentQuery = currentAppQuery?.groupValues?.get(1)?.trim()
         if (!currentQuery.isNullOrBlank()) return SahabTaskPlan("البحث داخل التطبيق الحالي عن: $currentQuery", listOf(
             SahabTaskAction.SearchCurrentApp(currentQuery)
         ))
 
-        val appSearch = Regex("^(?:افتح|شغل)\\s+(.+?)\\s+(?:و)?(?:ابحث|دور)(?:\\s+لي)?\\s+(?:عن|على)?\\s+(.+)$").find(text)
+        val appSearch = Regex("^(?:افتح|شغل|ودني الى)\\s+(.+?)\\s+(?:و)?(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على)?\\s+(.+)$").find(text)
         if (appSearch != null) {
             val appName = appSearch.groupValues[1].trim()
             val query = appSearch.groupValues[2].trim()
@@ -46,7 +46,7 @@ object SahabBrain {
             ))
         }
 
-        val reverseAppSearch = Regex("^(?:ابحث|دور)(?:\\s+لي)?\\s+(?:عن|على)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$").find(text)
+        val reverseAppSearch = Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$").find(text)
         if (reverseAppSearch != null) {
             val query = reverseAppSearch.groupValues[1].trim()
             val appName = reverseAppSearch.groupValues[2].trim()
