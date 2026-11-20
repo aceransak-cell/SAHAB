@@ -95,10 +95,12 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 ## Stage 5 — Speech and dictation
 
 - [x] Continuous speech loop with watchdog, backoff, partial transcript display, and duplicate-result guard.
-- [x] Prefer on-device Android recognizer when available.\n- [x] Read results aloud only after the explicit «اقرأ النتائج» command; pause recognition during narration to prevent feedback.
+- [x] Prefer on-device Android recognizer when available.
+- [x] Read results aloud only after the explicit «اقرأ النتائج» command; pause recognition during narration to prevent feedback.
 - [x] Add explicit local-only / system-provider preference in settings.
 - [ ] Add Arabic dialect and noisy-environment evaluation.
-- [ ] Improve speech/text segmentation for long utterances and command-versus-dictation classification.\n- [ ] Evaluate Arabic dialects and noisy-room performance on the target device.
+- [ ] Improve speech/text segmentation for long utterances and command-versus-dictation classification.
+- [ ] Evaluate Arabic dialects and noisy-room performance on the target device.
 - [ ] Add audio focus recovery and device-specific battery/background diagnostics.
 
 ## Stage 6 — OCR and visual understanding
@@ -117,7 +119,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Explicit send behavior and ACTION_DIAL call confirmation.
 - [x] No automatic browser fallback for app requests.
 - [x] No screen upload or screenshot persistence.
-- [x] Verify named clicks, ordinal clicks, and scroll movement with fresh screen fingerprints; never blindly retry when verification is inconclusive.\n- [ ] Extend verification to long press, drag, navigation, and every task step; add duplicate-action suppression across app transitions.
+- [x] Verify named clicks, ordinal clicks, and scroll movement with fresh screen fingerprints; never blindly retry when verification is inconclusive.
+- [ ] Extend verification to long press, drag, navigation, and every task step; add duplicate-action suppression across app transitions.
 - [x] Add local diagnostic log with privacy filtering and bounded retention.
 - [x] Add unit tests for Arabic app-name normalization and screen candidate ranking.
 - [ ] Add instrumented tests for installed-app ambiguity and actual Android launcher resolution.
