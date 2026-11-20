@@ -34,38 +34,64 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: yes | sdkmanager --licenses >/dev/null || true
+
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Run all diagnostics and build tasks
+      - name: Run build, tests, lint and independent diagnostics
         id: diagnostics
         shell: bash
         run: |
           set +e
           if [ "${{ inputs.build_type }}" = "release" ]; then
-            TASKS=":app:testReleaseUnitTest :app:lintRelease :app:assembleRelease"
+            TASKS=":app:compileReleaseKotlin :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease"
+            CONFIGURATION="releaseRuntimeClasspath"
           else
-            TASKS=":app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
+            TASKS=":app:compileDebugKotlin :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
+            CONFIGURATION="debugRuntimeClasspath"
           fi
 
-          echo "Running independent validation/build tasks with Gradle --continue:"
-          echo "$TASKS"
+          : > build-diagnostics.log
+          echo "=== PRIMARY BUILD / TEST / LINT TASKS ===" | tee -a build-diagnostics.log
+          echo "$TASKS" | tee -a build-diagnostics.log
           set -o pipefail
-          gradle --continue $TASKS --stacktrace --warning-mode all --console=plain 2>&1 | tee build-diagnostics.log
+          gradle --continue $TASKS --stacktrace --warning-mode all --console=plain 2>&1 | tee -a build-diagnostics.log
           BUILD_STATUS=${PIPESTATUS[0]}
 
-          echo "build_status=$BUILD_STATUS" >> "$GITHUB_OUTPUT"
-          echo "Gradle exit code: $BUILD_STATUS"
-          exit 0
+          echo "" | tee -a build-diagnostics.log
+          echo "=== INDEPENDENT DEPENDENCY RESOLUTION REPORT ===" | tee -a build-diagnostics.log
+          gradle --continue :app:dependencies --configuration "$CONFIGURATION" --console=plain 2>&1 | tee -a build-diagnostics.log
+          DEPENDENCY_STATUS=${PIPESTATUS[0]}
 
-      - name: Upload complete build diagnostics
+          {
+            echo "=== DIAGNOSTIC SUMMARY ==="
+            echo "Primary build/test/lint exit code: $BUILD_STATUS"
+            echo "Dependency report exit code: $DEPENDENCY_STATUS"
+            echo ""
+            echo "=== ALL COMPILER ERRORS, WARNINGS, FAILED/SKIPPED TASKS ==="
+            grep -E '(^e: |^w: |^> Task .*FAILED|^> Task .*SKIPPED|^FAILURE:|^BUILD (SUCCESSFUL|FAILED)|^Execution failed for task|^Could not resolve |^Could not find )' build-diagnostics.log || true
+          } > build-diagnostics-summary.txt
+
+          cat build-diagnostics-summary.txt
+          if [ "$BUILD_STATUS" -eq 0 ] && [ "$DEPENDENCY_STATUS" -eq 0 ]; then
+            echo "build_status=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_status=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload complete diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SAHAB-diagnostics-${{ inputs.build_type }}-${{ github.run_number }}
-          path: build-diagnostics.log
+          path: |
+            build-diagnostics.log
+            build-diagnostics-summary.txt
           if-no-files-found: warn
           retention-days: 14
 
@@ -78,8 +104,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Mark run failed if any Gradle task failed
+      - name: Mark run failed if any validation failed
         if: always() && steps.diagnostics.outputs.build_status != '0'
         run: |
-          echo "One or more Gradle tasks failed. Download the diagnostics artifact to review all reported errors."
+          echo "One or more validation tasks failed. Download the complete diagnostics artifact."
           exit 1
