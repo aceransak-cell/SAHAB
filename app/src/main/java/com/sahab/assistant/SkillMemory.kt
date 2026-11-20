@@ -36,6 +36,7 @@ object SkillMemory {
     private const val PREFS = "sahab_skill_memory"
     private const val KEY_DATA = "skill_outcomes"
     private const val MAX_SKILLS = 60
+    private const val MAX_AGE_MILLIS = 90L * 24L * 60L * 60L * 1000L
 
     fun skillId(actions: List<SahabTaskAction>): String = actions.joinToString("_") { action ->
         when (action) {
@@ -55,8 +56,15 @@ object SkillMemory {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val root = read(prefs.getString(KEY_DATA, "{}"))
         val old = root.optJSONObject(skillId) ?: JSONObject()
-        root.put(skillId, JSONObject().put("successes", old.optInt("successes") + if (succeeded) 1 else 0)
-            .put("failures", old.optInt("failures") + if (succeeded) 0 else 1).put("updatedAt", System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        val oldUpdatedAt = old.optLong("updatedAt", 0L)
+        val stale = oldUpdatedAt <= 0L || now < oldUpdatedAt || now - oldUpdatedAt > MAX_AGE_MILLIS
+        val oldSuccesses = if (stale) 0L else old.optLong("successes", 0L).coerceIn(0L, Int.MAX_VALUE.toLong())
+        val oldFailures = if (stale) 0L else old.optLong("failures", 0L).coerceIn(0L, Int.MAX_VALUE.toLong())
+        val successes = (oldSuccesses + if (succeeded) 1L else 0L).coerceAtMost(Int.MAX_VALUE.toLong())
+        val failures = (oldFailures + if (succeeded) 0L else 1L).coerceAtMost(Int.MAX_VALUE.toLong())
+        root.put(skillId, JSONObject().put("successes", successes)
+            .put("failures", failures).put("updatedAt", now))
         if (root.length() > MAX_SKILLS) {
             val oldest = root.keys().asSequence().mapNotNull { key -> root.optJSONObject(key)?.let { key to it.optLong("updatedAt") } }
                 .sortedBy { it.second }.take(root.length() - MAX_SKILLS).map { it.first }.toList()
@@ -69,7 +77,12 @@ object SkillMemory {
         val root = read(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_DATA, "{}"))
         return root.keys().asSequence().mapNotNull { key ->
             val item = root.optJSONObject(key) ?: return@mapNotNull null
-            SkillOutcome(key, item.optInt("successes"), item.optInt("failures"), item.optLong("updatedAt"))
+            SkillOutcome(
+                key,
+                item.optLong("successes").coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                item.optLong("failures").coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                item.optLong("updatedAt")
+            )
         }.sortedByDescending { it.updatedAt }.toList()
     }
 
