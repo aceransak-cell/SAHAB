@@ -63,7 +63,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Refuse named-label clicks when multiple equally matching visible targets make the request ambiguous.
 - [ ] Complete app-aware semantic ranking for actual result containers and screen-specific controls.
 - [x] Verify screen fingerprint changes after named clicks, ordinal clicks, and scrolls; never repeat these actions automatically when verification is inconclusive.
-- [ ] Extend verified-action handling to long press, drag, navigation, and all task steps.
+- [x] Add post-action screen-fingerprint checks for long press, drag, and Home/Back/Recents navigation; report inconclusive changes without automatic repeats.
+- [ ] Extend verified-action handling to every multi-step task action and add duplicate-action suppression across app transitions.
 - [x] Add long press, calibrated swipe gestures, and keyboard dismissal.
 - [x] Add select-all, copy, and paste for focused editable fields.
 - [x] Add drag gestures between two named visible elements.
@@ -123,7 +124,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] No automatic browser fallback for app requests.
 - [x] No screen upload or screenshot persistence.
 - [x] Verify named clicks, ordinal clicks, and scroll movement with fresh screen fingerprints; never blindly retry when verification is inconclusive.
-- [ ] Extend verification to long press, drag, navigation, and every task step; add duplicate-action suppression across app transitions.
+- [x] Add verification callbacks for long press, drag, and Home/Back/Recents navigation.
+- [ ] Extend verification to every task step and add duplicate-action suppression across app transitions.
 - [x] Add local diagnostic log with privacy filtering and bounded retention.
 - [x] Add unit tests for Arabic app-name normalization and screen candidate ranking.
 - [ ] Add instrumented tests for installed-app ambiguity and actual Android launcher resolution.

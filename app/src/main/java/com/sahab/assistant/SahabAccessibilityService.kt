@@ -175,6 +175,45 @@ class SahabAccessibilityService : AccessibilityService() {
         SahabCommand.Navigation.RECENTS -> performGlobalAction(GLOBAL_ACTION_RECENTS)
     }
 
+    fun performNavigationVerified(action: SahabCommand.Navigation, callback: (Boolean, Boolean) -> Unit) {
+        val before = screenFingerprint()
+        val accepted = performNavigation(action)
+        if (!accepted) {
+            callback(false, false)
+            return
+        }
+        scrollHandler.postDelayed({
+            val after = screenFingerprint()
+            callback(true, before.isNotBlank() && after.isNotBlank() && before != after)
+        }, 850L)
+    }
+
+    fun longPressVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
+        val before = screenFingerprint()
+        val accepted = longPressByLabel(target)
+        if (!accepted) {
+            callback(false, false)
+            return
+        }
+        scrollHandler.postDelayed({
+            val after = screenFingerprint()
+            callback(true, before.isNotBlank() && after.isNotBlank() && before != after)
+        }, 850L)
+    }
+
+    fun dragVerified(source: String, destination: String, callback: (Boolean, Boolean) -> Unit) {
+        val before = screenFingerprint()
+        val accepted = dragBetweenLabels(source, destination)
+        if (!accepted) {
+            callback(false, false)
+            return
+        }
+        scrollHandler.postDelayed({
+            val after = screenFingerprint()
+            callback(true, before.isNotBlank() && after.isNotBlank() && before != after)
+        }, 1000L)
+    }
+
     fun clickAnyLabel(labels: List<String>): Boolean = labels.any { clickByLabel(it) }
 
     fun clickOrdinal(index: Int): Boolean {
@@ -857,6 +896,18 @@ class SahabAccessibilityService : AccessibilityService() {
             else service.scrollVerified(direction, steps, fraction, callback)
         }
         fun navigate(action: SahabCommand.Navigation): Boolean = instance?.performNavigation(action) ?: false
+        fun navigateVerified(action: SahabCommand.Navigation, callback: (Boolean, Boolean) -> Unit) {
+            val service = instance
+            if (service == null) callback(false, false) else service.performNavigationVerified(action, callback)
+        }
+        fun longPressScreenElementVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
+            val service = instance
+            if (service == null) callback(false, false) else service.longPressVerified(target, callback)
+        }
+        fun dragScreenElementsVerified(source: String, destination: String, callback: (Boolean, Boolean) -> Unit) {
+            val service = instance
+            if (service == null) callback(false, false) else service.dragVerified(source, destination, callback)
+        }
         fun clickAnyScreenElement(labels: List<String>): Boolean = instance?.clickAnyLabel(labels) ?: false
         fun clickScreenOrdinal(index: Int): Boolean = instance?.clickOrdinal(index) ?: false
         fun clickScreenOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {

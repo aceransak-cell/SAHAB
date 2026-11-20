@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — verified interaction follow-up
+
+- Added screen-fingerprint verification callbacks for long-press, drag, and Home/Back/Recents navigation.
+- The voice service now distinguishes accepted gestures from observed screen changes and does not automatically repeat an inconclusive action.
+- This is an additional safety check, not proof that the intended semantic operation succeeded; a drag may alter content without changing the screen fingerprint.
+- No build, tests, or GitHub Actions were run.
+
+# Changelog
+
 ## 0.12.0
 
 - Added package-aware ranking for visible clickable candidates in YouTube, Chrome, WhatsApp, Telegram, Gmail, Maps, and Instagram using app vocabulary and Accessibility metadata.

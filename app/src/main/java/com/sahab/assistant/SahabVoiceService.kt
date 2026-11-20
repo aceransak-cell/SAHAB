@@ -635,15 +635,24 @@ class SahabVoiceService : Service() {
                 }
             }
             is SahabCommand.LongPress -> {
-                val ok = SahabAccessibilityService.longPressScreenElement(command.target)
-                SahabDiagnostics.record(this, "LONG_PRESS", ok)
-                saveStatus(if (ok) "نفذت ضغطة مطولة على ${command.target}." else "لم أجد العنصر المطلوب للضغط المطول.")
+                SahabAccessibilityService.longPressScreenElementVerified(command.target) { accepted, changed ->
+                    SahabDiagnostics.record(this, "LONG_PRESS", accepted && changed)
+                    saveStatus(when {
+                        !accepted -> "لم أجد العنصر المطلوب للضغط المطول."
+                        changed -> "نفذت الضغط المطول على ${command.target} وتغيرت الشاشة."
+                        else -> "أرسلت الضغط المطول على ${command.target}، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
+                    })
+                }
             }
             is SahabCommand.Drag -> {
-                val ok = SahabAccessibilityService.dragScreenElements(command.source, command.destination)
-                SahabDiagnostics.record(this, "DRAG", ok)
-                saveStatus(if (ok) "أرسلت إيماءة سحب من ${command.source} إلى ${command.destination}."
-                    else "لم أتعرف على موضعي العنصرين للسحب.")
+                SahabAccessibilityService.dragScreenElementsVerified(command.source, command.destination) { accepted, changed ->
+                    SahabDiagnostics.record(this, "DRAG", accepted && changed)
+                    saveStatus(when {
+                        !accepted -> "لم أتعرف على موضعي العنصرين للسحب."
+                        changed -> "نفذت السحب من ${command.source} إلى ${command.destination} وتغيرت الشاشة."
+                        else -> "أرسلت السحب، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
+                    })
+                }
             }
             SahabCommand.DismissKeyboard -> {
                 val ok = SahabAccessibilityService.dismissKeyboard()
@@ -728,19 +737,23 @@ class SahabVoiceService : Service() {
                 saveStatus("انتهى وضع الإملاء. لن أكتب الكلام العادي بعد الآن.")
             }
             is SahabCommand.Navigate -> {
-                when (command.action) {
-                    SahabCommand.Navigation.HOME -> SahabAccessibilityService.navigate(command.action).also {
-                        SahabDiagnostics.record(this, "NAV_HOME", it)
-                        saveStatus(if (it) "عدت إلى الشاشة الرئيسية." else "تعذر تنفيذ أمر الشاشة الرئيسية. تحقق من تفعيل خدمة إمكانية الوصول.")
+                val label = when (command.action) {
+                    SahabCommand.Navigation.HOME -> "الشاشة الرئيسية"
+                    SahabCommand.Navigation.BACK -> "الشاشة السابقة"
+                    SahabCommand.Navigation.RECENTS -> "التطبيقات الأخيرة"
+                }
+                SahabAccessibilityService.navigateVerified(command.action) { accepted, changed ->
+                    val event = when (command.action) {
+                        SahabCommand.Navigation.HOME -> "NAV_HOME"
+                        SahabCommand.Navigation.BACK -> "NAV_BACK"
+                        SahabCommand.Navigation.RECENTS -> "NAV_RECENTS"
                     }
-                    SahabCommand.Navigation.BACK -> SahabAccessibilityService.navigate(command.action).also {
-                        SahabDiagnostics.record(this, "NAV_BACK", it)
-                        saveStatus(if (it) "رجعت إلى الشاشة السابقة." else "تعذر الرجوع إلى الشاشة السابقة.")
-                    }
-                    SahabCommand.Navigation.RECENTS -> SahabAccessibilityService.navigate(command.action).also {
-                        SahabDiagnostics.record(this, "NAV_RECENTS", it)
-                        saveStatus(if (it) "فتحت التطبيقات الأخيرة." else "تعذر فتح التطبيقات الأخيرة.")
-                    }
+                    SahabDiagnostics.record(this, event, accepted && changed)
+                    saveStatus(when {
+                        !accepted -> "تعذر طلب الانتقال إلى $label."
+                        changed -> "انتقلت إلى $label وتم التحقق من تغير الشاشة."
+                        else -> "أرسلت أمر الانتقال إلى $label، لكن لم أتحقق من تغير الشاشة. لن أكرر الأمر تلقائياً."
+                    })
                 }
             }
             SahabCommand.StopListening -> stopListening()
