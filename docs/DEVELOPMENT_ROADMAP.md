@@ -95,10 +95,10 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 ## Stage 5 — Speech and dictation
 
 - [x] Continuous speech loop with watchdog, backoff, partial transcript display, and duplicate-result guard.
-- [x] Prefer on-device Android recognizer when available.
+- [x] Prefer on-device Android recognizer when available.\n- [x] Read results aloud only after the explicit «اقرأ النتائج» command; pause recognition during narration to prevent feedback.
 - [x] Add explicit local-only / system-provider preference in settings.
 - [ ] Add Arabic dialect and noisy-environment evaluation.
-- [ ] Improve speech/text segmentation for long utterances and command-versus-dictation classification.
+- [ ] Improve speech/text segmentation for long utterances and command-versus-dictation classification.\n- [ ] Evaluate Arabic dialects and noisy-room performance on the target device.
 - [ ] Add audio focus recovery and device-specific battery/background diagnostics.
 
 ## Stage 6 — OCR and visual understanding
@@ -109,7 +109,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Improve Arabic/RTL and mixed Arabic-English recognition.
 - [x] Normalize Arabic-Indic and Persian digits in OCR output.
 - [x] Mask password and sensitive verification-code fields before local OCR.
-- [ ] Preserve OCR bounding boxes and confidence scores and exclude sensitive input regions from OCR candidate mapping.
+- [ ] Map OCR bounding boxes and confidence scores to visible UI candidates while excluding sensitive input regions.
 - [ ] Add icon and visual-layout classification; OCR alone is not visual understanding.
 
 ## Stage 7 — Safety, reliability, and verification
@@ -117,7 +117,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Explicit send behavior and ACTION_DIAL call confirmation.
 - [x] No automatic browser fallback for app requests.
 - [x] No screen upload or screenshot persistence.
-- [ ] Add action-level verification and duplicate-action suppression across app transitions.
+- [x] Verify named clicks, ordinal clicks, and scroll movement with fresh screen fingerprints; never blindly retry when verification is inconclusive.\n- [ ] Extend verification to long press, drag, navigation, and every task step; add duplicate-action suppression across app transitions.
 - [x] Add local diagnostic log with privacy filtering and bounded retention.
 - [x] Add unit tests for Arabic app-name normalization and screen candidate ranking.
 - [ ] Add instrumented tests for installed-app ambiguity and actual Android launcher resolution.
