@@ -91,7 +91,8 @@ object VoiceCommandParser {
             if (listOf("قلل", "خفف", "خفض", "وطي", "نزل").any(text::contains)) return SahabCommand.BrightnessAdjust(-1)
         }
 
-        val up = listOf("اطلع", "اصعد", "فوق", "للاعلي", "ارفع", "اسحب فوق", "اسحب للاعلى", "اسحب الى فوق", "حرك الشاشة للاعلى", "مرر فوق", "مرر للاعلى", "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه", "طلع فوق", "فوق شوي").any { text == it || text.startsWith(it + " ") }
+        if (text.contains("الصوت") || text.contains("صوت")) return SahabCommand.Unknown
+        val up = listOf("اطلع", "اصعد", "فوق", "للاعلي", "اسحب فوق", "اسحب للاعلى", "اسحب الى فوق", "حرك الشاشة للاعلى", "مرر فوق", "مرر للاعلى", "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه", "طلع فوق", "فوق شوي").any { text == it || text.startsWith(it + " ") }
         val down = listOf("انزل", "نزل", "تحت", "للاسفل", "اسحب تحت", "اسحب للاسفل", "اسحب الى تحت", "حرك الشاشة للاسفل", "مرر لاسفل", "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه", "تحت شوي", "انزل شوي").any { text == it || text.startsWith(it + " ") }
         if (up || down) {
             val amount = extractNumber(text) ?: when {
