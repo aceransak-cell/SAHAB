@@ -407,13 +407,16 @@ class SahabVoiceService : Service() {
         var sendAttempts = 0
         saveStatus("فهمت طلبك: ${plan.description}. أنفذ الخطوات الآن.")
 
-        fun finish(message: String, succeeded: Boolean = false) {
+        fun finish(message: String, succeeded: Boolean? = null) {
             if (!taskRunning || generation != taskGeneration) return
             taskRunning = false
             taskState.complete()
-            // Learning is updated only from an explicit verified outcome. Status
-            // wording is not evidence that an external action actually succeeded.
-            SkillMemory.recordOutcome(this, learningSkillId, succeeded)
+            // Only explicit verified outcomes train a skill. Cancellation,
+            // ambiguity, missing permissions and unattempted steps are unknown,
+            // not evidence that the underlying skill itself failed.
+            if (succeeded != null) {
+                SkillMemory.recordOutcome(this, learningSkillId, succeeded)
+            }
             SahabDiagnostics.record(this, "TASK_FINISHED", succeeded)
             saveStatus(message)
         }
