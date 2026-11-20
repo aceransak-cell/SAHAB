@@ -315,7 +315,7 @@ class SahabVoiceService : Service() {
                         val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
                         if (result == TextToSpeech.ERROR) resumeListening()
                     } else {
-                        saveStatus("لا يتوفر صوت عربي في محرك النطق؛ عرضت النتائج على الشاشة.")
+                        saveStatus("لا توجد بيانات صوت عربية جاهزة. افتح إعدادات تحويل النص إلى كلام في Android، واختر محركاً مثل Speech Services by Google، ثم نزّل بيانات الصوت العربي.")
                         resumeListening()
                     }
                 } else {
@@ -332,7 +332,7 @@ class SahabVoiceService : Service() {
             val result = resultSpeaker?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SAHAB_READ_RESULTS")
             if (result == TextToSpeech.ERROR) resumeListening()
         } else {
-            saveStatus("لا يتوفر صوت عربي في محرك النطق؛ عرضت النتائج على الشاشة.")
+            saveStatus("لا توجد بيانات صوت عربية جاهزة. افتح إعدادات تحويل النص إلى كلام في Android، واختر محركاً مثل Speech Services by Google، ثم نزّل بيانات الصوت العربي.")
             resumeListening()
         }
     }
