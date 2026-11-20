@@ -4,11 +4,11 @@ import java.security.MessageDigest
 
 /**
  * Short-lived process guard for repeated irreversible actions.
- * Only a SHA-256 fingerprint is retained; payloads are never stored.
+ * Only SHA-256 fingerprints are retained; action payloads are never stored.
  */
 object RecentActionGuard {
-    private var lastFingerprint: String? = null
-    private var lastAcceptedAtMillis: Long = Long.MIN_VALUE
+    private const val MAX_ENTRIES = 16
+    private val recent = LinkedHashMap<String, Long>()
 
     @Synchronized
     fun allow(
@@ -20,18 +20,26 @@ object RecentActionGuard {
         val fingerprint = MessageDigest.getInstance("SHA-256")
             .digest(actionKey.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
-        val elapsed = nowMillis - lastAcceptedAtMillis
-        if (fingerprint == lastFingerprint && nowMillis >= lastAcceptedAtMillis &&
-            elapsed in 0..windowMillis
+
+        val expired = recent.filterValues { acceptedAt ->
+            nowMillis < acceptedAt || nowMillis - acceptedAt > windowMillis
+        }.keys
+        expired.forEach(recent::remove)
+
+        val previous = recent[fingerprint]
+        if (previous != null && nowMillis >= previous &&
+            nowMillis - previous <= windowMillis
         ) return false
-        lastFingerprint = fingerprint
-        lastAcceptedAtMillis = nowMillis
+
+        recent[fingerprint] = nowMillis
+        while (recent.size > MAX_ENTRIES) {
+            recent.remove(recent.keys.first())
+        }
         return true
     }
 
     @Synchronized
     fun clear() {
-        lastFingerprint = null
-        lastAcceptedAtMillis = Long.MIN_VALUE
+        recent.clear()
     }
 }
