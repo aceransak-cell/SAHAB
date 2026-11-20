@@ -212,6 +212,7 @@ class MainActivity : Activity() {
             SahabCommand.BrightnessUp -> setBrightness(10)
             SahabCommand.BrightnessDown -> setBrightness(1)
             SahabCommand.OpenChatGPT -> openChatGPT()
+            is SahabCommand.CallContact -> callContactByName(command.name)
             SahabCommand.StopListening -> stopListening()
             SahabCommand.Unknown -> statusText.text = "لم أفهم الأمر بعد. جرّب أمراً أبسط."
         }
@@ -232,6 +233,37 @@ class MainActivity : Activity() {
         statusText.text = if (changed) "الإضاءة الآن $safePercent% (الحد الأعلى 10%)" else "تعذر تغيير الإضاءة"
     }
 
+    private fun callContactByName(name: String) {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            pendingContactName = name
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 101)
+            statusText.text = "اسمح لسحاب بالوصول إلى جهات الاتصال لتنفيذ الطلب"
+            return
+        }
+        val matches = try { ContactLookup.find(this, name) } catch (_: SecurityException) { emptyList<SahabContactMatch>() }
+        when (matches.size) {
+            0 -> statusText.text = "لم أجد جهة اتصال باسم $name"
+            1 -> openDialer(matches.first())
+            else -> AlertDialog.Builder(this).setTitle("أي شخص تقصد؟")
+                .setItems(matches.map { it.name + " — " + it.phone }.toTypedArray()) { _, which -> openDialer(matches[which]) }
+                .setNegativeButton("إلغاء", null).show()
+        }
+    }
+
+    private fun openDialer(contact: SahabContactMatch) {
+        statusText.text = "فتح الاتصال مع " + contact.name + " — راجع الرقم واضغط اتصال"
+        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone))))
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101) {
+            val name = pendingContactName
+            pendingContactName = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && name != null) callContactByName(name)
+            else statusText.text = "لم تمنح إذن جهات الاتصال"
+        }
+    }
     private fun openChatGPT() {
         val launch = packageManager.getLaunchIntentForPackage("com.openai.chatgpt")
         if (launch != null) {
