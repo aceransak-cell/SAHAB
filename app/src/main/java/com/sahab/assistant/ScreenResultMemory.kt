@@ -30,6 +30,16 @@ object ScreenResultMemory {
         return snapshot.labels.getOrNull(index)
     }
 
+    fun resolveCandidateIndex(candidateLabels: List<String>, targetLabel: String): Int? {
+        val target = targetLabel.trim().lowercase().replace(Regex("\\s+"), " ")
+        if (target.isBlank()) return null
+        val matches = candidateLabels.mapIndexedNotNull { index, raw ->
+            val label = raw.trim().lowercase().replace(Regex("\\s+"), " ")
+            if (label == target || label.contains(target) || target.contains(label)) index else null
+        }
+        return matches.singleOrNull()
+    }
+
     data class Target(val packageName: String, val screenFingerprint: String, val label: String)
     @Volatile private var lastVerifiedTarget: Target? = null
 
