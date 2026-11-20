@@ -507,7 +507,7 @@ class SahabAccessibilityService : AccessibilityService() {
     fun clickByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val wanted = normalizeLabel(target)
-        if (clickUniqueMatchingNode(root, wanted)) return true
+        clickUniqueMatchingNode(root, wanted)?.let { return it }
 
         val packageName = root.packageName?.toString() ?: return false
         val learned = getSharedPreferences("app_learning_memory", MODE_PRIVATE)
@@ -732,7 +732,7 @@ class SahabAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun clickUniqueMatchingNode(root: AccessibilityNodeInfo, wanted: String): Boolean {
+    private fun clickUniqueMatchingNode(root: AccessibilityNodeInfo, wanted: String): Boolean? {
         data class Match(
             val target: AccessibilityNodeInfo,
             val bounds: Rect,
@@ -770,7 +770,7 @@ class SahabAccessibilityService : AccessibilityService() {
             }
         }
         collect(root, 0)
-        if (matches.isEmpty()) return false
+        if (matches.isEmpty()) return null
         val bestScore = matches.maxOf { it.score }
         val best = matches.filter { it.score == bestScore }
         if (best.size != 1) return false
