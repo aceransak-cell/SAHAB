@@ -1,24 +1,85 @@
 package com.sahab.assistant
 
-/** Orders visible clickable candidates with app-specific vocabulary and Accessibility metadata. */
+/**
+ * Conservative app-aware ordering for visible interactive candidates.
+ * This scores semantic result evidence against common navigation/search chrome;
+ * it does not claim to extract full app result containers.
+ */
 object AppResultAdapter {
     data class Candidate(val label: String, val role: String, val viewId: String, val top: Int, val left: Int)
-    private data class Profile(val tokens: List<String>)
-    private val profiles = mapOf(
-        "com.google.android.youtube" to Profile(listOf("video", "فيديو", "قناة", "channel", "مشاهدة", "watch", "shorts", "thumbnail")),
-        "com.android.chrome" to Profile(listOf("result", "نتيجة", "website", "موقع", "link", "رابط", "search", "بحث", "url")),
-        "com.whatsapp" to Profile(listOf("chat", "conversation", "محادثة", "دردشة", "group", "مجموعة", "message", "رسالة")),
-        "org.telegram.messenger" to Profile(listOf("chat", "conversation", "محادثة", "دردشة", "channel", "قناة", "message", "رسالة")),
-        "com.google.android.gm" to Profile(listOf("email", "mail", "رسالة", "بريد", "inbox", "صندوق الوارد", "sender", "مرسل")),
-        "com.google.android.apps.maps" to Profile(listOf("place", "location", "مكان", "موقع", "restaurant", "مطعم", "directions", "اتجاهات")),
-        "com.instagram.android" to Profile(listOf("post", "منشور", "profile", "حساب", "reel", "ريلز", "story", "قصة"))
+
+    private data class Profile(
+        val resultTokens: List<String>,
+        val chromeTokens: List<String>
     )
+
+    private val commonChrome = listOf(
+        "toolbar", "navigation", "bottom_nav", "tablayout", "search_box",
+        "search_button", "menu", "settings", "إعدادات", "بحث", "القائمة",
+        "شريط التنقل", "شريط الأدوات"
+    )
+
+    private val profiles = mapOf(
+        "com.google.android.youtube" to Profile(
+            listOf("video", "فيديو", "قناة", "channel", "مشاهدة", "watch", "shorts", "thumbnail"),
+            listOf("subscribe", "اشتراك", "home", "الرئيسية", "library", "المكتبة")
+        ),
+        "com.android.chrome" to Profile(
+            listOf("result", "نتيجة", "website", "موقع", "link", "رابط", "domain", "url"),
+            listOf("address_bar", "omnibox", "tab_switcher", "new_tab", "شريط العنوان")
+        ),
+        "com.whatsapp" to Profile(
+            listOf("chat", "conversation", "محادثة", "دردشة", "group", "مجموعة", "message", "رسالة"),
+            listOf("camera", "status", "الحالة", "calls", "المكالمات")
+        ),
+        "org.telegram.messenger" to Profile(
+            listOf("chat", "conversation", "محادثة", "دردشة", "channel", "قناة", "message", "رسالة"),
+            listOf("contacts", "جهات الاتصال", "settings", "الإعدادات")
+        ),
+        "com.google.android.gm" to Profile(
+            listOf("email", "mail", "رسالة", "بريد", "inbox", "صندوق الوارد", "sender", "مرسل"),
+            listOf("compose", "إنشاء", "meet", "spaces")
+        ),
+        "com.google.android.apps.maps" to Profile(
+            listOf("place", "location", "مكان", "موقع", "restaurant", "مطعم", "directions", "اتجاهات"),
+            listOf("layers", "الطبقات", "profile", "الملف الشخصي")
+        ),
+        "com.instagram.android" to Profile(
+            listOf("post", "منشور", "profile", "حساب", "reel", "ريلز", "story", "قصة"),
+            listOf("home", "الرئيسية", "create", "إنشاء", "inbox", "الرسائل")
+        )
+    )
+
     fun rank(packageName: String, candidates: List<Candidate>): List<Candidate> {
-        val profile = profiles[packageName] ?: return candidates.sortedWith(compareBy<Candidate> { it.top }.thenBy { it.left })
+        val profile = profiles[packageName]
+            ?: return candidates.sortedWith(compareBy<Candidate> { it.top }.thenBy { it.left })
+
         return candidates.mapIndexed { index, candidate ->
-            val text = (candidate.label + " " + candidate.role + " " + candidate.viewId).lowercase()
-            Triple(candidate, profile.tokens.count(text::contains), index)
-        }.sortedWith(compareByDescending<Triple<Candidate, Int, Int>> { it.second }
-            .thenBy { it.first.top }.thenBy { it.first.left }.thenBy { it.third }).map { it.first }
+            Triple(candidate, score(candidate, profile), index)
+        }.sortedWith(
+            compareByDescending<Triple<Candidate, Int, Int>> { it.second }
+                .thenBy { it.first.top }
+                .thenBy { it.first.left }
+                .thenBy { it.third }
+        ).map { it.first }
     }
+
+    private fun score(candidate: Candidate, profile: Profile): Int {
+        val label = normalize(candidate.label)
+        val role = normalize(candidate.role)
+        val viewId = normalize(candidate.viewId)
+        val combined = "$label $role $viewId"
+        var score = profile.resultTokens.count { normalize(it) in combined } * 4
+        score -= profile.chromeTokens.count { normalize(it) in combined } * 5
+        score -= commonChrome.count { normalize(it) in combined } * 6
+
+        if (role.contains("recyclerview") || role.contains("list") || role.contains("card")) score += 3
+        if (viewId.contains("result") || viewId.contains("item") || viewId.contains("thumbnail")) score += 3
+        if (role.contains("toolbar") || role.contains("tab")) score -= 5
+        if (label.length < 3) score -= 2
+        return score
+    }
+
+    private fun normalize(value: String): String =
+        value.lowercase().replace(Regex("\\s+"), " ").trim()
 }
