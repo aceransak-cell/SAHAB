@@ -22,6 +22,7 @@ sealed class SahabCommand {
     data object BrightnessDown : SahabCommand()
     data object OpenChatGPT : SahabCommand()
     data object StartQuestionCapture : SahabCommand()
+    data object ImportQuestionImage : SahabCommand()
     data object StopQuestionCapture : SahabCommand()
     data class MediaControl(val action: MediaAction) : SahabCommand()
     enum class MediaAction { PLAY, PAUSE, MUTE, UNMUTE }
@@ -53,6 +54,7 @@ object VoiceCommandParser {
         if (text.isBlank()) return SahabCommand.Unknown
 
         if (listOf("انهاء وضع الاسئلة", "انهاء وضع التصوير", "اوقف وضع الاسئلة", "اغلق وضع الكاميرا", "انهاء وضع الغش").any(text::contains)) return SahabCommand.StopQuestionCapture
+        if (listOf("انسخ النص", "انسخ نص الصورة", "حلل الصورة", "اختر صورة", "اختار صورة", "استورد صورة").any { text == it || text.startsWith(it + " ") }) return SahabCommand.ImportQuestionImage
         if (listOf("وضعية الغش", "وضع الغش", "افتح الكاميرا", "شغل الكاميرا", "انسخ الاسئلة", "انسخ الاسئله", "صور الاسئلة", "صور الاسئله", "السؤال التالي", "الصفحة التالية").any(text::contains)) return SahabCommand.StartQuestionCapture
 
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع", "وقف سحاب").any(text::contains)) return SahabCommand.StopListening
@@ -73,7 +75,7 @@ object VoiceCommandParser {
         if (selectionRange != null) return SahabCommand.SelectTextRange(
             selectionRange.groupValues[1].trim(), selectionRange.groupValues[2].trim()
         )
-        if (listOf("انسخ النص", "انسخ المحدد", "انسخ", "copy").any { text == it || text.startsWith(it + " ") }) return SahabCommand.CopySelection
+        if (listOf("انسخ المحدد", "انسخ", "copy").any { text == it || text.startsWith(it + " ") }) return SahabCommand.CopySelection
         if (listOf("الصق النص", "الصق", "لصق", "paste").any { text == it || text.startsWith(it + " ") }) return SahabCommand.PasteIntoField
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "الرئيسية", "افتح الرئيسية", "روح للرئيسية", "اذهب للرئيسية", "افتح الصفحة الرئيسية", "ارجع للرئيسية", "home").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.HOME)
         if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "زر الرجوع", "ارجع للصفحة السابقة", "ارجع خطوة", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.BACK)
