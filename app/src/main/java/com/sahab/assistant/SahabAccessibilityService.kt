@@ -139,10 +139,13 @@ class SahabAccessibilityService : AccessibilityService() {
                     levels++
                 }
                 val clickableTarget = target
-                if (clickableTarget != null && clickableTarget.isClickable && clickableTarget.isVisibleToUser) {
+                if (clickableTarget != null && clickableTarget.isClickable &&
+                    clickableTarget.isEnabled && clickableTarget.isVisibleToUser) {
                     val bounds = Rect()
                     clickableTarget.getBoundsInScreen(bounds)
-                    if (bounds.width() > 0 && bounds.height() > 0 &&
+                    val minWidth = (40f * resources.displayMetrics.density).toInt()
+                    val minHeight = (24f * resources.displayMetrics.density).toInt()
+                    if (bounds.width() >= minWidth && bounds.height() >= minHeight &&
                         candidates.none { it.second == bounds }) candidates.add(clickableTarget to bounds)
                 }
             }
