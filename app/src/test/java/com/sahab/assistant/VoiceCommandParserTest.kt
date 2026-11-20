@@ -42,6 +42,13 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun recognizesCopyPasteAndSelectAll() {
+        assertEquals(SahabCommand.CopySelection, VoiceCommandParser.parse("انسخ النص"))
+        assertEquals(SahabCommand.PasteIntoField, VoiceCommandParser.parse("الصق"))
+        assertEquals(SahabCommand.SelectAllText, VoiceCommandParser.parse("حدد الكل"))
+    }
+
+    @Test
     fun recognizesLongPress() {
         assertEquals(SahabCommand.LongPress("الصورة"), VoiceCommandParser.parse("اضغط مطولاً على الصورة"))
     }
