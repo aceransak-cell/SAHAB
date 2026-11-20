@@ -3,6 +3,54 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val voskAssetsDir = layout.buildDirectory.dir("generated/assets/voskArabic")
+val prepareArabicVoskModel by tasks.registering {
+    outputs.dir(voskAssetsDir)
+    doLast {
+        val assetsRoot = voskAssetsDir.get().asFile
+        val modelComplete = File(assetsRoot, "vosk-model-ar-mgb2-0.4/.complete")
+        if (modelComplete.exists()) return@doLast
+
+        assetsRoot.deleteRecursively()
+        assetsRoot.mkdirs()
+        val archive = File(temporaryDir, "vosk-model-ar-mgb2-0.4.zip")
+        val modelUrl = "https://alphacephei.com/vosk/models/vosk-model-ar-mgb2-0.4.zip"
+        logger.lifecycle("Downloading the Arabic Vosk model (about 318 MB) for offline APK packaging...")
+        modelUrl.toURL().openConnection().apply {
+            connectTimeout = 30_000
+            readTimeout = 180_000
+        }.getInputStream().use { input ->
+            archive.outputStream().buffered().use { output -> input.copyTo(output) }
+        }
+
+        val canonicalRoot = assetsRoot.canonicalFile
+        java.util.zip.ZipInputStream(archive.inputStream().buffered()).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                val destination = File(canonicalRoot, entry.name).canonicalFile
+                require(destination.path.startsWith(canonicalRoot.path + File.separator)) {
+                    "Unsafe path in Vosk model archive: ${entry.name}"
+                }
+                if (entry.isDirectory) {
+                    destination.mkdirs()
+                } else {
+                    destination.parentFile?.mkdirs()
+                    destination.outputStream().buffered().use { output -> zip.copyTo(output) }
+                }
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+
+        File(assetsRoot, "vosk-model-ar-mgb2-0.4/.complete").apply {
+            parentFile?.mkdirs()
+            writeText("vosk-model-ar-mgb2-0.4")
+        }
+        archive.delete()
+        logger.lifecycle("Arabic Vosk model is ready and will be embedded in the APK.")
+    }
+}
+
 android {
     namespace = "com.sahab.assistant"
     compileSdk = 35
@@ -15,6 +63,8 @@ android {
         versionName = "0.43.4"
     }
 
+    sourceSets.getByName("main").assets.srcDir(voskAssetsDir)
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -25,8 +75,14 @@ android {
     }
 }
 
+tasks.named("preBuild").configure {
+    dependsOn(prepareArabicVoskModel)
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     testImplementation("junit:junit:4.13.2")
 }
