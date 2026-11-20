@@ -134,10 +134,14 @@ object SkillMemory {
                         "موثوقة بعد تكرار النجاح"
                     else -> "تحتاج إلى ملاحظات إضافية"
                 }
-                append("إحصاءات محلية فقط؛ لا تحفظ الكلام أو الرسائل أو الشاشة أو الصور أو بيانات الاتصال.")
+                append(item.skillId.replace('_', ' ')).append("\nنجاح: ").append(item.successes)
+                    .append(" · تعثر: ").append(item.failures)
+                    .append(if (fresh) " · مؤشر الثقة: $confidence%" else "")
+                    .append("\n").append(trust).append("\n\n")
+            }
+            append("إحصاءات محلية فقط؛ لا تحفظ الكلام أو الرسائل أو الشاشة أو الصور أو بيانات الاتصال.")
         }
     }
-
     fun clear(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_DATA).apply()
     }
