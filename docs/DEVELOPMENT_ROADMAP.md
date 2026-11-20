@@ -93,7 +93,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Generic app launch and generic app-search task skeleton.
 - [x] YouTube in-app search path.
 - [ ] Validate YouTube UI labels and keyboard behavior on real devices and app versions.
-- [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, and TikTok.
+- [x] Add offline search-label profiles for WhatsApp, Telegram, Chrome, Instagram, Gmail, Maps, YouTube, Facebook, X, TikTok, Spotify, Reddit, LinkedIn, and Discord.
 - [ ] Add deeper app-specific flows beyond search-label discovery; current adapters rank and locate results but do not yet implement full app-specific workflows.
 - [x] Read visible labeled interactive candidates and resolve ordinal selection against a fresh in-memory list for the same screen.
 - [x] Group descendant Accessibility text under its clickable result-row/card ancestor and expose each grouped row as one result candidate; ordinal clicks resolve the grouped label against a unique visible primary label and refuse ambiguity. Real-app ordering still requires device validation.
@@ -107,7 +107,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Resolve ordinal references against the most recently read results while the same screen fingerprint remains active; refuse geometric fallback if the remembered semantic target is ambiguous or missing.
 - [x] Parse «هذا/هذه/ذلك/تلك» as contextual references and resolve only the last verified target on the identical package and screen fingerprint; refuse stale or missing context.
 - [x] Add an in-memory task state machine with step checkpoints, cancellation, and bounded retry tracking.
-- [x] Resolve same-app contextual references only against fresh verified targets and identical screen signatures.\n- [ ] Add cross-app task recovery and return-to-previous-app behavior.
+- [x] Resolve same-app contextual references only against fresh verified targets and identical screen signatures.
+- [ ] Add cross-app task recovery and return-to-previous-app behavior.
 - [x] Expand rule-based Arabic paraphrases for current-app search, app search, and writing to ChatGPT; open-ended language understanding and ambiguity clarification remain future work.
 - [ ] Add on-device semantic model evaluation; no model artifact is bundled yet. Any optional network model must remain opt-in and never receive screenshots or private text by default.
 - [x] Add privacy-minimized local skill outcome memory with success/failure counts and smoothed confidence estimates.
@@ -120,8 +121,10 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Read results aloud only after the explicit «اقرأ النتائج» command; pause recognition during narration to prevent feedback.
 - [x] Add explicit local-only / system-provider preference in settings.
 - [ ] Add Arabic dialect and noisy-environment evaluation on representative device recordings.
-- [x] Make dictation literal-first and require the explicit «يا سحاب» prefix before executing ordinary recognized commands during dictation.\n- [ ] Add robust segmentation and recovery for very long multi-clause utterances across recognizer providers.
-- [x] Request and release transient Android audio focus around spoken responses; stop narration and resume listening on external focus loss.\n- [ ] Add device-specific battery/background diagnostics and validate focus behavior across TTS providers.
+- [x] Make dictation literal-first and require the explicit «يا سحاب» prefix before executing ordinary recognized commands during dictation.
+- [ ] Add robust segmentation and recovery for very long multi-clause utterances across recognizer providers.
+- [x] Request and release transient Android audio focus around spoken responses; stop narration and resume listening on external focus loss.
+- [ ] Add device-specific battery/background diagnostics and validate focus behavior across TTS providers.
 
 ## Stage 6 — OCR and visual understanding
 
@@ -141,7 +144,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] No screen upload or screenshot persistence.
 - [x] Verify named clicks, ordinal clicks, and scroll movement with fresh screen fingerprints; never blindly retry when verification is inconclusive.
 - [x] Add verification callbacks for long press, drag, and Home/Back/Recents navigation.
-- [x] Add a short-lived, memory-only SHA-256 duplicate-send guard across recognition sessions and remove automatic retries for compound sends.\n- [ ] Extend verified outcomes and idempotency protection to every task action and cross-app transition.
+- [x] Add a short-lived, memory-only SHA-256 duplicate-send guard across recognition sessions and remove automatic retries for compound sends.
+- [ ] Extend verified outcomes and idempotency protection to every task action and cross-app transition.
 - [x] Add local diagnostic log with privacy filtering and bounded retention.
 - [x] Add unit tests for Arabic app-name normalization and screen candidate ranking.
 - [ ] Add instrumented tests for installed-app ambiguity, managed-profile discovery, and actual Android launcher resolution.
