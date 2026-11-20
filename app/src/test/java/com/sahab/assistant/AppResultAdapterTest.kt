@@ -13,6 +13,11 @@ class AppResultAdapterTest {
   )
   assertEquals("قناة التقنية",AppResultAdapter.rank("com.google.android.youtube",items).first().label)
  }
+ @Test fun combinesTextFromOneResultContainerWithoutRepeatingLabels() {
+  assertEquals("عنوان الفيديو · اسم القناة", AppResultAdapter.combineLabels(
+   listOf(" عنوان الفيديو ", "اسم القناة", "عنوان الفيديو")
+  ))
+ }
  @Test fun preservesReadingOrderForUnknownApps() {
   val items=listOf(AppResultAdapter.Candidate("الثاني","Button","",90,0),AppResultAdapter.Candidate("الأول","Button","",20,0))
   assertEquals(listOf("الأول","الثاني"),AppResultAdapter.rank("unknown",items).map{it.label})
