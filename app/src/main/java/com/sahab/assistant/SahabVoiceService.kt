@@ -213,32 +213,63 @@ class SahabVoiceService : Service() {
                             ?.firstOrNull().orEmpty()
                         lastPartialTranscript = ""
                         if (spoken.isNotBlank()) {
-                            saveStatus("استلمت أمراً صوتياً؛ أحلله الآن.")
-                            val interpretation = SahabIntentInterpreter.interpret(spoken)
-                            val currentPackage = SahabAccessibilityService.currentPackage()
-                            val priorContext = DialogueContextMemory.current(currentPackage)
-                            if (!taskRunning ||
-                                interpretation.command == SahabCommand.StopListening ||
-                                interpretation.command == SahabCommand.CancelTask
+                            val dictationWasActive = dictationMode
+                            val focusedFieldAvailable = !dictationWasActive ||
+                                SahabAccessibilityService.hasFocusedTextField()
+                            if (dictationWasActive && !focusedFieldAvailable) {
+                                dictationMode = false
+                                saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.")
+                            }
+                            val commandInput = if (dictationWasActive) {
+                                DictationModePolicy.stripWakePrefix(spoken)
+                            } else spoken
+                            val interpretation = SahabIntentInterpreter.interpret(commandInput)
+                            val recognizedPlan = interpretation.taskPlan != null ||
+                                interpretation.command != SahabCommand.Unknown
+                            val executeDuringDictation = !dictationWasActive ||
+                                DictationModePolicy.shouldExecute(
+                                    spoken, interpretation.command, interpretation.taskPlan != null
+                                )
+                            if (dictationWasActive && !executeDuringDictation) {
+                                val appended = focusedFieldAvailable &&
+                                    SahabAccessibilityService.appendText(VoiceCommandParser.removeEmoji(spoken))
+                                if (appended) {
+                                    saveStatus("تمت إضافة الكلام إلى النص.")
+                                } else {
+                                    dictationMode = false
+                                    saveStatus("انتهى الإملاء؛ لم أتعرف على حقل كتابة نشط.")
+                                }
+                            } else if (dictationWasActive && !focusedFieldAvailable &&
+                                !DictationModePolicy.isAlwaysAllowed(interpretation.command)
                             ) {
-                                when {
-                                    interpretation.command == SahabCommand.TapReference && priorContext == null ->
-                                        saveStatus("لا يوجد مرجع حديث وواضح على الشاشة. اقرأ النتائج أو حدد عنصراً أولاً.")
-                                    interpretation.taskPlan != null -> {
-                                        DialogueContextMemory.record(
-                                            interpretation, currentPackage,
-                                            SahabAccessibilityService.currentScreenSignature()
-                                        )
-                                        executePlan(interpretation.taskPlan)
-                                    }
-                                    interpretation.requiresClarification ->
-                                        saveStatus("لم أفهم الهدف المقصود. اذكر اسم التطبيق أو العنصر أو النص المطلوب.")
-                                    else -> {
-                                        DialogueContextMemory.record(
-                                            interpretation, currentPackage,
-                                            SahabAccessibilityService.currentScreenSignature()
-                                        )
-                                        executeCommand(interpretation.command, spoken)
+                                saveStatus("انتهى الإملاء. لم أنفذ العبارة كأمر لأن حقل الكتابة لم يعد نشطاً.")
+                            } else {
+                                saveStatus("استلمت أمراً صوتياً؛ أحلله الآن.")
+                                val currentPackage = SahabAccessibilityService.currentPackage()
+                                val priorContext = DialogueContextMemory.current(currentPackage)
+                                if (!taskRunning ||
+                                    interpretation.command == SahabCommand.StopListening ||
+                                    interpretation.command == SahabCommand.CancelTask
+                                ) {
+                                    when {
+                                        interpretation.command == SahabCommand.TapReference && priorContext == null ->
+                                            saveStatus("لا يوجد مرجع حديث وواضح على الشاشة. اقرأ النتائج أو حدد عنصراً أولاً.")
+                                        interpretation.taskPlan != null -> {
+                                            DialogueContextMemory.record(
+                                                interpretation, currentPackage,
+                                                SahabAccessibilityService.currentScreenSignature()
+                                            )
+                                            executePlan(interpretation.taskPlan)
+                                        }
+                                        interpretation.requiresClarification ->
+                                            saveStatus("لم أفهم الهدف المقصود. اذكر اسم التطبيق أو العنصر أو النص المطلوب.")
+                                        else -> {
+                                            DialogueContextMemory.record(
+                                                interpretation, currentPackage,
+                                                SahabAccessibilityService.currentScreenSignature()
+                                            )
+                                            executeCommand(interpretation.command, spoken)
+                                        }
                                     }
                                 }
                             }
