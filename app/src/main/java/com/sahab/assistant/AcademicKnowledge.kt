@@ -12,6 +12,8 @@ object AcademicKnowledge {
         if (blockedTopics.any(text::contains)) {
             return "أستطيع المساعدة في الكيمياء والفيزياء الأكاديمية الآمنة، لكن لا أقدم وصفات أو معادلات لتحضير السموم أو المتفجرات أو الأسلحة أو المواد المؤذية. يمكنني شرح المبادئ العامة والسلامة الكيميائية."
         }
+        UnitAwareCalculator.answer(question)?.let { return it }
+        ChemicalEquationBalancer.answer(question)?.let { return it }
         AcademicMathEngine.answer(question)?.let { return it }
 
         return when {
