@@ -353,7 +353,7 @@ class SahabVoiceService : Service() {
                         saveStatus("أرسلت طلب فتح ChatGPT. أتحقق من ظهوره...")
                         handler.postDelayed({
                             if (!taskRunning || generation != taskGeneration) return@postDelayed
-                            if (SahabAccessibilityService.isPackageForeground(opened.packageName))
+                            if (SahabAccessibilityService.isPackageForeground(opened.packageName)) {
                                 SahabDiagnostics.record(this, "CHATGPT_LAUNCH", true)
                                 saveStatus("ظهر تطبيق ChatGPT. أنتظر خانة الرسالة...")
                                 runStep(index + 1)
@@ -564,7 +564,7 @@ class SahabVoiceService : Service() {
             else if (taskState.retry(12)) {
                 taskState.waiting()
                 handler.postDelayed({ attempt(number + 1) }, 600L)
-            } else completion("بلغ البحث حد إعادة المحاولة الآمن.")
+            } else completion("بلغ البحث حد إعادة المحاولة الآمن.", false)
         }
         attempt(0)
     }
