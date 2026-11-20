@@ -1,3 +1,12 @@
+## 0.19.0 (versionCode 23)
+
+- Restore the proven version 5 speech-recognition path by using Android's configured speech provider by default instead of forcing the dedicated on-device recognizer whenever one is advertised.
+- Explicitly request Arabic recognition with `EXTRA_LANGUAGE = "ar"`, as version 5 did; keep partial results and the persistent foreground listening service.
+- Keep a strict local-only option: it uses the dedicated on-device recognizer only when Android reports it available. The normal provider is asked to prefer offline recognition and may use its configured fallback when permitted.
+- Remove automatic multi-language switching from the live command-recognition request for now; it was not part of the known-working version 5 path and could select unsupported language models. Multilingual OCR and TTS are unchanged.
+- Preserve later command execution, task planning, accessibility actions, and question-image features.
+- No Gradle build, tests, or GitHub Actions were run; manual microphone and command verification is required.
+
 ## 0.18.0 (versionCode 22)
 
 - Support both question-image paths: launch the camera from a voice command, or choose an existing photo/screenshot with «انسخ النص».
