@@ -148,7 +148,9 @@ class SahabVoiceService : Service() {
 
     private fun callContact(name: String) {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            saveStatus("امنح سحاب إذن جهات الاتصال من واجهة التطبيق ثم أعد الطلب")
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString(KEY_PENDING_CONTACT, name).apply()
+            saveStatus("افتح سحاب وامنحه إذن جهات الاتصال لإكمال طلب الاتصال")
             return
         }
         val matches = try { ContactLookup.find(this, name) } catch (_: Exception) { emptyList() }
