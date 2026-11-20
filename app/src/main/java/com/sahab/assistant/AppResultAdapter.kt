@@ -1,9 +1,9 @@
 package com.sahab.assistant
 
 /**
- * Conservative app-aware ordering for visible interactive candidates.
- * This scores semantic result evidence against common navigation/search chrome;
- * it does not claim to extract full app result containers.
+ * App-aware ordering for grouped Accessibility result containers.
+ * Descendant labels are combined by clickable row/card bounds before ranking;
+ * this is structural extraction from the exposed accessibility tree, not OCR.
  */
 object AppResultAdapter {
     data class Candidate(val label: String, val role: String, val viewId: String, val top: Int, val left: Int)
