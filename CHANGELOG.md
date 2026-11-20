@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0
+
+- Added demonstrative voice references («هذا»، «هذه»، «ذلك»، «تلك»).
+- References resolve only to the last verified target on the same foreground package and unchanged screen fingerprint.
+- Missing or stale context is rejected instead of guessing; the user is asked to name the element or reread results.
+- Added parser and context-memory unit tests.
+- No Gradle build, tests, or GitHub Actions were run.
+
+# Changelog
+
 ## Unreleased — verified interaction follow-up
 
 - Added screen-fingerprint verification callbacks for long-press, drag, and Home/Back/Recents navigation.
