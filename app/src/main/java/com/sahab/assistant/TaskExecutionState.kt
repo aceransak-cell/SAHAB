@@ -1,5 +1,7 @@
 package com.sahab.assistant
 
+import android.content.Context
+
 /**
  * In-memory task lifecycle and checkpoint tracker.
  * It deliberately stores no command text or user content.
@@ -71,4 +73,55 @@ class TaskExecutionState {
 
     @Synchronized
     fun snapshot(): Snapshot = Snapshot(phase, currentStep, totalSteps, retryCount)
+}
+
+
+/**
+ * Durable, privacy-minimized interruption marker.
+ * It stores only step counts, a timestamp and the foreground package name.
+ * It never stores task plans, queries, URLs, dictated text or screen content.
+ * A recovered marker is informational only; unknown in-flight actions are
+ * never replayed after process death. The user must issue the task again.
+ */
+object TaskCheckpointStore {
+    data class InterruptedTask(val step: Int, val totalSteps: Int, val startedAt: Long, val packageName: String)
+
+    private const val PREFS = "task_checkpoint_metadata"
+    private const val KEY_ACTIVE = "active"
+    private const val KEY_STEP = "step"
+    private const val KEY_TOTAL = "total"
+    private const val KEY_STARTED_AT = "started_at"
+    private const val KEY_PACKAGE = "package"
+
+    fun begin(context: Context, totalSteps: Int, packageName: String?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ACTIVE, true).putInt(KEY_STEP, 0)
+            .putInt(KEY_TOTAL, totalSteps.coerceAtLeast(0))
+            .putLong(KEY_STARTED_AT, System.currentTimeMillis())
+            .putString(KEY_PACKAGE, packageName.orEmpty().take(180)).apply()
+    }
+
+    fun update(context: Context, step: Int, totalSteps: Int, packageName: String?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_STEP, step.coerceIn(0, totalSteps.coerceAtLeast(0)))
+            .putInt(KEY_TOTAL, totalSteps.coerceAtLeast(0))
+            .putString(KEY_PACKAGE, packageName.orEmpty().take(180)).apply()
+    }
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    fun consumeInterrupted(context: Context): InterruptedTask? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_ACTIVE, false)) return null
+        val total = prefs.getInt(KEY_TOTAL, 0).coerceAtLeast(0)
+        val step = prefs.getInt(KEY_STEP, 0).coerceIn(0, total)
+        val record = if (total > 0) InterruptedTask(
+            step, total, prefs.getLong(KEY_STARTED_AT, 0L),
+            prefs.getString(KEY_PACKAGE, "").orEmpty()
+        ) else null
+        clear(context)
+        return record
+    }
 }
