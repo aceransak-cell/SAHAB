@@ -271,6 +271,9 @@ class SahabVoiceService : Service() {
                             else "وجدت ${known.label} لكنه لم يفتح. لم أفتح المتصفح.")
                     }
                 }
+                is SahabTaskAction.SearchCurrentApp -> {
+                    searchCurrentApp(action.query) { message -> finish(message) }
+                }
                 is SahabTaskAction.SearchInApp -> {
                     val opened = AppCatalog.launch(this, action.spokenName)
                     if (opened == null) {
@@ -354,6 +357,36 @@ class SahabVoiceService : Service() {
             }
         }
         runStep(0)
+    }
+
+    private fun searchCurrentApp(query: String, completion: (String) -> Unit) {
+        fun attempt(number: Int) {
+            if (!taskRunning) return
+            if (number >= 5) {
+                completion("لم أتعرف على زر البحث في التطبيق الحالي. لم أفتح المتصفح.")
+                return
+            }
+            val opened = SahabAccessibilityService.clickAnyScreenElement(
+                listOf("بحث", "Search", "ابحث", "البحث")
+            )
+            if (!opened) {
+                handler.postDelayed({ attempt(number + 1) }, 600L)
+                return
+            }
+            handler.postDelayed({
+                val typed = SahabAccessibilityService.typeSearchText(query)
+                if (!typed) {
+                    attempt(number + 1)
+                } else {
+                    handler.postDelayed({
+                        val submitted = SahabAccessibilityService.submitSearch()
+                        completion(if (submitted) "نفذت البحث داخل التطبيق الحالي. راجع النتائج."
+                            else "كتبت عبارة البحث، لكن تعذر تنفيذ البحث تلقائياً.")
+                    }, 450L)
+                }
+            }, 550L)
+        }
+        attempt(0)
     }
 
     private fun openWebUrl(url: String): Boolean {
