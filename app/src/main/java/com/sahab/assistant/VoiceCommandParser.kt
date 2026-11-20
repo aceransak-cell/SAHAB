@@ -250,5 +250,5 @@ object VoiceCommandParser {
     }
 
     private fun normalize(raw: String): String =
-        ArabicTextNormalizer.forMatching(raw).replace("%", " بالمية ")
+        ArabicTextNormalizer.forMatching(raw)
 }
