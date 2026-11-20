@@ -1,3 +1,11 @@
+## Build 11 correction in 0.43.2
+
+- Build 11 ran on commit 5bc898f34df67c67c0ae011bc23ee3fce1b7f373. Kotlin compilation, APK assembly and lint succeeded; unit tests completed 155 with 9 failures.
+- Brightness: corrected 1..100 ↔ 1..255 conversion with endpoint-preserving integer arithmetic and full percentage round-trip tests.
+- Voice parser: corrected the normalized preposition mismatch (على → علي) for long-press, reference tap, ordinal tap and generic tap; expanded feminine ordinal recognition.
+- Text edit tests: fixed erroneous expected strings for half-open selection offsets and corrected newline fixtures while keeping literal \\n as literal user content.
+- This is a source correction only; build 12 and device verification are still required.
+
 ## Build 10 correction in 0.43.1
 
 - The 0.43.0 / versionCode 47 build-10 run reached Kotlin compilation and failed in AppCatalog.kt and SahabVoiceService.kt.
@@ -9,8 +17,8 @@
 
 # SAHAB Implementation Progress
 
-**Current source version:** 0.43.1  
-**versionCode:** 48  
+**Current source version:** 0.43.2  
+**versionCode:** 49  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 

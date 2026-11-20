@@ -1,3 +1,12 @@
+## 0.43.2 (versionCode 49)
+
+- Fix Arabic voice-command matching after normalization maps alef maqsura (ى) to ya (ي): long-press, demonstrative taps, ordinal taps, and generic taps now accept the normalized form.
+- Recognize feminine ordinal forms including الثانية، الثالثة، والرابعة.
+- Preserve Android brightness endpoints exactly: 1% maps to system value 1 and 100% maps to 255; add full-range round-trip coverage.
+- Correct test expectations for Android text-selection ranges (end offset is exclusive) without changing production text-edit transformations.
+- Correct append test fixtures to distinguish a real newline from a literal backslash-n sequence; preserve literal text rather than rewriting it.
+- Build 11 baseline: Kotlin compilation, APK assembly, and lint passed; 9 of 155 unit tests failed. This source fix has not yet been built or device-verified.
+
 ## 0.43.1 (versionCode 48)
 
 - Fix the build-10 Kotlin compilation errors in app-profile identity, regex escaping, and browser tab accessibility invocation/nullability.
