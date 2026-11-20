@@ -352,7 +352,8 @@ class SahabVoiceService : Service() {
                     } else if (opened != null) {
                         saveStatus("أرسلت طلب فتح ChatGPT. أتحقق من ظهوره...")
                         handler.postDelayed({
-                            if (SahabAccessibilityService.isPackageForeground(opened.packageName)) {
+                            if (!taskRunning || generation != taskGeneration) return@postDelayed
+                            if (SahabAccessibilityService.isPackageForeground(opened.packageName))
                                 SahabDiagnostics.record(this, "CHATGPT_LAUNCH", true)
                                 saveStatus("ظهر تطبيق ChatGPT. أنتظر خانة الرسالة...")
                                 runStep(index + 1)
@@ -428,6 +429,7 @@ class SahabVoiceService : Service() {
                                 }
                                 saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
                                 handler.postDelayed({
+                                    if (!taskRunning || generation != taskGeneration) return@postDelayed
                                     val submitted = SahabAccessibilityService.submitSearch()
                                     SahabDiagnostics.record(this, "IN_APP_SEARCH", submitted)
                                     val visibleResults = if (submitted) SahabAccessibilityService.readInteractiveResults() else emptyList()
@@ -457,6 +459,7 @@ class SahabVoiceService : Service() {
                             }
                         }
                         handler.postDelayed({
+                            if (!taskRunning || generation != taskGeneration) return@postDelayed
                             if (SahabAccessibilityService.isPackageForeground(installed.packageName)) retrySearch(0)
                             else finish("لم أتحقق من ظهور ${installed.label} في المقدمة؛ أوقفت البحث ولم أفتح المتصفح.")
                         }, 1200L)
@@ -537,6 +540,7 @@ class SahabVoiceService : Service() {
                     return
                 }
                 handler.postDelayed({
+                    if (!taskRunning || generation != taskGeneration) return@postDelayed
                     val submitted = SahabAccessibilityService.submitSearch()
                     SahabDiagnostics.record(this, "CURRENT_APP_SEARCH", submitted)
                     val visibleResults = if (submitted) SahabAccessibilityService.readInteractiveResults() else emptyList()
