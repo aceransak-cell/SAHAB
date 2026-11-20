@@ -783,11 +783,10 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     private fun textFieldIdentity(field: AccessibilityNodeInfo): String {
-        val viewId = field.viewIdResourceName.orEmpty()
-        if (viewId.isNotBlank()) return viewId
         val bounds = Rect()
         field.getBoundsInScreen(bounds)
         return listOf(
+            field.viewIdResourceName.orEmpty(),
             field.className?.toString().orEmpty(),
             field.hintText?.toString().orEmpty(),
             field.contentDescription?.toString().orEmpty(),
