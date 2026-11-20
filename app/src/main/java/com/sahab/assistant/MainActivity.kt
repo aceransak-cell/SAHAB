@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.FileProvider
 import java.io.File
 import android.provider.Settings
@@ -29,7 +31,10 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildInterface()
         requestRequiredPermissions()
-        if (intent?.action == ACTION_CAPTURE_QUESTION_PAGE) captureTextImage()
+        when (intent?.action) {
+            ACTION_CAPTURE_QUESTION_PAGE -> captureTextImage()
+            ACTION_PICK_QUESTION_IMAGE -> pickQuestionImage()
+        }
     }
 
     override fun onResume() {
@@ -162,8 +167,40 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun pickQuestionImage() {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivityForResult(picker, REQUEST_PICK_QUESTION_IMAGE)
+            statusText.text = "اختر الصورة أو لقطة الشاشة التي التقطتها."
+        } catch (_: Exception) {
+            statusText.text = "تعذر فتح معرض الصور."
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_PICK_QUESTION_IMAGE) {
+            val uri = if (resultCode == RESULT_OK) data?.data else null
+            if (uri == null) {
+                statusText.text = "لم يتم اختيار صورة."
+                return
+            }
+            try {
+                val directory = File(cacheDir, "camera").apply { mkdirs() }
+                val image = File.createTempFile("sahab_import_", ".img", directory)
+                contentResolver.openInputStream(uri)?.use { input ->
+                    image.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("تعذر قراءة الصورة المختارة")
+                processQuestionImage(image)
+            } catch (error: Exception) {
+                statusText.text = "تعذر استيراد الصورة: \${error.message ?: "خطأ"}"
+            }
+            return
+        }
         if (requestCode != REQUEST_CAMERA_CAPTURE) return
         val image = pendingCameraFile
         pendingCameraFile = null
@@ -172,13 +209,22 @@ class MainActivity : Activity() {
             statusText.text = "تم إلغاء التصوير أو لم تُحفظ الصورة."
             return
         }
+        processQuestionImage(image)
+    }
+
+    private fun processQuestionImage(image: File) {
         statusText.text = "أحلل الصورة محلياً بالعربية والإنجليزية والروسية..."
         CameraOcrEngine.recognize(this, image) { extracted ->
             image.delete()
-            showExtractedText(extracted)
-            if (extracted.isNotBlank() && !extracted.startsWith("تعذر استخراج النص:")) {
-                sendExtractedTextToChatGPT(extracted)
+            if (extracted.isBlank() || extracted.startsWith("تعذر استخراج النص:") ||
+                extracted == "لم أجد نصاً واضحاً في الصورة.") {
+                statusText.text = extracted.ifBlank { "لم أجد نصاً واضحاً في الصورة." }
+                transcriptText.text = statusText.text
+                return@recognize
             }
+            transcriptText.text = "النص المستخرج محلياً:\n\n$extracted"
+            statusText.text = "استخرجت النص. أفتح ChatGPT لإرساله تلقائياً..."
+            sendExtractedTextToChatGPT(extracted)
         }
     }
 
@@ -218,26 +264,45 @@ class MainActivity : Activity() {
             Текст задания:
             $extracted
         """.trimIndent()
-        val share = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, prompt)
-            setPackage("com.openai.chatgpt")
-        }
-        try {
-            startActivity(share)
-            statusText.text = "فتحت ChatGPT والنص مع التوجيه جاهز. اضغط إرسال داخل المحادثة."
-        } catch (_: Exception) {
-            val fallback = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, prompt)
+        val launched = SahabAccessibilityService.launchApp("com.openai.chatgpt")
+        if (!launched) {
+            val launchIntent = packageManager.getLaunchIntentForPackage("com.openai.chatgpt")
+            if (launchIntent == null) {
+                statusText.text = "لم أجد تطبيق ChatGPT مثبتاً. احتفظت بالنص المستخرج داخل سحاب."
+                return
             }
             try {
-                startActivity(Intent.createChooser(fallback, "إرسال الأسئلة إلى ChatGPT"))
-                statusText.text = "اختر ChatGPT من قائمة المشاركة؛ النص والتوجيه جاهزان."
+                startActivity(launchIntent)
             } catch (_: Exception) {
-                statusText.text = "تعذر فتح المشاركة. يمكنك نسخ النص يدوياً."
+                statusText.text = "تعذر فتح ChatGPT. النص المستخرج محفوظ في شاشة سحاب."
+                return
             }
         }
+        val handler = Handler(Looper.getMainLooper())
+        var attempts = 0
+        fun continueSend() {
+            attempts++
+            if (!SahabAccessibilityService.isPackageForeground("com.openai.chatgpt")) {
+                if (attempts < 12) handler.postDelayed({ continueSend() }, 700L)
+                else statusText.text = "فتحت طلب ChatGPT لكن لم أتحقق من ظهوره. فعّل خدمة إمكانية الوصول ثم أعد المحاولة."
+                return
+            }
+            if (!SahabAccessibilityService.typeIntoMessageField(prompt)) {
+                if (attempts < 12) handler.postDelayed({ continueSend() }, 700L)
+                else statusText.text = "ظهر ChatGPT لكن لم أتعرف على خانة الرسالة. لم أضغط إرسال."
+                return
+            }
+            statusText.text = "أدخلت السؤال في ChatGPT. أرسل الآن..."
+            handler.postDelayed({
+                val sent = SahabAccessibilityService.sendMessage()
+                statusText.text = if (sent) {
+                    "ضغط سحاب زر الإرسال في ChatGPT. انتظر ظهور الإجابة."
+                } else {
+                    "كتبت السؤال في ChatGPT لكن لم أتعرف على زر الإرسال؛ لم أكرر الضغط. أرسل يدوياً."
+                }
+            }, 650L)
+        }
+        handler.postDelayed({ continueSend() }, 1100L)
     }
 
     private fun showInstalledApps() {
@@ -389,9 +454,11 @@ class MainActivity : Activity() {
 
     companion object {
         const val ACTION_CAPTURE_QUESTION_PAGE = "com.sahab.assistant.action.CAPTURE_QUESTION_PAGE"
+        const val ACTION_PICK_QUESTION_IMAGE = "com.sahab.assistant.action.PICK_QUESTION_IMAGE"
         private const val REQUEST_INITIAL = 100
         private const val REQUEST_AUDIO = 101
         private const val REQUEST_CONTACTS = 102
         private const val REQUEST_CAMERA_CAPTURE = 104
+        private const val REQUEST_PICK_QUESTION_IMAGE = 105
     }
 }
