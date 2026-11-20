@@ -305,6 +305,7 @@ class SahabVoiceService : Service() {
                     }
                 }
                 is SahabTaskAction.SearchCurrentApp -> {
+                    SahabDiagnostics.record(this, "CURRENT_APP_SEARCH")
                     searchCurrentApp(action.query) { message -> finish(message) }
                 }
                 is SahabTaskAction.SearchInApp -> {
@@ -340,6 +341,7 @@ class SahabVoiceService : Service() {
                                     saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
                                     handler.postDelayed({
                                         val submitted = SahabAccessibilityService.submitSearch()
+                                        SahabDiagnostics.record(this, "IN_APP_SEARCH", submitted)
                                         finish(if (submitted) "نفذت البحث داخل تطبيق ${opened.label}. اختر النتيجة التي تريدها."
                                             else "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث.")
                                     }, 450L)
@@ -481,7 +483,7 @@ class SahabVoiceService : Service() {
         }
         when (command) {
             is SahabCommand.Scroll -> {
-                val ok = SahabAccessibilityService.scrollCurrentScreen(command.direction, command.steps)
+                val ok = SahabAccessibilityService.scrollCurrentScreen(command.direction, command.steps, command.fraction)
                 SahabDiagnostics.record(this, "SCROLL", ok)
                 saveStatus(if (ok) "بدأت التمرير حتى " + command.steps + " خطوات" else "تعذر التمرير. تحقق من خدمة إمكانية الوصول.")
             }
@@ -509,6 +511,7 @@ class SahabVoiceService : Service() {
             }
             SahabCommand.SendMessage -> {
                 val ok = SahabAccessibilityService.sendMessage()
+                SahabDiagnostics.record(this, "EXPLICIT_SEND", ok)
                 saveStatus(if (ok) "تم الضغط على زر الإرسال بناءً على طلبك" else "لم أجد زر إرسال")
             }
             is SahabCommand.MediaControl -> {
@@ -522,6 +525,7 @@ class SahabVoiceService : Service() {
                 saveStatus(if (ok) "نفذت: $label" else "لم أجد زر التحكم المناسب في التطبيق الحالي.")
             }
             SahabCommand.ReadScreen -> {
+                SahabDiagnostics.record(this, "SCREEN_READ_REQUESTED")
                 saveStatus("ألتقط الشاشة وأحلل النصوص العربية محلياً...")
                 SahabAccessibilityService.readScreenWithOcr { result -> saveStatus(result) }
             }
@@ -545,12 +549,15 @@ class SahabVoiceService : Service() {
             is SahabCommand.Navigate -> {
                 when (command.action) {
                     SahabCommand.Navigation.HOME -> SahabAccessibilityService.navigate(command.action).also {
+                        SahabDiagnostics.record(this, "NAV_HOME", it)
                         saveStatus(if (it) "عدت إلى الشاشة الرئيسية." else "تعذر تنفيذ أمر الشاشة الرئيسية. تحقق من تفعيل خدمة إمكانية الوصول.")
                     }
                     SahabCommand.Navigation.BACK -> SahabAccessibilityService.navigate(command.action).also {
+                        SahabDiagnostics.record(this, "NAV_BACK", it)
                         saveStatus(if (it) "رجعت إلى الشاشة السابقة." else "تعذر الرجوع إلى الشاشة السابقة.")
                     }
                     SahabCommand.Navigation.RECENTS -> SahabAccessibilityService.navigate(command.action).also {
+                        SahabDiagnostics.record(this, "NAV_RECENTS", it)
                         saveStatus(if (it) "فتحت التطبيقات الأخيرة." else "تعذر فتح التطبيقات الأخيرة.")
                     }
                 }
