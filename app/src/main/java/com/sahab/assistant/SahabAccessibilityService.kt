@@ -1,6 +1,8 @@
 package com.sahab.assistant
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -14,15 +16,7 @@ class SahabAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val packageName = event?.packageName?.toString() ?: return
         val root = rootInActiveWindow ?: return
-        val labels = mutableSetOf<String>()
-        collectLabels(root, labels, 0)
-        if (labels.isNotEmpty()) {
-            val prefs = getSharedPreferences("app_learning_memory", MODE_PRIVATE)
-            val key = "labels_$packageName"
-            val remembered = prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
-            remembered.addAll(labels)
-            prefs.edit().putStringSet(key, remembered.takeLast(250).toSet()).apply()
-        }
+        rememberInteractiveNodes(packageName, root)
     }
 
     override fun onInterrupt() = Unit
@@ -33,7 +27,6 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun scroll(direction: SahabCommand.Direction, steps: Int): Boolean {
-        val root = rootInActiveWindow ?: return false
         val action = if (direction == SahabCommand.Direction.DOWN) {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
         } else {
@@ -52,15 +45,66 @@ class SahabAccessibilityService : AccessibilityService() {
     fun readCurrentScreen(): String {
         val root = rootInActiveWindow ?: return "لا أستطيع قراءة الشاشة الحالية. تأكد من تفعيل خدمة إمكانية الوصول."
         val lines = linkedSetOf<String>()
-        collectLabels(root, lines, 0)
+        collectVisibleText(root, lines, 0)
         return if (lines.isEmpty()) "لم أجد نصوصاً أو عناصر مقروءة في الشاشة الحالية."
-        else lines.take(120).joinToString("\n")
+        else lines.take(200).joinToString("\n")
     }
 
     fun clickByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val wanted = normalizeLabel(target)
         return clickMatchingNode(root, wanted, 0)
+    }
+
+    fun typeIntoFocusedField(value: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = findFocusedEditable(root, 0) ?: findFirstEditable(root, 0) ?: return false
+        return field.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+        )
+    }
+
+    fun sendCurrentMessage(): Boolean {
+        return clickByLabel("إرسال") || clickByLabel("Send") ||
+            clickByLabel("إرسال الرسالة") || clickByLabel("Submit")
+    }
+
+    private fun rememberInteractiveNodes(packageName: String, root: AccessibilityNodeInfo) {
+        val prefs = getSharedPreferences("app_learning_memory", MODE_PRIVATE)
+        val key = "interactive_$packageName"
+        val remembered = LinkedHashSet(prefs.getStringSet(key, emptySet()) ?: emptySet())
+        collectInteractiveDescriptors(root, remembered, 0)
+        while (remembered.size > 250) remembered.remove(remembered.first())
+        prefs.edit().putStringSet(key, remembered).apply()
+    }
+
+    private fun collectInteractiveDescriptors(
+        node: AccessibilityNodeInfo,
+        output: LinkedHashSet<String>,
+        depth: Int
+    ) {
+        if (depth > 30 || output.size >= 350) return
+        if ((node.isClickable || node.isFocusable) && !node.isPassword) {
+            val label = normalizeLabel(
+                node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()
+            ).trim()
+            if (label.isNotBlank()) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                val descriptor = listOf(
+                    label.take(100),
+                    node.viewIdResourceName.orEmpty().take(120),
+                    node.className?.toString().orEmpty().take(100),
+                    "\${bounds.left},\${bounds.top},\${bounds.right},\${bounds.bottom}"
+                ).joinToString("|")
+                output.add(descriptor)
+            }
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            collectInteractiveDescriptors(child, output, depth + 1)
+        }
     }
 
     private fun clickMatchingNode(node: AccessibilityNodeInfo, wanted: String, depth: Int): Boolean {
@@ -84,15 +128,37 @@ class SahabAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun collectLabels(node: AccessibilityNodeInfo, output: MutableSet<String>, depth: Int) {
-        if (depth > 30 || output.size >= 300) return
+    private fun findFocusedEditable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
+        if (depth > 30) return null
+        if (node.isEditable && node.isFocused && !node.isPassword) return node
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findFocusedEditable(child, depth + 1)
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun findFirstEditable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
+        if (depth > 30) return null
+        if (node.isEditable && node.isEnabled && !node.isPassword) return node
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findFirstEditable(child, depth + 1)
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun collectVisibleText(node: AccessibilityNodeInfo, output: MutableSet<String>, depth: Int) {
+        if (depth > 30 || output.size >= 500) return
         val text = node.text?.toString()?.trim().orEmpty()
         val description = node.contentDescription?.toString()?.trim().orEmpty()
-        if (text.isNotBlank()) output.add(text)
+        if (text.isNotBlank() && !node.isPassword) output.add(text)
         if (description.isNotBlank()) output.add(description)
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
-            collectLabels(child, output, depth + 1)
+            collectVisibleText(child, output, depth + 1)
         }
     }
 
@@ -113,16 +179,12 @@ class SahabAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var instance: SahabAccessibilityService? = null
-
         fun scrollCurrentScreen(direction: SahabCommand.Direction, steps: Int): Boolean =
             instance?.scroll(direction, steps) ?: false
-
-        fun readScreen(): String =
-            instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
-
-        fun clickScreenElement(target: String): Boolean =
-            instance?.clickByLabel(target) ?: false
-
+        fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
+        fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
+        fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
+        fun sendMessage(): Boolean = instance?.sendCurrentMessage() ?: false
         fun isEnabled(): Boolean = instance != null
     }
 }
