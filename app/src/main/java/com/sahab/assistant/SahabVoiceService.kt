@@ -825,6 +825,36 @@ class SahabVoiceService : Service() {
                 SahabDiagnostics.record(this, "SELECT_TEXT_RANGE", ok)
                 saveStatus(if (ok) "حددت المقطع المطلوب." else "لم أجد الكلمتين المحددتين داخل حقل الكتابة النشط.")
             }
+            SahabCommand.DeletePreviousWord -> {
+                val ok = SahabAccessibilityService.deletePreviousWord()
+                SahabDiagnostics.record(this, "DELETE_PREVIOUS_WORD", ok)
+                saveStatus(if (ok) "حذفت الكلمة السابقة من الحقل النشط." else "لم أتمكن من تحديد الكلمة السابقة في الحقل النشط.")
+            }
+            SahabCommand.DeleteSelection -> {
+                val ok = SahabAccessibilityService.deleteSelection()
+                SahabDiagnostics.record(this, "DELETE_SELECTION", ok)
+                saveStatus(if (ok) "حذفت النص المحدد." else "لا يوجد تحديد نصي صالح للحذف.")
+            }
+            SahabCommand.DeleteAllText -> {
+                val ok = SahabAccessibilityService.deleteAllText()
+                SahabDiagnostics.record(this, "DELETE_ALL_TEXT", ok)
+                saveStatus(if (ok) "أفرغت حقل الكتابة." else "لم أجد نصاً في حقل كتابة نشط.")
+            }
+            SahabCommand.InsertNewLine -> {
+                val ok = SahabAccessibilityService.insertNewLine()
+                SahabDiagnostics.record(this, "INSERT_NEW_LINE", ok)
+                saveStatus(if (ok) "أضفت سطراً جديداً." else "الحقل الحالي لا يدعم إدراج سطر جديد أو لا يوجد حقل نشط.")
+            }
+            is SahabCommand.ReplaceText -> {
+                val ok = SahabAccessibilityService.replaceText(command.oldText, command.newText)
+                SahabDiagnostics.record(this, "REPLACE_TEXT", ok)
+                saveStatus(if (ok) "استبدلت النص المطلوب بعد العثور على تطابق واحد." else "لم أجد تطابقاً واحداً واضحاً للنص المطلوب استبداله؛ لم أغيّر الحقل.")
+            }
+            SahabCommand.UndoTextEdit -> {
+                val ok = SahabAccessibilityService.undoTextEdit()
+                SahabDiagnostics.record(this, "UNDO_TEXT_EDIT", ok)
+                saveStatus(if (ok) "تراجعت عن آخر تعديل نفذه سحاب." else "لا يوجد تعديل حديث يمكن التراجع عنه بأمان.")
+            }
             is SahabCommand.TypeText -> {
                 val ok = if (dictationMode) {
                     SahabAccessibilityService.appendText(command.text)
