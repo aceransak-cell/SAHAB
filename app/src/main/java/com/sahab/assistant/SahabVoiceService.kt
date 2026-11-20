@@ -981,6 +981,21 @@ class SahabVoiceService : Service() {
                 saveStatus(answer)
                 speakResults(answer)
             }
+            SahabCommand.ShowLearningSummary -> {
+                saveStatus(SkillMemory.summary(this))
+            }
+            SahabCommand.ClearLearningMemory -> {
+                SkillMemory.clear(this)
+                SahabDiagnostics.record(this, "LEARNING_MEMORY_CLEARED")
+                saveStatus("مسحت ذاكرة التعلم المحلية. سيبدأ سحاب جمع أدلة جديدة من الصفر.")
+            }
+            SahabCommand.ShowDiagnostics -> {
+                saveStatus(SahabDiagnostics.recent(this))
+            }
+            SahabCommand.ClearDiagnostics -> {
+                SahabDiagnostics.clear(this)
+                saveStatus("مسحت سجل التشخيص المحلي.")
+            }
             is SahabCommand.AcademicQuestion -> {
                 val answer = AcademicKnowledge.answer(command.query)
                 saveStatus(answer)
