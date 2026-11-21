@@ -204,6 +204,10 @@ object VoiceCommandParser {
         if (listOf("معادلة", "قانون", "اشرح", "ما هي", "ماهي", "احسب", "سرعة الضوء", "التصبن", "التصوبن").any(text::contains)) {
             return SahabCommand.AcademicQuestion(raw.trim())
         }
+
+        // Fuzzy matching is a final fallback only: all existing domain-specific
+        // rules keep precedence, and the matcher rejects long/payload sentences.
+        VoiceCommandFuzzyMatcher.match(raw)?.let { return it }
         return SahabCommand.Unknown
     }
 
