@@ -35,6 +35,7 @@ internal class VoiceTaskPlanExecutor(
         var lastTypedPackage = ""
         var fieldAttempts = 0
         val guardedActionSteps = mutableSetOf<Int>()
+        val stepRunner = VoiceTaskStepRunner(context, taskState)
 
         fun finish(message: String, succeeded: Boolean? = null) {
             lifecycle.finish(session, message, succeeded)
@@ -57,26 +58,7 @@ internal class VoiceTaskPlanExecutor(
                 return
             }
             val action = plan.actions[index]
-            if (action !is SahabTaskAction.SendMessage && guardedActionSteps.add(index)) {
-                val packageName = SahabAccessibilityService.currentPackage().orEmpty()
-                val actionKey = when (action) {
-                    SahabTaskAction.OpenChatGPT -> "TASK_OPEN_CHATGPT"
-                    is SahabTaskAction.OpenInstalledApp -> "TASK_OPEN_APP|$packageName|${action.spokenName}"
-                    is SahabTaskAction.ClickScreenElement -> "TASK_CLICK_ELEMENT|$packageName|${action.target}"
-                    is SahabTaskAction.SearchInApp -> "TASK_SEARCH_APP|$packageName|${action.spokenName}|${action.query}"
-                    is SahabTaskAction.SearchCurrentApp -> "TASK_SEARCH_CURRENT|$packageName|${action.query}"
-                    is SahabTaskAction.OpenUrl -> "TASK_OPEN_URL|$packageName|${action.url}"
-                    is SahabTaskAction.TypeText -> "TASK_TYPE_TEXT|$packageName|${action.chatComposerOnly}|${action.text}"
-                    SahabTaskAction.SendMessage -> "TASK_SEND"
-                }
-                if (!RecentActionGuard.allow(actionKey)) {
-                    SahabDiagnostics.record(context, "TASK_DUPLICATE_ACTION_BLOCKED")
-                    finish("تجاهلت تكرار خطوة من المهمة خلال لحظات قليلة لحماية التطبيق المفتوح.")
-                    return
-                }
-            }
-            taskState.checkpoint(index + 1)
-            TaskCheckpointStore.update(context, index + 1, plan.actions.size, SahabAccessibilityService.currentPackage())
+            if (!stepRunner.prepare(plan, index, guardedActionSteps, ::finish)) return
             when (action) {
                 SahabTaskAction.OpenChatGPT -> {
                     val matches = AppCatalog.findMatches(context, "شات جي بي تي")
