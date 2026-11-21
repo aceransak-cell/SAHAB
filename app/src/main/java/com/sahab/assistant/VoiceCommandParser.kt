@@ -72,7 +72,7 @@ sealed class SahabCommand {
 
 object VoiceCommandParser {
     private val numberWords = mapOf(
-        "واحد" to 1, "واحدة" to 1, "احد" to 1, "احدى" to 1,
+        "صفر" to 0, "واحد" to 1, "واحدة" to 1, "احد" to 1, "احدى" to 1,
         "اثنين" to 2, "اثنان" to 2, "اثنتين" to 2, "اثنتان" to 2, "ثنين" to 2, "تنين" to 2, "صفحتين" to 2, "صفحتان" to 2,
         "ثلاثة" to 3, "ثلاث" to 3, "اربعة" to 4, "اربع" to 4,
         "خمسة" to 5, "خمس" to 5, "ستة" to 6, "ست" to 6,
@@ -220,7 +220,7 @@ object VoiceCommandParser {
         if (listOf("انسخ المحدد", "انسخ", "copy").any { text == it || text.startsWith(it + " ") }) return SahabCommand.CopySelection
         if (listOf("الصق النص", "الصق", "لصق", "paste").any { text == it || text.startsWith(it + " ") }) return SahabCommand.PasteIntoField
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "الرئيسية", "افتح الرئيسية", "روح للرئيسية", "اذهب للرئيسية", "افتح الصفحة الرئيسية", "ارجع للرئيسية", "home").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.HOME)
-        if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "الي الخلف", "زر الرجوع", "ارجع للصفحة السابقة", "ارجع خطوة", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.BACK)
+        if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "الي الخلف", "زر الرجوع", "ارجع للصفحة السابقة", "ارجع خطوة", "عد للخلف", "رجع", "ردني", "ارجع ورا", "ارجع للوراء", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.BACK)
         if (listOf("التطبيقات المفتوحة", "التطبيقات الأخيرة", "التطبيقات الاخيرة", "افتح التطبيقات", "التطبيقات الحديثة", "recent apps").any { text == it || text.contains(it) }) return SahabCommand.Navigate(SahabCommand.Navigation.RECENTS)
         if (listOf(
             "ارجع للتطبيق السابق", "عد الى التطبيق السابق", "عد للتطبيق السابق",
@@ -255,7 +255,7 @@ object VoiceCommandParser {
         if (listOf("اوقف الفيديو", "وقف الفيديو", "ايقاف الفيديو", "وقف التشغيل", "اوقف التشغيل", "pause").any { text == it || text.startsWith(it + " ") }) return SahabCommand.MediaControl(SahabCommand.MediaAction.PAUSE)
         if (listOf("شغل الفيديو", "استأنف الفيديو", "استأنف", "استانف الفيديو", "استانف", "اكمل الفيديو", "اكمل التشغيل", "تابع الفيديو", "play").any { text == it || text.startsWith(it + " ") }) return SahabCommand.MediaControl(SahabCommand.MediaAction.PLAY)
 
-        val openVerb = listOf("افتح", "فتح", "شغل", "روح", "اذهب", "ودني", "انتقل").any { text.startsWith(it + " ") || text == it }
+        val openVerb = listOf("افتح", "فتح", "شغل", "روح", "اذهب", "ودني", "وديني", "خذني", "دخلني", "ادخل", "انتقل", "روحلي").any { text.startsWith(it + " ") || text == it }
         val explicitChatGptAliases = listOf(
             "chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي",
             "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي"
@@ -270,7 +270,7 @@ object VoiceCommandParser {
             "انقر ارسال", "اكبس ارسال"
         ).any(text::contains)) return SahabCommand.SendMessage
 
-        if (listOf("ارسل", "ارسلها", "ارسال", "ابعث", "ابعثها", "ابعت", "ابعتها", "ارسل الرسالة", "ابعث الرسالة").any { text == it || text.startsWith("$it ") }) return SahabCommand.SendMessage
+        if (listOf("ارسل", "ارسلها", "ارسال", "ابعث", "ابعثها", "ابعت", "ابعتها", "بعت", "ودي الرسالة", "ارسل الرسالة", "ابعث الرسالة").any { text == it || text.startsWith("$it ") }) return SahabCommand.SendMessage
 
         val callMatch = Regex("^(?:اتصل|كلم|دق)\\s+(?:على|علي|ب|بال)?\\s*(.+)$").find(text)
         if (callMatch != null) {
@@ -321,14 +321,14 @@ object VoiceCommandParser {
         val brightnessMentioned = listOf("اضاءة", "الاضاءة", "سطوع", "السطوع", "النور", "نور", "بالمية", "بالمائه", "بالمئة", "بالمئه", "بالمائة", "في الميه", "في المئة").any(text::contains)
         if (brightnessMentioned) {
             val number = extractNumber(text)
-            if (number != null) return SahabCommand.Brightness(number.coerceIn(0, 100))
+            if (number != null) return SahabCommand.Brightness(number.coerceIn(0, 3))
             if (listOf("ارفع", "زيد", "علي", "زود").any(text::contains)) return SahabCommand.BrightnessAdjust(1)
             if (listOf("قلل", "خفف", "خفض", "وطي", "نزل").any(text::contains)) return SahabCommand.BrightnessAdjust(-1)
         }
 
         if (text.contains("الصوت") || text.contains("صوت")) return SahabCommand.Unknown
-        val up = listOf("اطلع", "اصعد", "فوق", "للاعلي", "اسحب فوق", "اسحب للاعلى", "اسحب الى فوق", "حرك الشاشة للاعلى", "مرر فوق", "مرر للاعلى", "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه", "طلع فوق", "فوق شوي", "اطلع شوي", "اصعد شوي", "ارفع شوي", "حرك لفوق", "اسحب لفوق", "لفوق", "فوق قليلا").any { text == it || text.startsWith(it + " ") }
-        val down = listOf("انزل", "نزل", "تحت", "للاسفل", "اسحب تحت", "اسحب للاسفل", "اسحب الى تحت", "حرك الشاشة للاسفل", "مرر لاسفل", "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه", "تحت شوي", "انزل شوي", "نزل شوي", "انزل قليلا", "حرك لتحت", "اسحب لتحت", "لتحت").any { text == it || text.startsWith(it + " ") }
+        val up = listOf("اطلع", "اصعد", "فوق", "للاعلي", "للفوق", "اعلى", "اسحب فوق", "اسحب للاعلى", "اسحب الى فوق", "حرك الشاشة للاعلى", "مرر فوق", "مرر للاعلى", "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه", "ارفع", "رفع", "طلع فوق", "فوق شوي", "اطلع شوي", "اصعد شوي", "ارفع شوي", "حرك لفوق", "اسحب لفوق", "لفوق", "فوق قليلا", "روح فوق", "طلعني فوق").any { text == it || text.startsWith(it + " ") }
+        val down = listOf("انزل", "نزل", "تحت", "للاسفل", "اسفل", "اسحب تحت", "اسحب للاسفل", "اسحب الى تحت", "حرك الشاشة للاسفل", "مرر لاسفل", "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه", "تحت شوي", "انزل شوي", "نزل شوي", "انزل قليلا", "حرك لتحت", "اسحب لتحت", "لتحت", "روح تحت", "نزلني تحت").any { text == it || text.startsWith(it + " ") }
         if (up || down) {
             val amount = extractNumber(text) ?: when {
                 text.contains("عدة مرات") -> 3
