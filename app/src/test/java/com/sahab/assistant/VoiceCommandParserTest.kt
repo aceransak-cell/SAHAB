@@ -277,6 +277,15 @@ class VoiceCommandParserTest {
         assertTrue(VoiceCommandParser.parse("أريد إيقاف الموسيقى") != SahabCommand.StopListening)
     }
 
+    @Test
+    fun brainRoutesStopRequestsBeforeCompoundTaskPlanning() {
+        val result = SahabBrain.interpret("توقف يا سحاب")
+        assertEquals(SahabIntentDomain.TASK_CONTROL, result.domain)
+        assertEquals(SahabCommand.StopListening, result.command)
+        assertEquals(null, result.taskPlan)
+        assertEquals(1f, result.confidence, 0.001f)
+    }
+
 }
 
 
