@@ -7,6 +7,7 @@ sealed class SahabTaskAction {
     data class TypeText(val text: String, val chatComposerOnly: Boolean = false) : SahabTaskAction()
     data object SendMessage : SahabTaskAction()
     data class OpenInstalledApp(val spokenName: String) : SahabTaskAction()
+    data class ClickScreenElement(val target: String) : SahabTaskAction()
     data class SearchInApp(val spokenName: String, val query: String) : SahabTaskAction()
     data class SearchCurrentApp(val query: String) : SahabTaskAction()
     data class OpenUrl(val url: String, val label: String) : SahabTaskAction()
@@ -47,6 +48,20 @@ object SahabBrain {
         if (!currentQuery.isNullOrBlank()) return SahabTaskPlan("البحث داخل التطبيق الحالي عن: $currentQuery", listOf(
             SahabTaskAction.SearchCurrentApp(currentQuery)
         ))
+
+        val appSection = Regex("^(?:افتح|روح|انتقل|ودني|دخلني)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$").find(text)
+        if (appSection != null) {
+            val destination = appSection.groupValues[1].trim()
+            val appName = appSection.groupValues[2].trim()
+            val destinationLooksLikeApp = destination.startsWith("تطبيق ") || destination.startsWith("برنامج ")
+            if (destination.isNotBlank() && appName.isNotBlank() && !destinationLooksLikeApp &&
+                !listOf("التطبيق الحالي", "التطبيق المفتوح").contains(appName)) {
+                return SahabTaskPlan("فتح $appName ثم الانتقال إلى $destination", listOf(
+                    SahabTaskAction.OpenInstalledApp(appName),
+                    SahabTaskAction.ClickScreenElement(destination)
+                ))
+            }
+        }
 
         val appSearch = Regex("^(?:افتح|شغل|ودني (?:الى|الي))\\s+(.+?)\\s+(?:و)?(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)?\\s+(.+)$").find(text)
         if (appSearch != null) {
