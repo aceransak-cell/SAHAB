@@ -8,7 +8,6 @@ import android.view.View
 import android.graphics.drawable.GradientDrawable
 import android.widget.Button
 import android.widget.FrameLayout
-import android.view.MotionEvent
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -17,7 +16,6 @@ internal data class SahabMainScreen(
     val root: View,
     val statusText: TextView,
     val transcriptText: TextView,
-    val listenButton: Button,
     val hologramView: SahabHologramView,
     val toolsPanel: LinearLayout
 )
@@ -29,8 +27,6 @@ internal data class SahabMainScreen(
 internal class SahabMainScreenBuilder(
     private val activity: Activity,
     private val withBusyGuard: (() -> Unit) -> Unit,
-    private val onPressToTalkStart: () -> Unit,
-    private val onPressToTalkEnd: () -> Unit,
     private val onAssistantRole: () -> Unit,
     private val onOpenSettings: (Intent, String) -> Unit,
     private val onContacts: () -> Unit,
@@ -46,7 +42,7 @@ internal class SahabMainScreenBuilder(
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(22), dp(22), dp(110))
+            setPadding(dp(22), dp(22), dp(22), dp(22))
             setBackgroundColor(0xFF050A18.toInt())
         }
 
@@ -72,34 +68,6 @@ internal class SahabMainScreenBuilder(
         }
         val hologramView = SahabHologramView(activity).apply {
             contentDescription = "الصورة الهولوغرافية التفاعلية لسحاب"
-        }
-        val listenButton = Button(activity).apply {
-            text = "🎙"
-            textSize = 25f
-            isAllCaps = false
-            contentDescription = "تشغيل أو إيقاف الاستماع الصوتي"
-            setTextColor(0xFF061321.toInt())
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xFF76E8FF.toInt())
-                setStroke(dp(2), 0xFFB7F5FF.toInt())
-            }
-            setOnTouchListener { _, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        onPressToTalkStart()
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        onPressToTalkEnd()
-                        true
-                    }
-                    else -> true
-                }
-            }
-        }
-        val microphoneControl = FrameLayout(activity).apply {
-            addView(listenButton, FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER))
         }
         val transcriptText = TextView(activity).apply {
             text = "قل: يا سحاب، أظهر الأدوات أو افتح الإعدادات."
@@ -193,18 +161,10 @@ internal class SahabMainScreenBuilder(
             ).apply {
                 leftMargin = dp(22)
                 rightMargin = dp(22)
-                bottomMargin = dp(98)
+                bottomMargin = dp(18)
             }
         )
-        root.addView(
-            microphoneControl,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                dp(84),
-                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            ).apply { bottomMargin = dp(8) }
-        )
-        return SahabMainScreen(root, statusText, transcriptText, listenButton, hologramView, toolsPanel)
+        return SahabMainScreen(root, statusText, transcriptText, hologramView, toolsPanel)
     }
 
     private fun dp(value: Int): Int =
