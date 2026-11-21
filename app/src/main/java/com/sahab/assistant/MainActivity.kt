@@ -30,8 +30,7 @@ class MainActivity : Activity() {
     private lateinit var listenButton: Button
     private lateinit var hologramView: SahabHologramView
     private lateinit var toolsPanel: LinearLayout
-    private var lastObservedServiceStatus: String? = null
-    private var lastObservedPanel: String? = null
+    private var voiceUiStateController: VoiceUiStateController? = null
     private val uiRefreshRunnable = object : Runnable {
         override fun run() {
             if (isFinishing || isDestroyed) return
@@ -234,6 +233,14 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         setContentView(scroll)
+        voiceUiStateController = VoiceUiStateController(
+            this,
+            listenButton,
+            statusText,
+            transcriptText,
+            hologramView,
+            toolsPanel
+        )
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -453,63 +460,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshListeningState() {
-        if (!::listenButton.isInitialized || !::statusText.isInitialized ||
-            !::transcriptText.isInitialized || !::hologramView.isInitialized ||
-            !::toolsPanel.isInitialized
-        ) return
-        val prefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
-        val listening = prefs.getBoolean(SahabVoiceService.KEY_LISTENING, false)
-        val status = prefs.getString(SahabVoiceService.KEY_STATUS, "جاهز") ?: "جاهز"
-        val panel = prefs.getString(SahabVoiceService.KEY_UI_PANEL, "hidden") ?: "hidden"
-        val level = prefs.getFloat(SahabVoiceService.KEY_VOICE_LEVEL, 0f)
-        listenButton.text = if (listening) "■" else "🎙"
-        listenButton.contentDescription = if (listening) "إيقاف الاستماع" else "ابدأ الاستماع"
-        if (status != lastObservedServiceStatus) {
-            statusText.text = status
-            lastObservedServiceStatus = status
-        }
-        hologramView.setInputLevel(level)
-        val mode = when {
-            !listening -> SahabHologramView.Mode.IDLE
-            listOf("تعذر", "خطأ", "منع", "لم أجد").any { phrase -> status.contains(phrase) } ->
-                SahabHologramView.Mode.ERROR
-            listOf("أحلل", "أحلله", "أتحقق", "أنفذ", "فهمت", "أفهم", "أبحث", "أستخرج").any { phrase -> status.contains(phrase) } ->
-                SahabHologramView.Mode.THINKING
-            else -> SahabHologramView.Mode.LISTENING
-        }
-        hologramView.setMode(mode)
-
-        val groups = toolsPanel.tag as? List<*> ?: emptyList<Any>()
-        val groupsToShow = when (panel) {
-            "settings" -> setOf(0)
-            "learning" -> setOf(2)
-            "diagnostics" -> setOf(3)
-            "hidden" -> emptySet()
-            else -> setOf(0, 1)
-        }
-        if (panel == "hidden") {
-            toolsPanel.visibility = android.view.View.GONE
-        } else {
-            toolsPanel.visibility = android.view.View.VISIBLE
-            groups.forEachIndexed { index, item ->
-                (item as? android.view.View)?.visibility =
-                    if (index in groupsToShow) android.view.View.VISIBLE else android.view.View.GONE
-            }
-        }
-        if (panel != lastObservedPanel) {
-            if (panel == "hidden") {
-                transcriptText.visibility = View.GONE
-            } else {
-                transcriptText.visibility = View.VISIBLE
-                transcriptText.text = when (panel) {
-                    "settings" -> "الإعدادات ظهرت بطلبك الصوتي. قل: أخفِ الأدوات لإغلاقها."
-                    "learning" -> "أدوات التعلم متاحة. اختر ذاكرة التعلم لعرض الخبرة المحفوظة."
-                    "diagnostics" -> "أدوات التشخيص متاحة. يمكنك فتح سجل سحاب المحلي."
-                    else -> "أظهرت أدوات سحاب. قل: أخفِ الأزرار لإخفائها."
-                }
-            }
-            lastObservedPanel = panel
-        }
+        voiceUiStateController?.refresh()
     }
 
     // --- Contacts ---
