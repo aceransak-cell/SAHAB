@@ -127,7 +127,7 @@ class ArticleReaderActivity : Activity() {
                 request: WebResourceRequest
             ): Boolean {
                 val scheme = request.url.scheme?.lowercase()
-                return scheme != "https" && scheme != "http"
+                return scheme != "https"
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
@@ -138,7 +138,7 @@ class ArticleReaderActivity : Activity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                if (url.startsWith("https://") || url.startsWith("http://")) {
+                if (url.startsWith("https://")) {
                     startArticleReading()
                 }
             }
@@ -148,8 +148,8 @@ class ArticleReaderActivity : Activity() {
     private fun openArticle(rawUrl: String) {
         val candidate = rawUrl.trim()
         val uri = runCatching { Uri.parse(candidate) }.getOrNull()
-        if (uri == null || uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank()) {
-            status.text = "أدخل رابطاً صحيحاً يبدأ بـ https:// أو http://."
+        if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
+            status.text = "أدخل رابطاً آمناً يبدأ بـ https://."
             return
         }
         extractionStarted = false
