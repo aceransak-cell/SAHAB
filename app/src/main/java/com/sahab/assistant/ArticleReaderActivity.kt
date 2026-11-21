@@ -228,11 +228,14 @@ class ArticleReaderActivity : Activity() {
         )
         ArticleSummaryStore.save(this, summary)
         val notified = ArticleSummaryNotifications.show(this, summary)
-        status.text = if (notified) "اكتملت القراءة والتلخيص. افتح الإشعار للعودة إلى الملخص." else
-            "اكتملت القراءة والتلخيص. لم يُرسل إشعار؛ الملخص محفوظ داخل سحاب."
-        startActivity(Intent(this, ArticleSummaryActivity::class.java).apply {
-            putExtra(ArticleSummaryActivity.EXTRA_SUMMARY_ID, summary.id)
-        })
+        if (notified) {
+            status.text = "اكتملت القراءة والتلخيص. ستجد الإشعار أعلى الشاشة؛ افتحه لعرض الملخص داخل سحاب."
+        } else {
+            status.text = "اكتملت القراءة والتلخيص، لكن الإشعارات غير مفعلة. سأعرض الملخص داخل سحاب."
+            startActivity(Intent(this, ArticleSummaryActivity::class.java).apply {
+                putExtra(ArticleSummaryActivity.EXTRA_SUMMARY_ID, summary.id)
+            })
+        }
     }
 
     private fun failReading(message: String) {
