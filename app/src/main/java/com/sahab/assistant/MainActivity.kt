@@ -95,6 +95,7 @@ class MainActivity : Activity() {
 
     // --- UI ---
     private fun buildInterface() {
+        val scroll = ScrollView(this).apply { isFillViewport = true }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -185,12 +186,6 @@ class MainActivity : Activity() {
         toolsGroup.addView(toolButton("التطبيقات المثبتة", ::showInstalledApps))
         toolsGroup.addView(toolButton("ذاكرة التعلم الذكي", ::showLearningMemory))
         toolsGroup.addView(toolButton("سجل التشخيص المحلي", ::showDiagnostics))
-        toolsGroup.addView(toolButton("إغلاق لوحة الأدوات") {
-            getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE).edit()
-                .putString(SahabVoiceService.KEY_UI_PANEL, "hidden").apply()
-            refreshListeningState()
-        })
-
         val learningGroup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         learningGroup.addView(toolButton("عرض ذاكرة التعلم الذكي", ::showLearningMemory))
         val diagnosticsGroup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -200,6 +195,12 @@ class MainActivity : Activity() {
         toolsPanel.addView(toolsGroup)
         toolsPanel.addView(learningGroup)
         toolsPanel.addView(diagnosticsGroup)
+        val closePanelButton = toolButton("إخفاء الأدوات") {
+            getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE).edit()
+                .putString(SahabVoiceService.KEY_UI_PANEL, "hidden").apply()
+            refreshListeningState()
+        }
+        toolsPanel.addView(closePanelButton)
         toolsPanel.tag = listOf(settingsGroup, toolsGroup, learningGroup, diagnosticsGroup)
 
         listOf(
@@ -219,7 +220,8 @@ class MainActivity : Activity() {
                 ).apply { bottomMargin = dp(8) }
             )
         }
-        setContentView(content)
+        scroll.addView(content)
+        setContentView(scroll)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -637,9 +639,9 @@ class MainActivity : Activity() {
         hologramView.setInputLevel(level)
         val mode = when {
             !listening -> SahabHologramView.Mode.IDLE
-            listOf("تعذر", "خطأ", "منع", "لم أجد").any(status::contains) ->
+            listOf("تعذر", "خطأ", "منع", "لم أجد").any { phrase -> status.contains(phrase) } ->
                 SahabHologramView.Mode.ERROR
-            listOf("أحلل", "أتحقق", "أنفذ", "أفهم", "أبحث", "أستخرج").any(status::contains) ->
+            listOf("أحلل", "أحلله", "أتحقق", "أنفذ", "فهمت", "أفهم", "أبحث", "أستخرج").any(status::contains) ->
                 SahabHologramView.Mode.THINKING
             else -> SahabHologramView.Mode.LISTENING
         }
