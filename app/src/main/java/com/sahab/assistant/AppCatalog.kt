@@ -316,31 +316,38 @@ object AppCatalog {
 
     fun launch(context: Context, app: InstalledSahabApp): InstalledSahabApp? {
         val component = app.launchIntent.component ?: return null
-        val user = app.userHandle ?: Process.myUserHandle()
+        val currentUser = Process.myUserHandle()
+        val user = app.userHandle ?: currentUser
 
-        // Use Android's own launcher API first for both personal and work profiles.
-        // This avoids relying on an AccessibilityService instance or on a background
-        // Context.startActivity call to launch another application.
+        // For the personal profile, prefer the already-connected AccessibilityService.
+        // It is the foreground interaction path used by SAHAB and avoids depending
+        // on LauncherApps background-launch behavior while the voice service is active.
+        if (user == currentUser) {
+            try {
+                if (SahabAccessibilityService.launchIntent(app.launchIntent)) return app
+            } catch (_: Exception) {
+                // Continue with Android's launcher API fallback.
+            }
+        }
+
+        // LauncherApps is the supported path for managed/work profiles and a fallback
+        // when the AccessibilityService is not connected.
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         if (launcherApps != null) {
             try {
                 launcherApps.startMainActivity(component, user, null, null)
                 return app
             } catch (_: Exception) {
-                // Fall through to the explicit Android launcher intent below.
+                // Continue with the personal-profile Context fallback below.
             }
         }
 
-        if (user != Process.myUserHandle()) return null
+        if (user != currentUser) return null
         return try {
             context.startActivity(app.launchIntent)
             app
         } catch (_: Exception) {
-            try {
-                if (SahabAccessibilityService.launchIntent(app.launchIntent)) app else null
-            } catch (_: Exception) {
-                null
-            }
+            null
         }
     }
 
