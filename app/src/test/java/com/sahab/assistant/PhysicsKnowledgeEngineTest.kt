@@ -21,4 +21,13 @@ class PhysicsKnowledgeEngineTest {
     @Test fun doesNotClaimToUnderstandUnmatchedPhysicsQuestions() {
         assertTrue(PhysicsKnowledgeEngine.answer("اشرح ظاهرة غير معروفة") == null)
     }
+    @Test fun calculatesMomentum() {
+        val answer = PhysicsKnowledgeEngine.answer("احسب الزخم لكتلة 4 كغ وسرعة 3 م/ث").orEmpty()
+        assertTrue(answer.contains("12 كغ·م/ث"))
+    }
+
+    @Test fun calculatesOhmsLawVoltage() {
+        val answer = PhysicsKnowledgeEngine.answer("احسب الجهد إذا كان التيار 2 والمقاومة 5").orEmpty()
+        assertTrue(answer.contains("10 فولت"))
+    }
 }
