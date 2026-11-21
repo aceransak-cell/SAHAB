@@ -46,7 +46,7 @@ internal class SahabMainScreenBuilder(
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(22), dp(22), dp(18))
+            setPadding(dp(22), dp(22), dp(22), dp(110))
             setBackgroundColor(0xFF050A18.toInt())
         }
 
@@ -87,7 +87,7 @@ internal class SahabMainScreenBuilder(
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        withBusyGuard(onPressToTalkStart)
+                        onPressToTalkStart()
                         true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
