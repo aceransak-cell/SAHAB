@@ -319,10 +319,15 @@ object AppCatalog {
         val currentUser = Process.myUserHandle()
         val user = app.userHandle ?: currentUser
 
-        // For the personal profile, prefer the already-connected AccessibilityService.
-        // It is the foreground interaction path used by SAHAB and avoids depending
-        // on LauncherApps background-launch behavior while the voice service is active.
+        // Match VEXOR's proven launch path for the personal profile:
+        // resolve the package's launcher intent at execution time, then start it
+        // from the connected AccessibilityService with FLAG_ACTIVITY_NEW_TASK.
         if (user == currentUser) {
+            try {
+                if (SahabAccessibilityService.launchApp(app.packageName)) return app
+            } catch (_: Exception) {
+                // Continue with the already-resolved launcher component below.
+            }
             try {
                 if (SahabAccessibilityService.launchIntent(app.launchIntent)) return app
             } catch (_: Exception) {
@@ -330,8 +335,8 @@ object AppCatalog {
             }
         }
 
-        // LauncherApps is the supported path for managed/work profiles and a fallback
-        // when the AccessibilityService is not connected.
+        // LauncherApps remains the supported path for managed/work profiles and
+        // a fallback when the AccessibilityService cannot launch the personal app.
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         if (launcherApps != null) {
             try {
