@@ -89,18 +89,23 @@ internal class PressToTalkController(
     fun finish() {
         if (!started) return
         started = false
-        try {
+        val releaseRequested = try {
             activity.startService(
                 Intent(activity, SahabVoiceService::class.java)
                     .setAction(SahabVoiceService.ACTION_PRESS_TO_TALK_END)
             )
+            true
         } catch (_: Exception) {
-            statusText.text = "تعذر إنهاء جلسة التعرف الصوتي."
+            false
         }
         transcriptText.text = ""
         transcriptText.visibility = View.GONE
         listenButton.text = "🎙"
         listenButton.contentDescription = "اضغط مطولاً للتحدث إلى سحاب"
-        statusText.text = "تم استلام التسجيل؛ جارٍ إنهاء التعرف على الكلام..."
+        statusText.text = if (releaseRequested) {
+            "تم استلام التسجيل؛ جارٍ إنهاء التعرف على الكلام..."
+        } else {
+            "تعذر إنهاء جلسة التعرف الصوتي."
+        }
     }
 }
