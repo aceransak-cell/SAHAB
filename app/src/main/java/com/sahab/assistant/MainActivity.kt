@@ -432,64 +432,9 @@ class MainActivity : Activity() {
     }
 
     private fun sendExtractedTextToChatGPT(extracted: String) {
-        if (extracted.isBlank()) return
-        val prompt = """
-            Пожалуйста, реши это задание и объясни ответ простыми словами на русском языке.
-            Дай краткое решение по шагам. Сначала напиши готовый ответ, затем коротко объясни ход решения.
-            Если текст содержит несколько вопросов, пронумеруй ответы.
-
-            Текст задания:
-            $extracted
-        """.trimIndent()
-
-        if (!SahabAccessibilityService.launchApp(CHATGPT_PACKAGE)) {
-            val launchIntent = packageManager.getLaunchIntentForPackage(CHATGPT_PACKAGE)
-            if (launchIntent == null) {
-                statusText.text = "لم أجد تطبيق ChatGPT مثبتاً. احتفظت بالنص المستخرج داخل سحاب."
-                return
-            }
-            try {
-                startActivity(launchIntent)
-            } catch (error: Exception) {
-                statusText.text = "تعذر فتح ChatGPT: ${error.message ?: "خطأ غير معروف"}"
-                return
-            }
-        }
-        waitForChatGptAndDraft(prompt)
-    }
-
-    private fun waitForChatGptAndDraft(prompt: String) {
-        var attempts = 0
-        val maxAttempts = 12
-        val runnable = object : Runnable {
-            override fun run() {
-                if (isFinishing || isDestroyed) return
-                attempts++
-                if (!SahabAccessibilityService.isPackageForeground(CHATGPT_PACKAGE)) {
-                    if (attempts < maxAttempts) {
-                        mainHandler.postDelayed(this, 700L)
-                    } else {
-                        statusText.text =
-                            "فتحت ChatGPT لكن لم أتحقق من ظهوره. النص المستخرج ما زال محفوظاً داخل سحاب."
-                    }
-                    return
-                }
-                if (!SahabAccessibilityService.typeIntoMessageField(prompt)) {
-                    if (attempts < maxAttempts) {
-                        mainHandler.postDelayed(this, 700L)
-                    } else {
-                        statusText.text =
-                            "ظهر ChatGPT لكن لم أتعرف على خانة الرسالة. لم أكتب أو أرسل النص."
-                    }
-                    return
-                }
-                // OCR content can contain private information. Never submit it
-                // automatically: leave it as a draft for the user to review.
-                statusText.text =
-                    "أدخلت النص المستخرج في ChatGPT كمسودة. راجعه ثم اضغط إرسال بنفسك."
-            }
-        }
-        mainHandler.postDelayed(runnable, 1100L)
+        QuestionImageChatHandoff(this, mainHandler) { message ->
+            if (!isFinishing && !isDestroyed) statusText.text = message
+        }.send(extracted)
     }
 
     // --- Dialogs ---
