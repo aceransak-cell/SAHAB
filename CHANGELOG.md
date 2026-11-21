@@ -1,3 +1,11 @@
+## 0.43.9 (versionCode 56)
+
+- Remove browser-tab-only commands and their browser package allowlist. Navigation commands now remain Android-wide system/app actions (Home, Back, Recents, previous app, scrolling, tapping and text interaction), not browser-tab controls.
+- Keep explicit app launching routed through Android LauncherApps / PackageManager and live Accessibility interaction within the foreground app. Missing apps never fall back to a browser.
+- Keep explicit user-requested web URL opening separate from app launching; it is not used as an app-discovery fallback.
+- Remove obsolete browser-tab tests and retain regression coverage for app/system navigation and everyday Arabic commands.
+- Source change only; no Gradle build, unit tests, lint, Actions run, APK installation, or device verification has been performed.
+
 ## 0.43.8 (versionCode 55)
 
 - Add spoken aliases and Android package identifiers for Termux, LADB, and GitHub, which are part of the user's established phone/development workflow.
