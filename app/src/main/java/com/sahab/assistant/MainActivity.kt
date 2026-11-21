@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var transcriptText: TextView
     private lateinit var listenButton: Button
     private lateinit var localSpeechButton: Button
+    private lateinit var accessibilityButton: Button
     private var pendingCameraFile: File? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var isUiBusy = false
@@ -55,6 +56,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshListeningState()
+        refreshAccessibilityState()
         handlePendingContactSelection()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             continueFirstRunSpecialAccessSetup()
@@ -117,7 +119,7 @@ class MainActivity : Activity() {
             text = "تعيين سحاب كمساعد Android الافتراضي"
             setOnClickListener { requestAssistantRole() }
         }
-        val accessibilityButton = Button(this).apply {
+        accessibilityButton = Button(this).apply {
             text = "تفعيل قراءة الشاشة والتحكم"
             setOnClickListener { openSettingsSafe(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "إعدادات إمكانية الوصول") }
         }
@@ -193,6 +195,15 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         setContentView(scroll)
+    }
+
+    private fun refreshAccessibilityState() {
+        val enabled = SahabAccessibilityService.isEnabled()
+        accessibilityButton.text = if (enabled) {
+            "إمكانية الوصول مفعّلة — التحكم جاهز"
+        } else {
+            "تفعيل قراءة الشاشة والتحكم — مطلوب"
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
