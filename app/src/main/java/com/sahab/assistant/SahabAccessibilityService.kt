@@ -1183,57 +1183,14 @@ class SahabAccessibilityService : AccessibilityService() {
         return labels.any { clickByLabel(it) }
     }
 
-    private data class ResolvedScreenTarget(
-        val node: AccessibilityNodeInfo,
-        val bounds: Rect
-    )
-
     private fun resolveUniqueScreenTarget(
         root: AccessibilityNodeInfo,
         wanted: String
-    ): ResolvedScreenTarget? {
-        val nodes = mutableListOf<ResolvedScreenTarget>()
-        val candidates = mutableListOf<ScreenTargetMatcher.Candidate>()
-        fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 30 || nodes.size >= 180 || !node.isVisibleToUser || node.isPassword) return
-            val label = normalizeLabel(
-                node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()
-            )
-            if (label.isNotBlank()) {
-                var target: AccessibilityNodeInfo? = node
-                var levels = 0
-                while (target != null && levels < 8 &&
-                    !(target.isClickable && target.isEnabled && target.isVisibleToUser)) {
-                    target = target.parent
-                    levels++
-                }
-                val selected = target ?: node
-                val bounds = Rect()
-                selected.getBoundsInScreen(bounds)
-                val minTouch = (24f * resources.displayMetrics.density).toInt()
-                if (selected.isVisibleToUser && !selected.isPassword && selected.isEnabled &&
-                    bounds.width() >= minTouch && bounds.height() >= minTouch
-                ) {
-                    val identity = "${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
-                    nodes.add(ResolvedScreenTarget(selected, Rect(bounds)))
-                    candidates.add(ScreenTargetMatcher.Candidate(
-                        label = label,
-                        identity = identity,
-                        role = selected.className?.toString().orEmpty() + " " + node.className?.toString().orEmpty(),
-                        visible = selected.isVisibleToUser,
-                        enabled = selected.isEnabled
-                    ))
-                }
-            }
-            for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                collect(child, depth + 1)
-            }
-        }
-        collect(root, 0)
-        val selection = ScreenTargetMatcher.resolve(wanted, candidates) ?: return null
-        return nodes.getOrNull(selection.index)
-    }
+    ): ResolvedAccessibilityTarget? = AccessibilityTargetResolver.resolveUnique(
+        root,
+        wanted,
+        resources.displayMetrics.density
+    )
 
     private fun clickUniqueMatchingNode(root: AccessibilityNodeInfo, wanted: String): Boolean? {
         val selected = resolveUniqueScreenTarget(root, wanted) ?: return null
@@ -1261,10 +1218,7 @@ class SahabAccessibilityService : AccessibilityService() {
     private fun findScrollableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
         AccessibilityNodeQueries.findScrollableNode(root)
 
-    private fun normalizeLabel(value: String): String = value.lowercase()
-        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
-        .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-        .replace(Regex("\\s+"), " ").trim()
+    private fun normalizeLabel(value: String): String = AccessibilityTargetResolver.normalizeLabel(value)
 
     fun launchPackage(packageName: String): Boolean =
         AccessibilityAppLauncher.launchPackage(this, packageName)
