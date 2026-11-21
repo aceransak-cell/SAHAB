@@ -251,6 +251,32 @@ class VoiceCommandParserTest {
         assertEquals(SahabCommand.StopListening, VoiceCommandParser.parse("stop listening"))
     }
 
+    @Test
+    fun recognizesDirectSahabStopPhrasesWithHighestPriority() {
+        listOf(
+            "توقف يا سحاب",
+            "يا سحاب توقف",
+            "سحاب توقف",
+            "أوقف يا سحاب",
+            "يا سحاب اسكت",
+            "اسكت يا سحاب",
+            "أوقف سحاب",
+            "توقف عن العمل",
+            "أوقف الاستماع",
+            "stop listening",
+            "stop sahab"
+        ).forEach { phrase ->
+            assertEquals("phrase: $phrase", SahabCommand.StopListening, VoiceCommandParser.parse(phrase))
+        }
+    }
+
+    @Test
+    fun stopMatcherDoesNotInterceptUnrelatedSentences() {
+        assertTrue(VoiceCommandParser.parse("لا توقف يا سحاب حتى أنتهي") != SahabCommand.StopListening)
+        assertTrue(VoiceCommandParser.parse("توقف الفيديو") != SahabCommand.StopListening)
+        assertTrue(VoiceCommandParser.parse("أريد إيقاف الموسيقى") != SahabCommand.StopListening)
+    }
+
 }
 
 
