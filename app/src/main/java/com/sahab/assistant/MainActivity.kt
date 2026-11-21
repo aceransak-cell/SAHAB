@@ -224,12 +224,6 @@ class MainActivity : Activity() {
     // --- Voice ---
     private fun startContinuousListening() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        val alreadyListening = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
-            .getBoolean(SahabVoiceService.KEY_LISTENING, false)
-        if (alreadyListening) {
-            statusText.text = "سحاب يستمع باستمرار في الواجهة والخلفية."
-            return
-        }
         try {
             startForegroundService(
                 Intent(this, SahabVoiceService::class.java).setAction(SahabVoiceService.ACTION_START)
