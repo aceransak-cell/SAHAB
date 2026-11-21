@@ -251,94 +251,21 @@ class SahabVoiceService : Service() {
     private fun isCurrentRecognition(generation: Long): Boolean =
         active && recognitionInProgress && recognizerGeneration == generation
 
+    private val voiceInputRouter by lazy(LazyThreadSafetyMode.NONE) {
+        VoiceInputRouter(
+            this,
+            ::saveStatus,
+            { dictationMode },
+            { enabled -> dictationMode = enabled },
+            { taskRunning },
+            ::executePlan,
+            ::executeCommand
+        )
+    }
+
     private fun handleRecognizedText(spoken: String) {
         lastPartialTranscript = ""
-        if (spoken.isNotBlank()) {
-            val dictationWasActive = dictationMode
-            val focusedFieldAvailable = !dictationWasActive ||
-                SahabAccessibilityService.hasFocusedTextField()
-            if (dictationWasActive && !focusedFieldAvailable) {
-                dictationMode = false
-                saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.")
-            }
-            // Listening is explicitly started by the user from the app or
-            // Android Assist. A wake word is optional, not a gate: documented
-            // commands such as "افتح يوتيوب" must not be silently discarded.
-            val commandInput = DictationModePolicy.stripWakePrefix(spoken)
-            if (!dictationWasActive) {
-                val uiAction = VoiceUiCommand.parse(commandInput)
-                if (uiAction != null) {
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString(KEY_UI_PANEL, uiAction.panel)
-                        .apply()
-                    saveStatus(when (uiAction) {
-                        VoiceUiCommand.Action.HIDE -> "أخفيت أدوات الواجهة. يمكنك استدعاؤها صوتياً متى احتجتها."
-                        VoiceUiCommand.Action.SHOW_TOOLS -> "أظهرت أدوات سحاب."
-                        VoiceUiCommand.Action.SHOW_SETTINGS -> "فتحت لوحة الإعدادات."
-                        VoiceUiCommand.Action.SHOW_LEARNING -> "أظهرت لوحة ذاكرة التعلم."
-                        VoiceUiCommand.Action.SHOW_DIAGNOSTICS -> "أظهرت لوحة التشخيص."
-                    })
-                    return
-                }
-            }
-            if (commandInput.isBlank()) {
-                saveStatus("تفضل، أنا أسمعك.")
-                return
-            }
-            val interpretation = SahabBrain.interpret(commandInput)
-            val executeDuringDictation = !dictationWasActive ||
-                DictationModePolicy.shouldExecute(
-                    spoken, interpretation.command, interpretation.taskPlan != null
-                )
-            if (dictationWasActive && !executeDuringDictation) {
-                val appended = focusedFieldAvailable &&
-                    SahabAccessibilityService.appendText(VoiceCommandParser.removeEmoji(spoken))
-                if (appended) {
-                    saveStatus("تمت إضافة الكلام إلى النص.")
-                } else {
-                    dictationMode = false
-                    saveStatus("انتهى الإملاء؛ لم أتعرف على حقل كتابة نشط.")
-                }
-            } else if (dictationWasActive && !focusedFieldAvailable &&
-                !DictationModePolicy.isAlwaysAllowed(interpretation.command)
-            ) {
-                saveStatus("انتهى الإملاء. لم أنفذ العبارة كأمر لأن حقل الكتابة لم يعد نشطاً.")
-            } else {
-                if (dictationWasActive &&
-                    !DictationModePolicy.isAlwaysAllowed(interpretation.command)
-                ) {
-                    dictationMode = false
-                }
-                saveStatus("استلمت أمراً صوتياً؛ أحلله الآن.")
-                val currentPackage = SahabAccessibilityService.currentPackage()
-                val priorContext = DialogueContextMemory.current(currentPackage)
-                if (!taskRunning ||
-                    interpretation.command == SahabCommand.StopListening ||
-                    interpretation.command == SahabCommand.CancelTask
-                ) {
-                    when {
-                        interpretation.command == SahabCommand.TapReference && priorContext == null ->
-                            saveStatus("لا يوجد مرجع حديث وواضح على الشاشة. اقرأ النتائج أو حدد عنصراً أولاً.")
-                        interpretation.taskPlan != null -> {
-                            DialogueContextMemory.record(
-                                interpretation, currentPackage,
-                                SahabAccessibilityService.currentScreenSignature()
-                            )
-                            executePlan(interpretation.taskPlan)
-                        }
-                        interpretation.requiresClarification ->
-                            saveStatus("لم أفهم الهدف المقصود. اذكر اسم التطبيق أو العنصر أو النص المطلوب.")
-                        else -> {
-                            DialogueContextMemory.record(
-                                interpretation, currentPackage,
-                                SahabAccessibilityService.currentScreenSignature()
-                            )
-                            executeCommand(interpretation.command, commandInput)
-                        }
-                    }
-                }
-            }
-        }
+        voiceInputRouter.handle(spoken)
     }
 
     private fun scheduleRecognitionRestart(delayMs: Long) {
