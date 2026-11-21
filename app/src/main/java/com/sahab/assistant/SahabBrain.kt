@@ -121,7 +121,8 @@ object SahabBrain {
         is SahabCommand.Scroll, is SahabCommand.Navigate -> SahabIntentDomain.NAVIGATION
         SahabCommand.ReturnToPreviousApp -> SahabIntentDomain.NAVIGATION
         is SahabCommand.Brightness, is SahabCommand.BrightnessAdjust,
-        SahabCommand.BrightnessUp, SahabCommand.BrightnessDown -> SahabIntentDomain.DEVICE_CONTROL
+        SahabCommand.BrightnessUp, SahabCommand.BrightnessDown,
+        is SahabCommand.Volume, is SahabCommand.VolumeAdjust -> SahabIntentDomain.DEVICE_CONTROL
         is SahabCommand.MediaControl, is SahabCommand.PlayMusic -> SahabIntentDomain.MEDIA_CONTROL
         SahabCommand.StartQuestionCapture, SahabCommand.ImportQuestionImage,
         SahabCommand.StopQuestionCapture -> SahabIntentDomain.CAMERA_OR_OCR
