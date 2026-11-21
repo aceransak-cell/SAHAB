@@ -2,7 +2,6 @@ package com.sahab.assistant
 
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -140,24 +139,10 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, ARABIC_LANGUAGE_TAG)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, ARABIC_LANGUAGE_TAG)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                // Android 14+ providers may switch among Arabic, English, Russian, and
-                // Swedish when the corresponding speech models are installed. Providers can ignore
-                // this hint, so actual language support remains device-dependent.
-                putExtra(
-                    RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,
-                    RecognizerIntent.LANGUAGE_SWITCH_BALANCED
-                )
-                putStringArrayListExtra(
-                    RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
-                    arrayListOf(ARABIC_LANGUAGE_TAG, ENGLISH_LANGUAGE_TAG, RUSSIAN_LANGUAGE_TAG, SWEDISH_LANGUAGE_TAG)
-                )
-            }
+            // Preserve the proven Arabic-first provider-default recognition path.
+            // Do not force language switching or silence windows: installed models
+            // and natural end-of-utterance detection are provider/device dependent.
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            // Best-effort end-of-utterance tuning. Providers may ignore these
-            // hints; the service watchdog remains the independent recovery path.
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1100)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
         }
