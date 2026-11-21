@@ -50,6 +50,20 @@ object SahabBrain {
             )
         }
 
+        // A direct stop request must bypass compound planning entirely so it
+        // can never be reinterpreted as another task while automation is active.
+        if (StopListeningCommandMatcher.matches(raw)) {
+            return SahabIntentAnalysis(
+                originalTranscript = raw,
+                normalizedTranscript = normalized,
+                domain = SahabIntentDomain.TASK_CONTROL,
+                command = SahabCommand.StopListening,
+                taskPlan = null,
+                confidence = 1f,
+                requiresClarification = false
+            )
+        }
+
         // Keep compound planning ahead of single-command parsing. The original
         // transcript is retained independently for exact payload extraction.
         val plan = SahabTaskPlanner.plan(raw)
