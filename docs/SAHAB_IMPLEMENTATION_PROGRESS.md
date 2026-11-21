@@ -26,8 +26,18 @@
 
 # SAHAB Implementation Progress
 
-**Current source version:** 0.43.3  
-**versionCode:** 50  
+## Post-0.43.10 source work — unreleased architecture consolidation
+
+- Added `SahabBrain` as the single typed interpretation boundary between recognized speech and deterministic command/task backends.
+- Separated task action/plan models and compound-task planning from the central brain; removed the superseded intent interpreter and routed voice input through `SahabBrain`.
+- Split skill-evaluation policy from Android-backed skill persistence so freshness, confidence and bounded retry rules can be tested as pure logic.
+- Added focused regression coverage for brain routing, compound task planning and learning-policy boundaries.
+- These changes are present on `main`, but version metadata remains 0.43.10 / versionCode 57 until the next deliberate release increment.
+- No Gradle build, unit tests, lint, APK installation or physical-device verification has been run for this post-0.43.10 work.
+
+
+**Current source version:** 0.43.10  
+**versionCode:** 57  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 
