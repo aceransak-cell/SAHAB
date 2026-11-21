@@ -29,7 +29,7 @@ internal class VoiceUiStateController(
         val level = prefs.getFloat(SahabVoiceService.KEY_VOICE_LEVEL, 0f)
 
         listenButton.text = if (listening) "■" else "🎙"
-        listenButton.contentDescription = if (listening) "إيقاف الاستماع" else "ابدأ الاستماع"
+        listenButton.contentDescription = if (listening) "جارٍ الاستماع؛ ارفع إصبعك للإرسال" else "اضغط مطولاً للتحدث إلى سحاب"
         if (status != lastObservedServiceStatus) {
             statusText.text = status
             lastObservedServiceStatus = status
