@@ -31,20 +31,26 @@ internal object ArticleSummaryNotifications {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val manager = context.getSystemService(NotificationManager::class.java)
-            val notification = android.app.Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_sahab)
-                .setContentTitle("اكتمل تلخيص الصفحة")
-                .setContentText(summary.title.take(110))
-                .setStyle(
-                    android.app.Notification.BigTextStyle()
-                        .bigText(summary.points.firstOrNull().orEmpty().take(220))
-                )
-                .setContentIntent(openSummary)
-                .setAutoCancel(true)
-                .setCategory(android.app.Notification.CATEGORY_STATUS)
-                .build()
-            manager.notify(summary.id.hashCode(), notification)
-            true
+            val channelBlocked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                manager.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE
+            if (!manager.areNotificationsEnabled() || channelBlocked) {
+                false
+            } else {
+                val notification = android.app.Notification.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_sahab)
+                    .setContentTitle("اكتمل تلخيص الصفحة")
+                    .setContentText(summary.title.take(110))
+                    .setStyle(
+                        android.app.Notification.BigTextStyle()
+                            .bigText(summary.points.firstOrNull().orEmpty().take(220))
+                    )
+                    .setContentIntent(openSummary)
+                    .setAutoCancel(true)
+                    .setCategory(android.app.Notification.CATEGORY_STATUS)
+                    .build()
+                manager.notify(summary.id.hashCode(), notification)
+                true
+            }
         }.getOrDefault(false)
     }
 
