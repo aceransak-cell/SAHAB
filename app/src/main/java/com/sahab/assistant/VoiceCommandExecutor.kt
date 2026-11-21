@@ -41,6 +41,8 @@ internal class VoiceCommandExecutor(
         if (VoiceAppNavigationCommandExecutor(context, handler, saveStatus).execute(command)) return
 
         when (command) {
+            is SahabCommand.Volume -> setVolumePercent(command.percent)
+            is SahabCommand.VolumeAdjust -> adjustMediaVolume(command.delta)
             is SahabCommand.Brightness -> setBrightness(command.percent)
             is SahabCommand.BrightnessAdjust -> adjustBrightness(command.delta)
             SahabCommand.BrightnessUp -> adjustBrightness(1)
@@ -89,6 +91,8 @@ internal class VoiceCommandExecutor(
                 val label = when (command.action) {
                     SahabCommand.MediaAction.PLAY -> "استئناف التشغيل"
                     SahabCommand.MediaAction.PAUSE -> "إيقاف التشغيل مؤقتاً"
+                    SahabCommand.MediaAction.NEXT_TRACK -> "الانتقال إلى المقطع التالي"
+                    SahabCommand.MediaAction.PREVIOUS_TRACK -> "العودة إلى المقطع السابق"
                     SahabCommand.MediaAction.MUTE -> "كتم الصوت"
                     SahabCommand.MediaAction.UNMUTE -> "إلغاء كتم الصوت"
                 }
@@ -201,6 +205,30 @@ internal class VoiceCommandExecutor(
                 }
             }
             else -> Unit
+        }
+    }
+
+    private fun setVolumePercent(percent: Int) {
+        val audioManager = context.getSystemService(android.media.AudioManager::class.java)
+        val maximum = audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+        val normalized = percent.coerceIn(0, 100)
+        val target = (maximum * normalized / 100f).toInt().coerceIn(0, maximum)
+        try {
+            audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, target, android.media.AudioManager.FLAG_SHOW_UI)
+            saveStatus("ضبطت مستوى صوت الوسائط إلى ${normalized}٪.")
+        } catch (_: SecurityException) {
+            saveStatus("منع Android تغيير مستوى صوت الوسائط. استخدم أزرار الصوت في الهاتف.")
+        }
+    }
+
+    private fun adjustMediaVolume(delta: Int) {
+        val audioManager = context.getSystemService(android.media.AudioManager::class.java)
+        val direction = if (delta >= 0) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER
+        try {
+            audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, direction, android.media.AudioManager.FLAG_SHOW_UI)
+            saveStatus(if (delta >= 0) "رفعت صوت الوسائط." else "خفضت صوت الوسائط.")
+        } catch (_: SecurityException) {
+            saveStatus("منع Android تعديل مستوى صوت الوسائط.")
         }
     }
 
