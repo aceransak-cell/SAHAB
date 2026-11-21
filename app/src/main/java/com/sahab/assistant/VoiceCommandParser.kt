@@ -66,6 +66,9 @@ object VoiceCommandParser {
     }
 
     private fun parseCommand(raw: String): SahabCommand {
+        // A direct stop phrase has priority over dictation, task planning and all other intents.
+        if (StopListeningCommandMatcher.matches(raw)) return SahabCommand.StopListening
+
         val text = normalize(raw)
         if (text.isBlank()) return SahabCommand.Unknown
 
