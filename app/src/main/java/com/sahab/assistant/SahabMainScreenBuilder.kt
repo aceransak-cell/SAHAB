@@ -119,7 +119,7 @@ internal class SahabMainScreenBuilder(
         }))
         settingsGroup.addView(toolButton("إعدادات البطارية", {
             onOpenSettings(
-                Intent(Intent.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                     data = Uri.parse("package:${activity.packageName}")
                 },
                 "تفاصيل التطبيق"
