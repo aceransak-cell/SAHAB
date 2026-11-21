@@ -334,7 +334,7 @@ object VoiceCommandParser {
         val brightnessMentioned = listOf("اضاءة", "الاضاءة", "سطوع", "السطوع", "النور", "نور", "بالمية", "بالمائه", "بالمئة", "بالمئه", "بالمائة", "في الميه", "في المئة").any(text::contains)
         if (brightnessMentioned) {
             val number = extractNumber(text)
-            if (number != null) return SahabCommand.Brightness(number.coerceIn(0, 3))
+            if (number != null) return SahabCommand.Brightness(number.coerceIn(BrightnessPolicy.MIN_PERCENT, BrightnessPolicy.MAX_PERCENT))
             if (listOf("ارفع", "زيد", "علي", "زود").any(text::contains)) return SahabCommand.BrightnessAdjust(1)
             if (listOf("قلل", "خفف", "خفض", "وطي", "نزل").any(text::contains)) return SahabCommand.BrightnessAdjust(-1)
         }
