@@ -83,8 +83,36 @@ object AppCatalog {
         "كاب كت" to "capcut", "لايت روم" to "lightroom", "فوتوشوب" to "photoshop",
         "سيجنال" to "signal", "وي تشات" to "wechat", "سكايب" to "skype",
         "سلاك" to "slack", "تريلو" to "trello", "نوشن" to "notion",
-        "جيتهب" to "github", "جيت هب" to "github"
-    )
+        "جيتهب" to "github", "جيت هب" to "github",
+        "com.whatsapp" to "whatsapp",
+        "org.telegram.messenger" to "telegram",
+        "com.instagram.android" to "instagram",
+        "com.zhiliaoapp.musically" to "tiktok",
+        "com.facebook.katana" to "facebook",
+        "com.facebook.orca" to "messenger",
+        "com.snapchat.android" to "snapchat",
+        "com.twitter.android" to "twitter",
+        "com.google.android.youtube" to "youtube",
+        "com.android.chrome" to "chrome",
+        "com.google.android.gm" to "gmail",
+        "com.google.android.apps.maps" to "maps",
+        "com.android.vending" to "play store",
+        "com.spotify.music" to "spotify",
+        "com.netflix.mediaclient" to "netflix",
+        "com.openai.chatgpt" to "chatgpt",
+        "com.discord" to "discord",
+        "com.reddit.frontpage" to "reddit",
+        "com.linkedin.android" to "linkedin",
+        "us.zoom.videomeetings" to "zoom",
+        "com.microsoft.teams" to "teams",
+        "com.microsoft.office.outlook" to "outlook",
+        "com.google.android.apps.docs" to "drive",
+        "com.google.android.apps.photos" to "photos",
+        "com.android.settings" to "settings",
+        "com.google.android.dialer" to "phone",
+        "com.google.android.contacts" to "contacts",
+        "com.google.android.calendar" to "calendar",
+        "com.google.android.calculator" to "calculator"
 
     fun installedApps(context: Context): List<InstalledSahabApp> {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
