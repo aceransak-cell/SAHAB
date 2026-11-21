@@ -51,9 +51,11 @@ internal class VoiceExternalNavigation(
     fun launchMusicSearch(command: SahabCommand.PlayMusic): Boolean {
         val encoded = Uri.encode(command.query)
         val youtubeUri = Uri.parse("https://music.youtube.com/search?q=$encoded")
+        val youtubeVideoSearchUri = Uri.parse("https://www.youtube.com/results?search_query=$encoded")
         val spotifyUri = Uri.parse("spotify:search:$encoded")
         val candidates = when (command.provider) {
             SahabCommand.MusicProvider.SPOTIFY -> listOf("com.spotify.music" to spotifyUri)
+            SahabCommand.MusicProvider.YOUTUBE -> listOf("com.google.android.youtube" to youtubeVideoSearchUri)
             SahabCommand.MusicProvider.YOUTUBE_MUSIC ->
                 listOf("com.google.android.apps.youtube.music" to youtubeUri)
             SahabCommand.MusicProvider.AUTO -> listOf(
