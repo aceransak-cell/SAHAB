@@ -6,7 +6,7 @@ import java.util.Locale
 
 /** Deterministic physics explanations and dimension-aware introductory calculations. */
 object PhysicsKnowledgeEngine {
-    private val number = "([+-]?\\\\d+(?:\\\\.\\\\d+)?)"
+    private val number = "([+-]?\\d+(?:\\.\\d+)?)"
 
     fun answer(question: String): String? {
         val text = normalize(question)
@@ -71,8 +71,8 @@ object PhysicsKnowledgeEngine {
             else -> ch
         } }.joinToString("")
         .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-        .replace(Regex("[\\\\u064B-\\\\u065F\\\\u0670]"), "")
-        .replace(Regex("\\\\s+"), " ").trim()
+        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+        .replace(Regex("\\s+"), " ").trim()
 
     private fun format(value: Double): String =
         DecimalFormat("0.####", DecimalFormatSymbols(Locale.US)).format(value)
