@@ -122,7 +122,6 @@ class SahabVoiceService : Service() {
                 if (!isCurrentRecognition(generation)) return
                 recognitionLifecycle.markListening()
                 consecutiveStartupFailures = 0
-                consecutiveWatchdogTimeouts = 0
                 consecutiveLanguageUnavailableFailures = 0
                 saveStatusQuietly("سحاب يستمع عبر خدمة التعرف الصوتي في Android.")
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
@@ -130,6 +129,7 @@ class SahabVoiceService : Service() {
 
             override fun onBeginning() {
                 if (!isCurrentRecognition(generation)) return
+                consecutiveWatchdogTimeouts = 0
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
             override fun onLevelChanged(rmsDb: Float) {
