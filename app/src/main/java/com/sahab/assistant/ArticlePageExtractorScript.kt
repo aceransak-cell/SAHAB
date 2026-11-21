@@ -80,9 +80,24 @@ internal object ArticlePageExtractorScript {
             (document.querySelector('meta[property="og:title"]') || {}).content ||
             document.title || 'مقالة بدون عنوان';
           const text = chosen.text || '';
+          const paywallSelectors = [
+            '[class*="paywall"]','[id*="paywall"]',
+            '[data-testid*="paywall"]','[class*="subscription-wall"]'
+          ];
+          const paywallNode = paywallSelectors
+            .flatMap(function(selector) { return Array.from(document.querySelectorAll(selector)); })
+            .find(function(node) {
+              const style = window.getComputedStyle(node);
+              const visible = style.display !== 'none' && style.visibility !== 'hidden' &&
+                node.getBoundingClientRect().height > 0;
+              const label = (node.innerText || '').toLowerCase();
+              return visible && label.length > 20 &&
+                /subscribe|subscription|members only|sign in to continue|اشترك|للمشتركين|سجل الدخول/.test(label);
+            });
           return {
             title: String(title).trim(),
             text: text,
+            blocked: Boolean(paywallNode),
             loadMoreClicked: loadMoreClicked,
             url: location.href,
             paragraphCount: chosen.node && chosen.node.querySelectorAll
