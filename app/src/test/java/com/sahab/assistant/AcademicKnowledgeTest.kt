@@ -31,4 +31,14 @@ class AcademicKnowledgeTest {
         val answer = AcademicKnowledge.answer("اشرح تفاعل غير موجود في مكتبتي")
         assertTrue(answer.contains("خارج مجموعة"))
     }
+
+    @Test
+    fun routesPhysicsQuestionsThroughTheUnifiedAcademicGateway() {
+        assertTrue(AcademicKnowledge.answer("اشرح قانون نيوتن الثاني").contains("F = m × a"))
+    }
+
+    @Test
+    fun routesChemistryMolarMassQuestionsThroughTheUnifiedAcademicGateway() {
+        assertTrue(AcademicKnowledge.answer("احسب الكتلة المولية لـ H2O").contains("18.015"))
+    }
 }
