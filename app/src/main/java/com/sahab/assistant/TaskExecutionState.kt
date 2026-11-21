@@ -72,6 +72,9 @@ class TaskExecutionState {
     }
 
     @Synchronized
+    fun isActive(): Boolean = phase == Phase.RUNNING || phase == Phase.WAITING
+
+    @Synchronized
     fun snapshot(): Snapshot = Snapshot(phase, currentStep, totalSteps, retryCount)
 }
 
