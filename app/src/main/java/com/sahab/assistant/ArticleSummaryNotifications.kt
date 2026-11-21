@@ -59,7 +59,7 @@ internal object ArticleSummaryNotifications {
         val channel = NotificationChannel(
             CHANNEL_ID,
             CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "تنبيه عند اكتمال قراءة مقال وتلخيصه"
         }
