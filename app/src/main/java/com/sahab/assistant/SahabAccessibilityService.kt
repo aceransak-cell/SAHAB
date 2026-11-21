@@ -381,7 +381,7 @@ class SahabAccessibilityService : AccessibilityService() {
         if (cleanValue.isBlank()) return false
         val root = rootInActiveWindow ?: return false
         val candidates = mutableListOf<AccessibilityNodeInfo>()
-        collectEditableCandidates(root, candidates, 0)
+        AccessibilityNodeQueries.collectEditableCandidates(root, candidates, 0)
         if (candidates.isEmpty()) return false
         fun score(node: AccessibilityNodeInfo): Int {
             val label = listOf(node.hintText?.toString().orEmpty(), node.contentDescription?.toString().orEmpty(),
