@@ -248,6 +248,10 @@ class MainActivity : Activity() {
         if (!isFinishing && !isDestroyed) statusText.text = message
     }
 
+    private fun openSettingsSafe(intent: Intent, label: String) {
+        systemAccessCoordinator().openSettingsSafe(intent, label)
+    }
+
     private fun startListeningFromAssist() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingAssistLaunch = true
