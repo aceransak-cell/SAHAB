@@ -113,7 +113,6 @@ class SahabVoiceService : Service() {
         val generation = ++recognizerGeneration
         recognitionInProgress = true
         recognitionResultHandled = false
-        lastPartialTranscript = ""
         handler.removeCallbacks(recognitionWatchdog)
 
         val started = speechEngine.start(object : AndroidSpeechRecognitionEngine.Listener {
