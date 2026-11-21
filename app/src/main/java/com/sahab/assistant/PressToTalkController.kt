@@ -1,6 +1,7 @@
 package com.sahab.assistant
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -40,6 +41,7 @@ internal class PressToTalkController(
         }
     }
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun onStart() {
         if (receiverRegistered) return
         val filter = IntentFilter(SahabVoiceService.ACTION_LIVE_TRANSCRIPT)
