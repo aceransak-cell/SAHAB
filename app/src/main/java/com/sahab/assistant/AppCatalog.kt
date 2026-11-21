@@ -160,6 +160,7 @@ object AppCatalog {
         "com.spotify.music" to "spotify", "com.netflix.mediaclient" to "netflix",
         "com.canva.editor" to "canva", "com.binance.dev" to "binance",
         "com.bybit.app" to "bybit", "com.termux" to "termux", "app.ladb.connect" to "ladb"
+    )
 
     fun installedApps(context: Context): List<InstalledSahabApp> {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
