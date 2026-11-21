@@ -79,6 +79,10 @@ object VoiceCommandParser {
         if (listOf("توقف عن الاستماع", "وقف الاستماع", "اسكت يا سحاب", "ايقاف الاستماع", "وقف سحاب", "stop listening").any(text::contains)) return SahabCommand.StopListening
         if (listOf("الغ المهمة", "الغ الطلب", "وقف المهمة", "اوقف المهمة", "تراجع عن المهمة", "الغ الامر").any(text::contains)) return SahabCommand.CancelTask
 
+        if (ArticleReadingCommandParser.isReadAndSummarizeRequest(raw)) {
+            return SahabCommand.ReadAndSummarizeCurrentArticle
+        }
+
         if (listOf("كم البطارية", "كم نسبة البطارية", "نسبة البطارية", "البطارية كم", "كم شحن البطارية", "حالة البطارية", "كم باقي بطارية").any(text::contains)) {
             return SahabCommand.SystemStatus(SahabCommand.SystemStatus.Kind.BATTERY)
         }
