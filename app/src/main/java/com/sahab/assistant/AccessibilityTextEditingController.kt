@@ -2,6 +2,7 @@ package com.sahab.assistant
 
 import android.accessibilityservice.AccessibilityService
 import android.os.Bundle
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
@@ -123,7 +124,7 @@ internal class AccessibilityTextEditingController(
         val root = service.rootInActiveWindow ?: return false
         if (root.packageName?.toString() != "com.openai.chatgpt") return false
         val candidates = mutableListOf<AccessibilityNodeInfo>()
-        collectEditableCandidates(root, candidates, 0)
+        AccessibilityNodeQueries.collectEditableCandidates(root, candidates, 0)
         if (candidates.isEmpty()) return false
 
         fun score(node: AccessibilityNodeInfo): Int {
@@ -155,19 +156,6 @@ internal class AccessibilityTextEditingController(
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             }
         )
-    }
-
-    private fun collectEditableCandidates(
-        node: AccessibilityNodeInfo,
-        output: MutableList<AccessibilityNodeInfo>,
-        depth: Int
-    ) {
-        if (depth > 30 || output.size >= 30) return
-        if (node.isEditable && !node.isPassword && node.isVisibleToUser) output.add(node)
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            collectEditableCandidates(child, output, depth + 1)
-        }
     }
 
     fun screenContainsText(expected: String): Boolean {
@@ -207,7 +195,7 @@ internal class AccessibilityTextEditingController(
         return AccessibilityNodeQueries.findFocusedEditable(root, 0) != null
     }
 
-    private fun readFocusedFieldText(): String? {
+    fun readFocusedFieldText(): String? {
         val root = service.rootInActiveWindow ?: return null
         val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return null
         if (field.isPassword || !field.isVisibleToUser) return null
