@@ -110,7 +110,7 @@ class MainActivity : Activity() {
             setOnClickListener { withBusyGuard { toggleListening() } }
         }
         localSpeechButton = Button(this).apply {
-            text = "محرك الصوت: خدمة Android الافتراضية — تفضيل عدم الاتصال"
+            text = "محرك الصوت: SpeechRecognizer من نظام Android — حسب مزود النظام"
             isEnabled = false
         }
         val assistantRoleButton = Button(this).apply {
