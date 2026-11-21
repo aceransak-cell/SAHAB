@@ -3,7 +3,6 @@ package com.sahab.assistant
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
@@ -19,6 +18,9 @@ import android.speech.SpeechRecognizer
 
 class SahabVoiceService : Service() {
     private val handler = Handler(Looper.getMainLooper())
+    private val stateStore by lazy(LazyThreadSafetyMode.NONE) {
+        VoiceServiceStateStore(this, PREFS, CHANNEL_ID, NOTIFICATION_ID)
+    }
     private var active = false
     private var dictationMode = false
     private var taskRunning = false
@@ -357,9 +359,7 @@ class SahabVoiceService : Service() {
         speechEngine.stop()
     }
 
-    private fun saveStatusQuietly(value: String) {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, value).apply()
-    }
+    private fun saveStatusQuietly(value: String) = stateStore.saveStatusQuietly(value)
 
     private fun executePlan(plan: SahabTaskPlan) {
         if (taskRunning || !taskState.start(plan.actions.size)) return
@@ -1214,15 +1214,9 @@ class SahabVoiceService : Service() {
         stopSelf()
     }
 
-    private fun saveStatus(value: String) {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, value).apply()
-        if (active) getSystemService(NotificationManager::class.java)
-.notify(NOTIFICATION_ID, VoiceServiceNotifications.build(this, CHANNEL_ID, value))
-    }
+    private fun saveStatus(value: String) = stateStore.saveStatus(value, active)
 
-    private fun saveListening(value: Boolean) {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_LISTENING, value).apply()
-    }
+    private fun saveListening(value: Boolean) = stateStore.saveListening(value)
 
     override fun onDestroy() {
         active = false
