@@ -331,15 +331,10 @@ class MainActivity : Activity() {
     // --- Camera / Picker ---
     private fun captureTextImage() {
         try {
-            val directory = File(cacheDir, "camera").apply { mkdirs() }
-            val image = File.createTempFile("sahab_capture_", ".jpg", directory)
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", image)
+            val capture = QuestionImageInput.createCameraCapture(this)
+            val image = capture.file
+            val intent = capture.intent
             pendingCameraFile = image
-            val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                putExtra(MediaStore.EXTRA_OUTPUT, uri)
-                clipData = ClipData.newUri(contentResolver, "SAHAB camera image", uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            }
             if (intent.resolveActivity(packageManager) == null) {
                 image.delete()
                 pendingCameraFile = null
@@ -389,16 +384,7 @@ class MainActivity : Activity() {
                     return
                 }
                 try {
-                    val directory = File(cacheDir, "camera").apply { mkdirs() }
-                    val image = File.createTempFile("sahab_import_", ".img", directory)
-                    contentResolver.openInputStream(data.data!!)?.use { input ->
-                        image.outputStream().use { output -> input.copyTo(output) }
-                    } ?: error("تعذر قراءة الصورة المختارة")
-                    if (image.length() == 0L) {
-                        image.delete()
-                        statusText.text = "الملف المختار فارغ."
-                        return
-                    }
+                    val image = QuestionImageInput.importSelectedImage(this, data.data!!)
                     processQuestionImage(image)
                 } catch (error: Exception) {
                     statusText.text = "تعذر استيراد الصورة: ${error.message ?: "خطأ"}"
