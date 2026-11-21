@@ -586,36 +586,17 @@ class SahabAccessibilityService : AccessibilityService() {
     fun typeIntoFocusedFieldVerified(value: String): Pair<Boolean, String?> =
         textEditingController.typeIntoFocusedFieldVerified(value)
 
-    fun currentModalState(): ModalState {
-        val root = rootInActiveWindow ?: return ModalState.NONE
-        val labels = ArrayList<String>()
-        fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 20 || labels.size >= 200 || node.isPassword) return
-            if (depth > 0 && !node.isVisibleToUser) return
-            node.text?.toString()?.takeIf { it.isNotBlank() }?.let(labels::add)
-            node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(labels::add)
-            for (index in 0 until node.childCount) {
-                node.getChild(index)?.let { collect(it, depth + 1) }
-            }
-        }
-        collect(root, 0)
-        return ModalStateClassifier.classify(
-            root.packageName?.toString().orEmpty(),
-            root.className?.toString().orEmpty(),
-            labels
-        )
-    }
+    fun currentModalState(): ModalState =
+        AccessibilityWindowStateReader.currentModalState(rootInActiveWindow)
 
-    fun activePackageName(): String? = rootInActiveWindow?.packageName?.toString()
+    fun activePackageName(): String? =
+        AccessibilityWindowStateReader.activePackageName(rootInActiveWindow)
 
-    fun isPackageForeground(packageName: String): Boolean {
-        return rootInActiveWindow?.packageName?.toString() == packageName
-    }
+    fun isPackageForeground(packageName: String): Boolean =
+        AccessibilityWindowStateReader.isPackageForeground(rootInActiveWindow, packageName)
 
-    fun hasExternalWindow(): Boolean {
-        val current = rootInActiveWindow?.packageName?.toString() ?: return false
-        return current != "com.sahab.assistant"
-    }
+    fun hasExternalWindow(): Boolean =
+        AccessibilityWindowStateReader.hasExternalWindow(rootInActiveWindow, applicationContext.packageName)
 
     /**
      * Send only from a non-empty, focused, non-password editor in another app.
