@@ -399,6 +399,7 @@ class SahabAccessibilityService : AccessibilityService() {
         var changedAny = false
         var previousFingerprint = screenFingerprint()
         var finished = false
+        lateinit var performNext: () -> Unit
 
         fun finish() {
             if (finished) return
@@ -494,26 +495,24 @@ class SahabAccessibilityService : AccessibilityService() {
             if (!dispatched) finish()
         }
 
-        fun performNext() {
-            if (finished || instance !== this) return
+        performNext = {
+            if (finished || instance !== this) return@performNext
             val root = rootInActiveWindow
             if (root == null || root.packageName?.toString() != targetPackage) {
                 finish()
-                return
-            }
-
-            val scrollable = findScrollableNode(root) ?: root
-            val accepted = scrollable.performAction(action)
-            if (accepted) {
-                acceptedAny = true
-                scrollHandler.postDelayed({ verifyStep() }, 650L)
             } else {
-                // Video/feed surfaces often expose no ACTION_SCROLL support.
-                // Use one bounded gesture inside the active content region.
-                dispatchSwipe(root, scrollable)
+                val scrollable = findScrollableNode(root) ?: root
+                val accepted = scrollable.performAction(action)
+                if (accepted) {
+                    acceptedAny = true
+                    scrollHandler.postDelayed({ verifyStep() }, 650L)
+                } else {
+                    // Video/feed surfaces often expose no ACTION_SCROLL support.
+                    // Use one bounded gesture inside the active content region.
+                    dispatchSwipe(root, scrollable)
+                }
             }
         }
-
         performNext()
     }
 
