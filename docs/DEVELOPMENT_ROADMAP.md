@@ -1,6 +1,6 @@
 # SAHAB Intelligence Roadmap
 
-**Current source baseline:** 0.43.3 (versionCode 50), branch main.
+**Current source baseline:** 0.43.10 (versionCode 57), branch main.
 
 This roadmap is the persistent implementation contract for the full seven-stage SAHAB upgrade. Keep existing working behavior unless a change is required to fix a documented defect. A checked source item does not imply a successful build or device validation.
 
@@ -86,7 +86,8 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add select-all, copy, and paste for focused editable fields.
 - [x] Add drag gestures between two named visible elements.
 - [x] Add text-range selection between two spoken anchor phrases in a focused editable field.
-- [x] Replace coarse scroll steps with calibrated quarter/half/full-screen movement using bounded gesture distances.\n- [x] Prefer native Accessibility scroll actions before a correctly directed touch-gesture fallback, preserving v5 scroll semantics.
+- [x] Replace coarse scroll steps with calibrated quarter/half/full-screen movement using bounded gesture distances.
+- [x] Prefer native Accessibility scroll actions before a correctly directed touch-gesture fallback, preserving v5 scroll semantics.
 - [x] Add conservative modal and Android permission-prompt detection; automation pauses and leaves all permission/dialog choices to the user.
 
 ## Stage 3 — App adapters and browsing
@@ -107,6 +108,11 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 ## Stage 4 — Intent, context, and task planning
 
 - [x] Local rule-based task planner for ChatGPT, app opening, and app search.
+- [x] Consolidate voice interpretation behind the typed `SahabBrain` boundary while keeping Android actions outside the interpretation layer.
+- [x] Separate compound task models/planning from the central brain and remove the superseded intent interpreter.
+- [x] Route the voice service through the central brain and keep original transcript payloads separate from normalized matching text.
+- [x] Isolate skill-evaluation thresholds, evidence freshness and retry-budget policy from Android persistence.
+- [ ] Expand central-brain tests to cover every intent domain, incomplete commands, mixed compound intents and confidence semantics.
 - [x] Structural screen context (package, window class, structural signature).
 - [x] Resolve ordinal references against the most recently read results while the same screen fingerprint remains active; refuse geometric fallback if the remembered semantic target is ambiguous or missing.
 - [x] Parse «هذا/هذه/ذلك/تلك» as contextual references and resolve only the last verified target on the identical package and screen fingerprint; refuse stale or missing context.
