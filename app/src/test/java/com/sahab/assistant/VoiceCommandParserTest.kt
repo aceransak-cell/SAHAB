@@ -252,6 +252,21 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun routesMusicSearchToTheExplicitRequestedProvider() {
+        assertEquals(
+            SahabCommand.PlayMusic("فيروز", SahabCommand.MusicProvider.YOUTUBE),
+            VoiceCommandParser.parse("شغل أغنية فيروز على يوتيوب")
+        )
+        assertEquals(
+            SahabCommand.PlayMusic("فيروز", SahabCommand.MusicProvider.YOUTUBE_MUSIC),
+            VoiceCommandParser.parse("شغل أغنية فيروز على يوتيوب ميوزك")
+        )
+        assertEquals(
+            SahabCommand.PlayMusic("فيروز", SahabCommand.MusicProvider.SPOTIFY),
+            VoiceCommandParser.parse("شغل أغنية فيروز على سبوتيفاي")
+        )
+    }
+    @Test
     fun recognizesDirectSahabStopPhrasesWithHighestPriority() {
         listOf(
             "توقف يا سحاب",
