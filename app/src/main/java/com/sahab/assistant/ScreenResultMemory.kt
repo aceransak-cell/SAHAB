@@ -51,7 +51,7 @@ object ScreenResultMemory {
         if (targets.isEmpty()) return null
         val matches = candidateLabels.mapIndexedNotNull { index, raw ->
             val label = normalizeResultLabel(raw)
-            if (targets.any { target ->
+            if (label.isNotBlank() && targets.any { target ->
                     label == target || label.contains(target) || target.contains(label)
                 }) index else null
         }
