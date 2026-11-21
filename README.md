@@ -147,3 +147,15 @@ SAHAB records bounded aggregate outcomes for multi-step task types and exposes s
 The learning memory deliberately excludes transcripts, search queries, messages, visible screen text, screenshots, and contact details. It is an experience signal for future retry/planning improvements, not a self-modifying language model. The app does not rewrite its own source, install packages, or send private screen content to a server.
 
 Visible result candidates are ranked with package-specific vocabulary and Accessibility metadata. This is a first ranking layer; true app-specific result-container extraction and validation against real app versions remain roadmap work.
+
+
+## تعليمات العمل والمساهمة
+
+- **العمل على فرع `main` مباشرة فقط.**
+- يمنع إنشاء أو استخدام فروع feature/fix أو أي فروع عمل أخرى.
+- يمنع إنشاء Pull Requests للعمل المعتاد؛ تُنفذ التعديلات والتوثيق والإصلاحات مباشرة على `main`.
+- يجب فحص الملفات الحالية قبل تعديلها، وإبقاء التغييرات جراحية ومحددة.
+- لا يُعلن نجاح البناء أو الاختبارات أو فحص APK أو اختبار الجهاز إلا بعد تنفيذها فعلياً والتحقق من نتائجها.
+- إذا منعت صلاحيات GitHub أو حماية الفرع التعديل المباشر على `main`، يجب التوقف وشرح العائق، وعدم التحول تلقائياً إلى فرع أو Pull Request.
+
+التعليمات الملزمة الكاملة: [AGENTS.md](AGENTS.md).
