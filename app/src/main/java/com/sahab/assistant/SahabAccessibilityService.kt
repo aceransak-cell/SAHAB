@@ -399,7 +399,7 @@ class SahabAccessibilityService : AccessibilityService() {
         var changedAny = false
         var previousFingerprint = screenFingerprint()
         var finished = false
-        lateinit var performNext: () -> Unit
+        var performNext: (() -> Unit)? = null
 
         fun finish() {
             if (finished) return
@@ -426,7 +426,7 @@ class SahabAccessibilityService : AccessibilityService() {
             // Stop on the first unverified movement. Never stack gestures while
             // the target app is loading or while its active window has changed.
             if (!changed || completed >= total) finish()
-            else performNext()
+            else performNext?.invoke()
         }
 
         fun dispatchSwipe(root: AccessibilityNodeInfo, target: AccessibilityNodeInfo) {
@@ -516,7 +516,7 @@ class SahabAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        performNext()
+        performNext?.invoke()
     }
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
