@@ -111,6 +111,27 @@ internal class VoiceCommandExecutor(
                     else "لم أتمكن من فتح تطبيق موسيقى يدعم البحث عن ${command.query}."
                 )
             }
+            SahabCommand.ReadAndSummarizeCurrentArticle -> {
+                val currentUrl = SahabAccessibilityService.currentWebUrl()
+                val intent = Intent(context, ArticleReaderActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (!currentUrl.isNullOrBlank()) {
+                        putExtra(ArticleReaderActivity.EXTRA_URL, currentUrl)
+                    }
+                }
+                try {
+                    context.startActivity(intent)
+                    saveStatus(
+                        if (currentUrl.isNullOrBlank()) {
+                            "افتح المقالة في المتصفح أو أدخل رابطها لأبدأ القراءة الكاملة."
+                        } else {
+                            "بدأت قراءة المقالة من المتصفح. سأنتظر اكتمال المتن قبل التلخيص."
+                        }
+                    )
+                } catch (_: Exception) {
+                    saveStatus("تعذر فتح قارئ المقالات داخل سحاب.")
+                }
+            }
             is SahabCommand.CallContact -> callContact(command.name)
             SahabCommand.StartDictation -> {
                 if (SahabAccessibilityService.hasFocusedTextField()) {
