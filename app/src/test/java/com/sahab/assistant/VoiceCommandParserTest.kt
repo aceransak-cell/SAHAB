@@ -272,6 +272,14 @@ class VoiceCommandParserTest {
         assertTrue(VoiceCommandParser.parse("افتح يوتيوب") !is SahabCommand.PlayMusic)
     }
     @Test
+    fun recognizesMediaTrackNavigationAndVolumeCommands() {
+        assertEquals(SahabCommand.MediaControl(SahabCommand.MediaAction.NEXT_TRACK), VoiceCommandParser.parse("الأغنية التالية"))
+        assertEquals(SahabCommand.MediaControl(SahabCommand.MediaAction.PREVIOUS_TRACK), VoiceCommandParser.parse("المقطع السابق"))
+        assertEquals(SahabCommand.VolumeAdjust(1), VoiceCommandParser.parse("ارفع الصوت"))
+        assertEquals(SahabCommand.VolumeAdjust(-1), VoiceCommandParser.parse("اخفض الصوت"))
+        assertEquals(SahabCommand.Volume(50), VoiceCommandParser.parse("اضبط الصوت إلى 50 بالمئة"))
+    }
+    @Test
     fun recognizesDirectSahabStopPhrasesWithHighestPriority() {
         listOf(
             "توقف يا سحاب",
