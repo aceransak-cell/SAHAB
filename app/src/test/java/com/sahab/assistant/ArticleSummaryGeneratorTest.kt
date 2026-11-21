@@ -24,7 +24,7 @@ class ArticleSummaryGeneratorTest {
         """.trimIndent()
         val result = ArticleSummaryGenerator.summarize("Artificial intelligence and education", article)
         assertNotNull(result)
-        assertEquals(3, result!!.points.size)
+        assertEquals(5, result!!.points.size)
         assertTrue(result.points.first().contains("Artificial intelligence"))
         assertTrue(result.conclusion.isNotBlank())
         assertTrue(result.wordCount >= 80)
