@@ -1,6 +1,5 @@
 package com.sahab.assistant
 
-import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -66,6 +65,9 @@ internal object VoiceCommandFuzzyMatcher {
         ArabicCommandVocabulary.normalize(value)
             .lowercase()
             .replace(Regex("[\\p{Punct}؟،؛:!]+"), " ")
+            // ASR often stretches a letter for emphasis (رجوووع). Keep at
+            // most two copies so one elongated sound costs only one edit.
+            .replace(Regex("([\\p{L}])\\1{2,}"), "$1$1")
             .replace(Regex("\\s+"), " ")
             .trim()
 
