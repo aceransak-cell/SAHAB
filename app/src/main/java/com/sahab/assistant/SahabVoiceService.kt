@@ -685,35 +685,7 @@ class SahabVoiceService : Service() {
 
     private fun openWebUrl(url: String): Boolean {
         return try {
-            val uri = Uri.parse(url)
-            // Prefer a uniquely identified installed app for links whose host or
-            // custom scheme appears in the device-derived catalog. The package-
-            // scoped ACTION_VIEW still has to match a real Android intent filter.
-            val catalogPackages = AppNavigationCatalog.packagesFor(uri)
-            if (catalogPackages.isNotEmpty()) {
-                val installedPackages = AppCatalog.installedApps(this)
-                    .asSequence()
-                    .map { it.packageName }
-                    .filter { it in catalogPackages }
-                    .distinct()
-                    .toList()
-                if (installedPackages.size == 1) {
-                    val appIntent = Intent(Intent.ACTION_VIEW, uri).apply {
-                        setPackage(installedPackages.single())
-                        addCategory(Intent.CATEGORY_BROWSABLE)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    try {
-                        startActivity(appIntent)
-                        return true
-                    } catch (_: Exception) {
-                        // The package-level dump is only a hint. If the exact URI
-                        // is not accepted by that app, let Android resolve it.
-                    }
-                }
-            }
-
-            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -771,6 +743,41 @@ class SahabVoiceService : Service() {
         }
     }
 
+    private fun launchMusicSearch(command: SahabCommand.PlayMusic): Boolean {
+        val encoded = Uri.encode(command.query)
+        val youtubeUri = Uri.parse("https://music.youtube.com/search?q=$encoded")
+        val spotifyUri = Uri.parse("spotify:search:$encoded")
+        val candidates = when (command.provider) {
+            SahabCommand.MusicProvider.SPOTIFY -> listOf(
+                "com.spotify.music" to spotifyUri,
+                "com.google.android.apps.youtube.music" to youtubeUri
+            )
+            SahabCommand.MusicProvider.YOUTUBE_MUSIC -> listOf(
+                "com.google.android.apps.youtube.music" to youtubeUri,
+                "com.spotify.music" to spotifyUri
+            )
+            SahabCommand.MusicProvider.AUTO -> listOf(
+                "com.google.android.apps.youtube.music" to youtubeUri,
+                "com.spotify.music" to spotifyUri
+            )
+        }
+        for ((packageName, uri) in candidates) {
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                setPackage(packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                startActivity(intent)
+                SahabDiagnostics.record(this, "MUSIC_SEARCH_LAUNCHED", true)
+                return true
+            } catch (_: Exception) {
+                // Try the next installed provider. Do not claim playback started.
+            }
+        }
+        SahabDiagnostics.record(this, "MUSIC_SEARCH_LAUNCHED", false)
+        return false
+    }
+
     private fun executeCommand(command: SahabCommand, spoken: String) {
         if (dictationMode &&
             command !is SahabCommand.StartDictation &&
@@ -791,7 +798,7 @@ class SahabVoiceService : Service() {
                     saveStatus(when {
                         !accepted -> "تعذر بدء التمرير. تحقق من خدمة إمكانية الوصول."
                         changed -> "تم التمرير وتغير محتوى الشاشة."
-                        else -> "أرسلت إيماءة التمرير، لكن لم أتحقق من تغير الشاشة. لم أكررها تلقائياً."
+                        else -> "أرسلت أمر التمرير، لكن لم أتحقق من تغير الشاشة. لم أكرره تلقائياً."
                     })
                 }
             }
@@ -934,6 +941,18 @@ class SahabVoiceService : Service() {
                     SahabCommand.MediaAction.UNMUTE -> "إلغاء كتم الصوت"
                 }
                 saveStatus(if (ok) "نفذت: $label" else "لم أجد زر التحكم المناسب في التطبيق الحالي.")
+            }
+            is SahabCommand.PlayMusic -> {
+                val opened = launchMusicSearch(command)
+                val provider = when (command.provider) {
+                    SahabCommand.MusicProvider.SPOTIFY -> "Spotify"
+                    SahabCommand.MusicProvider.YOUTUBE_MUSIC -> "YouTube Music"
+                    SahabCommand.MusicProvider.AUTO -> "تطبيق الموسيقى المتاح"
+                }
+                saveStatus(
+                    if (opened) "فتحت البحث عن ${command.query} في $provider. اختر النتيجة لبدء التشغيل."
+                    else "لم أتمكن من فتح تطبيق موسيقى يدعم البحث عن ${command.query}."
+                )
             }
             SahabCommand.ReadScreen -> {
                 SahabDiagnostics.record(this, "SCREEN_READ_REQUESTED")
