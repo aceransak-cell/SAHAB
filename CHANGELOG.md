@@ -4,6 +4,7 @@
 - Extract task action/plan models and the compound task planner, then remove the superseded intent interpreter to avoid parallel intent authorities.
 - Separate pure skill-evaluation policy (evidence freshness, smoothed confidence and bounded retry budget) from local Android persistence.
 - Add regression tests targeting the consolidated brain, task planner and learning policy.
+- Replace Android-only URI query escaping in search planning with JVM-safe UTF-8 percent encoding, and add an Arabic regression test for the generated Google-search URL.
 - Version metadata remains 0.43.10 / versionCode 57; this source-only work is not yet a release and has not been built or device-verified.
 
 ## 0.43.10 (versionCode 57)
