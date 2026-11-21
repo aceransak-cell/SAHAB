@@ -14,7 +14,7 @@ object ArabicCommandVocabulary {
     private val trailingWrappers = listOf(
         "لو سمحت", "من فضلك", "يا سحاب", "الحين", "الان", "الآن",
         "رجاء", "رجاءً", "اذا ممكن", "إذا ممكن", "اذا تقدر", "إذا تقدر"
-    ).map { ArabicTextNormalizer.forMatching(it) }
+    ).map { ArabicTextNormalizer.forMatching(it) }.distinct()
 
     private val corePhrases = listOf(
         "افتح", "شغل", "روح", "ارجع", "رجوع", "اطلع", "اصعد", "ارفع",
