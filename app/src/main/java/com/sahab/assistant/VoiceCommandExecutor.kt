@@ -98,6 +98,7 @@ internal class VoiceCommandExecutor(
                 val opened = launchMusicSearch(command)
                 val provider = when (command.provider) {
                     SahabCommand.MusicProvider.SPOTIFY -> "Spotify"
+                    SahabCommand.MusicProvider.YOUTUBE -> "YouTube"
                     SahabCommand.MusicProvider.YOUTUBE_MUSIC -> "YouTube Music"
                     SahabCommand.MusicProvider.AUTO -> "تطبيق الموسيقى المتاح"
                 }
