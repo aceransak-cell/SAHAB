@@ -1,3 +1,11 @@
+## Unreleased — post-0.43.10 architecture work
+
+- Introduce `SahabBrain` as the single typed interpretation entry point used by the voice service; keep interpretation separate from Android-side execution.
+- Extract task action/plan models and the compound task planner, then remove the superseded intent interpreter to avoid parallel intent authorities.
+- Separate pure skill-evaluation policy (evidence freshness, smoothed confidence and bounded retry budget) from local Android persistence.
+- Add regression tests targeting the consolidated brain, task planner and learning policy.
+- Version metadata remains 0.43.10 / versionCode 57; this source-only work is not yet a release and has not been built or device-verified.
+
 ## 0.43.10 (versionCode 57)
 
 - Fix the build blocker in SahabIntentInterpreter.kt: remove the stale `SahabCommand.BrowserTab` branch left behind when 0.43.9 deleted that command class.
