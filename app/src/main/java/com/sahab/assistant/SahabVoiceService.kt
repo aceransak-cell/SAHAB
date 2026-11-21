@@ -31,6 +31,7 @@ class SahabVoiceService : Service() {
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
     private var lastPartialTranscript = ""
+    private var lastVoiceLevelWriteAt = 0L
     private val restartRecognition = Runnable {
         if (active && !recognitionInProgress) startRecognition()
     }
@@ -124,6 +125,16 @@ class SahabVoiceService : Service() {
                 if (!isCurrentRecognition(generation)) return
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
+            override fun onLevelChanged(rmsDb: Float) {
+                if (!isCurrentRecognition(generation)) return
+                val now = System.currentTimeMillis()
+                if (now - lastVoiceLevelWriteAt < 160L) return
+                lastVoiceLevelWriteAt = now
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putFloat(KEY_VOICE_LEVEL, ((rmsDb + 2f) / 14f).coerceIn(0f, 1f))
+                    .apply()
+            }
+
 
             override fun onEnd() {
                 if (!isCurrentRecognition(generation)) return
@@ -240,6 +251,22 @@ class SahabVoiceService : Service() {
             // Android Assist. A wake word is optional, not a gate: documented
             // commands such as "افتح يوتيوب" must not be silently discarded.
             val commandInput = DictationModePolicy.stripWakePrefix(spoken)
+            if (!dictationMode) {
+                val uiAction = VoiceUiCommand.parse(commandInput)
+                if (uiAction != null) {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString(KEY_UI_PANEL, uiAction.panel)
+                        .apply()
+                    saveStatus(when (uiAction) {
+                        VoiceUiCommand.Action.HIDE -> "أخفيت أدوات الواجهة. يمكنك استدعاؤها صوتياً متى احتجتها."
+                        VoiceUiCommand.Action.SHOW_TOOLS -> "أظهرت أدوات سحاب."
+                        VoiceUiCommand.Action.SHOW_SETTINGS -> "فتحت لوحة الإعدادات."
+                        VoiceUiCommand.Action.SHOW_LEARNING -> "أظهرت لوحة ذاكرة التعلم."
+                        VoiceUiCommand.Action.SHOW_DIAGNOSTICS -> "أظهرت لوحة التشخيص."
+                    })
+                    return
+                }
+            }
             if (commandInput.isBlank()) {
                 saveStatus("تفضل، أنا أسمعك.")
                 return
@@ -1244,6 +1271,7 @@ class SahabVoiceService : Service() {
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
         saveListening(false)
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat(KEY_VOICE_LEVEL, 0f).apply()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -1305,6 +1333,8 @@ class SahabVoiceService : Service() {
         const val KEY_LOCAL_ONLY = "local_only"
         const val KEY_LOCAL_ONLY_INITIALIZED = "local_only_initialized"
         const val KEY_STATUS = "last_status"
+        const val KEY_UI_PANEL = "ui_panel"
+        const val KEY_VOICE_LEVEL = "voice_level"
         const val KEY_PENDING_CONTACT = "pending_contact_name"
         const val KEY_QUESTION_CAPTURE_MODE = "question_capture_mode"
         private const val RECOGNITION_START_TIMEOUT_MS = 15000L
