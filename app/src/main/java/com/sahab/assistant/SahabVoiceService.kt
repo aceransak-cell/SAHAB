@@ -223,12 +223,15 @@ class SahabVoiceService : Service() {
                     recognitionResultHandled = true
                     recognitionInProgress = false
                     handler.removeCallbacks(recognitionWatchdog)
-                    lastPartialTranscript = ""
 
+                    // If the user has released the microphone, preserve the
+                    // latest in-memory partial hypothesis as a fallback when
+                    // Android terminates recognition without a final result.
                     if (pushToTalkSession && pushToTalkReleaseRequested) {
                         completePressToTalk()
                         return@post
                     }
+                    lastPartialTranscript = ""
                     if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) {
                         stopListening()
                         saveStatus("مزود التعرف الصوتي في Android لا يدعم العربية. اختر مزوداً يدعم العربية أو ثبّت حزمة التعرف العربية ثم أعد الاستماع.")
@@ -304,7 +307,11 @@ class SahabVoiceService : Service() {
     private fun completePressToTalk() {
         handler.removeCallbacks(restartRecognition)
         handler.removeCallbacks(recognitionWatchdog)
+        // Prefer Android's final result. If the provider ends the session
+        // with an error/watchdog after the user releases, use the latest
+        // partial hypothesis captured during this same press-to-talk session.
         val recognizedText = pendingPushToTalkResult.trim()
+            .ifBlank { lastPartialTranscript.trim() }
         pendingPushToTalkResult = ""
         if (recognizedText.isNotBlank()) handleRecognizedText(recognizedText)
         pushToTalkSession = false
