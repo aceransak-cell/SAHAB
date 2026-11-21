@@ -52,6 +52,7 @@ sealed class SahabCommand {
     data object BrightnessUp : SahabCommand()
     data object BrightnessDown : SahabCommand()
     data object OpenChatGPT : SahabCommand()
+    data object OpenChatGPTAndTermux : SahabCommand()
     data object StartQuestionCapture : SahabCommand()
     data object ImportQuestionImage : SahabCommand()
     data object StopQuestionCapture : SahabCommand()
