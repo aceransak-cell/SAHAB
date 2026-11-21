@@ -40,6 +40,7 @@ internal class VoiceCommandExecutor(
         }
         if (VoiceTextEditingCommandExecutor(context, isDictationMode, saveStatus).execute(command)) return
         if (VoiceCommandScreenInteractionExecutor(context, saveStatus).execute(command)) return
+        if (VoiceAppNavigationCommandExecutor(context, handler, saveStatus).execute(command)) return
 
         when (command) {
             is SahabCommand.Brightness -> setBrightness(command.percent)
@@ -106,48 +107,6 @@ internal class VoiceCommandExecutor(
                     if (opened) "فتحت البحث عن ${command.query} في $provider. اختر النتيجة لبدء التشغيل."
                     else "لم أتمكن من فتح تطبيق موسيقى يدعم البحث عن ${command.query}."
                 )
-            }
-            SahabCommand.StartQuestionCapture -> {
-                context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE).edit()
-                    .putBoolean(SahabVoiceService.KEY_QUESTION_CAPTURE_MODE, true).apply()
-                val launch = Intent(context, MainActivity::class.java).apply {
-                    action = MainActivity.ACTION_CAPTURE_QUESTION_PAGE
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                }
-                val opened = SahabAccessibilityService.launchIntent(launch)
-                if (opened) {
-                    saveStatus("وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT. قل السؤال التالي لتصوير صفحة أخرى، أو إنهاء وضع الأسئلة للخروج.")
-                } else {
-                    try {
-                        context.startActivity(launch)
-                        saveStatus("وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT.")
-                    } catch (_: Exception) {
-                        saveStatus("تعذر فتح الكاميرا من الخلفية. افتح سحاب ثم أعد الأمر.")
-                    }
-                }
-            }
-            SahabCommand.ImportQuestionImage -> {
-                val launch = Intent(context, MainActivity::class.java).apply {
-                    action = MainActivity.ACTION_PICK_QUESTION_IMAGE
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                }
-                val opened = SahabAccessibilityService.launchIntent(launch)
-                if (opened) saveStatus("اختر الصورة التي التقطتها؛ سأستخرج النص محلياً ثم أرسله إلى ChatGPT.")
-                else try {
-                    context.startActivity(launch)
-                    saveStatus("اختر الصورة التي التقطتها؛ سأستخرج النص محلياً ثم أرسله إلى ChatGPT.")
-                } catch (_: Exception) {
-                    saveStatus("تعذر فتح اختيار الصور. افتح سحاب وقل: انسخ النص.")
-                }
-            }
-            SahabCommand.StopQuestionCapture -> {
-                context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE).edit()
-                    .putBoolean(SahabVoiceService.KEY_QUESTION_CAPTURE_MODE, false).apply()
-                saveStatus("أنهيت وضع تصوير الأسئلة.")
-            }
-            SahabCommand.OpenChatGPT -> {
-                val ok = SahabAccessibilityService.launchApp("com.openai.chatgpt")
-                saveStatus(if (ok) "طلبت فتح ChatGPT" else "تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
             }
             is SahabCommand.CallContact -> callContact(command.name)
             SahabCommand.StartDictation -> {
