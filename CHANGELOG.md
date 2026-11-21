@@ -1,4 +1,5 @@
 ## 0.43.11 (versionCode 58)
+- Scrolling: honor quarter/half/full requested distances. Use native Accessibility scroll actions for full-page movement, bounded touch gestures for partial movement, and a gesture fallback when a scrollable node rejects or fails to change the screen.
 
 - Fix SAHAB AccessibilityService manifest export state so Android can bind the protected service. The service remains guarded by `android.permission.BIND_ACCESSIBILITY_SERVICE`, which restricts binding to the system.
 - Keep Android-native global navigation and live Accessibility actions unchanged; this change restores the system binding prerequisite rather than replacing the navigation implementation.
