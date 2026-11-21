@@ -19,6 +19,9 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -129,16 +132,29 @@ class MainActivity : Activity() {
             contentDescription = "الصورة الهولوغرافية التفاعلية لسحاب"
         }
         listenButton = Button(this).apply {
-            text = "ابدأ الاستماع"
-            textSize = 16f
+            text = "🎙"
+            textSize = 25f
+            isAllCaps = false
+            contentDescription = "تشغيل أو إيقاف الاستماع الصوتي"
             setTextColor(0xFF061321.toInt())
-            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF76E8FF.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xFF76E8FF.toInt())
+                setStroke(dp(2), 0xFFB7F5FF.toInt())
+            }
             setOnClickListener { withBusyGuard { toggleListening() } }
+        }
+        val microphoneControl = FrameLayout(this).apply {
+            addView(
+                listenButton,
+                FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER)
+            )
         }
         transcriptText = TextView(this).apply {
             text = "قل: يا سحاب، أظهر الأدوات أو افتح الإعدادات."
             textSize = 14f
             gravity = Gravity.CENTER
+            visibility = View.GONE
             setTextColor(0xFFC5D9EA.toInt())
             setPadding(dp(14), dp(12), dp(14), dp(12))
             setBackgroundColor(0xFF101B30.toInt())
@@ -210,7 +226,7 @@ class MainActivity : Activity() {
             subtitle to dp(26),
             hologramView to dp(330),
             statusText to dp(48),
-            listenButton to dp(54),
+            microphoneControl to dp(76),
             transcriptText to dp(76),
             toolsPanel to LinearLayout.LayoutParams.WRAP_CONTENT
         ).forEach { (view, height) ->
@@ -414,9 +430,11 @@ class MainActivity : Activity() {
             ) {
                 statusText.text = extracted.ifBlank { "لم أجد نصاً واضحاً في الصورة." }
                 transcriptText.text = statusText.text
+                transcriptText.visibility = View.VISIBLE
                 return@recognize
             }
             transcriptText.text = "النص المستخرج محلياً:\n\n$extracted"
+            transcriptText.visibility = View.VISIBLE
             copyToClipboard(extracted)
             statusText.text = "استخرجت النص ونسخته إلى الحافظة محلياً. أفتح ChatGPT..."
             sendExtractedTextToChatGPT(extracted)
@@ -670,13 +688,16 @@ class MainActivity : Activity() {
             }
         }
         if (panel != lastObservedPanel) {
-            transcriptText.text = when (panel) {
-                "settings" -> "الإعدادات ظهرت بطلبك الصوتي. قل: أخفِ الأدوات لإغلاقها."
-                "learning" -> "أدوات التعلم متاحة. اختر ذاكرة التعلم لعرض الخبرة المحفوظة."
-                "diagnostics" -> "أدوات التشخيص متاحة. يمكنك فتح سجل سحاب المحلي."
-                "hidden" -> if (listening) "سحاب يستمع إليك. قل: أظهر الأدوات أو افتح الإعدادات." else
-                    "قل: يا سحاب، ابدأ الاستماع. أو استدعِ سحاب من مساعد Android."
-                else -> "أظهرت أدوات سحاب. قل: أخفِ الأزرار لإخفائها."
+            if (panel == "hidden") {
+                transcriptText.visibility = View.GONE
+            } else {
+                transcriptText.visibility = View.VISIBLE
+                transcriptText.text = when (panel) {
+                    "settings" -> "الإعدادات ظهرت بطلبك الصوتي. قل: أخفِ الأدوات لإغلاقها."
+                    "learning" -> "أدوات التعلم متاحة. اختر ذاكرة التعلم لعرض الخبرة المحفوظة."
+                    "diagnostics" -> "أدوات التشخيص متاحة. يمكنك فتح سجل سحاب المحلي."
+                    else -> "أظهرت أدوات سحاب. قل: أخفِ الأزرار لإخفائها."
+                }
             }
             lastObservedPanel = panel
         }
