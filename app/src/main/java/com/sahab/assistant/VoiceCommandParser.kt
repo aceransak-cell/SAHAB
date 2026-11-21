@@ -220,6 +220,8 @@ object VoiceCommandParser {
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "الرئيسية", "افتح الرئيسية", "روح للرئيسية", "اذهب للرئيسية", "افتح الصفحة الرئيسية", "ارجع للرئيسية", "home").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.HOME)
         if (listOf("ارجع", "رجوع", "للخلف", "الى الخلف", "الي الخلف", "زر الرجوع", "ارجع للصفحة السابقة", "ارجع خطوة", "عد للخلف", "رجع", "ردني", "ارجع ورا", "ارجع للوراء", "back").any { text == it || text.endsWith(" $it") }) return SahabCommand.Navigate(SahabCommand.Navigation.BACK)
         if (listOf("التطبيقات المفتوحة", "التطبيقات الأخيرة", "التطبيقات الاخيرة", "افتح التطبيقات", "التطبيقات الحديثة", "recent apps").any { text == it || text.contains(it) }) return SahabCommand.Navigate(SahabCommand.Navigation.RECENTS)
+        // Normalized text turns alef maqsura into ya, so "إلى" arrives as "الي".
+        if (Regex("^(?:(?:ارجع|عد|رجعني|رجع|افتح|انتقل|روح|اذهب|ودني|خذني)(?:\\s+(?:الي|الى|لل|ل))?\\s*)?(?:ال)?تطبيق\\s+(?:السابق|الاخير|الماضي)$").matches(text)) return SahabCommand.ReturnToPreviousApp
         if (listOf(
             "ارجع للتطبيق السابق", "عد الى التطبيق السابق", "عد للتطبيق السابق",
             "رجعني للتطبيق السابق", "افتح التطبيق السابق", "ارجع للتطبيق اللي كنت فيه",
@@ -284,10 +286,10 @@ object VoiceCommandParser {
             return SahabCommand.TapReference
         }
 
-        val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+(?:على|علي))?\\s+(?:(?:ال)?(?:نتيجة|نتيجه|عنصر|خيار)\\s+)?(?:ال)?(اول|اولى|ثاني|ثانيه|ثانية|ثالث|ثالثه|ثالثة|رابع|رابعه|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
+        val ordinalTap = Regex("^(?:اضغط|اكبس|انقر|اختار|اختر|افتح)(?:\\s+(?:على|علي))?\\s+(?:(?:ال)?(?:نتيجة|نتيجه|عنصر|خيار)\\s+)?(?:ال)?(اول|اولى|اولي|ثاني|ثانيه|ثانية|ثالث|ثالثه|ثالثة|رابع|رابعه|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").find(text)
         if (ordinalTap != null) {
             val index = when (ordinalTap.groupValues[1]) {
-                "اول", "اولى" -> 0
+                "اول", "اولى", "اولي" -> 0
                 "ثاني", "ثانيه", "ثانية" -> 1
                 "ثالث", "ثالثه", "ثالثة" -> 2
                 else -> 3

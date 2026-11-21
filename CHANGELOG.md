@@ -1,3 +1,14 @@
+## 0.43.10 (versionCode 57)
+
+- Fix the build blocker in SahabIntentInterpreter.kt: remove the stale `SahabCommand.BrowserTab` branch left behind when 0.43.9 deleted that command class.
+- Speech engine: stop forcing `EXTRA_PREFER_OFFLINE` and remove the complete/possibly-complete/minimum silence overrides, matching the documented 0.43.3 reference path (fresh recognizer per cycle, `EXTRA_LANGUAGE=ar`, provider-default segmentation). Online recognition remains allowed.
+- Service lifecycle: a transient `ERROR_LANGUAGE_UNAVAILABLE` now retries with backoff and only stops listening after three consecutive failures; `ERROR_LANGUAGE_NOT_SUPPORTED` still stops with the existing message.
+- Planner: the normalizer turns alef maqsura into ya, so «إلى/على» reached SahabBrain as «الي/علي». Open, current-app search, reverse app search, YouTube search and Google search patterns now accept both forms; «الأولى» is no longer treated as an app name or missed by ordinal tapping.
+- Navigation: «انتقل إلى التطبيق السابق», «افتح التطبيق السابق», «عد إلى التطبيق السابق» and «اذهب للرئيسية» are routed to system navigation instead of being treated as installed-app names.
+- Manifest: add a `tel:` DIAL `<queries>` entry so package visibility does not hide the dialer on Android 11+.
+- Add regression tests in SahabBrainTest and VoiceCommandParserTest.
+- Source change only; no Gradle build, unit tests, lint, Actions run, APK installation, or device verification has been performed.
+
 ## 0.43.9 (versionCode 56)
 
 - Remove browser-tab-only commands and their browser package allowlist. Navigation commands now remain Android-wide system/app actions (Home, Back, Recents, previous app, scrolling, tapping and text interaction), not browser-tab controls.

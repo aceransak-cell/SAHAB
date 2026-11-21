@@ -106,7 +106,6 @@ object SahabIntentInterpreter {
         SahabCommand.ReadScreen, SahabCommand.ReadResults -> SahabIntentDomain.SCREEN_READING
         is SahabCommand.Scroll, is SahabCommand.Navigate -> SahabIntentDomain.NAVIGATION
         SahabCommand.ReturnToPreviousApp -> SahabIntentDomain.NAVIGATION
-        is SahabCommand.BrowserTab -> SahabIntentDomain.NAVIGATION
         is SahabCommand.Brightness, is SahabCommand.BrightnessAdjust,
         SahabCommand.BrightnessUp, SahabCommand.BrightnessDown -> SahabIntentDomain.DEVICE_CONTROL
         is SahabCommand.MediaControl -> SahabIntentDomain.MEDIA_CONTROL

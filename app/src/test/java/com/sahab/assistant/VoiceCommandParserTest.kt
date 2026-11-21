@@ -260,4 +260,18 @@ class VoiceCommandParserRegressionTest {
         )
         assertTrue(SahabBrain.plan("لو سمحت يا سحاب افتح لي يوتيوب الآن") != null)
     }
+
+    @Test
+    fun recognizesFeminineFirstOrdinalAfterNormalization() {
+        assertEquals(SahabCommand.TapOrdinal(0), VoiceCommandParser.parse("اضغط على الأولى"))
+        assertEquals(SahabCommand.TapOrdinal(0), VoiceCommandParser.parse("اختر الأولى"))
+    }
+
+    @Test
+    fun recognizesPreviousAppPhrasesWithAlefMaqsura() {
+        assertEquals(SahabCommand.ReturnToPreviousApp, VoiceCommandParser.parse("انتقل إلى التطبيق السابق"))
+        assertEquals(SahabCommand.ReturnToPreviousApp, VoiceCommandParser.parse("عد إلى التطبيق السابق"))
+        assertEquals(SahabCommand.ReturnToPreviousApp, VoiceCommandParser.parse("افتح التطبيق السابق"))
+        assertEquals(SahabCommand.ReturnToPreviousApp, VoiceCommandParser.parse("التطبيق السابق"))
+    }
 }

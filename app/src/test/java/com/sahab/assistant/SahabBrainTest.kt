@@ -61,4 +61,31 @@ class SahabBrainTest {
             plan?.actions?.first()
         )
     }
+
+    @Test
+    fun keepsSystemNavigationOutOfAppLauncherPlanner() {
+        assertEquals(null, SahabBrain.plan("انتقل إلى التطبيق السابق"))
+        assertEquals(null, SahabBrain.plan("افتح التطبيق السابق"))
+        assertEquals(null, SahabBrain.plan("اذهب للرئيسية"))
+    }
+
+    @Test
+    fun stripsNormalizedAlefMaqsuraPrepositionBeforeAppName() {
+        val plan = SahabBrain.plan("افتح إلى يوتيوب")
+        assertEquals(SahabTaskAction.OpenInstalledApp("يوتيوب"), plan?.actions?.single())
+    }
+
+    @Test
+    fun understandsAlaFormInSearchCommands() {
+        val inApp = SahabBrain.plan("دور على القنوات في تيليجرام")
+        assertEquals(SahabTaskAction.SearchInApp("تيليجرام", "القنوات"), inApp?.actions?.single())
+        val current = SahabBrain.plan("دور هنا على الطقس")
+        assertEquals(SahabTaskAction.SearchCurrentApp("الطقس"), current?.actions?.single())
+    }
+
+    @Test
+    fun keepsFeminineOrdinalOpenOutOfAppLauncherPlanner() {
+        assertEquals(null, SahabBrain.plan("افتح الأولى"))
+        assertEquals(null, SahabBrain.plan("اضغط على الثانية"))
+    }
 }

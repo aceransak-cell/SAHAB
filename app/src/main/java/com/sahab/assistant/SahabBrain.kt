@@ -22,7 +22,7 @@ object SahabBrain {
         if (text.isBlank()) return null
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "افتح الرئيسية", "افتح التطبيقات", "التطبيقات المفتوحة",
                 "التطبيقات الأخيرة", "التطبيقات الاخيرة", "التطبيقات الحديثة").any(text::contains)) return null
-        if (Regex("^(?:افتح|اختار|اختر|اضغط|انقر)(?:\\s+(?:على|علي))?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(?:اول|اولى|ثاني|ثانية|ثالث|ثالثة|رابع|رابعة)(?:\\s+(?:نتيجة|عنصر|خيار))?$").matches(text)) return null
+        if (Regex("^(?:افتح|اختار|اختر|اضغط|انقر)(?:\\s+(?:على|علي))?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(?:اول|اولى|اولي|ثاني|ثانية|ثانيه|ثالث|ثالثة|ثالثه|رابع|رابعة|رابعه)(?:\\s+(?:نتيجة|عنصر|خيار))?$").matches(text)) return null
         if (Regex("^(?:افتح|اختار|اختر|اضغط|انقر)(?:\\s+(?:على|علي))?\\s+(?:هذا|هذه|ذلك|تلك|هذي|هاذا|هذيك|هذا العنصر|العنصر السابق)$").matches(text)) return null
         val aliases = chatAliases.sortedByDescending { it.length }.joinToString("|") { Regex.escape(normalize(it)) }
         val ask = Regex("^(?:افتح\\s+)?(?:$aliases)\\s*(?:و\\s*)?(?:اساله|اسال|قل\\s+له|قول\\s+له|اكتب\\s+له)\\s*(?:عن\\s*)?(.+)$").find(text)
@@ -42,13 +42,13 @@ object SahabBrain {
             SahabTaskAction.OpenChatGPT, SahabTaskAction.TypeText(question, true), SahabTaskAction.SendMessage
         ))
 
-        val currentAppQuery = Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:في التطبيق الحالي|داخل التطبيق الحالي|في الشاشة الحالية|في التطبيق|هنا)\\s+(?:عن|على)?\\s*(.+)$").find(text)
+        val currentAppQuery = Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:في التطبيق الحالي|داخل التطبيق الحالي|في الشاشة الحالية|في التطبيق|هنا)\\s+(?:عن|على|علي)?\\s*(.+)$").find(text)
         val currentQuery = currentAppQuery?.groupValues?.get(1)?.trim()
         if (!currentQuery.isNullOrBlank()) return SahabTaskPlan("البحث داخل التطبيق الحالي عن: $currentQuery", listOf(
             SahabTaskAction.SearchCurrentApp(currentQuery)
         ))
 
-        val appSearch = Regex("^(?:افتح|شغل|ودني الى)\\s+(.+?)\\s+(?:و)?(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على)?\\s+(.+)$").find(text)
+        val appSearch = Regex("^(?:افتح|شغل|ودني (?:الى|الي))\\s+(.+?)\\s+(?:و)?(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)?\\s+(.+)$").find(text)
         if (appSearch != null) {
             val appName = appSearch.groupValues[1].trim()
             val query = appSearch.groupValues[2].trim()
@@ -57,7 +57,7 @@ object SahabBrain {
             ))
         }
 
-        val reverseAppSearch = Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$").find(text)
+        val reverseAppSearch = Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$").find(text)
         if (reverseAppSearch != null) {
             val query = reverseAppSearch.groupValues[1].trim()
             val appName = reverseAppSearch.groupValues[2].trim()
@@ -66,25 +66,31 @@ object SahabBrain {
             ))
         }
 
-        val youtubeQuery = Regex("^(?:(?:افتح|شغل|ودني)\\s+)?(?:يوتيوب|يوتوب|youtube)(?:\\s+و)?\\s*(?:ابحث(?:\\s+لي)?(?:\\s+عن)?|دور(?:\\s+لي)?(?:\\s+على)?|شغل|افتح)\\s+(.+)$").find(text)
-            ?: Regex("^(?:ابحث|دور|شغل|افتح)\\s+(?:عن|على)?\\s*(.+?)\\s+(?:في|على)\\s+(?:يوتيوب|يوتوب|youtube)$").find(text)
-            ?: Regex("^(?:ابحث|دور)(?:\\s+لي)?\\s+(?:في|على)\\s+(?:يوتيوب|يوتوب|youtube)\\s+(?:عن|على)\\s+(.+)$").find(text)
+        val youtubeQuery = Regex("^(?:(?:افتح|شغل|ودني)\\s+)?(?:يوتيوب|يوتوب|youtube)(?:\\s+و)?\\s*(?:ابحث(?:\\s+لي)?(?:\\s+عن)?|دور(?:\\s+لي)?(?:\\s+(?:على|علي))?|شغل|افتح)\\s+(.+)$").find(text)
+            ?: Regex("^(?:ابحث|دور|شغل|افتح)\\s+(?:عن|على|علي)?\\s*(.+?)\\s+(?:في|على|علي)\\s+(?:يوتيوب|يوتوب|youtube)$").find(text)
+            ?: Regex("^(?:ابحث|دور)(?:\\s+لي)?\\s+(?:في|على|علي)\\s+(?:يوتيوب|يوتوب|youtube)\\s+(?:عن|على|علي)\\s+(.+)$").find(text)
         val yt = youtubeQuery?.groupValues?.lastOrNull()?.trim()
         if (!yt.isNullOrBlank()) return SahabTaskPlan("البحث داخل تطبيق YouTube عن: $yt", listOf(
             SahabTaskAction.SearchInApp("يوتيوب", yt)
         ))
 
-        val googleQuery = Regex("^(?:ابحث|دور)\\s+(?:في\\s+)?(?:قوقل|جوجل|google)\\s+(?:عن|على)\\s+(.+)$").find(text)
-            ?: Regex("^ابحث\\s+(?:عن|على)\\s+(.+)$").find(text)
+        val googleQuery = Regex("^(?:ابحث|دور)\\s+(?:في\\s+)?(?:قوقل|جوجل|google)\\s+(?:عن|على|علي)\\s+(.+)$").find(text)
+            ?: Regex("^ابحث\\s+(?:عن|على|علي)\\s+(.+)$").find(text)
         val query = googleQuery?.groupValues?.get(1)?.trim()
         if (!query.isNullOrBlank()) return SahabTaskPlan("البحث على الويب عن: $query", listOf(
             SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + Uri.encode(query), "نتائج البحث")
         ))
 
         val explicitWebsite = text.startsWith("افتح موقع ") || text.startsWith("افتح الموقع ")
-        val open = Regex("^(?:افتح|فتح|شغل|ودني|وديني|خذني|دخلني|ادخل|روح|روحلي|اذهب|انتقل)(?:\\s+(?:الى|على|لي))?\\s+(.+)$").find(text)
+        val open = Regex("^(?:افتح|فتح|شغل|ودني|وديني|خذني|دخلني|ادخل|روح|روحلي|اذهب|انتقل)(?:\\s+(?:الى|الي|على|علي|لي))?\\s+(.+)$").find(text)
         val targetText = open?.groupValues?.get(1)?.trim()
         if (!targetText.isNullOrBlank()) {
+            // System navigation phrases (home, back, previous app) share the same verbs
+            // as app launching; leave them to VoiceCommandParser instead of treating
+            // the destination as an installed-app name.
+            val systemNavigation = VoiceCommandParser.parse(raw)
+            if (systemNavigation is SahabCommand.Navigate ||
+                systemNavigation == SahabCommand.ReturnToPreviousApp) return null
             if (explicitWebsite) {
                 val site = targetText.removePrefix("موقع ").removePrefix("الموقع ").trim()
                 val known = knownWebsite(site)

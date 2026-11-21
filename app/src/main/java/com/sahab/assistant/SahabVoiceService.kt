@@ -35,6 +35,7 @@ class SahabVoiceService : Service() {
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
     private var lastPartialTranscript = ""
+    private var languageUnavailableStreak = 0
     private val restartRecognition = Runnable {
         if (active && !recognitionInProgress) startRecognition()
     }
@@ -121,6 +122,7 @@ class SahabVoiceService : Service() {
             override fun onReady() {
                 if (!isCurrentRecognition(generation)) return
                 recognitionLifecycle.markListening()
+                languageUnavailableStreak = 0
                 saveStatusQuietly("سحاب يستمع عبر خدمة التعرف الصوتي في Android.")
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
@@ -167,8 +169,12 @@ class SahabVoiceService : Service() {
                     handler.removeCallbacks(recognitionWatchdog)
                     lastPartialTranscript = ""
 
+                    if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+                        languageUnavailableStreak++
+                    }
                     if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
-                        error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                        (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE &&
+                            languageUnavailableStreak >= MAX_LANGUAGE_UNAVAILABLE_RETRIES)
                     ) {
                         stopListening()
                         saveStatus("خدمة التعرف في Android لا توفر العربية حالياً. اختر العربية في إعدادات الكتابة/التعرف الصوتي ثم أعد التشغيل.")
@@ -192,6 +198,7 @@ class SahabVoiceService : Service() {
                         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> RECOGNITION_RESTART_DELAY_MS
                         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1800L
                         SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> 5000L
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> 4000L
                         else -> 1200L
                     }
                     scheduleRecognitionRestart(delay)
@@ -1225,6 +1232,7 @@ class SahabVoiceService : Service() {
         private const val RECOGNITION_WATCHDOG_MS = 45000L
         private const val RECOGNITION_FINAL_TIMEOUT_MS = 20000L
         private const val RECOGNITION_RESTART_DELAY_MS = 350L
+        private const val MAX_LANGUAGE_UNAVAILABLE_RETRIES = 3
         private const val WAKE_SESSION_TIMEOUT_MS = 15000L
         private const val CHANNEL_ID = "sahab_voice"
         private const val NOTIFICATION_ID = 204
