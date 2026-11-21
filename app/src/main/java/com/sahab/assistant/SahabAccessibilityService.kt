@@ -665,6 +665,39 @@ class SahabAccessibilityService : AccessibilityService() {
         )
     }
 
+    /**
+     * Restored compatibility with the original SAHAB APK: resolve a resource view ID
+     * and click only when it identifies one unambiguous, visible and enabled target.
+     */
+    fun clickByViewId(viewId: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val requestedId = viewId.trim().removePrefix("@id/").removePrefix("id/")
+        if (requestedId.isBlank()) return false
+        val qualifiedId = if (requestedId.contains(":id/")) {
+            requestedId
+        } else {
+            "${root.packageName}:id/$requestedId"
+        }
+        val matches = try {
+            root.findAccessibilityNodeInfosByViewId(qualifiedId)
+        } catch (_: Exception) {
+            emptyList()
+        }.filter { it.isVisibleToUser && it.isEnabled && !it.isPassword }
+        if (matches.size != 1) return false
+
+        var target: AccessibilityNodeInfo? = matches.first()
+        var depth = 0
+        while (target != null && depth < 8 &&
+            !(target.isClickable && target.isEnabled && target.isVisibleToUser)
+        ) {
+            target = target.parent
+            depth++
+        }
+        val clickable = target ?: matches.first()
+        if (!clickable.isVisibleToUser || !clickable.isEnabled) return false
+        return clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
     fun clickByLabel(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
         val wanted = normalizeLabel(target)
@@ -1191,6 +1224,7 @@ class SahabAccessibilityService : AccessibilityService() {
             else service.readCurrentScreenWithOcr(callback)
         }
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
+        fun clickViewById(viewId: String): Boolean = instance?.clickByViewId(viewId) ?: false
         fun longPressScreenElement(target: String): Boolean = instance?.longPressByLabel(target) ?: false
         fun dragScreenElements(source: String, destination: String): Boolean =
             instance?.dragBetweenLabels(source, destination) ?: false
