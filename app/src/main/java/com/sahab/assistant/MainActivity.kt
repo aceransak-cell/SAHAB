@@ -191,9 +191,16 @@ class MainActivity : Activity() {
             refreshListeningState()
         })
 
+        val learningGroup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        learningGroup.addView(toolButton("عرض ذاكرة التعلم الذكي", ::showLearningMemory))
+        val diagnosticsGroup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        diagnosticsGroup.addView(toolButton("عرض سجل التشخيص المحلي", ::showDiagnostics))
+
         toolsPanel.addView(settingsGroup)
         toolsPanel.addView(toolsGroup)
-        toolsPanel.tag = listOf(settingsGroup, toolsGroup)
+        toolsPanel.addView(learningGroup)
+        toolsPanel.addView(diagnosticsGroup)
+        toolsPanel.tag = listOf(settingsGroup, toolsGroup, learningGroup, diagnosticsGroup)
 
         listOf(
             title to dp(46),
@@ -639,29 +646,20 @@ class MainActivity : Activity() {
         hologramView.setMode(mode)
 
         val groups = toolsPanel.tag as? List<*> ?: emptyList<Any>()
-        val settingsGroup = groups.getOrNull(0) as? android.view.View
-        val toolsGroup = groups.getOrNull(1) as? android.view.View
-        when (panel) {
-            "hidden" -> toolsPanel.visibility = android.view.View.GONE
-            "settings" -> {
-                toolsPanel.visibility = android.view.View.VISIBLE
-                settingsGroup?.visibility = android.view.View.VISIBLE
-                toolsGroup?.visibility = android.view.View.GONE
-            }
-            "learning" -> {
-                toolsPanel.visibility = android.view.View.VISIBLE
-                settingsGroup?.visibility = android.view.View.GONE
-                toolsGroup?.visibility = android.view.View.VISIBLE
-            }
-            "diagnostics" -> {
-                toolsPanel.visibility = android.view.View.VISIBLE
-                settingsGroup?.visibility = android.view.View.GONE
-                toolsGroup?.visibility = android.view.View.VISIBLE
-            }
-            else -> {
-                toolsPanel.visibility = android.view.View.VISIBLE
-                settingsGroup?.visibility = android.view.View.VISIBLE
-                toolsGroup?.visibility = android.view.View.VISIBLE
+        val groupsToShow = when (panel) {
+            "settings" -> setOf(0)
+            "learning" -> setOf(2)
+            "diagnostics" -> setOf(3)
+            "hidden" -> emptySet()
+            else -> setOf(0, 1)
+        }
+        if (panel == "hidden") {
+            toolsPanel.visibility = android.view.View.GONE
+        } else {
+            toolsPanel.visibility = android.view.View.VISIBLE
+            groups.forEachIndexed { index, item ->
+                (item as? android.view.View)?.visibility =
+                    if (index in groupsToShow) android.view.View.VISIBLE else android.view.View.GONE
             }
         }
         transcriptText.text = when (panel) {
