@@ -377,7 +377,7 @@ class SahabAccessibilityService : AccessibilityService() {
     fun scrollVerified(
         direction: SahabCommand.Direction,
         steps: Int,
-        @Suppress("UNUSED_PARAMETER") fraction: Float,
+        fraction: Float,
         callback: (Boolean, Boolean) -> Unit
     ) {
         val action = if (direction == SahabCommand.Direction.DOWN) {
@@ -386,6 +386,7 @@ class SahabAccessibilityService : AccessibilityService() {
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         }
         val total = steps.coerceIn(1, 10)
+        val travelFraction = fraction.coerceIn(0.15f, 0.85f)
         var completed = 0
         var acceptedAny = false
         var changedAny = false
@@ -398,15 +399,9 @@ class SahabAccessibilityService : AccessibilityService() {
             callback(acceptedAny, changedAny)
         }
 
-        fun performNext() {
+        fun verifyGestureAndContinue() {
             if (finished || instance !== this) return
-            val root = rootInActiveWindow
-            if (root == null) {
-                finish()
-                return
-            }
-            val scrollable = findScrollableNode(root) ?: root
-            val accepted = scrollable.performAction(action)
+            val accepted = dispatchScrollGesture(direction, travelFraction)
             if (!accepted) {
                 finish()
                 return
@@ -421,12 +416,85 @@ class SahabAccessibilityService : AccessibilityService() {
                     previousFingerprint != afterFingerprint
                 changedAny = changedAny || changed
                 previousFingerprint = afterFingerprint
-                if (!changed || completed >= total) finish()
-                else performNext()
+                if (!changed || completed >= total) finish() else performNext()
+            }, 500L)
+        }
+
+        fun performNext() {
+            if (finished || instance !== this) return
+            val root = rootInActiveWindow
+            if (root == null) {
+                finish()
+                return
+            }
+
+            // Partial requests must use a touch gesture: Android's semantic
+            // ACTION_SCROLL_* API does not accept a distance/fraction.
+            if (travelFraction < 0.60f) {
+                verifyGestureAndContinue()
+                return
+            }
+
+            val scrollable = findScrollableNode(root)
+            val accepted = scrollable?.performAction(action) == true
+            if (!accepted) {
+                verifyGestureAndContinue()
+                return
+            }
+            acceptedAny = true
+            scrollHandler.postDelayed({
+                if (finished || instance !== this) return@postDelayed
+                val afterFingerprint = screenFingerprint()
+                val changed = previousFingerprint.isNotBlank() &&
+                    afterFingerprint.isNotBlank() &&
+                    previousFingerprint != afterFingerprint
+                if (changed) {
+                    changedAny = true
+                    previousFingerprint = afterFingerprint
+                    completed++
+                    if (completed >= total) finish() else performNext()
+                } else {
+                    // Some apps expose no useful scroll action despite marking
+                    // a node scrollable. Try one bounded gesture before failing.
+                    verifyGestureAndContinue()
+                }
             }, 450L)
         }
 
         performNext()
+    }
+
+    private fun dispatchScrollGesture(
+        direction: SahabCommand.Direction,
+        fraction: Float
+    ): Boolean {
+        val metrics = resources.displayMetrics
+        val width = metrics.widthPixels.toFloat()
+        val height = metrics.heightPixels.toFloat()
+        if (width <= 0f || height <= 0f) return false
+
+        val top = height * 0.18f
+        val bottom = height * 0.82f
+        val distance = (bottom - top) * fraction.coerceIn(0.15f, 0.85f)
+        val center = (top + bottom) / 2f
+        // Finger motion is opposite to content motion: to move content up,
+        // the finger travels down; to move content down, the finger travels up.
+        val startY = if (direction == SahabCommand.Direction.UP) center - distance / 2f
+            else center + distance / 2f
+        val endY = if (direction == SahabCommand.Direction.UP) center + distance / 2f
+            else center - distance / 2f
+        val path = Path().apply {
+            moveTo(width / 2f, startY)
+            lineTo(width / 2f, endY)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 320L))
+            .build()
+        return try {
+            dispatchGesture(gesture, null, null)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
