@@ -1275,7 +1275,6 @@ class SahabVoiceService : Service() {
         active = false
         recognitionLifecycle.stop()
         dictationMode = false
-        wakeWordSessionUntilMs = 0L
         taskRunning = false
         taskGeneration++
         taskState.cancel()
