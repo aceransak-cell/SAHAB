@@ -2,12 +2,14 @@ package com.sahab.assistant
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
 
 /**
  * Executes commands that launch apps or hand off to external app workflows.
  */
 internal class VoiceAppNavigationCommandExecutor(
     private val context: Context,
+    private val handler: Handler,
     private val saveStatus: (String) -> Unit
 ) {
     fun execute(command: SahabCommand): Boolean {
@@ -76,7 +78,7 @@ internal class VoiceAppNavigationCommandExecutor(
                     saveStatus("تعذر فتح التطبيق السابق في ملفه الأصلي.")
                 } else {
                     saveStatus("طلبت العودة إلى " + opened.label + " · " + opened.profileLabel + ". أتحقق من ظهوره...")
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    handler.postDelayed({
                         val verified = SahabAccessibilityService.isPackageForeground(opened.packageName)
                         SahabDiagnostics.record(context, "RETURN_PREVIOUS_APP", verified)
                         saveStatus(if (verified) {
