@@ -70,7 +70,7 @@ internal class SahabMainScreenBuilder(
             contentDescription = "الصورة الهولوغرافية التفاعلية لسحاب"
         }
         val transcriptText = TextView(activity).apply {
-            text = "قل: يا سحاب، أظهر الأدوات أو افتح الإعدادات."
+            text = "سحاب يستمع باستمرار. تحدث مباشرة لتنفيذ الأوامر."
             textSize = 14f
             gravity = Gravity.CENTER
             visibility = View.GONE
