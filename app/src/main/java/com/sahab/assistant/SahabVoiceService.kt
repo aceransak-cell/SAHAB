@@ -200,7 +200,17 @@ class SahabVoiceService : Service() {
             recognitionInProgress = false
             recognitionResultHandled = true
             recognitionLifecycle.markBackoff()
-            saveStatus("لم يجد Android خدمة تعرف صوتي مفعّلة. فعّل خدمة التعرف الصوتي في إعدادات الهاتف ثم أعد المحاولة.")
+            val startupMessage = when (speechEngine.lastStartFailure) {
+                AndroidSpeechRecognitionEngine.StartFailure.SERVICE_UNAVAILABLE ->
+                    "لم يجد Android خدمة تعرف صوتي مفعّلة. فعّل مزود التعرف الصوتي في إعدادات الهاتف."
+                AndroidSpeechRecognitionEngine.StartFailure.SECURITY ->
+                    "رفض Android صلاحية بدء جلسة التعرف الصوتي. تحقق من إذن الميكروفون."
+                AndroidSpeechRecognitionEngine.StartFailure.START_EXCEPTION ->
+                    "تعذر إنشاء جلسة التعرف الصوتي أو تشغيلها. سأعيد المحاولة."
+                AndroidSpeechRecognitionEngine.StartFailure.NONE ->
+                    "تعذر بدء جلسة التعرف الصوتي لسبب غير محدد. سأعيد المحاولة."
+            }
+            saveStatus(startupMessage)
             scheduleRecognitionRestart(5000L)
             return
         }
