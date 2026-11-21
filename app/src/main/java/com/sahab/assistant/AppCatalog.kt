@@ -113,6 +113,7 @@ object AppCatalog {
         "com.google.android.contacts" to "contacts",
         "com.google.android.calendar" to "calendar",
         "com.google.android.calculator" to "calculator"
+    )
 
     fun installedApps(context: Context): List<InstalledSahabApp> {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
