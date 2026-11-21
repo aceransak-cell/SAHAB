@@ -184,8 +184,9 @@ class ArticleReaderActivity : Activity() {
             val title = data.optString("title").ifBlank { "مقالة من الإنترنت" }
             val url = data.optString("url").ifBlank { lastUrl }
             val atBottom = data.optBoolean("atBottom")
+            val loadMoreClicked = data.optBoolean("loadMoreClicked")
             val lengthStable = articleText.length <= previousLength + 20
-            val nextStable = if (atBottom && lengthStable) stablePasses + 1 else 0
+            val nextStable = if (!loadMoreClicked && atBottom && lengthStable) stablePasses + 1 else 0
 
             if (atBottom && nextStable >= REQUIRED_STABLE_PASSES) {
                 finishReading(title, url, articleText, generation)
