@@ -185,7 +185,13 @@ class SahabVoiceService : Service() {
                 if (!isCurrentRecognition(generation) || recognitionResultHandled) return
                 // Keep partial hypotheses in memory only; do not persist or expose
                 // live speech text in the notification/status preference.
-                if (text != lastPartialTranscript) lastPartialTranscript = text
+                if (text != lastPartialTranscript) {
+                    lastPartialTranscript = text
+                    // Temporary in-app preview only. It is broadcast to the
+                    // foreground UI and cleared when the finger is released;
+                    // it is never written to preferences, files, or diagnostics.
+                    if (pushToTalkSession) publishLiveTranscript(text)
+                }
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
 
