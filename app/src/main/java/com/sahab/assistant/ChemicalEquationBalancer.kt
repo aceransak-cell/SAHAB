@@ -19,7 +19,17 @@ object ChemicalEquationBalancer {
         Reaction(setOf("Fe", "O2"), setOf("Fe2O3")),
         Reaction(setOf("C", "O2"), setOf("CO2")),
         Reaction(setOf("CO", "O2"), setOf("CO2")),
-        Reaction(setOf("H2O"), setOf("H2", "O2"))
+        Reaction(setOf("H2O"), setOf("H2", "O2")),
+        Reaction(setOf("Mg", "O2"), setOf("MgO")),
+        Reaction(setOf("Al", "O2"), setOf("Al2O3")),
+        Reaction(setOf("Na", "Cl2"), setOf("NaCl")),
+        Reaction(setOf("KClO3"), setOf("KCl", "O2")),
+        Reaction(setOf("H2SO4", "NaOH"), setOf("Na2SO4", "H2O")),
+        Reaction(setOf("Mg", "HCl"), setOf("MgCl2", "H2")),
+        Reaction(setOf("Zn", "HCl"), setOf("ZnCl2", "H2")),
+        Reaction(setOf("Na2CO3", "HCl"), setOf("NaCl", "H2O", "CO2")),
+        Reaction(setOf("C2H6", "O2"), setOf("CO2", "H2O")),
+        Reaction(setOf("C2H5OH", "O2"), setOf("CO2", "H2O"))
     )
 
     private val allowedFormulae = allowedReactions.flatMap { it.reactants + it.products }.toSet()
