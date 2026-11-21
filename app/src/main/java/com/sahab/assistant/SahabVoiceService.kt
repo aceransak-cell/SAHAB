@@ -44,9 +44,13 @@ class SahabVoiceService : Service() {
             recognitionInProgress = false
             consecutiveWatchdogTimeouts++
             recognitionLifecycle.markBackoff()
-            saveStatus("تأخر رد محرك Android؛ أعيد إنشاء جلسة الاستماع (المحاولة $consecutiveWatchdogTimeouts)...")
             resetRecognizer()
-            scheduleRecognitionRestart(RecognitionRetryPolicy.watchdogDelayMs(consecutiveWatchdogTimeouts))
+            if (pushToTalkSession && pushToTalkReleaseRequested) {
+                completePressToTalk()
+            } else {
+                saveStatus("تأخر رد محرك Android؛ أعيد إنشاء جلسة الاستماع (المحاولة $consecutiveWatchdogTimeouts)...")
+                scheduleRecognitionRestart(RecognitionRetryPolicy.watchdogDelayMs(consecutiveWatchdogTimeouts))
+            }
         }
     }
 
