@@ -2,6 +2,7 @@ package com.sahab.assistant
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -120,6 +121,19 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, ARABIC_LANGUAGE_TAG)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, ARABIC_LANGUAGE_TAG)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Android 14+ providers may switch between Arabic and English
+                // when both speech models are installed. Providers can ignore
+                // this hint, so actual language support remains device-dependent.
+                putExtra(
+                    RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,
+                    RecognizerIntent.LANGUAGE_SWITCH_BALANCED
+                )
+                putStringArrayListExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
+                    arrayListOf(ARABIC_LANGUAGE_TAG, ENGLISH_LANGUAGE_TAG)
+                )
+            }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             // Best-effort end-of-utterance tuning. Providers may ignore these
             // hints; the service watchdog remains the independent recovery path.
@@ -131,5 +145,6 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
 
     private companion object {
         const val ARABIC_LANGUAGE_TAG = "ar"
+        const val ENGLISH_LANGUAGE_TAG = "en-US"
     }
 }
