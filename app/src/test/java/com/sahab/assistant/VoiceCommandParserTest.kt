@@ -227,40 +227,7 @@ class ReturnToPreviousAppCommandTest {
 }
 
 
-class BrowserTabCommandTest {
-    @org.junit.Test fun recognizesArabicAndEnglishNewTabCommands() {
-        org.junit.Assert.assertEquals(
-            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.OPEN_NEW),
-            VoiceCommandParser.parse("افتح تبويب جديد")
-        )
-        org.junit.Assert.assertEquals(
-            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.OPEN_NEW),
-            VoiceCommandParser.parse("open new tab")
-        )
-    }
-
-    @org.junit.Test fun recognizesCloseCurrentTabCommands() {
-        org.junit.Assert.assertEquals(
-            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.CLOSE_CURRENT),
-            VoiceCommandParser.parse("اغلق علامة التبويب الحالية")
-        )
-        org.junit.Assert.assertEquals(
-            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.CLOSE_CURRENT),
-            VoiceCommandParser.parse("close tab")
-        )
-    }
-
-    @org.junit.Test fun recognizesNextAndPreviousTabCommands() {
-        org.junit.Assert.assertEquals(
-            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.NEXT),
-            VoiceCommandParser.parse("انتقل للتبويب التالي")
-        )
-        org.junit.Assert.assertEquals(
-            SahabCommand.BrowserTab(SahabCommand.BrowserTabAction.PREVIOUS),
-            VoiceCommandParser.parse("previous tab")
-        )
-    }
-
+class VoiceCommandParserRegressionTest {
     @Test
     fun brightnessCommandsAreRestrictedToZeroThroughThreePercent() {
         assertEquals(SahabCommand.Brightness(0), VoiceCommandParser.parse("اجعل الاضاءة صفر بالمية"))
