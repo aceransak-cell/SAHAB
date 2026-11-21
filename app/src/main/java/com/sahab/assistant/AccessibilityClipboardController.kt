@@ -14,6 +14,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 internal class AccessibilityClipboardController(
     private val service: AccessibilityService
 ) {
+    private companion object {
+        const val MAX_COPY_CHARS = 100_000
+    }
 
     fun copyFocusedText(): Boolean {
         val root = service.rootInActiveWindow ?: return false
