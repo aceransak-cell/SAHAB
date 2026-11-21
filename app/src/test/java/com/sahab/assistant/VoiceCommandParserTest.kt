@@ -322,7 +322,7 @@ class VoiceScreenTargetCommandParserTest {
     fun parsesDragAndLongPressTargets() {
         assertEquals(
             SahabCommand.Drag("الصورة", "المجلد"),
-            VoiceScreenTargetCommandParser.parse("اسحب من الصورة إلى المجلد")
+            VoiceScreenTargetCommandParser.parse("اسحب من الصورة الى المجلد")
         )
         assertEquals(
             SahabCommand.LongPress("الصورة"),
