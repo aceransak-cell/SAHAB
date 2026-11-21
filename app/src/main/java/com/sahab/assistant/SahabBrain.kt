@@ -114,8 +114,8 @@ object SahabBrain {
                 if (direct != null) return SahabTaskPlan("فتح موقع $site", listOf(SahabTaskAction.OpenUrl(direct, site)))
                 return SahabTaskPlan("البحث عن الموقع $site", listOf(SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + Uri.encode(site), "نتائج الموقع")))
             }
-            val directWebsite = normalizeWebsite(targetText)
-            if (directWebsite != null) return SahabTaskPlan("فتح الموقع $targetText", listOf(SahabTaskAction.OpenUrl(directWebsite, targetText)))
+            val directWebsite = normalizeDeepLink(targetText)
+            if (directWebsite != null) return SahabTaskPlan("فتح الرابط $targetText", listOf(SahabTaskAction.OpenUrl(directWebsite, targetText)))
             val appName = targetText.removePrefix("تطبيق ").removePrefix("التطبيق ").removePrefix("برنامج ").trim()
             return SahabTaskPlan("البحث عن التطبيق المثبت: $appName", listOf(SahabTaskAction.OpenInstalledApp(appName)))
         }
@@ -131,6 +131,23 @@ object SahabBrain {
             SahabTaskAction.TypeText(message), SahabTaskAction.SendMessage
         ))
         return null
+    }
+
+    private fun normalizeDeepLink(value: String): String? {
+        val candidate = value.trim()
+            .removePrefix("الرابط ")
+            .removePrefix("رابط ")
+            .removePrefix("اللينك ")
+            .trim()
+        if (candidate.isBlank()) return null
+        if (!candidate.contains("://")) return normalizeWebsite(candidate)
+
+        val uri = try { Uri.parse(candidate) } catch (_: Exception) { return null }
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        return when (scheme) {
+            "http", "https" -> candidate.takeIf { !uri.host.isNullOrBlank() }
+            else -> candidate.takeIf { AppNavigationCatalog.packagesFor(uri).isNotEmpty() }
+        }
     }
 
     private fun knownWebsite(value: String): String? {
