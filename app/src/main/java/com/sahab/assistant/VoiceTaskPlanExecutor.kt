@@ -210,7 +210,7 @@ internal class VoiceTaskPlanExecutor(
                                     val submitted = SahabAccessibilityService.submitSearch()
                                     SahabDiagnostics.record(context, "IN_APP_SEARCH", submitted)
                                     val visibleResults = if (submitted) SahabAccessibilityService.readInteractiveResults() else emptyList()
-                                    val verified = submitted && visibleResults.isNotEmpty()
+                                    val verified = VoiceTaskActionVerifier.searchResultsVerified(submitted, visibleResults.size)
                                     finish(
                                         when {
                                             !submitted -> "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث."
@@ -272,10 +272,13 @@ internal class VoiceTaskPlanExecutor(
                         saveStatus("كتبت النص. أتحقق من ظهوره في الحقل...")
                         handler.postDelayed({
                             if (!isCurrentTask(generation)) return@postDelayed
-                            val actualText = SahabAccessibilityService.readFocusedFieldText().orEmpty().trim()
-                            val expectedText = action.text.trim()
-                            val sameApp = SahabAccessibilityService.currentPackage() == lastTypedPackage
-                            val verified = sameApp && actualText == expectedText
+                            val actualText = SahabAccessibilityService.readFocusedFieldText()
+                            val verified = VoiceTaskActionVerifier.typedTextMatches(
+                                action.text,
+                                actualText,
+                                lastTypedPackage,
+                                SahabAccessibilityService.currentPackage()
+                            )
                             if (verified) {
                                 saveStatus("تأكدت من ظهور النص. أنتقل إلى الخطوة التالية...")
                                 runStep(index + 1)
@@ -291,9 +294,12 @@ internal class VoiceTaskPlanExecutor(
                     val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
                     val focusedText = SahabAccessibilityService.readFocusedFieldText()
                         .orEmpty().trim()
-                    if (lastTypedText.isBlank() || lastTypedPackage.isBlank() ||
-                        targetPackage.isBlank() || targetPackage != lastTypedPackage ||
-                        focusedText.isBlank() || focusedText != lastTypedText.trim()
+                    if (!VoiceTaskActionVerifier.canSendTypedMessage(
+                            lastTypedText,
+                            lastTypedPackage,
+                            targetPackage,
+                            focusedText
+                        )
                     ) {
                         finish("لم أرسل شيئاً؛ لم أتحقق من أن النص الحالي هو النص الذي كتبته هذه المهمة في التطبيق نفسه.")
                         return
@@ -315,10 +321,14 @@ internal class VoiceTaskPlanExecutor(
                         handler.postDelayed({
                             if (!isCurrentTask(generation)) return@postDelayed
                             val afterSignature = SahabAccessibilityService.currentScreenSignature()
-                            val signatureChanged = afterSignature != null && afterSignature != beforeSignature
                             val textAppeared = textToVerify.isNotBlank() &&
                                 SahabAccessibilityService.screenContainsText(textToVerify)
-                            val verified = signatureChanged && textAppeared
+                            val verified = VoiceTaskActionVerifier.messageSendVerified(
+                                beforeSignature,
+                                afterSignature,
+                                textToVerify,
+                                textAppeared
+                            )
                             finish(
                                 if (verified) "تم إرسال السؤال وظهر نصه في المحادثة."
                                 else "أُرسل طلب الإرسال مرة واحدة، لكن لم أتحقق من ظهور الرسالة. راجع المحادثة يدوياً.",
