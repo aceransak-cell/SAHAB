@@ -52,6 +52,28 @@ internal object ArticlePageExtractorScript {
             const text = cleanedText(fallback);
             chosen = {node: fallback, text: text};
           }
+          let loadMoreClicked = false;
+          if (chosen.node && chosen.node.querySelectorAll) {
+            const moreLabels = [
+              'load more','show more','continue reading','read more',
+              'تحميل المزيد','عرض المزيد','اقرأ المزيد','اقرا المزيد',
+              'متابعة القراءة','تابع القراءة','المزيد'
+            ];
+            const moreButton = Array.from(
+              chosen.node.querySelectorAll('button,a[role="button"],[role="button"]')
+            ).find(function(button) {
+              const label = (button.innerText || button.getAttribute('aria-label') || '')
+                .trim().toLowerCase().replace(/\\s+/g, ' ');
+              return moreLabels.indexOf(label) >= 0 &&
+                !button.dataset.sahabReadMoreClicked &&
+                !button.disabled;
+            });
+            if (moreButton) {
+              moreButton.dataset.sahabReadMoreClicked = '1';
+              moreButton.click();
+              loadMoreClicked = true;
+            }
+          }
           const titleNode = chosen.node && chosen.node.querySelector
             ? chosen.node.querySelector('h1') : null;
           const title = (titleNode && titleNode.innerText) ||
@@ -61,6 +83,7 @@ internal object ArticlePageExtractorScript {
           return {
             title: String(title).trim(),
             text: text,
+            loadMoreClicked: loadMoreClicked,
             url: location.href,
             paragraphCount: chosen.node && chosen.node.querySelectorAll
               ? chosen.node.querySelectorAll('p').length : 0,
