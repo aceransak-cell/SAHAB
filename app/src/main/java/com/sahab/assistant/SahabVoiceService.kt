@@ -58,7 +58,7 @@ class SahabVoiceService : Service() {
             interruptedTaskNotice = "انقطعت مهمة سابقة عند الخطوة ${interrupted.step} من ${interrupted.totalSteps}. لم أعد تنفيذ أي خطوة تلقائياً؛ أعد طلب المهمة من البداية بعد مراجعة التطبيق المفتوح."
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, interruptedTaskNotice).apply()
         }
-        createNotificationChannel()
+        VoiceServiceNotifications.createChannel(this, CHANNEL_ID)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -80,7 +80,7 @@ class SahabVoiceService : Service() {
             return
         }
         try {
-            val notification = buildNotification()
+            val notification = VoiceServiceNotifications.build(this, CHANNEL_ID)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             } else {
@@ -1321,34 +1321,11 @@ class SahabVoiceService : Service() {
     private fun saveStatus(value: String) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, value).apply()
         if (active) getSystemService(NotificationManager::class.java)
-            .notify(NOTIFICATION_ID, buildNotification(value))
+.notify(NOTIFICATION_ID, VoiceServiceNotifications.build(this, CHANNEL_ID, value))
     }
 
     private fun saveListening(value: Boolean) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_LISTENING, value).apply()
-    }
-
-    private fun buildNotification(message: String = "سحاب يستمع للأوامر الصوتية"): Notification {
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_sahab)
-            .setContentTitle("سحاب")
-            .setContentText(message.take(120))
-            .setContentIntent(open)
-            .setOngoing(true)
-            .setCategory(Notification.CATEGORY_SERVICE)
-            .build()
-    }
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "استماع سحاب", NotificationManager.IMPORTANCE_LOW)
-                .apply { description = "إشعار دائم أثناء الاستماع الصوتي" }
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
     }
 
     override fun onDestroy() {
