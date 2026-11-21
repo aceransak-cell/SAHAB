@@ -1123,63 +1123,12 @@ class SahabVoiceService : Service() {
         }
     }
 
+    private val contactController by lazy(LazyThreadSafetyMode.NONE) {
+        VoiceContactController(this, ::saveStatus)
+    }
+
     private fun callContact(name: String) {
-        val ordinal = when (name.trim().lowercase().replace(" ", "")) {
-            "الاول", "اول", "الاولى", "اولى", "الرقمالاول", "رقم1", "1" -> 0
-            "الثاني", "الثانية", "ثاني", "ثانيه", "الرقمثاني", "الرقمالثاني", "رقم2", "2" -> 1
-            "الثالث", "الثالثة", "ثالث", "الرقمالثالث", "رقم3", "3" -> 2
-            "الرابع", "الرابعة", "رابع", "الرقمالرابع", "رقم4", "4" -> 3
-            else -> -1
-        }
-        if (ordinal >= 0) {
-            val contact = PendingContactMemory.get(ordinal)
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_PENDING_CONTACT).apply()
-            if (contact == null) {
-                saveStatus("لا توجد قائمة اختيار حديثة. اطلب الاتصال باسم الشخص أولاً.")
-                return
-            }
-            val opened = SahabAccessibilityService.launchIntent(
-                Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
-            )
-            if (opened) PendingContactMemory.clear()
-            saveStatus(if (opened) "جهزت شاشة الاتصال للرقم المختار. راجع الرقم وأكد الاتصال."
-                else "تعذر فتح شاشة الاتصال للرقم المختار.")
-            return
-        }
-
-        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            PendingContactMemory.clear()
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putString(KEY_PENDING_CONTACT, name).apply()
-            saveStatus("افتح سحاب وامنحه إذن جهات الاتصال لإكمال طلب الاتصال.")
-            return
-        }
-
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_PENDING_CONTACT).apply()
-        val matches = try { ContactLookup.find(this, name) } catch (_: Exception) { emptyList() }
-        when (matches.size) {
-            0 -> {
-                PendingContactMemory.clear()
-                saveStatus("لم أجد جهة الاتصال المطلوبة.")
-            }
-            1 -> {
-                PendingContactMemory.clear()
-                val contact = matches.first()
-                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
-                val opened = SahabAccessibilityService.launchIntent(intent)
-                if (opened) {
-                    saveStatus("جهزت شاشة الاتصال. راجع الرقم وأكد الاتصال.")
-                } else {
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString(KEY_PENDING_CONTACT, name).apply()
-                    saveStatus("اضغط إشعار سحاب لفتح شاشة الاتصال.")
-                }
-            }
-            else -> {
-                PendingContactMemory.store(matches)
-                saveStatus("وجدت عدة أرقام مطابقة. قل: اتصل بالأول أو اتصل بالثاني لاختيار الرقم.")
-            }
-        }
+        contactController.call(name)
     }
 
     private val brightnessController by lazy(LazyThreadSafetyMode.NONE) {
