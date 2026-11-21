@@ -279,4 +279,18 @@ class BrowserTabCommandTest {
         assertEquals(SahabCommand.Navigate(SahabCommand.Navigation.BACK), VoiceCommandParser.parse("ردني"))
         assertEquals(SahabCommand.SendMessage, VoiceCommandParser.parse("بعت"))
     }
+
+    @Test
+    fun supportsThousandsOfPoliteArabicCommandVariants() {
+        assertTrue(ArabicCommandVocabulary.generatedPhraseCount >= 1000)
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.UP, 1, 0.25f),
+            VoiceCommandParser.parse("لو سمحت يا سحاب ارفع شوي الآن")
+        )
+        assertEquals(
+            SahabCommand.Navigate(SahabCommand.Navigation.BACK),
+            VoiceCommandParser.parse("من فضلك ارجع")
+        )
+        assertTrue(SahabBrain.plan("لو سمحت يا سحاب افتح لي يوتيوب الآن") != null)
+    }
 }
