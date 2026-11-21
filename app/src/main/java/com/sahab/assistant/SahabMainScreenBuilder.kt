@@ -8,6 +8,7 @@ import android.view.View
 import android.graphics.drawable.GradientDrawable
 import android.widget.Button
 import android.widget.FrameLayout
+import android.view.MotionEvent
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -28,7 +29,8 @@ internal data class SahabMainScreen(
 internal class SahabMainScreenBuilder(
     private val activity: Activity,
     private val withBusyGuard: (() -> Unit) -> Unit,
-    private val onToggleListening: () -> Unit,
+    private val onPressToTalkStart: () -> Unit,
+    private val onPressToTalkEnd: () -> Unit,
     private val onAssistantRole: () -> Unit,
     private val onOpenSettings: (Intent, String) -> Unit,
     private val onContacts: () -> Unit,
@@ -39,6 +41,7 @@ internal class SahabMainScreenBuilder(
 ) {
 
     fun build(): SahabMainScreen {
+        val root = FrameLayout(activity)
         val scroll = ScrollView(activity).apply { isFillViewport = true }
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -81,7 +84,19 @@ internal class SahabMainScreenBuilder(
                 setColor(0xFF76E8FF.toInt())
                 setStroke(dp(2), 0xFFB7F5FF.toInt())
             }
-            setOnClickListener { withBusyGuard(onToggleListening) }
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        withBusyGuard(onPressToTalkStart)
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        onPressToTalkEnd()
+                        true
+                    }
+                    else -> true
+                }
+            }
         }
         val microphoneControl = FrameLayout(activity).apply {
             addView(listenButton, FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER))
@@ -156,8 +171,6 @@ internal class SahabMainScreenBuilder(
             subtitle to dp(26),
             hologramView to dp(330),
             statusText to dp(48),
-            microphoneControl to dp(76),
-            transcriptText to dp(76),
             toolsPanel to LinearLayout.LayoutParams.WRAP_CONTENT
         ).forEach { (view, height) ->
             content.addView(
@@ -167,7 +180,31 @@ internal class SahabMainScreenBuilder(
             )
         }
         scroll.addView(content)
-        return SahabMainScreen(scroll, statusText, transcriptText, listenButton, hologramView, toolsPanel)
+        root.addView(scroll, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(
+            transcriptText,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                leftMargin = dp(22)
+                rightMargin = dp(22)
+                bottomMargin = dp(98)
+            }
+        )
+        root.addView(
+            microphoneControl,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(84),
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply { bottomMargin = dp(8) }
+        )
+        return SahabMainScreen(root, statusText, transcriptText, listenButton, hologramView, toolsPanel)
     }
 
     private fun dp(value: Int): Int =
