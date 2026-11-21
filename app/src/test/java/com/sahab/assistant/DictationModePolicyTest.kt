@@ -6,6 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DictationModePolicyTest {
+    @Test fun wakeWordIsOptionalOutsideDictation() {
+        assertEquals("افتح يوتيوب", DictationModePolicy.stripWakePrefix("افتح يوتيوب"))
+        assertEquals("افتح يوتيوب", DictationModePolicy.stripWakePrefix("يا سحاب افتح يوتيوب"))
+        assertEquals("", DictationModePolicy.stripWakePrefix("سحاب"))
+    }
+
     @Test fun commandLikeWordsRemainLiteralDuringDictation() {
         assertFalse(DictationModePolicy.shouldExecute(
             "افتح يوتيوب", SahabCommand.OpenChatGPT, true
