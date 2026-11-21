@@ -1,21 +1,13 @@
 package com.sahab.assistant
 
 /**
- * Centralizes the state transition required before a delayed task retry.
+ * Centralizes bounded retry-budget decisions for planned task execution.
  *
- * Scheduling remains owned by the caller so existing delays, callback order,
- * and step progression stay unchanged.
+ * State transitions and delayed scheduling remain at the call site so each
+ * existing action preserves its exact status-update and waiting order.
  */
 internal object VoiceTaskRetryPolicy {
-    /**
-     * Moves an active task into its retry state when budget remains.
-     *
-     * The order intentionally matches the executor's previous implementation:
-     * consume one retry first, then mark the task as waiting.
-     */
-    fun beginRetry(taskState: TaskExecutionState, maxRetries: Int): Boolean {
-        if (!taskState.retry(maxRetries)) return false
-        taskState.waiting()
-        return true
-    }
+    /** Consumes one retry only when the task is active and budget remains. */
+    fun allowRetry(taskState: TaskExecutionState, maxRetries: Int): Boolean =
+        taskState.retry(maxRetries)
 }
