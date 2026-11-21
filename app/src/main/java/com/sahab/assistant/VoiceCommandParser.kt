@@ -129,13 +129,13 @@ object VoiceCommandParser {
                 // YouTube Music contains the generic YouTube token; match it first.
                 listOf("يوتيوب ميوزك", "youtube music").any(text::contains) ->
                     SahabCommand.MusicProvider.YOUTUBE_MUSIC
-                listOf("على يوتيوب", "في يوتيوب", "youtube").any(text::contains) ->
+                listOf("يوتيوب", "youtube").any(text::contains) ->
                     SahabCommand.MusicProvider.YOUTUBE
                 else -> SahabCommand.MusicProvider.AUTO
             }
             val query = text.removePrefix("$musicVerb ")
                 .replace(Regex("^(?:لي\\s+)?(?:اغنية|اغاني|موسيقى|ميوزك|song|songs|music)\\s*"), "")
-                .replace(Regex("\\s+(?:(?:على|في)\\s+)?(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music|يوتيوب|youtube)$"), "")
+                .replace(Regex("\\s+(?:(?:على|علي|في)\\s+)?(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music|يوتيوب|youtube)$"), "")
                 .replace(Regex("^(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music|يوتيوب|youtube)$"), "")
                 .trim()
             if (query.isNotBlank()) return SahabCommand.PlayMusic(query, provider)
