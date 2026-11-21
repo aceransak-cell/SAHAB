@@ -976,7 +976,7 @@ class SahabVoiceService : Service() {
             }
             SahabCommand.StopListening -> stopListening()
             SahabCommand.CancelTask -> {
-                        taskGeneration++
+                taskGeneration++
                 taskState.cancel()
                 TaskCheckpointStore.clear(this)
                 if (active) {
