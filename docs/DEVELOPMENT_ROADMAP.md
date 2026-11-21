@@ -167,6 +167,17 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Execute and pass the full manual device test matrix before claiming release readiness.
 - [x] Record aggregate task outcomes without persisting transcripts, queries, messages, screen text, screenshots, or contact data.
 
+## Voice-first holographic interface — unreleased source work
+
+- [x] Replace the button-heavy home dashboard with a dark, voice-first holographic home surface.
+- [x] Keep one explicit microphone start/stop fallback visible; hide secondary controls by default.
+- [x] Reveal only the requested tools, settings, learning, or diagnostics panel after a matching spoken command.
+- [x] Keep voice-UI shortcuts isolated from ordinary phone commands and do not intercept commands while dictation is active.
+- [x] Drive hologram motion from the speech recognizer's RMS callback and assistant lifecycle state; throttle UI animation and level persistence.
+- [x] Add unit coverage for Arabic show/hide/settings/learning/diagnostics aliases and ordinary-command pass-through.
+- [ ] Run the manual debug build, unit tests, and lint; verify microphone animation and voice panel transitions on Android 16 / OxygenOS.
+- [ ] Add a true spoken-output animation state only when the current TTS/audio-output lifecycle can report it reliably; do not infer speech output from text status alone.
+
 ## Release discipline
 
 - Increment versionCode and versionName for each meaningful release.
