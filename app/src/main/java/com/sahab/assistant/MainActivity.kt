@@ -1,13 +1,10 @@
 package com.sahab.assistant
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
