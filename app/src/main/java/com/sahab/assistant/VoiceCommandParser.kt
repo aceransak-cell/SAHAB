@@ -1,15 +1,6 @@
 package com.sahab.assistant
 
 object VoiceCommandParser {
-    private val numberWords = mapOf(
-        "صفر" to 0, "واحد" to 1, "واحدة" to 1, "احد" to 1, "احدى" to 1,
-        "اثنين" to 2, "اثنان" to 2, "اثنتين" to 2, "اثنتان" to 2, "ثنين" to 2, "تنين" to 2, "صفحتين" to 2, "صفحتان" to 2,
-        "ثلاثة" to 3, "ثلاث" to 3, "اربعة" to 4, "اربع" to 4,
-        "خمسة" to 5, "خمس" to 5, "ستة" to 6, "ست" to 6,
-        "سبعة" to 7, "سبع" to 7, "ثمانية" to 8, "ثمان" to 8,
-        "تسعة" to 9, "تسع" to 9, "عشرة" to 10, "عشر" to 10
-    )
-
     fun parse(raw: String): SahabCommand = parseWithResult(raw).command
 
     fun parseWithResult(raw: String): ParseResult {
@@ -211,7 +202,7 @@ object VoiceCommandParser {
 
         val brightnessMentioned = listOf("اضاءة", "الاضاءة", "سطوع", "السطوع", "النور", "نور", "بالمية", "بالمائه", "بالمئة", "بالمئه", "بالمائة", "في الميه", "في المئة").any(text::contains)
         if (brightnessMentioned) {
-            val number = extractNumber(text)
+            val number = VoiceCommandNumberParser.extract(text)
             if (number != null) return SahabCommand.Brightness(number.coerceIn(BrightnessPolicy.MIN_PERCENT, BrightnessPolicy.MAX_PERCENT))
             if (listOf("ارفع", "زيد", "علي", "زود").any(text::contains)) return SahabCommand.BrightnessAdjust(1)
             if (listOf("قلل", "خفف", "خفض", "وطي", "نزل").any(text::contains)) return SahabCommand.BrightnessAdjust(-1)
@@ -221,7 +212,7 @@ object VoiceCommandParser {
         val up = listOf("اطلع", "اصعد", "فوق", "للاعلي", "للفوق", "اعلى", "اسحب فوق", "اسحب للاعلى", "اسحب الى فوق", "حرك الشاشة للاعلى", "مرر فوق", "مرر للاعلى", "مرر للاعلي", "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه", "ارفع", "رفع", "طلع فوق", "فوق شوي", "اطلع شوي", "اصعد شوي", "ارفع شوي", "حرك لفوق", "اسحب لفوق", "لفوق", "فوق قليلا", "روح فوق", "طلعني فوق", "scroll up", "scroll to top").any { text == it || text.startsWith(it + " ") }
         val down = listOf("انزل", "نزل", "تحت", "للاسفل", "اسفل", "اسحب تحت", "اسحب للاسفل", "اسحب الى تحت", "حرك الشاشة للاسفل", "مرر لاسفل", "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه", "تحت شوي", "انزل شوي", "نزل شوي", "انزل قليلا", "حرك لتحت", "اسحب لتحت", "لتحت", "روح تحت", "نزلني تحت", "scroll down", "scroll to bottom").any { text == it || text.startsWith(it + " ") }
         if (up || down) {
-            val amount = extractNumber(text) ?: when {
+            val amount = VoiceCommandNumberParser.extract(text) ?: when {
                 text.contains("عدة مرات") -> 3
                 text.contains("كثير") || text.contains("بعيد") -> 2
                 else -> 1
@@ -243,11 +234,6 @@ object VoiceCommandParser {
     }
 
     internal fun removeEmoji(value: String): String = ArabicEmojiSanitizer.removeEmoji(value)
-
-    private fun extractNumber(text: String): Int? {
-        Regex("\\d{1,3}").find(text)?.value?.toIntOrNull()?.let { return it }
-        return text.split(' ').firstNotNullOfOrNull { numberWords[it] }
-    }
 
     private fun normalize(raw: String): String =
         ArabicCommandVocabulary.normalize(raw)
