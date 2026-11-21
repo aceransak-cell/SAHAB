@@ -1,12 +1,9 @@
 package com.sahab.assistant
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.Intent
-import android.content.BroadcastReceiver
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -52,18 +49,7 @@ class MainActivity : Activity() {
     private var isUiBusy = false
     private var pendingAssistLaunch = false
     private var permissionRequestInProgress = false
-    private var pressToTalkStarted = false
-    private var liveTranscriptReceiverRegistered = false
-    private val liveTranscriptReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context?, intent: Intent?) {
-            if (intent?.action != SahabVoiceService.ACTION_LIVE_TRANSCRIPT ||
-                isFinishing || isDestroyed || !pressToTalkStarted
-            ) return
-            val liveText = intent.getStringExtra(SahabVoiceService.EXTRA_LIVE_TRANSCRIPT).orEmpty()
-            transcriptText.text = liveText
-            transcriptText.visibility = if (liveText.isBlank()) View.GONE else View.VISIBLE
-        }
-    }
+    private lateinit var pressToTalkController: PressToTalkController
 
     // --- Lifecycle ---
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,17 +65,9 @@ class MainActivity : Activity() {
         handleLaunchAction(intent)
     }
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onStart() {
         super.onStart()
-        val filter = IntentFilter(SahabVoiceService.ACTION_LIVE_TRANSCRIPT)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(liveTranscriptReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(liveTranscriptReceiver, filter)
-        }
-        liveTranscriptReceiverRegistered = true
+        pressToTalkController.onStart()
     }
 
     override fun onResume() {
@@ -104,11 +82,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
-        if (liveTranscriptReceiverRegistered) {
-            unregisterReceiver(liveTranscriptReceiver)
-            liveTranscriptReceiverRegistered = false
-        }
-        if (pressToTalkStarted) finishPressToTalk()
+        pressToTalkController.onStop()
         super.onStop()
     }
 
@@ -163,6 +137,9 @@ class MainActivity : Activity() {
             transcriptText,
             hologramView,
             toolsPanel
+        )
+        pressToTalkController = PressToTalkController(
+            this, statusText, transcriptText, listenButton, REQUEST_AUDIO
         )
     }
 
@@ -277,46 +254,9 @@ class MainActivity : Activity() {
     }
 
     // --- Voice ---
-    private fun startPressToTalk() {
-        if (pressToTalkStarted) return
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            statusText.text = "امنح سحاب إذن الميكروفون، ثم اضغط مطولاً للتسجيل."
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
-            return
-        }
-        transcriptText.text = ""
-        transcriptText.visibility = View.GONE
-        try {
-            startForegroundService(
-                Intent(this, SahabVoiceService::class.java)
-                    .setAction(SahabVoiceService.ACTION_PRESS_TO_TALK_START)
-            )
-            pressToTalkStarted = true
-            statusText.text = "استمع الآن... ارفع إصبعك لإرسال الكلام إلى سحاب."
-            listenButton.text = "●"
-            listenButton.contentDescription = "جارٍ الاستماع؛ ارفع إصبعك للإرسال"
-        } catch (error: Exception) {
-            statusText.text = "تعذر بدء التسجيل الصوتي: ${error.message ?: "تحقق من إذن الميكروفون"}"
-        }
-    }
+    private fun startPressToTalk() = pressToTalkController.start()
 
-    private fun finishPressToTalk() {
-        if (!pressToTalkStarted) return
-        pressToTalkStarted = false
-        try {
-            startService(
-                Intent(this, SahabVoiceService::class.java)
-                    .setAction(SahabVoiceService.ACTION_PRESS_TO_TALK_END)
-            )
-        } catch (error: Exception) {
-            statusText.text = "تعذر إنهاء جلسة التعرف الصوتي."
-        }
-        transcriptText.text = ""
-        transcriptText.visibility = View.GONE
-        listenButton.text = "🎙"
-        listenButton.contentDescription = "اضغط مطولاً للتحدث إلى سحاب"
-        statusText.text = "تم استلام التسجيل؛ جارٍ إنهاء التعرف على الكلام..."
-    }
+    private fun finishPressToTalk() = pressToTalkController.finish()
 
     private fun refreshListeningState() {
         voiceUiStateController?.refresh()
