@@ -641,7 +641,7 @@ class MainActivity : Activity() {
             !listening -> SahabHologramView.Mode.IDLE
             listOf("تعذر", "خطأ", "منع", "لم أجد").any { phrase -> status.contains(phrase) } ->
                 SahabHologramView.Mode.ERROR
-            listOf("أحلل", "أحلله", "أتحقق", "أنفذ", "فهمت", "أفهم", "أبحث", "أستخرج").any(status::contains) ->
+            listOf("أحلل", "أحلله", "أتحقق", "أنفذ", "فهمت", "أفهم", "أبحث", "أستخرج").any { phrase -> status.contains(phrase) } ->
                 SahabHologramView.Mode.THINKING
             else -> SahabHologramView.Mode.LISTENING
         }
