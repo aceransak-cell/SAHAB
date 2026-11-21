@@ -1,3 +1,10 @@
+## 0.43.8 (versionCode 55)
+
+- Add spoken aliases and Android package identifiers for Termux, LADB, and GitHub, which are part of the user's established phone/development workflow.
+- Keep installed-app discovery dynamic through Android LauncherApps / PackageManager; the identifiers are matching hints, not a hard-coded list of apps that must be installed.
+- Preserve the app-only launch rule: resolve a real installed launcher activity and never fall back to a browser for an app-launch command.
+- Source change only; no Gradle build, unit tests, lint, Actions run, APK installation, or device verification has been performed.
+
 ## 0.43.7 (versionCode 54)
 
 - Fix the missing closing parenthesis on the Android app-alias map in AppCatalog.kt. This parser error had caused cascading unresolved references for app discovery, app matching, remembered choices, and app launching in MainActivity and SahabVoiceService.
