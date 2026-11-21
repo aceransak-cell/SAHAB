@@ -1,6 +1,7 @@
 package com.sahab.assistant
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.Intent
@@ -78,7 +79,7 @@ class MainActivity : Activity() {
         handleLaunchAction(intent)
     }
 
-    @Suppress("UnspecifiedRegisterReceiverFlag")
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onStart() {
         super.onStart()
         val filter = IntentFilter(SahabVoiceService.ACTION_LIVE_TRANSCRIPT)
