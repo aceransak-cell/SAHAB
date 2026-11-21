@@ -421,10 +421,10 @@ class MainActivity : Activity() {
                 return
             }
         }
-        waitForChatGptAndSend(prompt)
+        waitForChatGptAndDraft(prompt)
     }
 
-    private fun waitForChatGptAndSend(prompt: String) {
+    private fun waitForChatGptAndDraft(prompt: String) {
         var attempts = 0
         val maxAttempts = 12
         val runnable = object : Runnable {
@@ -436,7 +436,7 @@ class MainActivity : Activity() {
                         mainHandler.postDelayed(this, 700L)
                     } else {
                         statusText.text =
-                            "فتحت طلب ChatGPT لكن لم أتحقق من ظهوره. فعّل خدمة إمكانية الوصول ثم أعد المحاولة."
+                            "فتحت ChatGPT لكن لم أتحقق من ظهوره. النص المستخرج ما زال محفوظاً داخل سحاب."
                     }
                     return
                 }
@@ -445,20 +445,14 @@ class MainActivity : Activity() {
                         mainHandler.postDelayed(this, 700L)
                     } else {
                         statusText.text =
-                            "ظهر ChatGPT لكن لم أتعرف على خانة الرسالة. لم أضغط إرسال."
+                            "ظهر ChatGPT لكن لم أتعرف على خانة الرسالة. لم أكتب أو أرسل النص."
                     }
                     return
                 }
-                statusText.text = "أدخلت السؤال في ChatGPT. أرسل الآن..."
-                mainHandler.postDelayed({
-                    if (isFinishing || isDestroyed) return@postDelayed
-                    val sent = SahabAccessibilityService.sendMessage()
-                    statusText.text = if (sent) {
-                        "ضغط سحاب زر الإرسال في ChatGPT. انتظر ظهور الإجابة."
-                    } else {
-                        "كتبت السؤال في ChatGPT لكن لم أتعرف على زر الإرسال؛ لم أكرر الضغط. أرسل يدوياً."
-                    }
-                }, 650L)
+                // OCR content can contain private information. Never submit it
+                // automatically: leave it as a draft for the user to review.
+                statusText.text =
+                    "أدخلت النص المستخرج في ChatGPT كمسودة. راجعه ثم اضغط إرسال بنفسك."
             }
         }
         mainHandler.postDelayed(runnable, 1100L)
