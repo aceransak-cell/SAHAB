@@ -383,6 +383,7 @@ class SahabVoiceService : Service() {
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
         saveListening(false)
+        saveStatus("أوقفت الاستماع المستمر.")
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat(KEY_VOICE_LEVEL, 0f).apply()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
