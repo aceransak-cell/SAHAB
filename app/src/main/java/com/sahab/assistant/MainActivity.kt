@@ -439,61 +439,15 @@ class MainActivity : Activity() {
 
     // --- Dialogs ---
     private fun showInstalledApps() {
-        val apps = AppCatalog.installedApps(this)
-        if (apps.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setMessage("لم يتمكن Android من عرض التطبيقات المثبتة.")
-                .setPositiveButton("حسناً", null)
-                .show()
-            return
-        }
-        val labelCounts = apps.groupingBy { it.label }.eachCount()
-        val labels = apps.map { app ->
-            val dupSuffix = if ((labelCounts[app.label] ?: 0) > 1) {
-                " · " + (app.launchIntent.component?.className?.substringAfterLast('.')
-                    ?: app.packageName.substringAfterLast('.'))
-            } else ""
-            val profileSuffix = if (app.profileLabel == "الشخصي") "" else " · " + app.profileLabel
-            app.label + profileSuffix + dupSuffix
-        }
-        AlertDialog.Builder(this)
-            .setTitle("التطبيقات المثبتة على الهاتف")
-            .setItems(labels.toTypedArray()) { _, which ->
-                val app = apps[which]
-                AppCatalog.rememberChoice(this, app)
-                val opened = try { AppCatalog.launch(this, app) } catch (_: Exception) { null }
-                statusText.text = if (opened != null) {
-                    "طلبت فتح ${app.label} · ${app.profileLabel}"
-                } else {
-                    "تعذر فتح ${app.label} في ${app.profileLabel}"
-                }
-            }
-            .setNegativeButton("إغلاق", null)
-            .show()
+        SahabDialogs.showInstalledApps(this) { message -> statusText.text = message }
     }
 
     private fun showDiagnostics() {
-        AlertDialog.Builder(this)
-            .setTitle("سجل سحاب المحلي")
-            .setMessage(SahabDiagnostics.recent(this))
-            .setPositiveButton("مسح السجل") { _, _ ->
-                SahabDiagnostics.clear(this)
-                statusText.text = "تم مسح سجل التشخيص المحلي."
-            }
-            .setNegativeButton("إغلاق", null)
-            .show()
+        SahabDialogs.showDiagnostics(this) { message -> statusText.text = message }
     }
 
     private fun showLearningMemory() {
-        AlertDialog.Builder(this)
-            .setTitle("ذاكرة التعلم المحلي")
-            .setMessage(SkillMemory.summary(this))
-            .setPositiveButton("مسح ذاكرة الخبرة") { _, _ ->
-                SkillMemory.clear(this)
-                statusText.text = "تم مسح إحصاءات التعلم المحلي."
-            }
-            .setNegativeButton("إغلاق", null)
-            .show()
+        SahabDialogs.showLearningMemory(this) { message -> statusText.text = message }
     }
 
     // --- Permissions ---
