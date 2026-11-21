@@ -1,11 +1,10 @@
-## 0.43.3 — restored reference execution paths
+## 0.43.11 — Android 16 Accessibility binding and scrolling correction
 
-- Reference artifact: user-supplied `SAHAB-debug-5.zip`, containing `app-debug.apk` only. The APK corresponds to the v0.3.0 / versionCode 5 source checkpoint.
-- Speech: the reference creates and destroys a `SpeechRecognizer` for each recognition cycle, requests Arabic with `EXTRA_LANGUAGE=ar`, and leaves provider silence segmentation at defaults. 0.43.3 restores that lifecycle while retaining current command interpretation, watchdog, diagnostics, and task execution.
-- Scrolling: the reference uses `ACTION_SCROLL_FORWARD` for DOWN and `ACTION_SCROLL_BACKWARD` for UP. 0.43.3 restores native scroll actions as primary; corrected-direction gestures are fallback only.
-- Home/Back/Recents and all newer task-planning features remain in place.
-- Added parser and intent-interpreter regression coverage for «اطلع شوي»، «انزل شوي»، «ارجع»، «الرئيسية»، and «افتح التطبيقات».
-- No build, test, Actions run, APK installation, or physical-device verification has been performed.
+- Set `SahabAccessibilityService` to `android:exported="true"` while retaining `BIND_ACCESSIBILITY_SERVICE`; the system can bind after the user enables the service in Settings.
+- Honor partial scroll fractions with touch gestures; retain native Accessibility scroll actions for full-page movement and add a bounded gesture fallback when native scrolling is rejected or does not change the screen.
+- Version 4 and 5 reference archives are APK-only. Their `classes.dex` and `classes2.dex` match byte-for-byte; `classes3.dex` differs. Exact source-level attribution to either APK remains unverified.
+- Device report showed SAHAB Accessibility was not enabled/bound. User action in Android Accessibility settings remains required after installation.
+- No build, tests, lint, Actions run, APK install, or device verification has been performed.
 
 ## Build 11 correction baseline (0.43.2)
 
@@ -26,9 +25,9 @@
 
 # SAHAB Implementation Progress
 
-**Current source version:** 0.43.3  
-**versionCode:** 50  
-**Branch:** `main`  
+**Current source version:** 0.43.11  
+**versionCode:** 58  
+**Branch:** `fix/accessibility-binding-android16`  
 **Package:** `com.sahab.assistant`
 
 ## Phase A–H review
