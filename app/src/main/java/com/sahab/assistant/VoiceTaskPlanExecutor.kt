@@ -41,7 +41,7 @@ internal class VoiceTaskPlanExecutor(
 
         fun finish(message: String, succeeded: Boolean? = null) {
             if (!isCurrentTask(generation)) return
-                taskState.complete()
+            taskState.complete()
             TaskCheckpointStore.clear(context)
             // Only explicit verified outcomes train a skill. Cancellation,
             // ambiguity, missing permissions and unattempted steps are unknown,
