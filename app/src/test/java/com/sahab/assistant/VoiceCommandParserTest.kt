@@ -315,3 +315,40 @@ class VoiceCommandNumberParserTest {
         assertEquals(null, VoiceCommandNumberParser.extract("رقم 1234"))
     }
 }
+
+
+class VoiceScreenTargetCommandParserTest {
+    @Test
+    fun parsesDragAndLongPressTargets() {
+        assertEquals(
+            SahabCommand.Drag("الصورة", "المجلد"),
+            VoiceScreenTargetCommandParser.parse("اسحب من الصورة إلى المجلد")
+        )
+        assertEquals(
+            SahabCommand.LongPress("الصورة"),
+            VoiceScreenTargetCommandParser.parse("اضغط مطولا على الصورة")
+        )
+    }
+
+    @Test
+    fun parsesReferenceOrdinalAndNamedTapTargets() {
+        assertEquals(
+            SahabCommand.TapReference,
+            VoiceScreenTargetCommandParser.parse("افتح هذا")
+        )
+        assertEquals(
+            SahabCommand.TapOrdinal(2),
+            VoiceScreenTargetCommandParser.parse("اضغط على النتيجة الثالثة")
+        )
+        assertEquals(
+            SahabCommand.Tap("زر الحفظ"),
+            VoiceScreenTargetCommandParser.parse("اضغط على زر الحفظ")
+        )
+    }
+
+    @Test
+    fun leavesUnrelatedCommandsUnmatched() {
+        assertEquals(null, VoiceScreenTargetCommandParser.parse("ارفع الصوت"))
+        assertEquals(null, VoiceScreenTargetCommandParser.parse("افتح يوتيوب"))
+    }
+}
