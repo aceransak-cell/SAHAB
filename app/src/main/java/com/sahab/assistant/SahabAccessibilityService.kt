@@ -291,7 +291,7 @@ class SahabAccessibilityService : AccessibilityService() {
             )
             values.forEach { raw ->
                 val value = raw.trim().take(2048)
-                if (value.isNotBlank()) {
+                if (value.isNotBlank() && preferred) {
                     val normalized = when {
                         value.startsWith("https://", true) -> value
                         value.startsWith("www.", true) || Regex("^[a-z0-9.-]+\\.[a-z]{2,}(/.*)?$", RegexOption.IGNORE_CASE).matches(value) ->
