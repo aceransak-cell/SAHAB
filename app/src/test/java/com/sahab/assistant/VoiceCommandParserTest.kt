@@ -267,6 +267,11 @@ class VoiceCommandParserTest {
         )
     }
     @Test
+    fun doesNotTreatProviderOnlyLaunchAsTrackSearch() {
+        assertTrue(VoiceCommandParser.parse("شغل يوتيوب") !is SahabCommand.PlayMusic)
+        assertTrue(VoiceCommandParser.parse("افتح يوتيوب") !is SahabCommand.PlayMusic)
+    }
+    @Test
     fun recognizesDirectSahabStopPhrasesWithHighestPriority() {
         listOf(
             "توقف يا سحاب",
