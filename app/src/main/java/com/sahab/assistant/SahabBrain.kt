@@ -82,7 +82,7 @@ object SahabBrain {
         ))
 
         val explicitWebsite = text.startsWith("افتح موقع ") || text.startsWith("افتح الموقع ")
-        val open = Regex("^(?:افتح|شغل|ودني|روح\\s+الى|انتقل\\s+الى)\\s+(.+)$").find(text)
+        val open = Regex("^(?:افتح|فتح|شغل|ودني|وديني|خذني|دخلني|ادخل|روح|روحلي|اذهب|انتقل)(?:\\s+(?:الى|على|لي))?\\s+(.+)$").find(text)
         val targetText = open?.groupValues?.get(1)?.trim()
         if (!targetText.isNullOrBlank()) {
             if (explicitWebsite) {
