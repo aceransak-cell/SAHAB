@@ -80,7 +80,7 @@ class MainActivity : Activity() {
         super.onStart()
         val filter = IntentFilter(SahabVoiceService.ACTION_LIVE_TRANSCRIPT)
         if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(liveTranscriptReceiver, filter, RECEIVER_NOT_EXPORTED)
+            registerReceiver(liveTranscriptReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(liveTranscriptReceiver, filter)
