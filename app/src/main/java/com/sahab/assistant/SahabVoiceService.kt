@@ -77,10 +77,20 @@ class SahabVoiceService : Service() {
     private fun startListening(pushToTalk: Boolean = false) {
         if (active) {
             if (pushToTalk) {
-                pushToTalkSession = true
-                pushToTalkReleaseRequested = false
-                saveListening(true)
-                if (!recognitionInProgress) startRecognition()
+                try {
+                    val notification = VoiceServiceNotifications.build(this, CHANNEL_ID)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification)
+                    }
+                    pushToTalkSession = true
+                    pushToTalkReleaseRequested = false
+                    saveListening(true)
+                    if (!recognitionInProgress) startRecognition()
+                } catch (error: Exception) {
+                    saveStatus("تعذر إعادة تشغيل الميكروفون. حاول مرة أخرى.")
+                }
             }
             return
         }
