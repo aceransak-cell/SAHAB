@@ -54,7 +54,7 @@ sealed class SahabCommand {
     data object StopQuestionCapture : SahabCommand()
     data class MediaControl(val action: MediaAction) : SahabCommand()
     data class PlayMusic(val query: String, val provider: MusicProvider = MusicProvider.AUTO) : SahabCommand()
-    enum class MusicProvider { AUTO, YOUTUBE_MUSIC, SPOTIFY }
+    enum class MusicProvider { AUTO, YOUTUBE, YOUTUBE_MUSIC, SPOTIFY }
     enum class MediaAction { PLAY, PAUSE, MUTE, UNMUTE }
     data class CallContact(val name: String) : SahabCommand()
     data object StartDictation : SahabCommand()
