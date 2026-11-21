@@ -102,7 +102,6 @@ class SahabVoiceService : Service() {
     private val speechEngine by lazy(LazyThreadSafetyMode.NONE) {
         AndroidSpeechRecognitionEngine(this)
     }
-    private var wakeWordSessionUntilMs = 0L
 
     private fun startRecognition() {
         if (!active || recognitionInProgress || !recognitionLifecycle.beginSession()) return
@@ -227,22 +226,13 @@ class SahabVoiceService : Service() {
                 dictationMode = false
                 saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.")
             }
-            val commandInput = if (dictationWasActive) {
-                DictationModePolicy.stripWakePrefix(spoken)
-            } else {
-                val wakeMatch = Regex("^(?:يا\\s*)?سحاب(?:[\\s،,.!؟]+|$)", RegexOption.IGNORE_CASE).find(spoken.trim())
-                if (wakeMatch != null) {
-                    wakeWordSessionUntilMs = System.currentTimeMillis() + WAKE_SESSION_TIMEOUT_MS
-                    val afterWake = spoken.trim().substring(wakeMatch.range.last + 1).trim()
-                    if (afterWake.isBlank()) { saveStatus("تفضل، أنا أسمعك."); return }
-                    afterWake
-                } else if (System.currentTimeMillis() <= wakeWordSessionUntilMs) {
-                    wakeWordSessionUntilMs = System.currentTimeMillis() + WAKE_SESSION_TIMEOUT_MS
-                    spoken
-                } else {
-                    saveStatusQuietly("بانتظار كلمة سحاب للتنشيط.")
-                    return
-                }
+            // Listening is explicitly started by the user from the app or
+            // Android Assist. A wake word is optional, not a gate: documented
+            // commands such as "افتح يوتيوب" must not be silently discarded.
+            val commandInput = DictationModePolicy.stripWakePrefix(spoken)
+            if (commandInput.isBlank()) {
+                saveStatus("تفضل، أنا أسمعك.")
+                return
             }
             val interpretation = SahabIntentInterpreter.interpret(commandInput)
             val executeDuringDictation = !dictationWasActive ||
@@ -1236,7 +1226,6 @@ class SahabVoiceService : Service() {
         active = false
         recognitionLifecycle.stop()
         dictationMode = false
-        wakeWordSessionUntilMs = 0L
         taskRunning = false
         taskGeneration++
         taskState.cancel()
@@ -1313,7 +1302,6 @@ class SahabVoiceService : Service() {
         private const val RECOGNITION_WATCHDOG_MS = 45000L
         private const val RECOGNITION_FINAL_TIMEOUT_MS = 20000L
         private const val RECOGNITION_RESTART_DELAY_MS = 350L
-        private const val WAKE_SESSION_TIMEOUT_MS = 15000L
         private const val CHANNEL_ID = "sahab_voice"
         private const val NOTIFICATION_ID = 204
     }
