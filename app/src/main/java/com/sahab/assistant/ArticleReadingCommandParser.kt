@@ -50,7 +50,8 @@ internal object ArticleReadingCommandParser {
             "summarize the article",
             "summarize this topic"
         )
-        return phrases.any { phrase ->
+        return phrases.any { rawPhrase ->
+            val phrase = ArabicCommandVocabulary.normalize(rawPhrase)
             text == phrase || text.startsWith("$phrase ") || text.endsWith(" $phrase")
         }
     }
