@@ -6,7 +6,7 @@ import java.util.Locale
 
 object AcademicMathEngine {
     fun answer(question: String): String? {
-        var expression = normalizeDigits(question.lowercase())
+        var expression = AcademicTextNormalizer.normalizeDigits(question.lowercase())
         val percentage = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*(?:%|بالمئة|بالمية)\\s*من\\s*([0-9]+(?:\\.[0-9]+)?)").find(expression)
         if (percentage != null && listOf("احسب", "كم", "يساوي").any(expression::contains)) {
             val part = percentage.groupValues[1].toDoubleOrNull() ?: return null
@@ -57,15 +57,6 @@ object AcademicMathEngine {
         val symbols = DecimalFormatSymbols(Locale.US)
         return DecimalFormat("0.########", symbols).format(if (kotlin.math.abs(value) < 1.0e-10) 0.0 else value)
     }
-
-    private fun normalizeDigits(value: String): String = value.map { ch ->
-        when (ch) {
-            '٠' -> '0'; '١' -> '1'; '٢' -> '2'; '٣' -> '3'; '٤' -> '4'
-            '٥' -> '5'; '٦' -> '6'; '٧' -> '7'; '٨' -> '8'; '٩' -> '9'
-            '٫' -> '.'
-            else -> ch
-        }
-    }.joinToString("")
 
     private class ExpressionParser(private val source: String) {
         private val tokens = Regex("\\d+(?:\\.\\d+)?|[()+\\-*/^]").findAll(source).map { it.value }.toList()
