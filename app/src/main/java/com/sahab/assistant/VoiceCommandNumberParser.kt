@@ -17,7 +17,7 @@ internal object VoiceCommandNumberParser {
     )
 
     fun extract(text: String): Int? {
-        Regex("\\d{1,3}").find(text)?.value?.toIntOrNull()?.let { return it }
+        Regex("(?<!\\d)\\d{1,3}(?!\\d)").find(text)?.value?.toIntOrNull()?.let { return it }
         return text.split(' ').firstNotNullOfOrNull { numberWords[it] }
     }
 }
