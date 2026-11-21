@@ -284,7 +284,8 @@ object VoiceCommandParser {
         val typeMatch = Regex("^(?:اكتب(?:\\s+لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(text)
         if (typeMatch != null && typeMatch.groupValues[1].isNotBlank()) {
             val rawTypeMatch = Regex("^(?:اكتب(?:\\s+لي)?|املي|امل|دون|سجل نص)\\s+(.+)$").find(raw.trim())
-            val requestedText = rawTypeMatch?.groupValues?.get(1)?.trim().orEmpty()
+            val requestedText = rawTypeMatch?.groupValues?.get(1)?.trim()
+                ?: typeMatch.groupValues[1].trim()
             val cleanText = removeEmoji(requestedText)
             if (cleanText.isNotBlank()) return SahabCommand.TypeText(cleanText)
             return SahabCommand.Unknown
@@ -432,5 +433,5 @@ object VoiceCommandParser {
     }
 
     private fun normalize(raw: String): String =
-        ArabicTextNormalizer.forMatching(raw)
+        ArabicCommandVocabulary.normalize(raw)
 }
