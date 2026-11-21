@@ -630,6 +630,7 @@ class SahabVoiceService : Service() {
             setDictationMode = { dictationMode = it },
             isActive = { active },
             isRecognitionInProgress = { recognitionInProgress },
+            setRecognitionResultHandled = { recognitionResultHandled = it },
             incrementTaskGeneration = { taskGeneration++ },
             saveStatus = ::saveStatus,
             setBrightness = ::setBrightness,
