@@ -164,8 +164,10 @@ class VoiceCommandParserTest {
 
     @Test
     fun doesNotTreatVolumeAdjustmentAsScrolling() {
-        assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("ارفع الصوت"))
-        assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("نزل الصوت"))
+        assertEquals(SahabCommand.VolumeAdjust(1), VoiceCommandParser.parse("ارفع الصوت"))
+        assertEquals(SahabCommand.VolumeAdjust(-1), VoiceCommandParser.parse("نزل الصوت"))
+        assertFalse(VoiceCommandParser.parse("ارفع الصوت") is SahabCommand.Scroll)
+        assertFalse(VoiceCommandParser.parse("نزل الصوت") is SahabCommand.Scroll)
     }
 
     @Test
