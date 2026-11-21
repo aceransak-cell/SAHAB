@@ -116,8 +116,50 @@ object AppCatalog {
         "com.google.android.dialer" to "phone",
         "com.google.android.contacts" to "contacts",
         "com.google.android.calendar" to "calendar",
-        "com.google.android.calculator" to "calculator"
-    )
+        "com.google.android.calculator" to "calculator",
+        // Common Arabic and English names for apps currently found on the device.
+        "كلود" to "claude", "كلود اي اي" to "claude", "claude" to "claude", "com.anthropic.claude" to "claude",
+        "بيربلكسيتي" to "perplexity", "perplexity" to "perplexity", "ai.perplexity.app.android" to "perplexity",
+        "كوين" to "qwen", "كيوين" to "qwen", "qwen" to "qwen", "tongyi" to "qwen", "com.tongyi.intl" to "qwen",
+        "ديب سيك" to "deepseek", "ديبسيك" to "deepseek", "deepseek" to "deepseek",
+        "خرائط ياندكس" to "yandex maps", "ياندكس مابس" to "yandex maps", "yandex maps" to "yandex maps",
+        "ياندكس" to "yandex", "yandex" to "yandex", "تاكسي ياندكس" to "yandex taxi", "ياندكس تاكسي" to "yandex taxi",
+        "فكونتاكتي" to "vk", "في كي" to "vk", "vk" to "vk", "فايبر" to "viber",
+        "بينتريست" to "pinterest", "pinterest" to "pinterest", "سناب تيوب" to "snaptube", "snaptube" to "snaptube",
+        "ون مي" to "one me", "وان مي" to "one me", "one me" to "one me",
+        "او زون" to "ozon", "اوزون" to "ozon", "ozon" to "ozon", "وايلد بيريز" to "wildberries", "wildberries" to "wildberries",
+        "علي بابا" to "alibaba", "علي بابا انترناشيونال" to "alibaba", "علي اكسبرس" to "aliexpress",
+        "مايكروسوفت وورد" to "word", "كانفا" to "canva", "ريبلت" to "replit", "replit" to "replit",
+        "اي كود" to "acode", "اكود" to "acode", "acode" to "acode", "ترجمة ياندكس" to "yandex translate",
+        "مترجم ياندكس" to "yandex translate", "ياندكس ترجمة" to "yandex translate",
+        "مشغل لارك" to "lark player", "لارك بلاير" to "lark player", "lark player" to "lark player",
+        "سناب تيوب" to "snaptube", "مشغل ام اكس" to "mx player", "mx player" to "mx player",
+        "قارئ pdf" to "pdf reader", "قارئ بي دي اف" to "pdf reader", "بي دي اف" to "pdf reader",
+        "wps" to "wps office", "دبليو بي اس" to "wps office", "wps office" to "wps office",
+        "فايتبيت" to "fitbit", "fitbit" to "fitbit", "سبورتس تايمر" to "sports timer",
+        "اوتو كليكر" to "auto clicker", "النقر التلقائي" to "auto clicker",
+        "كيو ار" to "qr scanner", "قارئ الباركود" to "barcode scanner",
+        "وان درايف" to "onedrive", "تيليجرام" to "telegram", "انستجرام" to "instagram",
+        "com.instagram.barcelona" to "threads", "com.instagram.android" to "instagram",
+        "com.google.android.apps.youtube.music" to "youtube music",
+        "com.snapchat.android" to "snapchat", "com.pinterest" to "pinterest",
+        "com.vkontakte.android" to "vk", "ru.oneme.app" to "one me",
+        "ru.ozon.app.android" to "ozon", "ru.wildberries.ru" to "wildberries",
+        "com.dywx.larkplayer" to "lark player", "com.flightina.flights" to "flightina",
+        "com.snaptube.premium" to "snaptube", "com.sec.android.app.sbrowser" to "samsung internet",
+        "com.alibaba.intl.android.apps.poseidon" to "alibaba", "com.wolf.bot" to "wolf",
+        "com.vanta.guess" to "vanta", "com.vexor.app" to "vexor",
+        "com.openai.chatgpt" to "chatgpt", "com.anthropic.claude" to "claude",
+        "ai.qwenlm.chat.android" to "qwen", "com.deepseek.chat" to "deepseek",
+        "ru.yandex.yandexmaps" to "yandex maps", "ru.yandex.translate" to "yandex translate",
+        "ru.yandex.taxi" to "yandex taxi", "com.github.android" to "github",
+        "com.replit.app" to "replit", "com.whatsapp.w4b" to "whatsapp business",
+        "com.whatsapp" to "whatsapp", "org.telegram.messenger" to "telegram",
+        "com.facebook.katana" to "facebook", "com.facebook.orca" to "messenger",
+        "com.twitter.android" to "twitter", "com.zhiliaoapp.musically" to "tiktok",
+        "com.spotify.music" to "spotify", "com.netflix.mediaclient" to "netflix",
+        "com.canva.editor" to "canva", "com.binance.dev" to "binance",
+        "com.bybit.app" to "bybit", "com.termux" to "termux", "app.ladb.connect" to "ladb"
 
     fun installedApps(context: Context): List<InstalledSahabApp> {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
@@ -198,13 +240,23 @@ object AppCatalog {
         fun score(app: InstalledSahabApp): Int {
             val label = normalize(app.label)
             val packageName = normalize(app.packageName)
+            val compactQuery = query.replace(" ", "")
+            val compactLabel = label.replace(" ", "")
+            val compactPackage = packageName.replace(" ", "")
+            val queryTokens = query.split(" ").filter { it.isNotBlank() }
+            val labelTokens = label.split(" ").filter { it.isNotBlank() }
+            val packageTokens = packageName.split(" ").filter { it.isNotBlank() }
             return when {
-                label == query || packageName == query -> 100
-                aliasEntry != null && label == normalize(aliasEntry.key) -> 100
-                packageName.substringAfterLast(' ') == query -> 90
-                label.startsWith(query) || query.startsWith(label) -> 75
-                label.contains(query) || query.contains(label) -> 60
-                packageName.contains(query) -> 45
+                label == query || packageName == query -> 120
+                aliasEntry != null && label == normalize(aliasEntry.key) -> 118
+                compactLabel == compactQuery || compactPackage.endsWith(compactQuery) -> 112
+                label.startsWith(query) -> 100
+                queryTokens.size > 1 && queryTokens.all { it in labelTokens } -> 96
+                queryTokens.size > 1 && queryTokens.all { it in packageTokens } -> 90
+                label.contains(query) -> 82
+                packageName.endsWith(" $query") -> 78
+                packageName.contains(query) -> if (query.length >= 4) 68 else 0
+                query.length >= 4 && compactLabel.contains(compactQuery) -> 62
                 else -> 0
             }
         }
