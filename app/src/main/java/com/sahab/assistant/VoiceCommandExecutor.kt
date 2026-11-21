@@ -39,78 +39,13 @@ internal class VoiceCommandExecutor(
             saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.")
         }
         if (VoiceTextEditingCommandExecutor(context, isDictationMode, saveStatus).execute(command)) return
+        if (VoiceCommandScreenInteractionExecutor(context, saveStatus).execute(command)) return
 
         when (command) {
-            is SahabCommand.Scroll -> {
-                saveStatus("أنفذ التمرير وأتحقق من تحرك الشاشة...")
-                SahabAccessibilityService.scrollCurrentScreenVerified(
-                    command.direction, command.steps, command.fraction
-                ) { accepted, changed ->
-                    SahabDiagnostics.record(context, "SCROLL", accepted && changed)
-                    saveStatus(when {
-                        !accepted -> "تعذر بدء التمرير. تحقق من خدمة إمكانية الوصول."
-                        changed -> "تم التمرير وتغير محتوى الشاشة."
-                        else -> "أرسلت إيماءة التمرير، لكن لم أتحقق من تغير الشاشة. لم أكررها تلقائياً."
-                    })
-                }
-            }
             is SahabCommand.Brightness -> setBrightness(command.percent)
             is SahabCommand.BrightnessAdjust -> adjustBrightness(command.delta)
             SahabCommand.BrightnessUp -> adjustBrightness(1)
             SahabCommand.BrightnessDown -> adjustBrightness(-1)
-            SahabCommand.TapReference -> {
-                saveStatus("أتحقق من مرجعك إلى آخر عنصر على الشاشة الحالية...")
-                SahabAccessibilityService.clickLastVerifiedTarget { accepted, changed ->
-                    SahabDiagnostics.record(context, "REFERENCE_TAP", accepted && changed)
-                    saveStatus(when {
-                        !accepted -> "لم أجد مرجعاً واضحاً وصالحاً على الشاشة الحالية. قل اسم العنصر أو اقرأ النتائج مجدداً."
-                        changed -> "نفذت الإجراء على العنصر الذي أشرت إليه وتغيرت الشاشة."
-                        else -> "أرسلت الضغط على العنصر المشار إليه، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
-                    })
-                }
-            }
-            is SahabCommand.Tap -> {
-                saveStatus("أبحث عن العنصر المطلوب وأتحقق من نتيجة الضغط...")
-                SahabAccessibilityService.clickScreenElementVerified(command.target) { accepted, changed ->
-                    SahabDiagnostics.record(context, "ELEMENT_TAP", accepted && changed)
-                    saveStatus(when {
-                        !accepted -> "لم أجد عنصراً واضحاً قابلاً للضغط."
-                        changed -> "ضغطت على العنصر وتغيرت الشاشة."
-                        else -> "أرسلت الضغط، لكن لم أتحقق من تغير الشاشة. لن أكرر الإجراء تلقائياً."
-                    })
-                }
-            }
-            is SahabCommand.TapOrdinal -> {
-                saveStatus("أتحقق من العناصر المرئية قبل اختيار العنصر رقم ${command.index + 1}...")
-                SahabAccessibilityService.clickScreenOrdinalVerified(command.index) { accepted, changed ->
-                    SahabDiagnostics.record(context, "ORDINAL_TAP", accepted && changed)
-                    saveStatus(when {
-                        !accepted -> "لم أجد نتيجة مناسبة للترتيب المطلوب؛ لم أنفذ ضغطاً عشوائياً."
-                        changed -> "تغيرت الشاشة بعد اختيار العنصر رقم ${command.index + 1}."
-                        else -> "أرسلت الضغط على العنصر رقم ${command.index + 1}، لكن لم أستطع تأكيد تغير الشاشة. لن أكرر الضغط تلقائياً."
-                    })
-                }
-            }
-            is SahabCommand.LongPress -> {
-                SahabAccessibilityService.longPressScreenElementVerified(command.target) { accepted, changed ->
-                    SahabDiagnostics.record(context, "LONG_PRESS", accepted && changed)
-                    saveStatus(when {
-                        !accepted -> "لم أجد العنصر المطلوب للضغط المطول."
-                        changed -> "نفذت الضغط المطول وتغيرت الشاشة."
-                        else -> "أرسلت الضغط المطول، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
-                    })
-                }
-            }
-            is SahabCommand.Drag -> {
-                SahabAccessibilityService.dragScreenElementsVerified(command.source, command.destination) { accepted, changed ->
-                    SahabDiagnostics.record(context, "DRAG", accepted && changed)
-                    saveStatus(when {
-                        !accepted -> "لم أتعرف على موضعي العنصرين للسحب."
-                        changed -> "نفذت السحب وتغيرت الشاشة."
-                        else -> "أرسلت السحب، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
-                    })
-                }
-            }
             SahabCommand.SendMessage -> {
                 val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
                 val pendingText = SahabAccessibilityService.readFocusedFieldText()
@@ -171,24 +106,6 @@ internal class VoiceCommandExecutor(
                     if (opened) "فتحت البحث عن ${command.query} في $provider. اختر النتيجة لبدء التشغيل."
                     else "لم أتمكن من فتح تطبيق موسيقى يدعم البحث عن ${command.query}."
                 )
-            }
-            SahabCommand.ReadScreen -> {
-                SahabDiagnostics.record(context, "SCREEN_READ_REQUESTED")
-                saveStatus("ألتقط الشاشة وأحلل النصوص العربية محلياً...")
-                SahabAccessibilityService.readScreenWithOcr { result ->
-                    saveStatus(if (result.isBlank()) "لم أستخرج نصاً واضحاً من الشاشة." else result)
-                }
-            }
-            SahabCommand.ReadResults -> {
-                val results = SahabAccessibilityService.readInteractiveResults()
-                SahabDiagnostics.record(context, "READ_RESULTS", results.isNotEmpty())
-                if (results.isEmpty()) {
-                    saveStatus("لم أتعرف على نتائج تفاعلية واضحة في الشاشة الحالية.")
-                } else {
-                    val spokenResults = results.mapIndexed { index, label -> "${index + 1}: $label" }
-                        .joinToString("؛ ")
-                    saveStatus("النتائج الظاهرة: $spokenResults")
-                }
             }
             SahabCommand.StartQuestionCapture -> {
                 context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE).edit()
@@ -272,26 +189,6 @@ internal class VoiceCommandExecutor(
                             }
                         }
                     }
-                }
-            }
-            is SahabCommand.Navigate -> {
-                val label = when (command.action) {
-                    SahabCommand.Navigation.HOME -> "الشاشة الرئيسية"
-                    SahabCommand.Navigation.BACK -> "الشاشة السابقة"
-                    SahabCommand.Navigation.RECENTS -> "التطبيقات الأخيرة"
-                }
-                SahabAccessibilityService.navigateVerified(command.action) { accepted, changed ->
-                    val event = when (command.action) {
-                        SahabCommand.Navigation.HOME -> "NAV_HOME"
-                        SahabCommand.Navigation.BACK -> "NAV_BACK"
-                        SahabCommand.Navigation.RECENTS -> "NAV_RECENTS"
-                    }
-                    SahabDiagnostics.record(context, event, accepted && changed)
-                    saveStatus(when {
-                        !accepted -> "تعذر طلب الانتقال إلى $label."
-                        changed -> "انتقلت إلى $label وتم التحقق من تغير الشاشة."
-                        else -> "أرسلت أمر الانتقال إلى $label، لكن لم أتحقق من تغير الشاشة. لن أكرر الأمر تلقائياً."
-                    })
                 }
             }
             is SahabCommand.SystemStatus -> {
