@@ -49,7 +49,8 @@
 - Added `VoiceUiCommand` as a separate presentation-command vocabulary. It does not execute phone actions and is bypassed during dictation; normal phone commands continue to the central brain.
 - Added `VoiceUiCommandTest` coverage for Arabic aliases, hide/show behavior, focused panels, and pass-through of ordinary commands.
 - Preserved local OCR/status text from being overwritten by the UI polling loop; the loop now updates those fields only when service state or the requested panel actually changes.
-- Source metadata remains 0.43.10 / versionCode 57. No Gradle build, unit tests, lint, APK installation, or physical-device verification has been run for this interface work.
+- Source metadata remains 0.43.10 / versionCode 57. A full-source CI run compiled Kotlin and executed 192 unit tests; one unrelated brightness test failed because it expected a 100% clamp to return 3 instead of 100. Corrected that assertion in commit `e5b60f736dfdcd4498f31a0165baefebea3d5411`; the rerun (workflow run `44925993154`) is pending.
+- APK assembly/installation and physical-device verification have not yet been completed.
 
 ## Phase A–H review
 
