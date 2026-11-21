@@ -1,0 +1,80 @@
+package com.sahab.assistant
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
+
+/**
+ * Sends only through one explicit, uniquely resolved Send control in an external app.
+ * It refuses ambiguous controls and never falls back to OCR for irreversible actions.
+ */
+internal class AccessibilityMessageSender(
+    private val service: AccessibilityService
+) {
+
+    fun sendCurrentMessage(): Boolean {
+        val root = service.rootInActiveWindow ?: return false
+        val packageName = root.packageName?.toString().orEmpty()
+        if (packageName.isBlank() || packageName == service.applicationContext.packageName) return false
+
+        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        if (!field.isEnabled || !field.isVisibleToUser || field.isPassword) return false
+        if (field.text?.toString().orEmpty().isBlank()) return false
+
+        val sendLabels = setOf(
+            "ارسال", "ارسل", "ارسال الرسالة",
+            "send", "send message", "send a message"
+        )
+        val candidates = linkedMapOf<String, AccessibilityNodeInfo>()
+
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 30 || candidates.size > 20 ||
+                !node.isVisibleToUser || node.isPassword
+            ) return
+
+            val labels = listOf(
+                node.text?.toString().orEmpty(),
+                node.contentDescription?.toString().orEmpty(),
+                node.viewIdResourceName.orEmpty()
+            )
+            val exactLabelMatch = labels.any { AccessibilityTargetResolver.normalizeLabel(it) in sendLabels }
+            val resourceIdTail = node.viewIdResourceName
+                ?.substringAfterLast('/')?.lowercase().orEmpty()
+            if (exactLabelMatch || resourceIdTail == "send") {
+                var clickable: AccessibilityNodeInfo? = node
+                var parentDepth = 0
+                while (clickable != null && parentDepth < 8 &&
+                    !(clickable.isClickable && clickable.isEnabled &&
+                        clickable.isVisibleToUser)
+                ) {
+                    clickable = clickable.parent
+                    parentDepth++
+                }
+
+                if (clickable != null && clickable.isClickable &&
+                    clickable.isEnabled && clickable.isVisibleToUser &&
+                    !clickable.isPassword
+                ) {
+                    val bounds = Rect()
+                    clickable.getBoundsInScreen(bounds)
+                    val key = listOf(
+                        clickable.viewIdResourceName.orEmpty(),
+                        clickable.className?.toString().orEmpty(),
+                        bounds.left, bounds.top, bounds.right, bounds.bottom
+                    ).joinToString("|")
+                    candidates.putIfAbsent(key, clickable)
+                }
+            }
+
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child, depth + 1)
+            }
+        }
+
+        collect(root, 0)
+        if (candidates.size != 1) return false
+        return candidates.values.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+}
