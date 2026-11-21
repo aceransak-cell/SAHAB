@@ -17,6 +17,7 @@ internal class VoiceCommandExecutor(
     private val setDictationMode: (Boolean) -> Unit,
     private val isActive: () -> Boolean,
     private val isRecognitionInProgress: () -> Boolean,
+    private val setRecognitionResultHandled: (Boolean) -> Unit,
     private val incrementTaskGeneration: () -> Unit,
     private val saveStatus: (String) -> Unit,
     private val setBrightness: (Int) -> Unit,
@@ -386,7 +387,7 @@ internal class VoiceCommandExecutor(
                 taskState.cancel()
                 TaskCheckpointStore.clear(context)
                 if (isActive()) {
-                    recognitionResultHandled = false
+                    setRecognitionResultHandled(false)
                     handler.postDelayed({
                         if (isActive() && !isRecognitionInProgress()) startRecognition()
                     }, 200L)
@@ -395,7 +396,7 @@ internal class VoiceCommandExecutor(
                 saveStatus("ألغيت المهمة الحالية بناءً على طلبك.")
             }
             SahabCommand.Unknown -> {
-                if (dictationMode) {
+                if (isDictationMode()) {
                     val ok = SahabAccessibilityService.appendText(spoken)
                     if (!ok) {
                         setDictationMode(false)
