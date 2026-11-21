@@ -478,21 +478,29 @@ class SahabAccessibilityService : AccessibilityService() {
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0L, 360L))
                 .build()
+            val gestureWatchdog = Runnable { finish() }
             val dispatched = dispatchGesture(
                 gesture,
                 object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
+                        scrollHandler.removeCallbacks(gestureWatchdog)
                         acceptedAny = true
                         scrollHandler.postDelayed({ verifyStep() }, 550L)
                     }
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
+                        scrollHandler.removeCallbacks(gestureWatchdog)
                         finish()
                     }
                 },
                 scrollHandler
             )
-            if (!dispatched) finish()
+            if (dispatched) {
+                acceptedAny = true
+                scrollHandler.postDelayed(gestureWatchdog, 2500L)
+            } else {
+                finish()
+            }
         }
 
         performNext = {
