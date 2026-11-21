@@ -25,4 +25,15 @@ class AcademicMathEngineTest {
         assertNull(AcademicMathEngine.answer("احسب 5 / 0"))
         assertNull(AcademicMathEngine.answer("الطقس اليوم"))
     }
+
+    @Test
+    fun solvesSingleVariableLinearEquations() {
+        assertEquals("حل المعادلة: س = 4.", AcademicMathEngine.answer("حل المعادلة 2x + 3 = 11"))
+    }
+
+    @Test
+    fun calculatesSquareRootsAndRejectsNegativeRealRoots() {
+        assertEquals("الجذر التربيعي هو 5.", AcademicMathEngine.answer("احسب الجذر التربيعي لـ 25"))
+        assertEquals("لا يوجد جذر تربيعي حقيقي لعدد سالب.", AcademicMathEngine.answer("جذر -9"))
+    }
 }
