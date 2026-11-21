@@ -260,4 +260,23 @@ class BrowserTabCommandTest {
             VoiceCommandParser.parse("previous tab")
         )
     }
+
+    @Test
+    fun brightnessCommandsAreRestrictedToZeroThroughThreePercent() {
+        assertEquals(SahabCommand.Brightness(0), VoiceCommandParser.parse("اجعل الاضاءة صفر بالمية"))
+        assertEquals(SahabCommand.Brightness(3), VoiceCommandParser.parse("سطوع 3 بالمية"))
+        assertEquals(SahabCommand.Brightness(3), VoiceCommandParser.parse("الاضاءة 15 بالمية"))
+        assertEquals(0, BrightnessPolicy.clampPercent(0))
+        assertEquals(3, BrightnessPolicy.clampPercent(100))
+        assertEquals(1, BrightnessPolicy.toSystemValue(0))
+    }
+
+    @Test
+    fun recognizesExpandedEverydayNavigationPhrases() {
+        assertTrue(VoiceCommandParser.parse("ارفع شوي") is SahabCommand.Scroll)
+        assertTrue(VoiceCommandParser.parse("طلع فوق") is SahabCommand.Scroll)
+        assertTrue(VoiceCommandParser.parse("مرر للاعلى") is SahabCommand.Scroll)
+        assertEquals(SahabCommand.Navigate(SahabCommand.Navigation.BACK), VoiceCommandParser.parse("ردني"))
+        assertEquals(SahabCommand.SendMessage, VoiceCommandParser.parse("بعت"))
+    }
 }
