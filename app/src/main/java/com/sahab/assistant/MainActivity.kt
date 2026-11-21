@@ -14,7 +14,6 @@ import android.widget.Button
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.io.File
 
 class MainActivity : Activity() {
 
@@ -32,8 +31,21 @@ class MainActivity : Activity() {
             mainHandler.postDelayed(this, 180L)
         }
     }
-    private var pendingCameraFile: File? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val questionImageCoordinator by lazy(LazyThreadSafetyMode.NONE) {
+        QuestionImageActivityCoordinator(
+            activity = this,
+            cameraRequestCode = REQUEST_CAMERA_CAPTURE,
+            pickerRequestCode = REQUEST_PICK_QUESTION_IMAGE,
+            onStatus = { message -> if (!isFinishing && !isDestroyed) statusText.text = message },
+            onTranscript = { text ->
+                if (!isFinishing && !isDestroyed) {
+                    transcriptText.text = text
+                    transcriptText.visibility = View.VISIBLE
+                }
+            }
+        )
+    }
     private var isUiBusy = false
     private var pendingAssistLaunch = false
     private var permissionRequestInProgress = false
@@ -70,18 +82,14 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
-        if (isFinishing) {
-            pendingCameraFile?.let { if (it.exists()) it.delete() }
-            pendingCameraFile = null
-        }
+        questionImageCoordinator.onDestroy(isFinishing)
         super.onDestroy()
     }
 
     private fun handleLaunchAction(intent: Intent?) {
         when (intent?.action) {
             Intent.ACTION_ASSIST -> startListeningFromAssist()
-            ACTION_CAPTURE_QUESTION_PAGE -> captureTextImage()
-            ACTION_PICK_QUESTION_IMAGE -> pickQuestionImage()
+            else -> questionImageCoordinator.handleLaunchAction(intent?.action)
         }
     }
 
@@ -180,95 +188,20 @@ class MainActivity : Activity() {
         }
     }
 
-    // --- Camera / Picker ---
-    private fun captureTextImage() {
-        try {
-            val capture = QuestionImageInput.createCameraCapture(this)
-            val image = capture.file
-            val intent = capture.intent
-            pendingCameraFile = image
-            if (intent.resolveActivity(packageManager) == null) {
-                image.delete()
-                pendingCameraFile = null
-                statusText.text = "لا يوجد تطبيق كاميرا متاح."
-                return
-            }
-            startActivityForResult(intent, REQUEST_CAMERA_CAPTURE)
-            statusText.text = "التقط الصورة؛ سيحلل سحاب النص محلياً."
-        } catch (error: Exception) {
-            pendingCameraFile?.delete()
-            pendingCameraFile = null
-            statusText.text = "تعذر فتح الكاميرا: ${error.message ?: "خطأ"}"
-        }
-    }
-
-    private fun pickQuestionImage() {
-        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        try {
-            startActivityForResult(picker, REQUEST_PICK_QUESTION_IMAGE)
-            statusText.text = "اختر الصورة أو لقطة الشاشة التي التقطتها."
-        } catch (error: Exception) {
-            statusText.text = "تعذر فتح معرض الصور: ${error.message ?: "خطأ غير معروف"}"
-        }
-    }
-
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (isFinishing || isDestroyed) return
+        if (questionImageCoordinator.onActivityResult(requestCode, resultCode, data)) return
 
-        when (requestCode) {
-            REQUEST_ASSISTANT_ROLE -> {
-                val held = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                    getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
-                statusText.text = if (held) {
-                    "تم تعيين سحاب كمساعد Android الافتراضي. يمكنك استدعاؤه من زر/إيماءة المساعد في الهاتف."
-                } else {
-                    "لم يتم تعيين سحاب كمساعد افتراضي. يمكنك المحاولة مجدداً من الزر."
-                }
-            }
-            REQUEST_PICK_QUESTION_IMAGE -> {
-                if (resultCode != RESULT_OK || data?.data == null) {
-                    statusText.text = "لم يتم اختيار صورة."
-                    return
-                }
-                try {
-                    val image = QuestionImageInput.importSelectedImage(this, data.data!!)
-                    processQuestionImage(image)
-                } catch (error: Exception) {
-                    statusText.text = "تعذر استيراد الصورة: ${error.message ?: "خطأ"}"
-                }
-            }
-            REQUEST_CAMERA_CAPTURE -> {
-                val image = pendingCameraFile
-                pendingCameraFile = null
-                if (resultCode != RESULT_OK || image == null || !image.exists() || image.length() == 0L) {
-                    image?.delete()
-                    statusText.text = "تم إلغاء التصوير أو لم تُحفظ الصورة."
-                    return
-                }
-                processQuestionImage(image)
+        if (requestCode == REQUEST_ASSISTANT_ROLE) {
+            val held = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
+            statusText.text = if (held) {
+                "تم تعيين سحاب كمساعد Android الافتراضي. يمكنك استدعاؤه من زر/إيماءة المساعد في الهاتف."
+            } else {
+                "لم يتم تعيين سحاب كمساعد افتراضي. يمكنك المحاولة مجدداً من الزر."
             }
         }
-    }
-
-    private fun processQuestionImage(image: File) {
-        QuestionImageOcrWorkflow(
-            activity = this,
-            handler = mainHandler,
-            onStatus = { message ->
-                if (!isFinishing && !isDestroyed) statusText.text = message
-            },
-            onTranscript = { text ->
-                if (!isFinishing && !isDestroyed) {
-                    transcriptText.text = text
-                    transcriptText.visibility = View.VISIBLE
-                }
-            }
-        ).process(image)
     }
 
     // --- Dialogs ---
