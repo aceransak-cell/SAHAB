@@ -27,9 +27,9 @@ internal object RecognitionErrorPolicy {
         else -> "تعثر محرك Android (رمز $error)؛ سأعيد محاولة الاستماع."
     }
 
-    fun retryDelayMs(error: Int): Long = when (error) {
+    fun retryDelayMs(error: Int, defaultDelayMs: Long): Long = when (error) {
         SpeechRecognizer.ERROR_NO_MATCH,
-        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 350L
+        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> defaultDelayMs
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1800L
         SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> 5000L
         SpeechRecognizer.ERROR_NETWORK,
