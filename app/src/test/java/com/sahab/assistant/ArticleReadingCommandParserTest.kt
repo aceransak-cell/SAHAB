@@ -18,9 +18,14 @@ class ArticleReadingCommandParserTest {
             "اقرأ المقال ولخصه",
             "لخص الموضوع",
             "لخص لي الموضوع",
-            "لخص المقال",
+            "لخص لي هذا الموضوع",
+            "لخص لي المقال",
+            "لخص هذه المقالة",
             "لخص الصفحة",
+            "لخص محتوى الصفحة",
+            "اختصر لي الموضوع",
             "اعطني ملخص المقال",
+            "اقرأ لي المقالة كاملة",
             "اقرأ المقال حتى النهاية ثم لخصه"
         ).forEach { phrase ->
             assertTrue("phrase: $phrase", ArticleReadingCommandParser.isReadAndSummarizeRequest(phrase))
