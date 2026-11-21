@@ -73,5 +73,5 @@ sealed class SahabCommand {
     data class AcademicQuestion(val query: String) : SahabCommand()
     enum class Navigation { HOME, BACK, RECENTS }
     data object Unknown : SahabCommand()
-    enum class Direction { UP, DOWN }
+    enum class Direction { UP, DOWN, LEFT, RIGHT }
 }
