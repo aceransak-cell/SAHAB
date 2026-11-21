@@ -21,36 +21,23 @@ internal class VoiceTaskPlanExecutor(
 ) {
 
     fun execute(plan: SahabTaskPlan) {
-        if (!taskState.start(plan.actions.size)) return
-        val generation = nextTaskGeneration()
-        TaskCheckpointStore.begin(context, plan.actions.size, SahabAccessibilityService.currentPackage())
-        val learningSkillId = SkillMemory.skillId(plan.actions)
-        val now = System.currentTimeMillis()
-        val priorOutcome = SkillMemory.outcomes(context).firstOrNull { it.skillId == learningSkillId }
-            ?.takeIf { SkillLearningPolicy.isEvidenceFresh(it.updatedAt, now) }
-        val adaptiveRetryBudget = SkillLearningPolicy.retryBudget(
-            priorOutcome?.successes ?: 0,
-            priorOutcome?.failures ?: 0
+        val lifecycle = VoiceTaskLifecycleManager(
+            context,
+            taskState,
+            isCurrentTask,
+            nextTaskGeneration,
+            saveStatus
         )
-        SahabDiagnostics.record(context, "TASK_STARTED")
+        val session = lifecycle.begin(plan) ?: return
+        val generation = session.generation
+        val adaptiveRetryBudget = session.adaptiveRetryBudget
         var lastTypedText = ""
         var lastTypedPackage = ""
         var fieldAttempts = 0
         val guardedActionSteps = mutableSetOf<Int>()
-        saveStatus("فهمت المهمة. أنفذ خطواتها الآن.")
 
         fun finish(message: String, succeeded: Boolean? = null) {
-            if (!isCurrentTask(generation)) return
-            taskState.complete()
-            TaskCheckpointStore.clear(context)
-            // Only explicit verified outcomes train a skill. Cancellation,
-            // ambiguity, missing permissions and unattempted steps are unknown,
-            // not evidence that the underlying skill itself failed.
-            if (succeeded != null) {
-                SkillMemory.recordOutcome(context, learningSkillId, succeeded)
-            }
-            SahabDiagnostics.record(context, "TASK_FINISHED", succeeded)
-            saveStatus(message)
+            lifecycle.finish(session, message, succeeded)
         }
 
         fun runStep(index: Int) {
