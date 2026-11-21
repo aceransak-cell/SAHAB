@@ -580,8 +580,8 @@ class SahabVoiceService : Service() {
                             if (!taskRunning || generation != taskGeneration) return@postDelayed
                             val actualText = SahabAccessibilityService.readFocusedFieldText().orEmpty().trim()
                             val expectedText = action.text.trim()
-                            val verified = actualText.isNotBlank() &&
-                                (actualText.contains(expectedText) || expectedText.contains(actualText))
+                            val sameApp = SahabAccessibilityService.currentPackage() == lastTypedPackage
+                            val verified = sameApp && actualText == expectedText
                             if (verified) {
                                 saveStatus("تأكدت من ظهور النص. أنتقل إلى الخطوة التالية...")
                                 runStep(index + 1)
@@ -612,6 +612,7 @@ class SahabVoiceService : Service() {
                         finish("تجاهلت محاولة إرسال مكررة خلال ثوانٍ قليلة لحماية المحادثة.")
                         return
                     }
+                    val textToVerify = focusedText
                     val beforeSignature = SahabAccessibilityService.currentScreenSignature()
                     val sendAccepted = SahabAccessibilityService.sendMessage()
                     if (!sendAccepted) {
@@ -622,8 +623,8 @@ class SahabVoiceService : Service() {
                             if (!taskRunning || generation != taskGeneration) return@postDelayed
                             val afterSignature = SahabAccessibilityService.currentScreenSignature()
                             val signatureChanged = afterSignature != null && afterSignature != beforeSignature
-                            val textAppeared = lastTypedText.isNotBlank() &&
-                                SahabAccessibilityService.screenContainsText(lastTypedText)
+                            val textAppeared = textToVerify.isNotBlank() &&
+                                SahabAccessibilityService.screenContainsText(textToVerify)
                             val verified = signatureChanged && textAppeared
                             finish(
                                 if (verified) "تم إرسال السؤال وظهر نصه في المحادثة."
