@@ -41,6 +41,15 @@ internal class VoiceTaskPlanExecutor(
             lifecycle.finish(session, message, succeeded)
         }
 
+        val searchHandler = VoiceTaskSearchHandler(
+            context,
+            handler,
+            taskState,
+            isCurrentTask,
+            searchCurrentApp,
+            saveStatus
+        )
+
         fun runStep(index: Int) {
             taskState.resumed()
             if (!isServiceActive() || !isCurrentTask(generation)) {
@@ -125,91 +134,20 @@ internal class VoiceTaskPlanExecutor(
                     }
                 }
                 is SahabTaskAction.SearchCurrentApp -> {
-                    SahabDiagnostics.record(context, "CURRENT_APP_SEARCH")
-                    searchCurrentApp(action.query, generation, adaptiveRetryBudget) { message, verified -> finish(message, verified) }
+                    searchHandler.executeCurrentAppSearch(
+                        action.query,
+                        generation,
+                        adaptiveRetryBudget,
+                        ::finish
+                    )
                 }
                 is SahabTaskAction.SearchInApp -> {
-                    val matches = AppCatalog.findMatches(context, action.spokenName)
-                    val installed = matches.singleOrNull()
-                    val opened = if (installed == null) null else AppCatalog.launch(context, action.spokenName)
-                    if (installed == null && matches.size > 1) {
-                        finish("وجدت أكثر من تطبيق مطابق: ${matches.take(5).joinToString("، ") { it.label }}. اختر التطبيق من زر التطبيقات المثبتة ثم أعد أمر البحث.")
-                    } else if (installed == null) {
-                        finish("تطبيق ${action.spokenName} غير مثبت. لم أستخدم المتصفح.")
-                    } else if (opened == null) {
-                        finish("وجدت ${installed.label} لكنه تعذر تشغيله. لم أستخدم المتصفح.")
-                    } else {
-                        saveStatus("أرسلت طلب فتح ${opened.label}. أتحقق من ظهور التطبيق...")
-                        fun retrySearch(attempt: Int) {
-                            if (!isCurrentTask(generation)) return
-                            val modalState = SahabAccessibilityService.currentModalState()
-                            if (modalState.blocksAutomation) {
-                                finish(modalState.userMessage)
-                                return
-                            }
-                            if (attempt >= 5) {
-                                finish("فتحت ${opened.label} لكن لم أتعرف على واجهة البحث. لم أفتح المتصفح.")
-                                return
-                            }
-                            if (!SahabAccessibilityService.isPackageForeground(installed.packageName)) {
-                                if (VoiceTaskRetryPolicy.allowRetry(taskState, adaptiveRetryBudget)) {
-                                    taskState.waiting()
-                                    saveStatus("أنتظر ظهور ${opened.label} في المقدمة قبل التفاعل معه...")
-                                    handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
-                                } else {
-                                    finish("لم أتحقق من ظهور ${opened.label} في المقدمة؛ أوقفت البحث لحماية التطبيق المفتوح.")
-                                }
-                                return
-                            }
-                            fun typeAndSubmit(alreadyTyped: Boolean = false) {
-                                if (!isCurrentTask(generation)) return
-                                val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(action.query)
-                                if (!typed) {
-                                    if (!VoiceTaskRetryPolicy.allowRetry(taskState, adaptiveRetryBudget)) {
-                                        finish("بلغت المهمة حد إعادة المحاولة الآمن.")
-                                        return
-                                    }
-                                    taskState.waiting()
-                                    handler.postDelayed({ retrySearch(attempt + 1) }, 500L)
-                                    return
-                                }
-                                saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
-                                handler.postDelayed({
-                                    if (!isCurrentTask(generation)) return@postDelayed
-                                    val submitted = SahabAccessibilityService.submitSearch()
-                                    SahabDiagnostics.record(context, "IN_APP_SEARCH", submitted)
-                                    val visibleResults = if (submitted) SahabAccessibilityService.readInteractiveResults() else emptyList()
-                                    val verified = VoiceTaskActionVerifier.searchResultsVerified(submitted, visibleResults.size)
-                                    finish(
-                                        when {
-                                            !submitted -> "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث."
-                                            verified -> "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
-                                            else -> "أرسلت البحث داخل ${opened.label}، لكن لم أتحقق من ظهور نتائج قابلة للقراءة."
-                                        },
-                                        verified
-                                    )
-                                }, 450L)
-                            }
-                            val searchOpened = SahabAccessibilityService.clickAnyScreenElement(
-                                AppInteractionProfiles.searchLabels(installed.packageName)
-                            )
-                            if (searchOpened) {
-                                handler.postDelayed({ typeAndSubmit() }, 650L)
-                            } else if (SahabAccessibilityService.typeSearchText(action.query)) {
-                                typeAndSubmit(true)
-                            } else if (VoiceTaskRetryPolicy.allowRetry(taskState, adaptiveRetryBudget)) {
-                                taskState.waiting()
-                                handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
-                            } else {
-                                finish("بلغت المهمة حد إعادة المحاولة الآمن.")
-                            }
-                        }
-                        handler.postDelayed({
-                            if (!isCurrentTask(generation)) return@postDelayed
-                            if (SahabAccessibilityService.isPackageForeground(installed.packageName)) retrySearch(0)
-                            else finish("لم أتحقق من ظهور ${installed.label} في المقدمة؛ أوقفت البحث ولم أفتح المتصفح.")
-                        }, 1200L)
-                    }
+                    searchHandler.executeInAppSearch(
+                        action,
+                        generation,
+                        adaptiveRetryBudget,
+                        ::finish
+                    )
                 }
                 is SahabTaskAction.OpenUrl -> {
                     if (openWebUrl(action.url)) handler.postDelayed({
