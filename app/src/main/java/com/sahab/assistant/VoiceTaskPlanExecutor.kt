@@ -31,9 +31,6 @@ internal class VoiceTaskPlanExecutor(
         val session = lifecycle.begin(plan) ?: return
         val generation = session.generation
         val adaptiveRetryBudget = session.adaptiveRetryBudget
-        var lastTypedText = ""
-        var lastTypedPackage = ""
-        var fieldAttempts = 0
         val guardedActionSteps = mutableSetOf<Int>()
         val stepRunner = VoiceTaskStepRunner(context, taskState)
 
@@ -47,6 +44,13 @@ internal class VoiceTaskPlanExecutor(
             taskState,
             isCurrentTask,
             searchCurrentApp,
+            saveStatus
+        )
+
+        val textInputHandler = VoiceTaskTextInputHandler(
+            handler,
+            taskState,
+            isCurrentTask,
             saveStatus
         )
 
@@ -156,93 +160,17 @@ internal class VoiceTaskPlanExecutor(
                     }, 1300L) else finish("تعذر فتح ${action.label}. تأكد من وجود متصفح.")
                 }
                 is SahabTaskAction.TypeText -> {
-                    val typed = if (action.chatComposerOnly) {
-                        SahabAccessibilityService.typeIntoMessageField(action.text)
-                    } else {
-                        SahabAccessibilityService.typeText(action.text)
-                    }
-                    if (!typed && fieldAttempts < 4) {
-                        fieldAttempts++
-                        if (!VoiceTaskRetryPolicy.allowRetry(taskState, adaptiveRetryBudget)) {
-                            finish("بلغت المهمة حد إعادة المحاولة الآمن.")
-                            return
-                        }
-                        saveStatus("أنتظر ظهور خانة الرسالة وأحاول تحديدها...")
-                        taskState.waiting()
-                        handler.postDelayed({ runStep(index) }, 700L)
-                    } else if (!typed) {
-                        finish("لم أتعرف بأمان على خانة الرسالة بعد عدة محاولات. لم أكتب أو أرسل شيئاً.")
-                    } else {
-                        fieldAttempts = 0
-                        lastTypedText = action.text
-                        lastTypedPackage = SahabAccessibilityService.currentPackage().orEmpty()
-                        saveStatus("كتبت النص. أتحقق من ظهوره في الحقل...")
-                        handler.postDelayed({
-                            if (!isCurrentTask(generation)) return@postDelayed
-                            val actualText = SahabAccessibilityService.readFocusedFieldText()
-                            val verified = VoiceTaskActionVerifier.typedTextMatches(
-                                action.text,
-                                actualText,
-                                lastTypedPackage,
-                                SahabAccessibilityService.currentPackage()
-                            )
-                            if (verified) {
-                                saveStatus("تأكدت من ظهور النص. أنتقل إلى الخطوة التالية...")
-                                runStep(index + 1)
-                            } else {
-                                finish("لم أتحقق من ظهور النص في حقل الكتابة. لن أرسل شيئاً.", false)
-                            }
-                        }, 300L)
-                    }
+                    textInputHandler.executeTypeText(
+                        action,
+                        index,
+                        generation,
+                        adaptiveRetryBudget,
+                        { nextIndex -> runStep(nextIndex) },
+                        ::finish
+                    )
                 }
                 SahabTaskAction.SendMessage -> {
-                    // A task may send only the exact text it typed in the same app.
-                    // If the user navigated elsewhere or the field changed, stop.
-                    val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
-                    val focusedText = SahabAccessibilityService.readFocusedFieldText()
-                        .orEmpty().trim()
-                    if (!VoiceTaskActionVerifier.canSendTypedMessage(
-                            lastTypedText,
-                            lastTypedPackage,
-                            targetPackage,
-                            focusedText
-                        )
-                    ) {
-                        finish("لم أرسل شيئاً؛ لم أتحقق من أن النص الحالي هو النص الذي كتبته هذه المهمة في التطبيق نفسه.")
-                        return
-                    }
-
-                    // Sending is irreversible. Never retry automatically.
-                    val sendKey = "SEND|$targetPackage|$focusedText"
-                    if (!RecentActionGuard.allow(sendKey)) {
-                        finish("تجاهلت محاولة إرسال مكررة خلال ثوانٍ قليلة لحماية المحادثة.")
-                        return
-                    }
-                    val textToVerify = focusedText
-                    val beforeSignature = SahabAccessibilityService.currentScreenSignature()
-                    val sendAccepted = SahabAccessibilityService.sendMessage()
-                    if (!sendAccepted) {
-                        finish("لم أتحقق من تنفيذ الإرسال؛ أبقيت المهمة متوقفة لتجنب إرسال مكرر.")
-                    } else {
-                        saveStatus("أرسلت طلب الإرسال مرة واحدة. أتحقق من ظهور الرسالة...")
-                        handler.postDelayed({
-                            if (!isCurrentTask(generation)) return@postDelayed
-                            val afterSignature = SahabAccessibilityService.currentScreenSignature()
-                            val textAppeared = textToVerify.isNotBlank() &&
-                                SahabAccessibilityService.screenContainsText(textToVerify)
-                            val verified = VoiceTaskActionVerifier.messageSendVerified(
-                                beforeSignature,
-                                afterSignature,
-                                textToVerify,
-                                textAppeared
-                            )
-                            finish(
-                                if (verified) "تم إرسال السؤال وظهر نصه في المحادثة."
-                                else "أُرسل طلب الإرسال مرة واحدة، لكن لم أتحقق من ظهور الرسالة. راجع المحادثة يدوياً.",
-                                if (verified) true else null
-                            )
-                        }, 900L)
-                    }
+                    textInputHandler.executeSendMessage(generation, ::finish)
                 }
             }
         }
