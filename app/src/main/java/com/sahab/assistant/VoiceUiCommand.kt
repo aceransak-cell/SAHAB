@@ -17,7 +17,7 @@ internal object VoiceUiCommand {
                 "اغلق اللوحه", "اغلق لوحة الادوات", "اخف القائمه", "اخفي القائمه")
                 .any { phrase -> text.contains(phrase) } -> Action.HIDE
             listOf("اعرض الذاكره", "اظهر الذاكره", "افتح الذاكره", "ذاكرة التعلم")
-                .any(text::contains) -> Action.SHOW_LEARNING
+                .any { phrase -> text.contains(phrase) } -> Action.SHOW_LEARNING
             listOf("اعرض التشخيص", "اظهر التشخيص", "افتح التشخيص", "سجل التشخيص")
                 .any(text::contains) -> Action.SHOW_DIAGNOSTICS
             listOf("افتح الاعدادات", "اظهر الاعدادات", "اعرض الاعدادات", "لوحة الاعدادات")
