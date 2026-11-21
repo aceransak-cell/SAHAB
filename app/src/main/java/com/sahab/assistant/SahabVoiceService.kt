@@ -761,80 +761,15 @@ class SahabVoiceService : Service() {
         attempt(0)
     }
 
-    private fun openWebUrl(url: String): Boolean {
-        return try {
-            val uri = Uri.parse(url)
-            // Prefer a uniquely identified installed app for links whose host or
-            // custom scheme appears in the device-derived catalog. The package-
-            // scoped ACTION_VIEW still has to match a real Android intent filter.
-            val catalogPackages = AppNavigationCatalog.packagesFor(uri)
-            if (catalogPackages.isNotEmpty()) {
-                val installedPackages = AppCatalog.installedApps(this)
-                    .asSequence()
-                    .map { it.packageName }
-                    .filter { it in catalogPackages }
-                    .distinct()
-                    .toList()
-                if (installedPackages.size == 1) {
-                    val appIntent = Intent(Intent.ACTION_VIEW, uri).apply {
-                        setPackage(installedPackages.single())
-                        addCategory(Intent.CATEGORY_BROWSABLE)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    try {
-                        startActivity(appIntent)
-                        return true
-                    } catch (_: Exception) {
-                        // The package-level dump is only a hint. If the exact URI
-                        // is not accepted by that app, let Android resolve it.
-                    }
-                }
-            }
-
-            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                addCategory(Intent.CATEGORY_BROWSABLE)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            SahabAccessibilityService.launchIntent(intent)
-        } catch (_: Exception) {
-            false
-        }
+    private val externalNavigation by lazy(LazyThreadSafetyMode.NONE) {
+        VoiceExternalNavigation(this)
     }
 
-    private fun launchMusicSearch(command: SahabCommand.PlayMusic): Boolean {
-        val encoded = Uri.encode(command.query)
-        val youtubeUri = Uri.parse("https://music.youtube.com/search?q=$encoded")
-        val spotifyUri = Uri.parse("spotify:search:$encoded")
-        // Respect an explicitly requested provider. Cross-provider fallback is
-        // allowed only for AUTO so SAHAB never silently opens a different app.
-        val candidates = when (command.provider) {
-            SahabCommand.MusicProvider.SPOTIFY -> listOf(
-                "com.spotify.music" to spotifyUri
-            )
-            SahabCommand.MusicProvider.YOUTUBE_MUSIC -> listOf(
-                "com.google.android.apps.youtube.music" to youtubeUri
-            )
-            SahabCommand.MusicProvider.AUTO -> listOf(
-                "com.google.android.apps.youtube.music" to youtubeUri,
-                "com.spotify.music" to spotifyUri
-            )
-        }
-        for ((packageName, uri) in candidates) {
-            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                setPackage(packageName)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            try {
-                startActivity(intent)
-                SahabDiagnostics.record(this, "MUSIC_SEARCH_LAUNCHED", true)
-                return true
-            } catch (_: Exception) {
-                // Try the next installed provider. Do not claim playback started.
-            }
-        }
-        SahabDiagnostics.record(this, "MUSIC_SEARCH_LAUNCHED", false)
-        return false
-    }
+    private fun openWebUrl(url: String): Boolean =
+        externalNavigation.openWebUrl(url)
+
+    private fun launchMusicSearch(command: SahabCommand.PlayMusic): Boolean =
+        externalNavigation.launchMusicSearch(command)
 
     private fun executeCommand(command: SahabCommand, spoken: String) {
         if (dictationMode &&
