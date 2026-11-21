@@ -31,7 +31,15 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var transcriptText: TextView
     private lateinit var listenButton: Button
-    private lateinit var localSpeechButton: Button
+    private lateinit var hologramView: SahabHologramView
+    private lateinit var toolsPanel: LinearLayout
+    private val uiRefreshRunnable = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            refreshListeningState()
+            mainHandler.postDelayed(this, 180L)
+        }
+    }
     private var pendingCameraFile: File? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var isUiBusy = false
@@ -55,10 +63,17 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshListeningState()
+        mainHandler.removeCallbacks(uiRefreshRunnable)
+        mainHandler.post(uiRefreshRunnable)
         handlePendingContactSelection()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             continueFirstRunSpecialAccessSetup()
         }
+    }
+
+    override fun onPause() {
+        mainHandler.removeCallbacks(uiRefreshRunnable)
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -80,119 +95,124 @@ class MainActivity : Activity() {
 
     // --- UI ---
     private fun buildInterface() {
-        val scroll = ScrollView(this)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(16), dp(20), dp(16), dp(16))
-            setBackgroundColor(0xFFF5F2FA.toInt())
+            setPadding(dp(22), dp(22), dp(22), dp(18))
+            setBackgroundColor(0xFF050A18.toInt())
         }
 
-        val logo = TextView(this).apply {
-            text = "س"; textSize = 64f; gravity = Gravity.CENTER
-            setTextColor(0xFF34245E.toInt())
-        }
         val title = TextView(this).apply {
-            text = "سحاب"; textSize = 32f; gravity = Gravity.CENTER
-            setTextColor(0xFF34245E.toInt())
+            text = "سَحاب"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFE8F8FF.toInt())
+            letterSpacing = 0.10f
         }
         val subtitle = TextView(this).apply {
-            text = "مساعدك الصوتي للتحكم بالهاتف"; textSize = 16f; gravity = Gravity.CENTER
-            setTextColor(0xFF625B71.toInt())
+            text = "مساعدك الصوتي"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF82BFD7.toInt())
         }
         statusText = TextView(this).apply {
-            text = "جاهز"; textSize = 17f; gravity = Gravity.CENTER
-            setPadding(dp(4), dp(14), dp(4), dp(10))
-            setTextColor(0xFF34245E.toInt())
+            text = "جاهز"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(14), dp(8), dp(8))
+            setTextColor(0xFF9CEEFF.toInt())
+        }
+        hologramView = SahabHologramView(this).apply {
+            contentDescription = "الصورة الهولوغرافية التفاعلية لسحاب"
         }
         listenButton = Button(this).apply {
-            text = "ابدأ الاستماع"; textSize = 18f
+            text = "ابدأ الاستماع"
+            textSize = 16f
+            setTextColor(0xFF061321.toInt())
+            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF76E8FF.toInt())
             setOnClickListener { withBusyGuard { toggleListening() } }
         }
-        localSpeechButton = Button(this).apply {
-            text = "محرك الصوت: SpeechRecognizer من نظام Android — حسب مزود النظام"
-            isEnabled = false
-        }
-        val assistantRoleButton = Button(this).apply {
-            text = "تعيين سحاب كمساعد Android الافتراضي"
-            setOnClickListener { requestAssistantRole() }
-        }
-        val accessibilityButton = Button(this).apply {
-            text = "تفعيل قراءة الشاشة والتحكم"
-            setOnClickListener { openSettingsSafe(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "إعدادات إمكانية الوصول") }
-        }
-        val batteryButton = Button(this).apply {
-            text = "إعدادات البطارية"
-            setOnClickListener {
-                openSettingsSafe(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = Uri.parse("package:$packageName")
-                    },
-                    "تفاصيل التطبيق"
-                )
-            }
-        }
-        val brightnessButton = Button(this).apply {
-            text = "السماح بالتحكم بالإضاءة"
-            setOnClickListener {
-                openSettingsSafe(
-                    Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                        data = Uri.parse("package:$packageName")
-                    },
-                    "إعدادات الكتابة على النظام"
-                )
-            }
-        }
-        val contactsButton = Button(this).apply {
-            text = "السماح بقراءة جهات الاتصال"
-            setOnClickListener { withBusyGuard { requestContactsIfNeeded() } }
-        }
-        val diagnosticsButton = Button(this).apply {
-            text = "سجل التشخيص المحلي"
-            setOnClickListener { showDiagnostics() }
-        }
-        val learningButton = Button(this).apply {
-            text = "ذاكرة التعلم الذكي"
-            setOnClickListener { showLearningMemory() }
-        }
-        val installedAppsButton = Button(this).apply {
-            text = "التطبيقات المثبتة"
-            setOnClickListener { showInstalledApps() }
-        }
         transcriptText = TextView(this).apply {
-            text = "ستظهر هنا آخر حالة لسحاب. الإملاء والإرسال لا ينفذان إلا بأمر صريح."
-            textSize = 16f
-            setTextColor(0xFF34245E.toInt())
-            setPadding(dp(12), dp(14), dp(12), dp(14))
-            setBackgroundColor(0xFFEAE5F4.toInt())
+            text = "قل: يا سحاب، أظهر الأدوات أو افتح الإعدادات."
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFC5D9EA.toInt())
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setBackgroundColor(0xFF101B30.toInt())
             setTextIsSelectable(true)
         }
-        val note = TextView(this).apply {
-            text = "يعمل الاستماع عبر خدمة ميكروفون أمامية مع إشعار دائم بعد تشغيله من هنا. " +
-                "فعّل إمكانية الوصول لقراءة الشاشة والضغط والتمرير. " +
-                "قد يقيّد Android أو الشركة المصنّعة استمرار الخدمة. " +
-                "يمكن التحكم بالسطوع بين 1% و100%."
-            textSize = 13f
-            setTextColor(0xFF625B71.toInt())
-            setPadding(dp(4), dp(12), dp(4), dp(4))
+
+        toolsPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = android.view.View.GONE
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(0xFF0C1729.toInt())
         }
 
-        val views = listOf(
-            logo, title, subtitle, statusText, listenButton, assistantRoleButton, localSpeechButton,
-            accessibilityButton, batteryButton, brightnessButton, contactsButton,
-            diagnosticsButton, learningButton, installedAppsButton, transcriptText, note
-        )
-        views.forEach { view ->
+        fun toolButton(label: String, action: () -> Unit): Button =
+            Button(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(0xFFE1F5FF.toInt())
+                backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF1A3150.toInt())
+                setOnClickListener { withBusyGuard(action) }
+            }
+
+        val settingsGroup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        settingsGroup.addView(toolButton("تعيين سحاب مساعداً افتراضياً", ::requestAssistantRole))
+        settingsGroup.addView(toolButton("إعدادات قراءة الشاشة والتحكم", {
+            openSettingsSafe(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "إعدادات إمكانية الوصول")
+        }))
+        settingsGroup.addView(toolButton("إعدادات البطارية", {
+            openSettingsSafe(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
+                },
+                "تفاصيل التطبيق"
+            )
+        }))
+        settingsGroup.addView(toolButton("السماح بالتحكم بسطوع الشاشة", {
+            openSettingsSafe(
+                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
+                },
+                "إعدادات الكتابة على النظام"
+            )
+        }))
+        settingsGroup.addView(toolButton("السماح بقراءة جهات الاتصال", ::requestContactsIfNeeded))
+
+        val toolsGroup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        toolsGroup.addView(toolButton("التطبيقات المثبتة", ::showInstalledApps))
+        toolsGroup.addView(toolButton("ذاكرة التعلم الذكي", ::showLearningMemory))
+        toolsGroup.addView(toolButton("سجل التشخيص المحلي", ::showDiagnostics))
+        toolsGroup.addView(toolButton("إغلاق لوحة الأدوات") {
+            getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE).edit()
+                .putString(SahabVoiceService.KEY_UI_PANEL, "hidden").apply()
+            refreshListeningState()
+        })
+
+        toolsPanel.addView(settingsGroup)
+        toolsPanel.addView(toolsGroup)
+        toolsPanel.tag = listOf(settingsGroup, toolsGroup)
+
+        listOf(
+            title to dp(46),
+            subtitle to dp(26),
+            hologramView to dp(330),
+            statusText to dp(48),
+            listenButton to dp(54),
+            transcriptText to dp(76),
+            toolsPanel to LinearLayout.LayoutParams.WRAP_CONTENT
+        ).forEach { (view, height) ->
             content.addView(
                 view,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(6) }
+                    height
+                ).apply { bottomMargin = dp(8) }
             )
         }
-        scroll.addView(content)
-        setContentView(scroll)
+        setContentView(content)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -596,14 +616,61 @@ class MainActivity : Activity() {
     }
 
     private fun refreshListeningState() {
+        if (!::listenButton.isInitialized || !::statusText.isInitialized ||
+            !::transcriptText.isInitialized || !::hologramView.isInitialized ||
+            !::toolsPanel.isInitialized
+        ) return
         val prefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
         val listening = prefs.getBoolean(SahabVoiceService.KEY_LISTENING, false)
+        val status = prefs.getString(SahabVoiceService.KEY_STATUS, "جاهز") ?: "جاهز"
+        val panel = prefs.getString(SahabVoiceService.KEY_UI_PANEL, "hidden") ?: "hidden"
+        val level = prefs.getFloat(SahabVoiceService.KEY_VOICE_LEVEL, 0f)
         listenButton.text = if (listening) "إيقاف الاستماع" else "ابدأ الاستماع"
-        statusText.text = prefs.getString(SahabVoiceService.KEY_STATUS, "جاهز") ?: "جاهز"
-        transcriptText.text = if (listening) {
-            "سحاب نشط في الخلفية. استخدم أوامرك داخل ChatGPT أو التطبيقات الأخرى."
-        } else {
-            "سحاب متوقف عن الاستماع. اضغط ابدأ الاستماع لتشغيله."
+        statusText.text = status
+        hologramView.setInputLevel(level)
+        val mode = when {
+            !listening -> SahabHologramView.Mode.IDLE
+            listOf("تعذر", "خطأ", "منع", "لم أجد").any(status::contains) ->
+                SahabHologramView.Mode.ERROR
+            listOf("أحلل", "أتحقق", "أنفذ", "أفهم", "أبحث", "أستخرج").any(status::contains) ->
+                SahabHologramView.Mode.THINKING
+            else -> SahabHologramView.Mode.LISTENING
+        }
+        hologramView.setMode(mode)
+
+        val groups = toolsPanel.tag as? List<*> ?: emptyList<Any>()
+        val settingsGroup = groups.getOrNull(0) as? android.view.View
+        val toolsGroup = groups.getOrNull(1) as? android.view.View
+        when (panel) {
+            "hidden" -> toolsPanel.visibility = android.view.View.GONE
+            "settings" -> {
+                toolsPanel.visibility = android.view.View.VISIBLE
+                settingsGroup?.visibility = android.view.View.VISIBLE
+                toolsGroup?.visibility = android.view.View.GONE
+            }
+            "learning" -> {
+                toolsPanel.visibility = android.view.View.VISIBLE
+                settingsGroup?.visibility = android.view.View.GONE
+                toolsGroup?.visibility = android.view.View.VISIBLE
+            }
+            "diagnostics" -> {
+                toolsPanel.visibility = android.view.View.VISIBLE
+                settingsGroup?.visibility = android.view.View.GONE
+                toolsGroup?.visibility = android.view.View.VISIBLE
+            }
+            else -> {
+                toolsPanel.visibility = android.view.View.VISIBLE
+                settingsGroup?.visibility = android.view.View.VISIBLE
+                toolsGroup?.visibility = android.view.View.VISIBLE
+            }
+        }
+        transcriptText.text = when (panel) {
+            "settings" -> "الإعدادات ظهرت بطلبك الصوتي. قل: أخفِ الأدوات لإغلاقها."
+            "learning" -> "أدوات التعلم متاحة. اختر ذاكرة التعلم لعرض الخبرة المحفوظة."
+            "diagnostics" -> "أدوات التشخيص متاحة. يمكنك فتح سجل سحاب المحلي."
+            "hidden" -> if (listening) "سحاب يستمع إليك. قل: أظهر الأدوات أو افتح الإعدادات." else
+                "قل: يا سحاب، ابدأ الاستماع. أو استدعِ سحاب من مساعد Android."
+            else -> "أظهرت أدوات سحاب. قل: أخفِ الأزرار لإخفائها."
         }
     }
 
