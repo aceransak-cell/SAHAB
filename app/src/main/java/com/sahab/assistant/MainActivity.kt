@@ -55,7 +55,9 @@ class MainActivity : Activity() {
     private var liveTranscriptReceiverRegistered = false
     private val liveTranscriptReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: Intent?) {
-            if (intent?.action != SahabVoiceService.ACTION_LIVE_TRANSCRIPT || isFinishing || isDestroyed) return
+            if (intent?.action != SahabVoiceService.ACTION_LIVE_TRANSCRIPT ||
+                isFinishing || isDestroyed || !pressToTalkStarted
+            ) return
             val liveText = intent.getStringExtra(SahabVoiceService.EXTRA_LIVE_TRANSCRIPT).orEmpty()
             transcriptText.text = liveText
             transcriptText.visibility = if (liveText.isBlank()) View.GONE else View.VISIBLE
