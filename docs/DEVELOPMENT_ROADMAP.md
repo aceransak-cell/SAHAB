@@ -1,6 +1,6 @@
 # SAHAB Intelligence Roadmap
 
-**Current source baseline:** 0.43.3 (versionCode 50), branch main.
+**Current source baseline:** 0.43.11 (versionCode 58), branch `fix/accessibility-binding-android16`.
 
 This roadmap is the persistent implementation contract for the full seven-stage SAHAB upgrade. Keep existing working behavior unless a change is required to fix a documented defect. A checked source item does not imply a successful build or device validation.
 
