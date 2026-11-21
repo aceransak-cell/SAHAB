@@ -88,3 +88,19 @@ class SahabBrainInterpretationTest {
         )
     }
 }
+
+
+class AssistantAppLaunchIntentTest {
+    @org.junit.Test
+    fun plansExplicitLaunchesForSahabGeminiAndAndroidSettings() {
+        val expectedNames = listOf("سحاب", "جيمناي", "اعدادات اندرويد")
+        expectedNames.forEach { name ->
+            val plan = SahabTaskPlanner.plan("افتح $name")
+            org.junit.Assert.assertNotNull("Expected an app-launch plan for $name", plan)
+            org.junit.Assert.assertTrue(
+                "Expected installed-app launch for $name",
+                plan!!.actions.single() is SahabTaskAction.OpenInstalledApp
+            )
+        }
+    }
+}
