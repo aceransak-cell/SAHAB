@@ -7,6 +7,14 @@ import org.junit.Test
 
 class TaskExecutionStateTest {
     @Test
+    fun rejectsEmptyPlansWithoutEnteringRunningState() {
+        val state = TaskExecutionState()
+        assertFalse(state.start(0))
+        assertEquals(TaskExecutionState.Phase.IDLE, state.snapshot().phase)
+        assertEquals(0, state.snapshot().totalSteps)
+    }
+
+    @Test
     fun tracksCheckpointsAndCompletion() {
         val state = TaskExecutionState()
         assertTrue(state.start(3))
