@@ -97,7 +97,7 @@ object SahabBrain {
         ))
 
         val explicitWebsite = text.startsWith("افتح موقع ") || text.startsWith("افتح الموقع ")
-        val open = Regex("^(?:افتح|فتح|شغل|ودني|وديني|خذني|دخلني|ادخل|روح|روحلي|اذهب|انتقل)(?:\\s+(?:الى|الي|على|علي|لي))?\\s+(.+)$").find(text)
+        val open = Regex("^(?:افتح|فتح|شغل|ودني|وديني|خذني|دخلني|ادخل|روح|روحلي|اذهب|انتقل|open|launch|start|go to)(?:\\s+(?:الى|الي|على|علي|لي))?\\s+(.+)$").find(text)
         val targetText = open?.groupValues?.get(1)?.trim()
         if (!targetText.isNullOrBlank()) {
             // System navigation phrases (home, back, previous app) share the same verbs
@@ -116,7 +116,7 @@ object SahabBrain {
             }
             val directWebsite = normalizeDeepLink(targetText)
             if (directWebsite != null) return SahabTaskPlan("فتح الرابط $targetText", listOf(SahabTaskAction.OpenUrl(directWebsite, targetText)))
-            val appName = targetText.removePrefix("تطبيق ").removePrefix("التطبيق ").removePrefix("برنامج ").trim()
+            val appName = targetText.removePrefix("تطبيق ").removePrefix("التطبيق ").removePrefix("برنامج ").removePrefix("the ").removeSuffix(" app").trim()
             return SahabTaskPlan("البحث عن التطبيق المثبت: $appName", listOf(SahabTaskAction.OpenInstalledApp(appName)))
         }
 
