@@ -380,6 +380,7 @@ class SahabVoiceService : Service() {
                 val actionKey = when (action) {
                     SahabTaskAction.OpenChatGPT -> "TASK_OPEN_CHATGPT"
                     is SahabTaskAction.OpenInstalledApp -> "TASK_OPEN_APP|$packageName|${action.spokenName}"
+                    is SahabTaskAction.ClickScreenElement -> "TASK_CLICK_ELEMENT|$packageName|${action.target}"
                     is SahabTaskAction.SearchInApp -> "TASK_SEARCH_APP|$packageName|${action.spokenName}|${action.query}"
                     is SahabTaskAction.SearchCurrentApp -> "TASK_SEARCH_CURRENT|$packageName|${action.query}"
                     is SahabTaskAction.OpenUrl -> "TASK_OPEN_URL|$packageName|${action.url}"
@@ -431,9 +432,32 @@ class SahabVoiceService : Service() {
                         else handler.postDelayed({
                             val verified = SahabAccessibilityService.isPackageForeground(installed.packageName)
                             SahabDiagnostics.record(this, "APP_LAUNCH", verified)
-                            finish(if (verified) "فتحت تطبيق ${installed.label} وتأكدت من ظهوره."
-                                else "أرسلت طلب فتح ${installed.label}، لكن لم أتحقق من ظهوره في المقدمة.", verified)
+                            if (verified && index + 1 < plan.actions.size) {
+                                saveStatus("ظهر تطبيق ${installed.label}. أنتقل الآن إلى العنصر المطلوب...")
+                                runStep(index + 1)
+                            } else {
+                                finish(if (verified) "فتحت تطبيق ${installed.label} وتأكدت من ظهوره."
+                                    else "أرسلت طلب فتح ${installed.label}، لكن لم أتحقق من ظهوره في المقدمة.", verified)
+                            }
                         }, 1100L)
+                    }
+                }
+                is SahabTaskAction.ClickScreenElement -> {
+                    if (!SahabAccessibilityService.isEnabled()) {
+                        finish("خدمة إمكانية الوصول غير مفعلة؛ لا أستطيع التنقل داخل التطبيق بأمان.")
+                    } else if (!SahabAccessibilityService.isPackageForeground(SahabAccessibilityService.currentPackage().orEmpty())) {
+                        finish("لم أتحقق من أن التطبيق المطلوب ما زال في المقدمة؛ أوقفت النقر.")
+                    } else {
+                        saveStatus("أبحث عن العنصر الظاهر: ${action.target}...")
+                        SahabAccessibilityService.clickScreenElementVerified(action.target) { accepted, changed ->
+                            if (!taskRunning || generation != taskGeneration) return@clickScreenElementVerified
+                            SahabDiagnostics.record(this, "IN_APP_NAVIGATION", accepted && changed)
+                            when {
+                                !accepted -> finish("لم أجد عنصراً ظاهراً وفريداً باسم ${action.target}. لم أنقر على عنصر بديل.")
+                                changed -> finish("انتقلت داخل التطبيق إلى ${action.target} وتغيرت الشاشة.")
+                                else -> finish("قبل التطبيق النقر على ${action.target}، لكن لم أتحقق من تغير الشاشة.")
+                            }
+                        }
                     }
                 }
                 is SahabTaskAction.SearchCurrentApp -> {
