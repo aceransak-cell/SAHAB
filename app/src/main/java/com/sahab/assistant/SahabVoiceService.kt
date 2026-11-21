@@ -22,6 +22,7 @@ class SahabVoiceService : Service() {
     private var active = false
     private var pushToTalkSession = false
     private var pushToTalkReleaseRequested = false
+    private var pendingPushToTalkResult = ""
     private var dictationMode = false
     private var taskGeneration = 0L
     private var interruptedTaskNotice: String? = null
@@ -109,6 +110,7 @@ class SahabVoiceService : Service() {
             active = true
             pushToTalkSession = pushToTalk
             pushToTalkReleaseRequested = false
+            pendingPushToTalkResult = ""
             recognitionLifecycle.activate()
             saveListening(true)
             saveStatus("سحاب يستمع في الخلفية")
@@ -194,15 +196,12 @@ class SahabVoiceService : Service() {
                     consecutiveLanguageUnavailableFailures = 0
                     handler.removeCallbacks(recognitionWatchdog)
                     lastPartialTranscript = ""
-                    if (text.isNotBlank()) handleRecognizedText(text)
-                    else saveStatusQuietly("لم تصلني نتيجة واضحة.")
                     if (pushToTalkSession) {
-                        if (pushToTalkReleaseRequested) {
-                            completePressToTalk()
-                        } else {
-                            scheduleRecognitionRestart(RECOGNITION_RESTART_DELAY_MS)
-                        }
+                        pendingPushToTalkResult = text
+                        if (pushToTalkReleaseRequested) completePressToTalk()
                     } else {
+                        if (text.isNotBlank()) handleRecognizedText(text)
+                        else saveStatusQuietly("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
                         scheduleRecognitionRestart(RECOGNITION_RESTART_DELAY_MS)
                     }
                 }
@@ -293,10 +292,14 @@ class SahabVoiceService : Service() {
     }
 
     private fun completePressToTalk() {
+        handler.removeCallbacks(restartRecognition)
+        handler.removeCallbacks(recognitionWatchdog)
+        val recognizedText = pendingPushToTalkResult.trim()
+        pendingPushToTalkResult = ""
+        if (recognizedText.isNotBlank()) handleRecognizedText(recognizedText)
         pushToTalkSession = false
         pushToTalkReleaseRequested = false
         lastPartialTranscript = ""
-        handler.removeCallbacks(recognitionWatchdog)
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putBoolean(KEY_LISTENING, false)
             .putFloat(KEY_VOICE_LEVEL, 0f)
@@ -453,6 +456,7 @@ class SahabVoiceService : Service() {
         active = false
         pushToTalkSession = false
         pushToTalkReleaseRequested = false
+        pendingPushToTalkResult = ""
         publishLiveTranscript("")
         recognitionLifecycle.stop()
         dictationMode = false
