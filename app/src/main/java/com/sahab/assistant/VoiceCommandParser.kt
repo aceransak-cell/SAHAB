@@ -161,6 +161,16 @@ object VoiceCommandParser {
         if (listOf("شغل الفيديو", "استأنف الفيديو", "استأنف", "استانف الفيديو", "استانف", "اكمل الفيديو", "اكمل التشغيل", "تابع الفيديو", "play").any { text == it || text.startsWith(it + " ") }) return SahabCommand.MediaControl(SahabCommand.MediaAction.PLAY)
 
         val openVerb = listOf("افتح", "فتح", "شغل", "روح", "اذهب", "ودني", "وديني", "خذني", "دخلني", "ادخل", "انتقل", "روحلي").any { text.startsWith(it + " ") || text == it }
+        val mentionsChatApp = listOf(
+            "chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي",
+            "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي",
+            "شات", "الشات"
+        ).any(text::contains)
+        val mentionsTermux = listOf("termux", "ترمكس", "تيرمكس", "تيرمكس").any(text::contains)
+        if (openVerb && mentionsChatApp && mentionsTermux) {
+            return SahabCommand.OpenChatGPTAndTermux
+        }
+
         val explicitChatGptAliases = listOf(
             "chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي",
             "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي"
