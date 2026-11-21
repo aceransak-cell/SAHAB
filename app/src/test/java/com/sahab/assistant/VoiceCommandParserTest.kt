@@ -263,6 +263,10 @@ class VoiceCommandParserTest {
             "أوقف سحاب",
             "توقف عن العمل",
             "أوقف الاستماع",
+            "كفى يا سحاب",
+            "يكفي يا سحاب",
+            "خلاص يا سحاب",
+            "اقفل سحاب",
             "stop listening",
             "stop sahab"
         ).forEach { phrase ->
