@@ -1251,54 +1251,15 @@ class SahabAccessibilityService : AccessibilityService() {
         )
     }
 
-    private fun findFocusedEditable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
-        if (depth > 30) return null
-        if (node.isEditable && node.isFocused && !node.isPassword) return node
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            val found = findFocusedEditable(child, depth + 1)
-            if (found != null) return found
-        }
-        return null
-    }
+    private fun findFocusedEditable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? =
+        AccessibilityNodeQueries.findFocusedEditable(node, depth)
 
     private fun collectVisibleText(node: AccessibilityNodeInfo, output: MutableSet<String>, depth: Int) {
-        if (depth > 30 || output.size >= 500 || node.isPassword) return
-        if (depth > 0 && !node.isVisibleToUser) return
-        val text = node.text?.toString()?.trim().orEmpty()
-        val description = node.contentDescription?.toString()?.trim().orEmpty()
-        if (text.isNotBlank()) output.add(text)
-        if (description.isNotBlank()) output.add(description)
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            collectVisibleText(child, output, depth + 1)
-        }
+        AccessibilityNodeQueries.collectVisibleText(node, output, depth)
     }
 
-    private fun findScrollableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        var best: AccessibilityNodeInfo? = null
-        var bestArea = 0L
-
-        fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 30 || !node.isVisibleToUser || node.isPassword) return
-            if (node.isScrollable && node.isEnabled) {
-                val bounds = Rect()
-                node.getBoundsInScreen(bounds)
-                val area = bounds.width().toLong() * bounds.height().toLong()
-                if (bounds.width() > 0 && bounds.height() > 0 && area > bestArea) {
-                    best = node
-                    bestArea = area
-                }
-            }
-            for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                collect(child, depth + 1)
-            }
-        }
-
-        collect(root, 0)
-        return best
-    }
+    private fun findScrollableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        AccessibilityNodeQueries.findScrollableNode(root)
 
     private fun normalizeLabel(value: String): String = value.lowercase()
         .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
