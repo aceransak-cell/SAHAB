@@ -250,14 +250,14 @@ class ReturnToPreviousAppCommandTest {
 
 class VoiceCommandParserRegressionTest {
     @Test
-    fun brightnessCommandsAreRestrictedToZeroThroughThreePercent() {
+    fun brightnessCommandsSupportTheFullZeroThroughHundredPercentRange() {
         assertEquals(SahabCommand.Brightness(0), VoiceCommandParser.parse("اجعل الاضاءة صفر بالمية"))
         assertEquals(SahabCommand.Brightness(3), VoiceCommandParser.parse("سطوع 3 بالمية"))
         assertEquals(SahabCommand.Brightness(15), VoiceCommandParser.parse("الاضاءة 15 بالمية"))
         assertEquals(SahabCommand.Brightness(100), VoiceCommandParser.parse("الاضاءة 100 بالمية"))
         assertEquals(SahabCommand.Brightness(100), VoiceCommandParser.parse("الاضاءة 150 بالمية"))
         assertEquals(0, BrightnessPolicy.clampPercent(0))
-        assertEquals(3, BrightnessPolicy.clampPercent(100))
+        assertEquals(100, BrightnessPolicy.clampPercent(100))
         assertEquals(1, BrightnessPolicy.toSystemValue(0))
     }
 
