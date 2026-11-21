@@ -399,6 +399,8 @@ class SahabAccessibilityService : AccessibilityService() {
             callback(acceptedAny, changedAny)
         }
 
+        lateinit var performNext: () -> Unit
+
         fun verifyGestureAndContinue() {
             if (finished || instance !== this) return
             val accepted = dispatchScrollGesture(direction, travelFraction)
@@ -420,26 +422,26 @@ class SahabAccessibilityService : AccessibilityService() {
             }, 500L)
         }
 
-        fun performNext() {
-            if (finished || instance !== this) return
+        performNext = performNextBlock@{
+            if (finished || instance !== this) return@performNextBlock
             val root = rootInActiveWindow
             if (root == null) {
                 finish()
-                return
+                return@performNextBlock
             }
 
             // Partial requests must use a touch gesture: Android's semantic
             // ACTION_SCROLL_* API does not accept a distance/fraction.
             if (travelFraction < 0.60f) {
                 verifyGestureAndContinue()
-                return
+                return@performNextBlock
             }
 
             val scrollable = findScrollableNode(root)
             val accepted = scrollable?.performAction(action) == true
             if (!accepted) {
                 verifyGestureAndContinue()
-                return
+                return@performNextBlock
             }
             acceptedAny = true
             scrollHandler.postDelayed({
