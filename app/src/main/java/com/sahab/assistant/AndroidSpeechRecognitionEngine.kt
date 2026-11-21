@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
 
 /**
  * Thin owner for one Android system speech-recognition session.
@@ -102,12 +103,14 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
             })
             created.startListening(createIntent())
             true
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
             lastStartFailure = StartFailure.SECURITY
+            Log.w(TAG, "Speech recognition start was denied", error)
             stop()
             false
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             lastStartFailure = StartFailure.START_EXCEPTION
+            Log.w(TAG, "Speech recognition session could not start", error)
             stop()
             false
         }
@@ -119,11 +122,13 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
         recognizer = null
         try {
             old?.cancel()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to cancel the previous speech session", error)
         }
         try {
             old?.destroy()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to destroy the previous speech session", error)
         }
     }
 
@@ -133,7 +138,8 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
         generation++
         try {
             sessionRecognizer.destroy()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to destroy the completed speech session", error)
         }
     }
 
@@ -151,6 +157,7 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
         }
 
     private companion object {
+        const val TAG = "SahabSpeechEngine"
         const val ARABIC_LANGUAGE_TAG = "ar"
     }
 }
