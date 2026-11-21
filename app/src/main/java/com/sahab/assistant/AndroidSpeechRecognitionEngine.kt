@@ -19,6 +19,16 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
     private var recognizer: SpeechRecognizer? = null
     private var generation = 0L
 
+    enum class StartFailure {
+        NONE,
+        SERVICE_UNAVAILABLE,
+        SECURITY,
+        START_EXCEPTION
+    }
+
+    var lastStartFailure: StartFailure = StartFailure.NONE
+        private set
+
     interface Listener {
         fun onReady()
         fun onBeginning()
@@ -30,7 +40,11 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
 
     fun start(listener: Listener): Boolean {
         stop()
-        if (!SpeechRecognizer.isRecognitionAvailable(appContext)) return false
+        lastStartFailure = StartFailure.NONE
+        if (!SpeechRecognizer.isRecognitionAvailable(appContext)) {
+            lastStartFailure = StartFailure.SERVICE_UNAVAILABLE
+            return false
+        }
 
         val session = ++generation
         return try {
@@ -86,7 +100,12 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
             })
             created.startListening(createIntent())
             true
+        } catch (_: SecurityException) {
+            lastStartFailure = StartFailure.SECURITY
+            stop()
+            false
         } catch (_: Exception) {
+            lastStartFailure = StartFailure.START_EXCEPTION
             stop()
             false
         }
