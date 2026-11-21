@@ -26,6 +26,8 @@ sealed class SahabCommand {
     data class Scroll(val direction: Direction, val steps: Int, val fraction: Float = 0.65f) : SahabCommand()
     data class Brightness(val percent: Int) : SahabCommand()
     data class BrightnessAdjust(val delta: Int) : SahabCommand()
+    data class Volume(val percent: Int) : SahabCommand()
+    data class VolumeAdjust(val delta: Int) : SahabCommand()
     data class Tap(val target: String) : SahabCommand()
     data object TapReference : SahabCommand()
     data class LongPress(val target: String) : SahabCommand()
@@ -55,7 +57,7 @@ sealed class SahabCommand {
     data class MediaControl(val action: MediaAction) : SahabCommand()
     data class PlayMusic(val query: String, val provider: MusicProvider = MusicProvider.AUTO) : SahabCommand()
     enum class MusicProvider { AUTO, YOUTUBE, YOUTUBE_MUSIC, SPOTIFY }
-    enum class MediaAction { PLAY, PAUSE, MUTE, UNMUTE }
+    enum class MediaAction { PLAY, PAUSE, NEXT_TRACK, PREVIOUS_TRACK, MUTE, UNMUTE }
     data class CallContact(val name: String) : SahabCommand()
     data object StartDictation : SahabCommand()
     data object StopDictation : SahabCommand()
