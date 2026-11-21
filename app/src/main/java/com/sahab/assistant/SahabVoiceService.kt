@@ -32,16 +32,20 @@ class SahabVoiceService : Service() {
     private var recognitionResultHandled = false
     private var lastPartialTranscript = ""
     private var lastVoiceLevelWriteAt = 0L
+    private var consecutiveStartupFailures = 0
+    private var consecutiveWatchdogTimeouts = 0
+    private var consecutiveLanguageUnavailableFailures = 0
     private val restartRecognition = Runnable {
         if (active && !recognitionInProgress) startRecognition()
     }
     private val recognitionWatchdog = Runnable {
         if (active && recognitionInProgress) {
             recognitionInProgress = false
+            consecutiveWatchdogTimeouts++
             recognitionLifecycle.markBackoff()
-            saveStatus("تأخر رد محرك Android؛ أعيد إنشاء جلسة الاستماع...")
+            saveStatus("تأخر رد محرك Android؛ أعيد إنشاء جلسة الاستماع (المحاولة $consecutiveWatchdogTimeouts)...")
             resetRecognizer()
-            scheduleRecognitionRestart(650L)
+            scheduleRecognitionRestart(RecognitionRetryPolicy.watchdogDelayMs(consecutiveWatchdogTimeouts))
         }
     }
 
@@ -117,12 +121,15 @@ class SahabVoiceService : Service() {
             override fun onReady() {
                 if (!isCurrentRecognition(generation)) return
                 recognitionLifecycle.markListening()
+                consecutiveStartupFailures = 0
+                consecutiveLanguageUnavailableFailures = 0
                 saveStatusQuietly("سحاب يستمع عبر خدمة التعرف الصوتي في Android.")
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
 
             override fun onBeginning() {
                 if (!isCurrentRecognition(generation)) return
+                consecutiveWatchdogTimeouts = 0
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
             override fun onLevelChanged(rmsDb: Float) {
@@ -156,6 +163,9 @@ class SahabVoiceService : Service() {
                     recognitionResultHandled = true
                     recognitionInProgress = false
                     recognitionLifecycle.markCompleted()
+                    consecutiveStartupFailures = 0
+                    consecutiveWatchdogTimeouts = 0
+                    consecutiveLanguageUnavailableFailures = 0
                     handler.removeCallbacks(recognitionWatchdog)
                     lastPartialTranscript = ""
                     if (text.isNotBlank()) handleRecognizedText(text)
@@ -172,13 +182,24 @@ class SahabVoiceService : Service() {
                     handler.removeCallbacks(recognitionWatchdog)
                     lastPartialTranscript = ""
 
-                    if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
-                        error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
-                    ) {
+                    if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) {
+                        stopListening()
+                        saveStatus("مزود التعرف الصوتي في Android لا يدعم العربية. اختر مزوداً يدعم العربية أو ثبّت حزمة التعرف العربية ثم أعد الاستماع.")
+                        return@post
+                    }
+                    if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+                        consecutiveLanguageUnavailableFailures++
                         recognitionLifecycle.markBackoff()
-                        saveStatus("خدمة التعرف في Android لا تتيح العربية حالياً؛ سأواصل المحاولة تلقائياً. تحقق من تفعيل العربية في خدمة التعرف الصوتي بالنظام.")
                         resetRecognizer()
-                        scheduleRecognitionRestart(10_000L)
+                        if (consecutiveLanguageUnavailableFailures >= RecognitionRetryPolicy.MAX_LANGUAGE_UNAVAILABLE_FAILURES) {
+                            stopListening()
+                            saveStatus("تعذر تحميل نموذج التعرف العربي بعد ثلاث محاولات. تحقق من اتصال الإنترنت وتنزيل اللغة العربية في خدمة التعرف الصوتي بالنظام، ثم أعد الاستماع.")
+                            return@post
+                        }
+                        saveStatus("نموذج العربية غير متاح مؤقتاً؛ إعادة المحاولة $consecutiveLanguageUnavailableFailures من ${RecognitionRetryPolicy.MAX_LANGUAGE_UNAVAILABLE_FAILURES}.")
+                        scheduleRecognitionRestart(
+                            RecognitionRetryPolicy.languageUnavailableDelayMs(consecutiveLanguageUnavailableFailures)
+                        )
                         return@post
                     }
                     if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
@@ -221,8 +242,9 @@ class SahabVoiceService : Service() {
                 AndroidSpeechRecognitionEngine.StartFailure.NONE ->
                     "تعذر بدء جلسة التعرف الصوتي لسبب غير محدد. سأعيد المحاولة."
             }
-            saveStatus(startupMessage)
-            scheduleRecognitionRestart(5000L)
+            consecutiveStartupFailures++
+            saveStatus("$startupMessage (المحاولة $consecutiveStartupFailures)")
+            scheduleRecognitionRestart(RecognitionRetryPolicy.startupDelayMs(consecutiveStartupFailures))
             return
         }
 
