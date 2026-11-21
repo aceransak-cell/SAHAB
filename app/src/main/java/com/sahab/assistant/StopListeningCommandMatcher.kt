@@ -28,6 +28,12 @@ internal object StopListeningCommandMatcher {
         "اوقف الاستماع",
         "وقف الاستماع",
         "ايقاف الاستماع",
+        "كفى يا سحاب",
+        "يكفي يا سحاب",
+        "بس يا سحاب",
+        "خلاص يا سحاب",
+        "اقفل سحاب",
+        "اطفئ سحاب",
         "stop listening",
         "stop sahab",
         "stop sahab assistant"
