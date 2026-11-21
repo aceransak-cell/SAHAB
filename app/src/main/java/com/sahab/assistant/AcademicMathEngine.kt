@@ -14,6 +14,23 @@ object AcademicMathEngine {
             return format(part / 100.0 * whole)?.let { "الناتج هو $it." }
         }
 
+        val linearEquation = Regex("""(?:حل(?:\s+المعادلة)?\s*)?([+-]?\d+(?:\.\d+)?)\s*[xس]\s*([+-]\s*\d+(?:\.\d+)?)?\s*=\s*([+-]?\d+(?:\.\d+)?)""")
+            .find(expression)
+        if (linearEquation != null) {
+            val coefficient = linearEquation.groupValues[1].toDoubleOrNull() ?: return null
+            val constant = linearEquation.groupValues[2].replace(" ", "").ifBlank { "0" }.toDoubleOrNull() ?: return null
+            val rightSide = linearEquation.groupValues[3].toDoubleOrNull() ?: return null
+            if (coefficient == 0.0) return null
+            return format((rightSide - constant) / coefficient)?.let { "حل المعادلة: س = $it." }
+        }
+
+        val squareRoot = Regex("""(?:الجذر التربيعي|جذر)\s*(?:لـ|ل)?\s*([+-]?\d+(?:\.\d+)?)""").find(expression)
+        if (squareRoot != null) {
+            val radicand = squareRoot.groupValues[1].toDoubleOrNull() ?: return null
+            if (radicand < 0.0) return "لا يوجد جذر تربيعي حقيقي لعدد سالب."
+            return format(kotlin.math.sqrt(radicand))?.let { "الجذر التربيعي هو $it." }
+        }
+
         if (!listOf("احسب", "كم يساوي", "ناتج", "يساوي").any(expression::contains)) return null
         expression = expression
             .replace("احسب لي", "").replace("احسب", "")
