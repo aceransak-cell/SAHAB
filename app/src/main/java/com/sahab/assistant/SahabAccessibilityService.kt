@@ -440,102 +440,11 @@ class SahabAccessibilityService : AccessibilityService() {
         return performGlobalAction(GLOBAL_ACTION_BACK)
     }
 
-    fun copyFocusedText(): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    fun copyFocusedText(): Boolean =
+        AccessibilityClipboardController(this).copyFocusedText()
 
-        fun readClipboard(): String? = try {
-            clipboard.primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)?.coerceToText(this)?.toString()
-        } catch (_: Exception) { null }
-
-        fun isReasonableCopy(value: String?, sourceText: String?): Boolean {
-            if (value.isNullOrBlank() || value.length > 100_000) return false
-            val source = sourceText.orEmpty()
-            return source.isBlank() || source.contains(value)
-        }
-
-        fun selectedText(node: AccessibilityNodeInfo): String? {
-            if (node.isPassword) return null
-            val value = node.text?.toString().orEmpty()
-            val start = node.textSelectionStart
-            val end = node.textSelectionEnd
-            return if (value.isNotBlank() && start >= 0 && end > start && end <= value.length) {
-                value.substring(start, end).takeIf { it.isNotBlank() }
-            } else null
-        }
-
-        fun writeAndVerify(value: String): Boolean {
-            if (value.isBlank() || value.length > 100_000) return false
-            return try {
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("SAHAB", value))
-                readClipboard() == value
-            } catch (_: Exception) { false }
-        }
-
-        fun copyNode(node: AccessibilityNodeInfo): Boolean {
-            val previous = readClipboard()
-            val accepted = node.performAction(AccessibilityNodeInfo.ACTION_COPY)
-            if (!accepted) return false
-            // No blocking wait on Android's main accessibility thread. A delayed
-            // clipboard update may produce a safe false negative, never stale success.
-            val copied = readClipboard()
-            return copied != previous && isReasonableCopy(copied, node.text?.toString())
-        }
-
-        val field = findFocusedEditable(root, 0)
-        if (field != null) {
-            selectedText(field)?.let { return writeAndVerify(it) }
-            if (copyNode(field)) return true
-        }
-
-        fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean {
-            if (depth > 30 || !node.isVisibleToUser || node.isPassword) return false
-            selectedText(node)?.let { return writeAndVerify(it) }
-            if (node.isFocused && copyNode(node)) return true
-            for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                if (visit(child, depth + 1)) return true
-            }
-            return false
-        }
-        return visit(root, 0)
-    }
-
-    fun pasteIntoFocusedField(): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val field = findFocusedEditable(root, 0) ?: return false
-        val before = field.text?.toString().orEmpty()
-        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        val pastedText = try {
-            clipboard.primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)?.coerceToText(this)?.toString()
-        } catch (_: Exception) { null } ?: return false
-        if (pastedText.isEmpty() || pastedText.length > 100_000) return false
-
-        val start = field.textSelectionStart
-        val end = field.textSelectionEnd
-        val hasValidSelection = start >= 0 && end >= start && end <= before.length
-        val expected = if (hasValidSelection) {
-            before.substring(0, start) + pastedText + before.substring(end)
-        } else null
-        if (expected == before) return false
-
-        val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        val refreshed = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
-        if (accepted && refreshed != null && refreshed != before) return true
-
-        // ACTION_SET_TEXT fallback is safe only when the original selection is known.
-        if (expected == null) return false
-        val set = field.performAction(
-            AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, expected)
-            }
-        )
-        val actual = rootInActiveWindow?.let { findFocusedEditable(it, 0)?.text?.toString() }
-        return set && actual == expected
-    }
+    fun pasteIntoFocusedField(): Boolean =
+        AccessibilityClipboardController(this).pasteIntoFocusedField()
 
     fun selectTextRangeInFocusedField(startText: String, endText: String): Boolean {
         if (startText.isBlank() || endText.isBlank()) return false
