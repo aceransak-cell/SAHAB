@@ -84,6 +84,22 @@ class SahabBrainTest {
     }
 
     @Test
+    fun understandsEnglishAppLaunchPhrases() {
+        assertEquals(
+            SahabTaskAction.OpenInstalledApp("youtube"),
+            SahabBrain.plan("open youtube")?.actions?.single()
+        )
+        assertEquals(
+            SahabTaskAction.OpenInstalledApp("youtube"),
+            SahabBrain.plan("open the youtube app")?.actions?.single()
+        )
+        assertEquals(
+            SahabTaskAction.OpenInstalledApp("whatsapp"),
+            SahabBrain.plan("launch whatsapp")?.actions?.single()
+        )
+    }
+
+    @Test
     fun keepsFeminineOrdinalOpenOutOfAppLauncherPlanner() {
         assertEquals(null, SahabBrain.plan("افتح الأولى"))
         assertEquals(null, SahabBrain.plan("اضغط على الثانية"))
