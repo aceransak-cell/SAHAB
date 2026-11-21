@@ -14,7 +14,7 @@ object BrightnessPolicy {
 
     fun fromSystemValue(value: Int): Int {
         val safe = value.coerceIn(1, 255)
-        return (1 + ((safe - 1) * 99 + 127) / 254)
+        return (((safe - 1) * 100 + 127) / 254)
             .coerceIn(MIN_PERCENT, MAX_PERCENT)
     }
 
@@ -23,7 +23,7 @@ object BrightnessPolicy {
         // Android's public screen-brightness setting has a minimum of 1/255;
         // a requested 0% therefore maps to the device's lowest supported value.
         if (safe == 0) return 1
-        return (1 + ((safe - 1) * 254 + 49) / 99).coerceIn(1, 255)
+        return (1 + (safe * 254 + 50) / 100).coerceIn(1, 255)
     }
 
     fun adjust(currentPercent: Int, delta: Int): Int =
