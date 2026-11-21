@@ -16,7 +16,7 @@ object ChemistryKnowledgeEngine {
     )
 
     fun answer(question: String): String? {
-        val text = normalize(question)
+        val text = AcademicTextNormalizer.normalize(question)
         val formulaMatch = Regex("""(?:الكتلة المولية|احسب الكتلة المولية|molar mass)\s*(?:لـ|ل|of)?\s*([A-Z][A-Za-z0-9()]*)""")
             .find(question)
         if (formulaMatch != null) {
@@ -46,12 +46,7 @@ object ChemistryKnowledgeEngine {
         }
     }
 
-    private fun containsAny(text: String, vararg terms: String) = terms.any { normalize(it) in text }
-
-    private fun normalize(raw: String): String = raw.lowercase()
-        .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
-        .replace(Regex("\\s+"), " ").trim()
+    private fun containsAny(text: String, vararg terms: String) = terms.any { AcademicTextNormalizer.normalize(it) in text }
 
     private fun format(value: Double): String =
         DecimalFormat("0.###", DecimalFormatSymbols(Locale.US)).format(value)
