@@ -8,7 +8,7 @@ object AcademicKnowledge {
     )
 
     fun answer(question: String): String {
-        val text = normalize(question)
+        val text = AcademicTextNormalizer.normalize(question)
         if (blockedTopics.any(text::contains)) {
             return "أستطيع المساعدة في الكيمياء والفيزياء الأكاديمية الآمنة، لكن لا أقدم وصفات أو معادلات لتحضير السموم أو المتفجرات أو الأسلحة أو المواد المؤذية. يمكنني شرح المبادئ العامة والسلامة الكيميائية."
         }
@@ -21,9 +21,4 @@ object AcademicKnowledge {
         return AcademicReferenceKnowledge.answer(text)
     }
 
-    private fun normalize(raw: String): String = raw.lowercase()
-        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
-        .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-        .replace("ى", "ي").replace("ـ", "")
-        .replace(Regex("\\s+"), " ").trim()
 }
