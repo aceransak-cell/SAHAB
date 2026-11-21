@@ -76,6 +76,7 @@ object SkillMemory {
             is SahabTaskAction.TypeText -> "type_text"
             SahabTaskAction.SendMessage -> "send"
             is SahabTaskAction.OpenInstalledApp -> "open_app"
+            is SahabTaskAction.ClickScreenElement -> "click_screen"
             is SahabTaskAction.SearchInApp -> "search_app"
             is SahabTaskAction.SearchCurrentApp -> "search_current"
             is SahabTaskAction.OpenUrl -> "open_web"
