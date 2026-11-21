@@ -290,7 +290,8 @@ class MainActivity : Activity() {
                 Intent(this, SahabVoiceService::class.java).setAction(SahabVoiceService.ACTION_START)
             )
             statusText.text = "تم استدعاء سحاب من Android. جارٍ تشغيل الاستماع..."
-            listenButton.text = "إيقاف الاستماع"
+            listenButton.text = "■"
+            listenButton.contentDescription = "إيقاف الاستماع"
         } catch (error: Exception) {
             statusText.text = "استُدعي سحاب، لكن تعذر تشغيل الميكروفون: ${error.message ?: "تحقق من الأذونات"}"
         }
@@ -638,7 +639,8 @@ class MainActivity : Activity() {
                 Intent(this, SahabVoiceService::class.java).setAction(SahabVoiceService.ACTION_START)
             )
             statusText.text = "جارٍ تشغيل الاستماع..."
-            listenButton.text = "إيقاف الاستماع"
+            listenButton.text = "■"
+            listenButton.contentDescription = "إيقاف الاستماع"
         } catch (error: Exception) {
             statusText.text = "تعذر بدء خدمة الاستماع: ${error.message ?: "تحقق من الأذونات وإعدادات النظام"}"
         }
@@ -654,7 +656,8 @@ class MainActivity : Activity() {
         val status = prefs.getString(SahabVoiceService.KEY_STATUS, "جاهز") ?: "جاهز"
         val panel = prefs.getString(SahabVoiceService.KEY_UI_PANEL, "hidden") ?: "hidden"
         val level = prefs.getFloat(SahabVoiceService.KEY_VOICE_LEVEL, 0f)
-        listenButton.text = if (listening) "إيقاف الاستماع" else "ابدأ الاستماع"
+        listenButton.text = if (listening) "■" else "🎙"
+        listenButton.contentDescription = if (listening) "إيقاف الاستماع" else "ابدأ الاستماع"
         if (status != lastObservedServiceStatus) {
             statusText.text = status
             lastObservedServiceStatus = status
