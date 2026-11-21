@@ -120,4 +120,6 @@ object SahabTaskPlanner {
     }
 
 
+
+    private fun normalize(raw: String): String = ArabicCommandVocabulary.normalize(raw)
 }
