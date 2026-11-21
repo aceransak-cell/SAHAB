@@ -15,7 +15,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.provider.Settings
 import android.speech.SpeechRecognizer
 
 class SahabVoiceService : Service() {
@@ -1212,28 +1211,16 @@ class SahabVoiceService : Service() {
         }
     }
 
+    private val brightnessController by lazy(LazyThreadSafetyMode.NONE) {
+        VoiceBrightnessController(this, ::saveStatus)
+    }
+
     private fun adjustBrightness(delta: Int) {
-        if (!Settings.System.canWrite(this)) {
-            saveStatus("اسمح لسحاب بتعديل إعدادات النظام أولاً")
-            return
-        }
-        val current = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
-        val percent = BrightnessPolicy.fromSystemValue(current)
-        setBrightness(BrightnessPolicy.adjust(percent, delta))
+        brightnessController.adjust(delta)
     }
 
     private fun setBrightness(percent: Int) {
-        if (!Settings.System.canWrite(this)) {
-            saveStatus("اسمح لسحاب بتعديل إعدادات النظام أولاً")
-            return
-        }
-        val safe = BrightnessPolicy.clampPercent(percent)
-        val changed = Settings.System.putInt(
-            contentResolver,
-            Settings.System.SCREEN_BRIGHTNESS,
-            BrightnessPolicy.toSystemValue(safe)
-        )
-        saveStatus(if (changed) "مستوى سطوع الشاشة الآن $safe%." else "تعذر تغيير سطوع الشاشة.")
+        brightnessController.set(percent)
     }
 
     private fun stopListening() {
