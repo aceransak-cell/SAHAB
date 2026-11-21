@@ -5,6 +5,13 @@ import org.junit.Test
 
 class AppCatalogTest {
     @Test
+    fun resolvesCommonAssistantAndSystemAppAliases() {
+        assertEquals("sahab", AppAliasCatalog.aliases["سحاب"])
+        assertEquals("gemini", AppAliasCatalog.aliases["جيمناي"])
+        assertEquals("settings", AppAliasCatalog.aliases["اعدادات اندرويد"])
+    }
+
+    @Test
     fun normalizesArabicDiacriticsAndLetterVariants() {
         assertEquals(AppCatalog.normalize("إِنستغرام"), AppCatalog.normalize("انستغرام"))
         assertEquals(AppCatalog.normalize("أحمد"), AppCatalog.normalize("احمد"))
