@@ -122,3 +122,21 @@ The 0.41.0 source contained a compile-time scope defect:
 - Reference scroll path: find the active scrollable Accessibility node and invoke `ACTION_SCROLL_FORWARD` for DOWN or `ACTION_SCROLL_BACKWARD` for UP. 0.43.3 restores this as the primary path. The gesture fallback now moves the finger opposite to content movement.
 - Home, Back and Recents are newer global Accessibility actions and remain available; they were not replaced by the v5 scroll implementation.
 - Regression tests were added for legacy scroll phrases and newer system-navigation commands. They have not been executed in this session. The new source has not been built or device-tested.
+
+
+## User-extracted legacy APK comparison — voice and task execution
+
+The user supplied JADX output from `decoded_v5` for `com.sahab.assistant.SahabVoiceService` and `SahabAccessibilityService`. This is treated as observed behavior from that extracted APK, not as proof of a particular published versionCode.
+
+- Recognition requested Android free-form speech with Arabic language and language preference (`ar`), partial results enabled, up to three alternatives, and no offline-only requirement. A 45-second watchdog and delayed recognizer restart were present. The error path used bounded delays, including an approximately 500 ms initial retry progressing to a 4-second ceiling for the inspected path.
+- Final results were guarded against duplicate handling, parsed as a direct command, then offered to `SahabBrain.plan`; a non-null plan used the multi-step executor, otherwise the direct command executor ran. Partial hypotheses were retained in memory as `lastPartialTranscript`.
+- Multi-step execution checked that the service remained active, opened apps or URLs, verified foreground/window evidence, and bounded retries for locating a message field and send control. It deliberately stopped rather than typing when the target field was ambiguous, and it did not claim a message was sent without checking visible evidence.
+- Direct commands included scrolling, screen reading/OCR, ChatGPT launch, dictation, contact calls, and brightness control. Contact permission and ambiguous contact matches were handled without silently selecting a person.
+- The extracted Accessibility service exposed `performNavigation`/global actions in the current repository, but the supplied grep output did not show corresponding `GLOBAL_ACTION_*` calls in the extracted v5 service. Therefore no claim is made that the old APK supported Home/Back/Recents by voice.
+
+### Current-source comparison and decision
+
+- The current source already has an Arabic-first Android recognition engine, partial-result handling, watchdog/retry policies, a press-to-talk release/finalization path, and an in-memory transcript preview broadcast that is cleared at release.
+- The current source already routes final speech through `VoiceInputRouter`, which delegates interpretation to `SahabBrain`, then uses the existing command and task executors. It has dedicated task-step execution, action verification, bounded retries, and guarded message sending.
+- The current Accessibility service already implements Home, Back and Recents through Android global actions. The command parser contains corresponding Arabic and English navigation phrases.
+- Consequently, the extracted v5 behavior does not justify replacing the current service or creating parallel executors. The current implementation is structurally more separated and includes additional safeguards. Remaining verification is to inspect the complete extracted v5 accessibility method index and compare the exact recognition intent/error branches and task action models against the current source. No application code was changed on the basis of incomplete decompiler excerpts.
