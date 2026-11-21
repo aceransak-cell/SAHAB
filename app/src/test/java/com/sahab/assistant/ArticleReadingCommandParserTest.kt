@@ -17,6 +17,8 @@ class ArticleReadingCommandParserTest {
             "اقرأ هذا ولخصه",
             "اقرأ المقال ولخصه",
             "لخص الموضوع",
+            "لخصه",
+            "لخصها",
             "لخص لي الموضوع",
             "لخص لي هذا الموضوع",
             "لخص لي المقال",
@@ -38,6 +40,7 @@ class ArticleReadingCommandParserTest {
             "read this article",
             "read the full article",
             "read this page",
+            "read it",
             "summarize this page",
             "summarize the article",
             "summarize this topic"
