@@ -33,7 +33,8 @@ internal class SahabMainScreenBuilder(
     private val onShowApps: () -> Unit,
     private val onShowLearning: () -> Unit,
     private val onShowDiagnostics: () -> Unit,
-    private val onHidePanel: () -> Unit
+    private val onHidePanel: () -> Unit,
+    private val onStopListening: () -> Unit
 ) {
 
     fun build(): SahabMainScreen {
@@ -122,6 +123,7 @@ internal class SahabMainScreenBuilder(
         toolsGroup.addView(toolButton("التطبيقات المثبتة", onShowApps))
         toolsGroup.addView(toolButton("ذاكرة التعلم الذكي", onShowLearning))
         toolsGroup.addView(toolButton("سجل التشخيص المحلي", onShowDiagnostics))
+        toolsGroup.addView(toolButton("إيقاف الاستماع", onStopListening))
         val learningGroup = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         learningGroup.addView(toolButton("عرض ذاكرة التعلم الذكي", onShowLearning))
         val diagnosticsGroup = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
