@@ -140,3 +140,22 @@ The user supplied JADX output from `decoded_v5` for `com.sahab.assistant.SahabVo
 - The current source already routes final speech through `VoiceInputRouter`, which delegates interpretation to `SahabBrain`, then uses the existing command and task executors. It has dedicated task-step execution, action verification, bounded retries, and guarded message sending.
 - The current Accessibility service already implements Home, Back and Recents through Android global actions. The command parser contains corresponding Arabic and English navigation phrases.
 - Consequently, the extracted v5 behavior does not justify replacing the current service or creating parallel executors. The current implementation is structurally more separated and includes additional safeguards. Remaining verification is to inspect the complete extracted v5 accessibility method index and compare the exact recognition intent/error branches and task action models against the current source. No application code was changed on the basis of incomplete decompiler excerpts.
+
+
+## Complete JADX report follow-up — extracted APK behavior
+
+The user subsequently supplied the consolidated Termux/JADX report for the extracted APK. This closes the previously listed inspection gap for the files and symbols included in that report, with the following qualifications:
+
+- `SahabCommand` is a sealed command model with scroll, brightness, tap, type, send, screen-read, ChatGPT, media, contact, dictation, cancel and stop-listening variants. `SahabTaskAction` contains five plan action types: open ChatGPT, type text, send message, open app/web and open URL. `SahabTaskPlan` carries a description and ordered actions.
+- The extracted `MainActivity` starts and stops the voice service through a toggle button and checks microphone permission and recognizer availability. The report does not show the current app's press-and-hold interaction in that APK activity. Therefore the legacy APK is a reference for recognition/execution behavior, not a reason to regress the current press-to-talk UI to a toggle.
+- The extracted Accessibility implementation confirms bounded scrolling (1–10 steps, 450 ms between steps), active-window text collection, OCR fallback, label-based click, learned view-ID matching only when exactly one learned ID match exists, focused-field text entry, message-field targeting, visible-text checks, media controls and app/intent launch. Learned interactive IDs are stored per package in local preferences.
+- The supplied search output did not identify `performGlobalAction` or `GLOBAL_ACTION_*` in the extracted Accessibility source. Treat Home/Back/Recents as newer current-source capabilities; do not attribute them to this extracted APK on the available evidence.
+- The extracted service's recognition intent explicitly sets Arabic (`ar`), free-form model, partial results, three alternatives and `PREFER_OFFLINE=false`. It uses a 45-second initial watchdog, a 60-second watchdog after speech begins, duplicate-final-result protection, and bounded retry delays. These settings are reference observations, not values to copy blindly into the current press-to-talk lifecycle.
+- The extracted plan executor's safeguards are confirmed: it stops if the service is no longer active, checks app/window evidence, retries field discovery a bounded number of times, and does not send if a unique send control cannot be located. After a send attempt it checks whether the text is visible; it distinguishes a click from verified delivery.
+- The report's grep excerpts do not include the full bodies of `SahabBrain` and `VoiceCommandParser`. Exact phrase coverage and all parser branch semantics therefore remain unverified. Decompiled Java is evidence for behavior, not source to paste into the Kotlin project.
+
+### Engineering decision after the complete report
+
+No application-code patch is justified by this report alone: the current repository already has the equivalent recognition/router/task responsibilities, and it adds the requested press-to-talk transient transcript behavior plus newer guarded navigation and editing features. Replacing these with the extracted APK's toggle UI or creating duplicate services/executors would be a regression. The next code change should be driven by a reproducible current-source defect or a device test result, not by a speculative port of decompiled code.
+
+**Verification boundary:** this update is a source-comparison record only. No build, unit tests, lint, APK installation or device test was run.
