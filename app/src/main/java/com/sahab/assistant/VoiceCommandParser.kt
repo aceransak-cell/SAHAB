@@ -202,6 +202,37 @@ object VoiceCommandParser {
         }
 
         if (text.contains("الصوت") || text.contains("صوت")) return SahabCommand.Unknown
+        val left = listOf(
+            "اسحب يسار", "اسحب لليسار", "اسحب الى اليسار", "اسحب الشاشة يسار",
+            "اسحب الشاشة لليسار", "مرر يسار", "مرر لليسار", "مرر الى اليسار",
+            "حرك الشاشة يسار", "حرك الشاشة لليسار", "انتقل يسار", "swipe left",
+            "scroll left", "move left"
+        ).any { text == it || text.startsWith(it + " ") }
+        val right = listOf(
+            "اسحب يمين", "اسحب لليمين", "اسحب الى اليمين", "اسحب الشاشة يمين",
+            "اسحب الشاشة لليمين", "مرر يمين", "مرر لليمين", "مرر الى اليمين",
+            "حرك الشاشة يمين", "حرك الشاشة لليمين", "انتقل يمين", "swipe right",
+            "scroll right", "move right"
+        ).any { text == it || text.startsWith(it + " ") }
+        if (left || right) {
+            val amount = VoiceCommandNumberParser.extract(text) ?: when {
+                text.contains("عدة مرات") -> 3
+                text.contains("كثير") || text.contains("بعيد") -> 2
+                else -> 1
+            }
+            val fraction = when {
+                listOf("ربع سحبة", "ربع الشاشة", "ربع الصفحة").any(text::contains) -> 0.25f
+                listOf("نص سحبة", "نصف سحبة", "نص الشاشة", "نصف الشاشة").any(text::contains) -> 0.50f
+                listOf("سحبة كاملة", "كامل الشاشة").any(text::contains) -> 0.85f
+                listOf("شوي", "قليلا", "قليل").any(text::contains) -> 0.25f
+                else -> 0.65f
+            }
+            return SahabCommand.Scroll(
+                if (left) SahabCommand.Direction.LEFT else SahabCommand.Direction.RIGHT,
+                amount.coerceIn(1, 10),
+                fraction
+            )
+        }
         val up = listOf("اطلع", "اصعد", "فوق", "للاعلي", "للفوق", "اعلى", "اسحب فوق", "اسحب للاعلى", "اسحب الى فوق", "حرك الشاشة للاعلى", "مرر فوق", "مرر للاعلى", "مرر للاعلي", "اصعد صفحة", "اصعد صفحه", "ارفع الصفحة", "ارفع صفحه", "ارفع", "رفع", "طلع فوق", "فوق شوي", "اطلع شوي", "اصعد شوي", "ارفع شوي", "حرك لفوق", "اسحب لفوق", "لفوق", "فوق قليلا", "روح فوق", "طلعني فوق", "scroll up", "scroll to top").any { text == it || text.startsWith(it + " ") }
         val down = listOf("انزل", "نزل", "تحت", "للاسفل", "اسفل", "اسحب تحت", "اسحب للاسفل", "اسحب الى تحت", "حرك الشاشة للاسفل", "مرر لاسفل", "انزل صفحة", "انزل صفحه", "نزل صفحة", "نزل صفحه", "تحت شوي", "انزل شوي", "نزل شوي", "انزل قليلا", "حرك لتحت", "اسحب لتحت", "لتحت", "روح تحت", "نزلني تحت", "scroll down", "scroll to bottom").any { text == it || text.startsWith(it + " ") }
         if (up || down) {
