@@ -2,8 +2,8 @@
 
 - Say «افتح الكاميرا» to capture a new page with the system camera.
 - Say «انسخ النص» to choose an existing photo or screenshot.
-- Both paths run local OCR, then use the enabled Android Accessibility service to enter the extracted text in ChatGPT and press Send.
-- Automatic sending requires the ChatGPT app and SAHAB Accessibility service to be enabled. If the composer or Send control cannot be identified, SAHAB stops and reports that it did not send.
+- Both paths run local OCR, then may open ChatGPT and place the extracted text in the composer as a draft for the user to review and send manually.
+- Draft insertion requires the ChatGPT app and SAHAB Accessibility service to be enabled. SAHAB never presses Send for OCR-extracted content.
 - Say «السؤال التالي» to capture another page; say «إنهاء وضع الأسئلة» to leave capture mode.
 
 # 🌩️ سحاب | SAHAB
@@ -11,8 +11,8 @@
 مساعد صوتي عربي للتحكم بالهاتف.
 
 ## الإصدار الحالي
-- Version name: 0.43.5
-- Version code: 50
+- Version name: 0.43.10
+- Version code: 57
 - آخر تحديث مصدري: استعادة دورة التعرف الصوتي والتمرير المثبتة في الإصدار 5 مع الحفاظ على خصائص النسخة الأحدث.
 
 ## إضافات الإصدار 0.16.0
@@ -81,7 +81,7 @@
 - التعرف على الأوامر العربية أثناء نشاط خدمة الاستماع الأمامية.
 - بعد بدء الاستماع يدوياً، يمكن قول الأوامر مباشرة دون كلمة تنبيه؛ «يا سحاب» اختيارية.
 - استمرار محاولة الاستماع بعد مغادرة واجهة التطبيق مع إشعار دائم، وفق قيود Android.
-- قاموس أوامر للتمرير الجزئي من ربع الشاشة إلى السحبة الكاملة، وللإضاءة من 1% إلى 10%.
+- قاموس أوامر للتمرير الجزئي من ربع الشاشة إلى السحبة الكاملة، والتحكم بالإضاءة من 1% إلى 100%.
 - قراءة النصوص وأوصاف عناصر الشاشة من شجرة إمكانية الوصول، مع OCR عربي محلي عند طلب «اقرأ الشاشة».
 - تنزيل نموذج اللغة العربية لأول مرة عند الحاجة إلى OCR وحفظه في مساحة التطبيق الخاصة؛ بعد ذلك يعمل التعرف محلياً دون رفع الصورة.
 - الضغط على العناصر القابلة للنقر بالاسم أو الضغط المطول عليها، وإغلاق لوحة المفاتيح وتحديد النص ونسخه ولصقه بأوامر صريحة.
