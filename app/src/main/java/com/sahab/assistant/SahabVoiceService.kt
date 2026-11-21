@@ -121,6 +121,7 @@ class SahabVoiceService : Service() {
             override fun onReady() {
                 if (!isCurrentRecognition(generation)) return
                 recognitionLifecycle.markListening()
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat(KEY_VOICE_LEVEL, 0f).apply()
                 consecutiveStartupFailures = 0
                 consecutiveLanguageUnavailableFailures = 0
                 saveStatusQuietly("سحاب يستمع عبر خدمة التعرف الصوتي في Android.")
@@ -146,6 +147,7 @@ class SahabVoiceService : Service() {
             override fun onEnd() {
                 if (!isCurrentRecognition(generation)) return
                 recognitionLifecycle.markFinalizing()
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat(KEY_VOICE_LEVEL, 0f).apply()
                 refreshRecognitionWatchdog(RECOGNITION_FINAL_TIMEOUT_MS)
             }
 
@@ -291,7 +293,7 @@ class SahabVoiceService : Service() {
             // Android Assist. A wake word is optional, not a gate: documented
             // commands such as "افتح يوتيوب" must not be silently discarded.
             val commandInput = DictationModePolicy.stripWakePrefix(spoken)
-            if (!dictationMode) {
+            if (!dictationWasActive) {
                 val uiAction = VoiceUiCommand.parse(commandInput)
                 if (uiAction != null) {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
