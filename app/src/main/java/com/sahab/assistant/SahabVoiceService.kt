@@ -672,63 +672,19 @@ class SahabVoiceService : Service() {
         runStep(0)
     }
 
+    private val currentAppSearch by lazy(LazyThreadSafetyMode.NONE) {
+        VoiceCurrentAppSearch(this, handler, taskState) { generation ->
+            taskRunning && generation == taskGeneration
+        }
+    }
+
     private fun searchCurrentApp(
         query: String,
         generation: Long,
         retryBudget: Int,
         completion: (String, Boolean) -> Unit
     ) {
-        fun attempt(number: Int) {
-            if (!taskRunning || generation != taskGeneration) return
-            val modalState = SahabAccessibilityService.currentModalState()
-            if (modalState.blocksAutomation) {
-                completion(modalState.userMessage, false)
-                return
-            }
-            if (number >= 5) {
-                completion("لم أتعرف على زر البحث في التطبيق الحالي. لم أفتح المتصفح.", false)
-                return
-            }
-            fun typeAndSubmit(alreadyTyped: Boolean = false) {
-                if (!taskRunning || generation != taskGeneration) return
-                val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(query)
-                if (!typed) {
-                    if (!taskState.retry(retryBudget)) {
-                        completion("بلغ البحث حد إعادة المحاولة الآمن.", false)
-                        return
-                    }
-                    taskState.waiting()
-                    handler.postDelayed({ attempt(number + 1) }, 500L)
-                    return
-                }
-                handler.postDelayed({
-                    if (!taskRunning || generation != taskGeneration) return@postDelayed
-                    val submitted = SahabAccessibilityService.submitSearch()
-                    SahabDiagnostics.record(this, "CURRENT_APP_SEARCH", submitted)
-                    val visibleResults = if (submitted) SahabAccessibilityService.readInteractiveResults() else emptyList()
-                    val verified = submitted && visibleResults.isNotEmpty()
-                    completion(
-                        when {
-                            !submitted -> "كتبت عبارة البحث، لكن تعذر تنفيذ البحث تلقائياً."
-                            verified -> "نفذت البحث داخل التطبيق الحالي وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
-                            else -> "أرسلت البحث، لكن لم أتحقق من ظهور نتائج قابلة للقراءة."
-                        },
-                        verified
-                    )
-                }, 450L)
-            }
-            val currentPackage = SahabAccessibilityService.currentPackage().orEmpty()
-            val opened = SahabAccessibilityService.clickAnyScreenElement(
-                AppInteractionProfiles.searchLabels(currentPackage)
-            )
-            if (opened) handler.postDelayed({ typeAndSubmit() }, 550L)
-            else if (SahabAccessibilityService.typeSearchText(query)) typeAndSubmit(true)
-            else if (taskState.retry(retryBudget)) {
-                taskState.waiting()
-                handler.postDelayed({ attempt(number + 1) }, 600L)
-            } else completion("بلغ البحث حد إعادة المحاولة الآمن.", false)
-        }
-        attempt(0)
+        currentAppSearch.search(query, generation, retryBudget, completion)
     }
 
     private val externalNavigation by lazy(LazyThreadSafetyMode.NONE) {
