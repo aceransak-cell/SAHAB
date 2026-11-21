@@ -33,4 +33,18 @@ class ChemicalEquationBalancerTest {
         val answer = ChemicalEquationBalancer.answer("ما هي الكثافة")
         assertTrue(answer == null)
     }
+    @Test fun balancesAluminiumOxidation() {
+        val answer = ChemicalEquationBalancer.answer("وازن Al + O2 -> Al2O3").orEmpty()
+        assertTrue(answer.contains("4 Al + 3 O₂ → 2 Al₂O₃"))
+    }
+
+    @Test fun balancesAcidBaseNeutralization() {
+        val answer = ChemicalEquationBalancer.answer("وازن H2SO4 + NaOH -> Na2SO4 + H2O").orEmpty()
+        assertTrue(answer.contains("H₂SO₄ + 2 NaOH → Na₂SO₄ + 2 H₂O"))
+    }
+
+    @Test fun balancesCarbonateAcidReaction() {
+        val answer = ChemicalEquationBalancer.answer("وازن Na2CO3 + HCl -> NaCl + H2O + CO2").orEmpty()
+        assertTrue(answer.contains("Na₂CO₃ + 2 HCl → 2 NaCl + H₂O + CO₂"))
+    }
 }
