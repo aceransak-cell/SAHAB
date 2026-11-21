@@ -15,8 +15,8 @@ internal object VoiceTextEditingCommandParser {
         if (listOf("تراجع عن اخر تعديل", "تراجع عن آخر تعديل", "تراجع عن الكتابة", "undo").any { text == it || text == "تراجع" }) return SahabCommand.UndoTextEdit
         val replaceMatch = Regex("^(?:استبدل|بدل)(?:\\s+كلمة)?\\s+(.+?)\\s+(?:بـ|ب|بدلا\\s+من)\\s+(.+)$", RegexOption.IGNORE_CASE).find(raw.trim())
         if (replaceMatch != null) {
-            val oldText = removeEmoji(replaceMatch.groupValues[1].trim())
-            val newText = removeEmoji(replaceMatch.groupValues[2].trim())
+            val oldText = VoiceCommandParser.removeEmoji(replaceMatch.groupValues[1].trim())
+            val newText = VoiceCommandParser.removeEmoji(replaceMatch.groupValues[2].trim())
             if (oldText.isNotBlank() && newText.isNotBlank()) return SahabCommand.ReplaceText(oldText, newText)
         }
         val selectionRange = Regex("^(?:حدد|ظلل|ظلّل)\\s+من\\s+(.+?)\\s+(?:الى|الي)\\s+(.+)$").find(text)
