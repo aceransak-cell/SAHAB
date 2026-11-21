@@ -685,7 +685,35 @@ class SahabVoiceService : Service() {
 
     private fun openWebUrl(url: String): Boolean {
         return try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            val uri = Uri.parse(url)
+            // Prefer a uniquely identified installed app for links whose host or
+            // custom scheme appears in the device-derived catalog. The package-
+            // scoped ACTION_VIEW still has to match a real Android intent filter.
+            val catalogPackages = AppNavigationCatalog.packagesFor(uri)
+            if (catalogPackages.isNotEmpty()) {
+                val installedPackages = AppCatalog.installedApps(this)
+                    .asSequence()
+                    .map { it.packageName }
+                    .filter { it in catalogPackages }
+                    .distinct()
+                    .toList()
+                if (installedPackages.size == 1) {
+                    val appIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                        setPackage(installedPackages.single())
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    try {
+                        startActivity(appIntent)
+                        return true
+                    } catch (_: Exception) {
+                        // The package-level dump is only a hint. If the exact URI
+                        // is not accepted by that app, let Android resolve it.
+                    }
+                }
+            }
+
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -798,7 +826,7 @@ class SahabVoiceService : Service() {
                     saveStatus(when {
                         !accepted -> "تعذر بدء التمرير. تحقق من خدمة إمكانية الوصول."
                         changed -> "تم التمرير وتغير محتوى الشاشة."
-                        else -> "أرسلت أمر التمرير، لكن لم أتحقق من تغير الشاشة. لم أكرره تلقائياً."
+                        else -> "أرسلت إيماءة التمرير، لكن لم أتحقق من تغير الشاشة. لم أكررها تلقائياً."
                     })
                 }
             }
