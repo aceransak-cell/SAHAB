@@ -101,9 +101,18 @@ internal object ArticleReadingCommandParser {
             "summarize the article",
             "summarize this topic"
         )
-        return phrases.any { rawPhrase ->
+        val exactOrWrappedPhrase = phrases.any { rawPhrase ->
             val phrase = ArabicCommandVocabulary.normalize(rawPhrase)
             text == phrase || text.startsWith("$phrase ") || text.endsWith(" $phrase")
         }
+        if (exactOrWrappedPhrase) return true
+
+        val articleTarget = listOf(
+            "المقال", "المقالة", "المقاله", "الموقع", "الصفحة", "الصفحه",
+            "الموضوع", "هذا المقال", "هذه المقالة", "هذه المقاله"
+        ).any(text::contains)
+        val readVerb = Regex("(^|\\s)(اقرا|اقراه|اقراها|read)(\\s|$)").containsMatchIn(text)
+        val summarizeVerb = Regex("(^|\\s)(لخص|اختصر|summarize)(\\s|$)").containsMatchIn(text)
+        return articleTarget && (readVerb || summarizeVerb)
     }
 }
