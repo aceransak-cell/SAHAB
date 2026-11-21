@@ -9,7 +9,7 @@ object PhysicsKnowledgeEngine {
     private val number = "([+-]?\\d+(?:\\.\\d+)?)"
 
     fun answer(question: String): String? {
-        val text = normalize(question)
+        val text = AcademicTextNormalizer.normalize(question)
         val values = Regex(number).findAll(text).mapNotNull { it.groupValues[1].toDoubleOrNull() }.toList()
 
         if (containsAny(text, "احسب القوة", "القوة تساوي", "قانون نيوتن الثاني") && values.size >= 2) {
@@ -79,18 +79,7 @@ object PhysicsKnowledgeEngine {
         }
     }
 
-    private fun containsAny(text: String, vararg terms: String) = terms.any { normalize(it) in text }
-
-    private fun normalize(raw: String): String = raw.lowercase()
-        .map { ch -> when (ch) {
-            in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
-            in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
-            '٫' -> '.'
-            else -> ch
-        } }.joinToString("")
-        .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
-        .replace(Regex("\\s+"), " ").trim()
+    private fun containsAny(text: String, vararg terms: String) = terms.any { AcademicTextNormalizer.normalize(it) in text }
 
     private fun format(value: Double): String =
         DecimalFormat("0.####", DecimalFormatSymbols(Locale.US)).format(value)
