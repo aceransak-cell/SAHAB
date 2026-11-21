@@ -24,6 +24,16 @@ class ScreenResultMemoryTest {
     }
 
     @Test
+    fun ignoresBlankCandidatesWhenResolvingGroupedResultLabels() {
+        assertEquals(1, ScreenResultMemory.resolveCandidateIndex(
+            listOf("", "Technology channel", "Other"), "Technology channel"
+        ))
+        assertNull(ScreenResultMemory.resolveCandidateIndex(
+            listOf("", "  ", "Other"), "Missing"
+        ))
+    }
+
+    @Test
     fun resolvesGroupedResultLabelAgainstItsPrimaryClickableLabel() {
         assertEquals(0, ScreenResultMemory.resolveCandidateIndex(
             listOf("Title", "Settings"), "Title · Channel subtitle"
