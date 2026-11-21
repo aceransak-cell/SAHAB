@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.provider.Settings
 
 data class InstalledSahabApp(
     val label: String,
@@ -121,6 +122,29 @@ object AppCatalog {
                     profileLabel = "الشخصي"
                 )
             )
+        }
+
+        // Open Android's public Settings entry point directly. This avoids
+        // depending on whether the OEM exposes the Settings app as a launcher
+        // activity in LauncherApps.
+        if (query == "settings") {
+            val settingsIntent = Intent(Settings.ACTION_SETTINGS)
+            val component = settingsIntent.resolveActivity(context.packageManager)
+            if (component != null) {
+                val launchIntent = Intent(Settings.ACTION_SETTINGS).apply {
+                    this.component = component
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                return listOf(
+                    InstalledSahabApp(
+                        label = "إعدادات Android",
+                        packageName = component.packageName,
+                        launchIntent = launchIntent,
+                        userHandle = Process.myUserHandle(),
+                        profileLabel = "الشخصي"
+                    )
+                )
+            }
         }
 
         val apps = installedApps(context)
