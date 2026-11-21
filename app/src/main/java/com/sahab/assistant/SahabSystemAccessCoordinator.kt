@@ -78,7 +78,7 @@ internal class SahabSystemAccessCoordinator(
         }
     }
 
-    private fun openSettingsSafe(intent: Intent, label: String) {
+    fun openSettingsSafe(intent: Intent, label: String) {
         try {
             if (intent.resolveActivity(activity.packageManager) == null) {
                 onStatus("تعذر فتح $label على هذا الجهاز.")
