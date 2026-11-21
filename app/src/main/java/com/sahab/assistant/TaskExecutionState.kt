@@ -23,7 +23,7 @@ class TaskExecutionState {
 
     @Synchronized
     fun start(stepCount: Int): Boolean {
-        if (phase == Phase.RUNNING || phase == Phase.WAITING) return false
+        if (stepCount <= 0 || phase == Phase.RUNNING || phase == Phase.WAITING) return false
         phase = Phase.RUNNING
         currentStep = 0
         totalSteps = stepCount.coerceAtLeast(0)
