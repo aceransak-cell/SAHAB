@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.widget.Button
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,7 +19,6 @@ class MainActivity : Activity() {
     // --- State ---
     private lateinit var statusText: TextView
     private lateinit var transcriptText: TextView
-    private lateinit var listenButton: Button
     private lateinit var hologramView: SahabHologramView
     private lateinit var toolsPanel: LinearLayout
     private var voiceUiStateController: VoiceUiStateController? = null
@@ -49,13 +47,15 @@ class MainActivity : Activity() {
     private var isUiBusy = false
     private var pendingAssistLaunch = false
     private var permissionRequestInProgress = false
-    private lateinit var pressToTalkController: PressToTalkController
 
     // --- Lifecycle ---
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildInterface()
         requestRequiredPermissions()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startContinuousListening()
+        }
         handleLaunchAction(intent)
     }
 
@@ -63,11 +63,6 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleLaunchAction(intent)
-    }
-
-    override fun onStart() {
-        super.onStart()
-        pressToTalkController.onStart()
     }
 
     override fun onResume() {
@@ -79,11 +74,6 @@ class MainActivity : Activity() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             continueFirstRunSpecialAccessSetup()
         }
-    }
-
-    override fun onStop() {
-        pressToTalkController.onStop()
-        super.onStop()
     }
 
     override fun onPause() {
@@ -109,8 +99,6 @@ class MainActivity : Activity() {
         val screen = SahabMainScreenBuilder(
             activity = this,
             withBusyGuard = ::withBusyGuard,
-            onPressToTalkStart = ::startPressToTalk,
-            onPressToTalkEnd = ::finishPressToTalk,
             onAssistantRole = ::requestAssistantRole,
             onOpenSettings = ::openSettingsSafe,
             onContacts = ::requestContactsIfNeeded,
@@ -126,20 +114,15 @@ class MainActivity : Activity() {
 
         statusText = screen.statusText
         transcriptText = screen.transcriptText
-        listenButton = screen.listenButton
         hologramView = screen.hologramView
         toolsPanel = screen.toolsPanel
         setContentView(screen.root)
         voiceUiStateController = VoiceUiStateController(
             this,
-            listenButton,
             statusText,
             transcriptText,
             hologramView,
             toolsPanel
-        )
-        pressToTalkController = PressToTalkController(
-            this, statusText, transcriptText, listenButton, REQUEST_AUDIO
         )
     }
 
@@ -166,22 +149,7 @@ class MainActivity : Activity() {
             statusText.text = "اسمح لسحاب باستخدام الميكروفون لإكمال الاستدعاء."
             return
         }
-        val alreadyListening = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
-            .getBoolean(SahabVoiceService.KEY_LISTENING, false)
-        if (alreadyListening) {
-            statusText.text = "سحاب يعمل بالفعل ويستقبل الأوامر."
-            return
-        }
-        try {
-            startForegroundService(
-                Intent(this, SahabVoiceService::class.java).setAction(SahabVoiceService.ACTION_START)
-            )
-            statusText.text = "تم استدعاء سحاب من Android. جارٍ تشغيل الاستماع..."
-            listenButton.text = "■"
-            listenButton.contentDescription = "إيقاف الاستماع"
-        } catch (error: Exception) {
-            statusText.text = "استُدعي سحاب، لكن تعذر تشغيل الميكروفون: ${error.message ?: "تحقق من الأذونات"}"
-        }
+        startContinuousListening()
     }
 
     // --- Actions ---
@@ -254,9 +222,23 @@ class MainActivity : Activity() {
     }
 
     // --- Voice ---
-    private fun startPressToTalk() = pressToTalkController.start()
-
-    private fun finishPressToTalk() = pressToTalkController.finish()
+    private fun startContinuousListening() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        val alreadyListening = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
+            .getBoolean(SahabVoiceService.KEY_LISTENING, false)
+        if (alreadyListening) {
+            statusText.text = "سحاب يستمع باستمرار في الواجهة والخلفية."
+            return
+        }
+        try {
+            startForegroundService(
+                Intent(this, SahabVoiceService::class.java).setAction(SahabVoiceService.ACTION_START)
+            )
+            statusText.text = "جارٍ تشغيل الاستماع المستمر..."
+        } catch (error: Exception) {
+            statusText.text = "تعذر تشغيل الاستماع المستمر: ${error.message ?: "تحقق من الأذونات"}"
+        }
+    }
 
     private fun refreshListeningState() {
         voiceUiStateController?.refresh()
@@ -275,7 +257,7 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (isFinishing || isDestroyed) return
 
-        if (requestCode == REQUEST_AUDIO || requestCode == REQUEST_INITIAL) {
+        if (requestCode == REQUEST_INITIAL) {
             permissionRequestInProgress = false
             val granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
@@ -284,6 +266,8 @@ class MainActivity : Activity() {
                 if (pendingAssistLaunch) {
                     pendingAssistLaunch = false
                     window.decorView.post { startListeningFromAssist() }
+                } else {
+                    window.decorView.post { startContinuousListening() }
                 }
                 window.decorView.post { continueFirstRunSpecialAccessSetup() }
             } else if (pendingAssistLaunch) {
@@ -303,7 +287,6 @@ class MainActivity : Activity() {
         const val ACTION_PICK_QUESTION_IMAGE = "com.sahab.assistant.action.PICK_QUESTION_IMAGE"
         private const val CHATGPT_PACKAGE = "com.openai.chatgpt"
         private const val REQUEST_INITIAL = 100
-        private const val REQUEST_AUDIO = 101
         private const val REQUEST_CONTACTS = 102
         private const val REQUEST_CAMERA_CAPTURE = 104
         private const val REQUEST_PICK_QUESTION_IMAGE = 105
