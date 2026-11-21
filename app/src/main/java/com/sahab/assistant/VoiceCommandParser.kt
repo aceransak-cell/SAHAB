@@ -131,7 +131,7 @@ object VoiceCommandParser {
             val query = text.removePrefix("$musicVerb ")
                 .replace(Regex("^(?:لي\\s+)?(?:اغنية|اغاني|موسيقى|ميوزك|song|songs|music)\\s*"), "")
                 .replace(Regex("\\s+(?:(?:على|في)\\s+)?(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music|يوتيوب|youtube)$"), "")
-                .replace(Regex("^(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music)$"), "")
+                .replace(Regex("^(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music|يوتيوب|youtube)$"), "")
                 .trim()
             if (query.isNotBlank()) return SahabCommand.PlayMusic(query, provider)
         }
