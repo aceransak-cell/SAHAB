@@ -136,6 +136,20 @@ object VoiceCommandParser {
             if (query.isNotBlank()) return SahabCommand.PlayMusic(query, provider)
         }
 
+        if (listOf("الاغنية التالية", "الاغنيه التاليه", "المقطع التالي", "التسجيل التالي", "التالي", "next track", "next song").any { text == it || text.endsWith(" " + it) }) {
+            return SahabCommand.MediaControl(SahabCommand.MediaAction.NEXT_TRACK)
+        }
+        if (listOf("الاغنية السابقة", "الاغنيه السابقه", "المقطع السابق", "التسجيل السابق", "السابق", "previous track", "previous song").any { text == it || text.endsWith(" " + it) }) {
+            return SahabCommand.MediaControl(SahabCommand.MediaAction.PREVIOUS_TRACK)
+        }
+        if (text.contains("الصوت") || text.contains("صوت")) {
+            val volume = VoiceCommandNumberParser.extract(text)
+            if (volume != null && listOf("ارفع", "اجعل", "اضبط", "خلي", "خل").any(text::contains)) {
+                return SahabCommand.Volume(volume.coerceIn(0, 100))
+            }
+            if (listOf("ارفع", "زيد", "علي", "زود").any(text::contains)) return SahabCommand.VolumeAdjust(1)
+            if (listOf("اخفض", "خفض", "قلل", "خفف", "وطي", "نزل").any(text::contains)) return SahabCommand.VolumeAdjust(-1)
+        }
         if (listOf("اكتم الصوت", "كتم الصوت", "اسكت الفيديو", "mute").any(text::contains)) return SahabCommand.MediaControl(SahabCommand.MediaAction.MUTE)
         if (listOf("الغاء كتم الصوت", "افتح الصوت", "الغاء الكتم", "unmute").any(text::contains)) return SahabCommand.MediaControl(SahabCommand.MediaAction.UNMUTE)
         if (listOf("اوقف الفيديو", "وقف الفيديو", "ايقاف الفيديو", "وقف التشغيل", "اوقف التشغيل", "pause").any { text == it || text.startsWith(it + " ") }) return SahabCommand.MediaControl(SahabCommand.MediaAction.PAUSE)
