@@ -26,12 +26,6 @@ internal class AccessibilityClipboardController(
             null
         }
 
-        fun isReasonableCopy(value: String?, sourceText: String?): Boolean {
-            if (value.isNullOrBlank() || value.length > 100_000) return false
-            val source = sourceText.orEmpty()
-            return source.isBlank() || source.contains(value)
-        }
-
         fun selectedText(node: AccessibilityNodeInfo): String? {
             if (node.isPassword) return null
             val value = node.text?.toString().orEmpty()
@@ -43,7 +37,7 @@ internal class AccessibilityClipboardController(
         }
 
         fun writeAndVerify(value: String): Boolean {
-            if (value.isBlank() || value.length > 100_000) return false
+            if (value.isBlank() || value.length > MAX_COPY_CHARS) return false
             return try {
                 clipboard.setPrimaryClip(ClipData.newPlainText("SAHAB", value))
                 readClipboard() == value
@@ -54,29 +48,41 @@ internal class AccessibilityClipboardController(
 
         fun copyNode(node: AccessibilityNodeInfo): Boolean {
             val previous = readClipboard()
-            val accepted = node.performAction(AccessibilityNodeInfo.ACTION_COPY)
-            if (!accepted) return false
+            if (!node.performAction(AccessibilityNodeInfo.ACTION_COPY)) return false
             val copied = readClipboard()
-            return copied != previous && isReasonableCopy(copied, node.text?.toString())
+            return !copied.isNullOrBlank() &&
+                copied.length <= MAX_COPY_CHARS &&
+                copied != previous &&
+                (node.text.isNullOrBlank() || node.text.toString().contains(copied))
         }
 
         val field = AccessibilityNodeQueries.findFocusedEditable(root)
         if (field != null) {
             selectedText(field)?.let { return writeAndVerify(it) }
+            val fieldValue = field.text?.toString().orEmpty()
+            if (fieldValue.isNotBlank()) return writeAndVerify(fieldValue)
             if (copyNode(field)) return true
         }
 
-        fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean {
-            if (depth > 30 || !node.isVisibleToUser || node.isPassword) return false
-            selectedText(node)?.let { return writeAndVerify(it) }
-            if (node.isFocused && copyNode(node)) return true
+        fun findSelection(node: AccessibilityNodeInfo, depth: Int): String? {
+            if (depth > 30 || !node.isVisibleToUser || node.isPassword) return null
+            selectedText(node)?.let { return it }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
-                if (visit(child, depth + 1)) return true
+                findSelection(child, depth + 1)?.let { return it }
             }
-            return false
+            return null
         }
-        return visit(root, 0)
+
+        findSelection(root, 0)?.let { return writeAndVerify(it) }
+
+        // When the user explicitly says "copy the text" without selecting a
+        // range, copy readable visible text rather than silently requiring a
+        // prior manual selection. Password nodes remain excluded by the reader.
+        val visibleText = linkedSetOf<String>().also {
+            AccessibilityNodeQueries.collectVisibleText(root, it)
+        }.joinToString("\n").trim()
+        return writeAndVerify(visibleText)
     }
 
     fun pasteIntoFocusedField(): Boolean {
