@@ -1,6 +1,7 @@
 package com.sahab.assistant
 
 import android.net.Uri
+import java.net.URLEncoder
 
 object SahabTaskPlanner {
     private val chatAliases = listOf("chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي", "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي", "شات", "الشات", "يا سمسم", "ياسمسم")
@@ -80,7 +81,7 @@ object SahabTaskPlanner {
             ?: Regex("^ابحث\\s+(?:عن|على|علي)\\s+(.+)$").find(text)
         val query = googleQuery?.groupValues?.get(1)?.trim()
         if (!query.isNullOrBlank()) return SahabTaskPlan("البحث على الويب عن: $query", listOf(
-            SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + Uri.encode(query), "نتائج البحث")
+            SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + URLEncoder.encode(query, "UTF-8").replace("+", "%20"), "نتائج البحث")
         ))
 
         val explicitWebsite = text.startsWith("افتح موقع ") || text.startsWith("افتح الموقع ")
