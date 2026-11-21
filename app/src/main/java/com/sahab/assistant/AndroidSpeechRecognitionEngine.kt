@@ -116,19 +116,6 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
         }
     }
 
-    /**
-     * Requests a final recognition result for the current press-to-talk utterance.
-     * Unlike stop(), this does not cancel the recognizer before Android returns
-     * its final transcription callback.
-     */
-    fun finishUtterance() {
-        try {
-            recognizer?.stopListening()
-        } catch (error: Exception) {
-            Log.w(TAG, "Unable to finalize the current speech session", error)
-        }
-    }
-
     fun stop() {
         generation++
         val old = recognizer
