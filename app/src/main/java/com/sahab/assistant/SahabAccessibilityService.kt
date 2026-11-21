@@ -267,9 +267,12 @@ class SahabAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return null
         val packageName = root.packageName?.toString().orEmpty()
         val browserPackages = setOf(
-            "com.android.chrome", "com.sec.android.app.sbrowser",
-            "org.mozilla.firefox", "com.brave.browser", "com.microsoft.emmx",
-            "com.opera.browser", "com.vivaldi.browser", "com.duckduckgo.mobile.android"
+            "com.android.chrome", "com.google.android.apps.chrome",
+            "com.sec.android.app.sbrowser", "com.android.browser",
+            "org.mozilla.firefox", "org.mozilla.firefox_beta",
+            "com.brave.browser", "com.microsoft.emmx", "com.opera.browser",
+            "com.vivaldi.browser", "com.duckduckgo.mobile.android",
+            "com.yandex.browser", "com.heytap.browser", "com.oplus.browser"
         )
         if (packageName !in browserPackages) return null
 
