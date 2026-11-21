@@ -1,23 +1,6 @@
 name: Manual Android APK Build
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/manual-android-build.yml"
-      - "app/src/main/java/com/sahab/assistant/AcademicKnowledge.kt"
-      - "app/src/main/java/com/sahab/assistant/AcademicMathEngine.kt"
-      - "app/src/main/java/com/sahab/assistant/AcademicReferenceKnowledge.kt"
-      - "app/src/main/java/com/sahab/assistant/ChemicalEquationBalancer.kt"
-      - "app/src/main/java/com/sahab/assistant/ChemistryKnowledgeEngine.kt"
-      - "app/src/main/java/com/sahab/assistant/PhysicsKnowledgeEngine.kt"
-      - "app/src/main/java/com/sahab/assistant/UnitAwareCalculator.kt"
-      - "app/src/test/java/com/sahab/assistant/AcademicKnowledgeTest.kt"
-      - "app/src/test/java/com/sahab/assistant/AcademicMathEngineTest.kt"
-      - "app/src/test/java/com/sahab/assistant/ChemicalEquationBalancerTest.kt"
-      - "app/src/test/java/com/sahab/assistant/ChemistryKnowledgeEngineTest.kt"
-      - "app/src/test/java/com/sahab/assistant/PhysicsKnowledgeEngineTest.kt"
-      - "app/src/test/java/com/sahab/assistant/UnitAwareCalculatorTest.kt"
   workflow_dispatch:
     inputs:
       build_type:
