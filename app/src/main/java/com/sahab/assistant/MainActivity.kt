@@ -78,6 +78,7 @@ class MainActivity : Activity() {
         handleLaunchAction(intent)
     }
 
+    @Suppress("UnspecifiedRegisterReceiverFlag")
     override fun onStart() {
         super.onStart()
         val filter = IntentFilter(SahabVoiceService.ACTION_LIVE_TRANSCRIPT)
