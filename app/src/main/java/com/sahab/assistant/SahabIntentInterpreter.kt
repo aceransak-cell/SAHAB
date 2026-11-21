@@ -108,7 +108,7 @@ object SahabIntentInterpreter {
         SahabCommand.ReturnToPreviousApp -> SahabIntentDomain.NAVIGATION
         is SahabCommand.Brightness, is SahabCommand.BrightnessAdjust,
         SahabCommand.BrightnessUp, SahabCommand.BrightnessDown -> SahabIntentDomain.DEVICE_CONTROL
-        is SahabCommand.MediaControl -> SahabIntentDomain.MEDIA_CONTROL
+        is SahabCommand.MediaControl, is SahabCommand.PlayMusic -> SahabIntentDomain.MEDIA_CONTROL
         SahabCommand.StartQuestionCapture, SahabCommand.ImportQuestionImage,
         SahabCommand.StopQuestionCapture -> SahabIntentDomain.CAMERA_OR_OCR
         is SahabCommand.CallContact -> SahabIntentDomain.CONTACT_ACTION

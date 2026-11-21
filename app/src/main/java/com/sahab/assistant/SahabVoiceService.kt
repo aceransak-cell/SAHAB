@@ -9,7 +9,6 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -29,9 +28,6 @@ class SahabVoiceService : Service() {
     private val taskState = TaskExecutionState()
     private val recognitionLifecycle = RecognitionLifecycle()
     private var recognizerGeneration = 0L
-    private var previousSystemMuted: Boolean? = null
-    private var previousNotificationMuted: Boolean? = null
-    private val restoreRecognitionBeeps = Runnable { restoreSystemVolume() }
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
     private var lastPartialTranscript = ""
@@ -138,10 +134,9 @@ class SahabVoiceService : Service() {
 
             override fun onPartial(text: String) {
                 if (!isCurrentRecognition(generation) || recognitionResultHandled) return
-                if (text != lastPartialTranscript) {
-                    lastPartialTranscript = text
-                    saveStatusQuietly("أستمع: $text")
-                }
+                // Keep partial hypotheses in memory only; do not persist or expose
+                // live speech text in the notification/status preference.
+                if (text != lastPartialTranscript) lastPartialTranscript = text
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
 
@@ -339,6 +334,7 @@ class SahabVoiceService : Service() {
         )
         SahabDiagnostics.record(this, "TASK_STARTED")
         var lastTypedText = ""
+        var lastTypedPackage = ""
         var fieldAttempts = 0
         val guardedActionSteps = mutableSetOf<Int>()
         saveStatus("فهمت المهمة. أنفذ خطواتها الآن.")
@@ -573,13 +569,14 @@ class SahabVoiceService : Service() {
                     } else {
                         fieldAttempts = 0
                         lastTypedText = action.text
+                        lastTypedPackage = SahabAccessibilityService.currentPackage().orEmpty()
                         saveStatus("كتبت النص. أتحقق من ظهوره في الحقل...")
                         handler.postDelayed({
                             if (!taskRunning || generation != taskGeneration) return@postDelayed
                             val actualText = SahabAccessibilityService.readFocusedFieldText().orEmpty().trim()
                             val expectedText = action.text.trim()
-                            val verified = actualText.isNotBlank() &&
-                                (actualText.contains(expectedText) || expectedText.contains(actualText))
+                            val sameApp = SahabAccessibilityService.currentPackage() == lastTypedPackage
+                            val verified = sameApp && actualText == expectedText
                             if (verified) {
                                 saveStatus("تأكدت من ظهور النص. أنتقل إلى الخطوة التالية...")
                                 runStep(index + 1)
@@ -590,14 +587,27 @@ class SahabVoiceService : Service() {
                     }
                 }
                 SahabTaskAction.SendMessage -> {
-                    // Sending is irreversible from SAHAB's point of view.
-                    // Never retry it automatically or replay the same payload
-                    // across recognizer sessions during the duplicate window.
-                    val sendKey = "SEND|${SahabAccessibilityService.currentPackage().orEmpty()}|$lastTypedText"
+                    // A task may send only the exact text it typed in the same app.
+                    // If the user navigated elsewhere or the field changed, stop.
+                    val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
+                    val focusedText = SahabAccessibilityService.readFocusedFieldText()
+                        .orEmpty().trim()
+                    if (targetPackage.isBlank() || focusedText.isBlank() ||
+                        (lastTypedText.isNotBlank() &&
+                            (targetPackage != lastTypedPackage ||
+                                focusedText != lastTypedText.trim()))
+                    ) {
+                        finish("تغير التطبيق أو محتوى حقل الكتابة بعد إدخال النص؛ أوقفت الإرسال لحماية المحادثة.")
+                        return
+                    }
+
+                    // Sending is irreversible. Never retry automatically.
+                    val sendKey = "SEND|$targetPackage|$focusedText"
                     if (!RecentActionGuard.allow(sendKey)) {
                         finish("تجاهلت محاولة إرسال مكررة خلال ثوانٍ قليلة لحماية المحادثة.")
                         return
                     }
+                    val textToVerify = focusedText
                     val beforeSignature = SahabAccessibilityService.currentScreenSignature()
                     val sendAccepted = SahabAccessibilityService.sendMessage()
                     if (!sendAccepted) {
@@ -608,8 +618,8 @@ class SahabVoiceService : Service() {
                             if (!taskRunning || generation != taskGeneration) return@postDelayed
                             val afterSignature = SahabAccessibilityService.currentScreenSignature()
                             val signatureChanged = afterSignature != null && afterSignature != beforeSignature
-                            val textAppeared = lastTypedText.isNotBlank() &&
-                                SahabAccessibilityService.screenContainsText(lastTypedText)
+                            val textAppeared = textToVerify.isNotBlank() &&
+                                SahabAccessibilityService.screenContainsText(textToVerify)
                             val verified = signatureChanged && textAppeared
                             finish(
                                 if (verified) "تم إرسال السؤال وظهر نصه في المحادثة."
@@ -723,52 +733,39 @@ class SahabVoiceService : Service() {
         }
     }
 
-    private fun muteRecognitionChimeWindow() {
-        // Avoid
-        // muting notifications for the whole listening session: mute only
-        // briefly around recognizer start/end and restore the user's levels.
-        handler.removeCallbacks(restoreRecognitionBeeps)
-        silenceRecognitionBeeps()
-        handler.postDelayed(restoreRecognitionBeeps, 500L)
-    }
-
-    private fun silenceRecognitionBeeps() {
-        try {
-            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            if (previousSystemMuted == null) {
-                previousSystemMuted = audio.isStreamMute(AudioManager.STREAM_SYSTEM)
-            }
-            if (previousNotificationMuted == null) {
-                previousNotificationMuted = audio.isStreamMute(AudioManager.STREAM_NOTIFICATION)
-            }
-            if (previousSystemMuted == false &&
-                audio.getStreamVolume(AudioManager.STREAM_SYSTEM) > 0) {
-                audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0)
-            }
-            if (previousNotificationMuted == false &&
-                audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) > 0) {
-                audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_MUTE, 0)
-            }
-        } catch (_: Exception) {
-            // Some device policies do not allow muting every system audio stream.
+    private fun launchMusicSearch(command: SahabCommand.PlayMusic): Boolean {
+        val encoded = Uri.encode(command.query)
+        val youtubeUri = Uri.parse("https://music.youtube.com/search?q=$encoded")
+        val spotifyUri = Uri.parse("spotify:search:$encoded")
+        val candidates = when (command.provider) {
+            SahabCommand.MusicProvider.SPOTIFY -> listOf(
+                "com.spotify.music" to spotifyUri,
+                "com.google.android.apps.youtube.music" to youtubeUri
+            )
+            SahabCommand.MusicProvider.YOUTUBE_MUSIC -> listOf(
+                "com.google.android.apps.youtube.music" to youtubeUri,
+                "com.spotify.music" to spotifyUri
+            )
+            SahabCommand.MusicProvider.AUTO -> listOf(
+                "com.google.android.apps.youtube.music" to youtubeUri,
+                "com.spotify.music" to spotifyUri
+            )
         }
-    }
-
-    private fun restoreSystemVolume() {
-        try {
-            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            if (previousSystemMuted == false && audio.isStreamMute(AudioManager.STREAM_SYSTEM)) {
-                audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0)
+        for ((packageName, uri) in candidates) {
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                setPackage(packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            if (previousNotificationMuted == false && audio.isStreamMute(AudioManager.STREAM_NOTIFICATION)) {
-                audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_UNMUTE, 0)
+            try {
+                startActivity(intent)
+                SahabDiagnostics.record(this, "MUSIC_SEARCH_LAUNCHED", true)
+                return true
+            } catch (_: Exception) {
+                // Try the next installed provider. Do not claim playback started.
             }
-        } catch (_: Exception) {
-            // Keep shutdown safe if the device blocks volume restoration.
-        } finally {
-            previousSystemMuted = null
-            previousNotificationMuted = null
         }
+        SahabDiagnostics.record(this, "MUSIC_SEARCH_LAUNCHED", false)
+        return false
     }
 
     private fun executeCommand(command: SahabCommand, spoken: String) {
@@ -916,14 +913,43 @@ class SahabVoiceService : Service() {
                 saveStatus(if (ok) "أدخلت النص في الحقل النشط" else "افتح حقل الكتابة واضغط عليه أولاً")
             }
             SahabCommand.SendMessage -> {
-                val sendKey = "SEND|${SahabAccessibilityService.currentPackage().orEmpty()}"
+                val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
+                val pendingText = SahabAccessibilityService.readFocusedFieldText()
+                    .orEmpty().trim()
+                if (targetPackage.isBlank() || pendingText.isBlank()) {
+                    saveStatus("لم أرسل شيئاً؛ يجب أن يكون هناك نص غير فارغ داخل حقل كتابة نشط.")
+                    return
+                }
+
+                val sendKey = "SEND|$targetPackage|$pendingText"
                 if (!RecentActionGuard.allow(sendKey, windowMillis = 1800L)) {
                     saveStatus("تجاهلت تكرار أمر الإرسال خلال لحظات قليلة.")
                     return
                 }
-                val ok = SahabAccessibilityService.sendMessage()
-                SahabDiagnostics.record(this, "EXPLICIT_SEND", ok)
-                saveStatus(if (ok) "ضغطت زر الإرسال بناءً على طلبك." else "لم أجد زر إرسال.")
+
+                val beforeSignature = SahabAccessibilityService.currentScreenSignature()
+                val accepted = SahabAccessibilityService.sendMessage()
+                SahabDiagnostics.record(this, "EXPLICIT_SEND", accepted)
+                if (!accepted) {
+                    saveStatus("لم أضغط أي زر؛ لم أجد زر إرسال واحداً واضحاً مع بقاء حقل الكتابة نشطاً.")
+                    return
+                }
+
+                saveStatus("نفذت ضغطة الإرسال مرة واحدة بناءً على طلبك. أتحقق من ظهور الرسالة...")
+                handler.postDelayed({
+                    val sameApp = SahabAccessibilityService.currentPackage() == targetPackage
+                    val afterSignature = SahabAccessibilityService.currentScreenSignature()
+                    val signatureChanged = afterSignature != null &&
+                        afterSignature != beforeSignature
+                    val textVisible = sameApp &&
+                        SahabAccessibilityService.screenContainsText(pendingText)
+                    val verified = sameApp && signatureChanged && textVisible
+                    SahabDiagnostics.record(this, "EXPLICIT_SEND_VERIFIED", verified)
+                    saveStatus(
+                        if (verified) "تم الإرسال وظهر النص في شاشة التطبيق."
+                        else "نُفذت ضغطة الإرسال مرة واحدة، لكن تعذر التحقق من ظهور الرسالة. راجع التطبيق؛ لن أعيد الإرسال تلقائياً."
+                    )
+                }, 900L)
             }
             is SahabCommand.MediaControl -> {
                 val ok = SahabAccessibilityService.controlMedia(command.action)
@@ -934,6 +960,18 @@ class SahabVoiceService : Service() {
                     SahabCommand.MediaAction.UNMUTE -> "إلغاء كتم الصوت"
                 }
                 saveStatus(if (ok) "نفذت: $label" else "لم أجد زر التحكم المناسب في التطبيق الحالي.")
+            }
+            is SahabCommand.PlayMusic -> {
+                val opened = launchMusicSearch(command)
+                val provider = when (command.provider) {
+                    SahabCommand.MusicProvider.SPOTIFY -> "Spotify"
+                    SahabCommand.MusicProvider.YOUTUBE_MUSIC -> "YouTube Music"
+                    SahabCommand.MusicProvider.AUTO -> "تطبيق الموسيقى المتاح"
+                }
+                saveStatus(
+                    if (opened) "فتحت البحث عن ${command.query} في $provider. اختر النتيجة لبدء التشغيل."
+                    else "لم أتمكن من فتح تطبيق موسيقى يدعم البحث عن ${command.query}."
+                )
             }
             SahabCommand.ReadScreen -> {
                 SahabDiagnostics.record(this, "SCREEN_READ_REQUESTED")
@@ -1205,8 +1243,6 @@ class SahabVoiceService : Service() {
         taskState.cancel()
         TaskCheckpointStore.clear(this)
         recognitionInProgress = false
-        handler.removeCallbacks(restoreRecognitionBeeps)
-        restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
         saveListening(false)
@@ -1256,8 +1292,6 @@ class SahabVoiceService : Service() {
         taskGeneration++
         taskState.cancel()
         recognitionInProgress = false
-        handler.removeCallbacks(restoreRecognitionBeeps)
-        restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
         saveListening(false)

@@ -49,6 +49,8 @@ sealed class SahabCommand {
     data object ImportQuestionImage : SahabCommand()
     data object StopQuestionCapture : SahabCommand()
     data class MediaControl(val action: MediaAction) : SahabCommand()
+    data class PlayMusic(val query: String, val provider: MusicProvider = MusicProvider.AUTO) : SahabCommand()
+    enum class MusicProvider { AUTO, YOUTUBE_MUSIC, SPOTIFY }
     enum class MediaAction { PLAY, PAUSE, MUTE, UNMUTE }
     data class CallContact(val name: String) : SahabCommand()
     data object StartDictation : SahabCommand()
@@ -230,6 +232,32 @@ object VoiceCommandParser {
         ).any { text == it || text.contains(it) }) return SahabCommand.ReturnToPreviousApp
         if (listOf("انهي الاملاء", "انهاء الاملاء", "وقف الاملاء", "اوقف الاملاء", "خلاص املاء", "خلاص كتابة", "انهاء الكتابة الصوتية", "وقف الكتابة الصوتية").any(text::contains)) return SahabCommand.StopDictation
         if (listOf("ابدأ الاملاء", "ابدا الاملاء", "شغل الاملاء", "فعل الاملاء", "خليني املي", "خلني املي", "ابدأ الكتابة الصوتية", "ابدا الكتابة الصوتية", "ادخل وضع الاملاء", "وضع الاملاء").any(text::contains)) return SahabCommand.StartDictation
+
+        // Search for a requested song in an installed music app. Keep this
+        // ahead of generic app-launch rules so "شغل أغنية ..." is not treated
+        // as an app name.
+        val musicVerb = listOf(
+            "شغل", "شغلي", "اعزف", "اسمعني", "ابحث عن", "ابحث لي عن",
+            "دور على", "دورلي على"
+        ).firstOrNull { text.startsWith("$it ") }
+        val mentionsMusic = listOf(
+            "اغنية", "اغاني", "موسيقى", "ميوزك", "song", "songs", "music",
+            "سبوتيفاي", "spotify", "يوتيوب ميوزك", "youtube music"
+        ).any(text::contains)
+        if (musicVerb != null && mentionsMusic) {
+            val provider = when {
+                listOf("سبوتيفاي", "spotify").any(text::contains) ->
+                    SahabCommand.MusicProvider.SPOTIFY
+                listOf("يوتيوب ميوزك", "youtube music").any(text::contains) ->
+                    SahabCommand.MusicProvider.YOUTUBE_MUSIC
+                else -> SahabCommand.MusicProvider.AUTO
+            }
+            val query = text.removePrefix("$musicVerb ")
+                .replace(Regex("^(?:لي\\s+)?(?:اغنية|اغاني|موسيقى|ميوزك|song|songs|music)\\s*"), "")
+                .replace(Regex("\\s+(?:على|في)\\s+(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music)$"), "")
+                .trim()
+            if (query.isNotBlank()) return SahabCommand.PlayMusic(query, provider)
+        }
 
         if (listOf("اكتم الصوت", "كتم الصوت", "اسكت الفيديو", "mute").any(text::contains)) return SahabCommand.MediaControl(SahabCommand.MediaAction.MUTE)
         if (listOf("الغاء كتم الصوت", "افتح الصوت", "الغاء الكتم", "unmute").any(text::contains)) return SahabCommand.MediaControl(SahabCommand.MediaAction.UNMUTE)

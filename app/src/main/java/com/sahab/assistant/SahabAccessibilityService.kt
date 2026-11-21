@@ -377,20 +377,29 @@ class SahabAccessibilityService : AccessibilityService() {
     fun scrollVerified(
         direction: SahabCommand.Direction,
         steps: Int,
-        @Suppress("UNUSED_PARAMETER") fraction: Float,
+        fraction: Float,
         callback: (Boolean, Boolean) -> Unit
     ) {
+        val initialRoot = rootInActiveWindow
+        val targetPackage = initialRoot?.packageName?.toString().orEmpty()
+        if (initialRoot == null || targetPackage.isBlank()) {
+            callback(false, false)
+            return
+        }
+
         val action = if (direction == SahabCommand.Direction.DOWN) {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
         } else {
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         }
         val total = steps.coerceIn(1, 10)
+        val travelFraction = fraction.coerceIn(0.40f, 0.82f)
         var completed = 0
         var acceptedAny = false
         var changedAny = false
         var previousFingerprint = screenFingerprint()
         var finished = false
+        var performNext: (() -> Unit)? = null
 
         fun finish() {
             if (finished) return
@@ -398,35 +407,124 @@ class SahabAccessibilityService : AccessibilityService() {
             callback(acceptedAny, changedAny)
         }
 
-        fun performNext() {
+        fun verifyStep() {
             if (finished || instance !== this) return
-            val root = rootInActiveWindow
-            if (root == null) {
+            val currentRoot = rootInActiveWindow
+            if (currentRoot?.packageName?.toString() != targetPackage) {
                 finish()
                 return
             }
-            val scrollable = findScrollableNode(root) ?: root
-            val accepted = scrollable.performAction(action)
-            if (!accepted) {
-                finish()
-                return
-            }
-            acceptedAny = true
-            scrollHandler.postDelayed({
-                if (finished || instance !== this) return@postDelayed
-                completed++
-                val afterFingerprint = screenFingerprint()
-                val changed = previousFingerprint.isNotBlank() &&
-                    afterFingerprint.isNotBlank() &&
-                    previousFingerprint != afterFingerprint
-                changedAny = changedAny || changed
-                previousFingerprint = afterFingerprint
-                if (!changed || completed >= total) finish()
-                else performNext()
-            }, 450L)
+
+            completed++
+            val afterFingerprint = screenFingerprint()
+            val changed = previousFingerprint.isNotBlank() &&
+                afterFingerprint.isNotBlank() &&
+                previousFingerprint != afterFingerprint
+            changedAny = changedAny || changed
+            previousFingerprint = afterFingerprint
+
+            // Stop on the first unverified movement. Never stack gestures while
+            // the target app is loading or while its active window has changed.
+            if (!changed || completed >= total) finish()
+            else performNext?.invoke()
         }
 
-        performNext()
+        fun dispatchSwipe(root: AccessibilityNodeInfo, target: AccessibilityNodeInfo) {
+            val bounds = Rect()
+            target.getBoundsInScreen(bounds)
+            if (bounds.width() <= 0 || bounds.height() <= 0) {
+                root.getBoundsInScreen(bounds)
+            }
+            if (bounds.width() <= 0 || bounds.height() <= 0) {
+                finish()
+                return
+            }
+
+            val width = bounds.width().toFloat()
+            val height = bounds.height().toFloat()
+            val minTravel = 120f * resources.displayMetrics.density
+            val travel = (height * travelFraction).coerceAtLeast(minTravel)
+                .coerceAtMost(height * 0.82f)
+            if (travel < minTravel || width < 2f) {
+                finish()
+                return
+            }
+
+            val centerX = bounds.exactCenterX().coerceIn(
+                bounds.left + width * 0.15f,
+                bounds.right - width * 0.15f
+            )
+            val centerY = bounds.exactCenterY()
+            val startY: Float
+            val endY: Float
+            if (direction == SahabCommand.Direction.DOWN) {
+                startY = centerY + travel / 2f
+                endY = centerY - travel / 2f
+            } else {
+                startY = centerY - travel / 2f
+                endY = centerY + travel / 2f
+            }
+            if (startY < bounds.top || startY > bounds.bottom ||
+                endY < bounds.top || endY > bounds.bottom
+            ) {
+                finish()
+                return
+            }
+
+            val path = Path().apply {
+                moveTo(centerX, startY)
+                lineTo(centerX, endY)
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 360L))
+                .build()
+            val gestureWatchdog = Runnable { finish() }
+            val dispatched = dispatchGesture(
+                gesture,
+                object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        scrollHandler.removeCallbacks(gestureWatchdog)
+                        acceptedAny = true
+                        scrollHandler.postDelayed({ verifyStep() }, 550L)
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        scrollHandler.removeCallbacks(gestureWatchdog)
+                        finish()
+                    }
+                },
+                scrollHandler
+            )
+            if (dispatched) {
+                acceptedAny = true
+                scrollHandler.postDelayed(gestureWatchdog, 2500L)
+            } else {
+                finish()
+            }
+        }
+
+        performNext = {
+            if (finished || instance !== this) {
+                Unit
+            } else {
+                val root = rootInActiveWindow
+                if (root == null || root.packageName?.toString() != targetPackage) {
+                    finish()
+                } else {
+                    val scrollable = findScrollableNode(root) ?: root
+                    val accepted = scrollable.performAction(action)
+                    if (accepted) {
+                        acceptedAny = true
+                        scrollHandler.postDelayed({ verifyStep() }, 650L)
+                    } else {
+                        // Video/feed surfaces often expose no ACTION_SCROLL support.
+                        // Use one bounded gesture inside the active content region.
+                        dispatchSwipe(root, scrollable)
+                    }
+                }
+            }
+        }
+        performNext?.invoke()
     }
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
@@ -1035,9 +1133,74 @@ class SahabAccessibilityService : AccessibilityService() {
         return current != "com.sahab.assistant"
     }
 
+    /**
+     * Send only from a non-empty, focused, non-password editor in another app.
+     * Resolve one explicit Send control in the same active window; never use
+     * fuzzy OCR matching or generic "Submit" labels for an irreversible action.
+     */
     fun sendCurrentMessage(): Boolean {
-        return clickByLabel("إرسال") || clickByLabel("Send") ||
-            clickByLabel("إرسال الرسالة") || clickByLabel("Submit")
+        val root = rootInActiveWindow ?: return false
+        val packageName = root.packageName?.toString().orEmpty()
+        if (packageName.isBlank() || packageName == applicationContext.packageName) return false
+
+        val field = findFocusedEditable(root, 0) ?: return false
+        if (!field.isEnabled || !field.isVisibleToUser || field.isPassword) return false
+        if (field.text?.toString().orEmpty().isBlank()) return false
+
+        val sendLabels = setOf(
+            "ارسال", "ارسل", "ارسال الرسالة",
+            "send", "send message", "send a message"
+        )
+        val candidates = linkedMapOf<String, AccessibilityNodeInfo>()
+
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 30 || candidates.size > 20 ||
+                !node.isVisibleToUser || node.isPassword
+            ) return
+
+            val labels = listOf(
+                node.text?.toString().orEmpty(),
+                node.contentDescription?.toString().orEmpty(),
+                node.viewIdResourceName.orEmpty()
+            )
+            val exactLabelMatch = labels.any { normalizeLabel(it) in sendLabels }
+            val resourceIdTail = node.viewIdResourceName
+                ?.substringAfterLast('/')?.lowercase().orEmpty()
+            if (exactLabelMatch || resourceIdTail == "send") {
+                var clickable: AccessibilityNodeInfo? = node
+                var parentDepth = 0
+                while (clickable != null && parentDepth < 8 &&
+                    !(clickable.isClickable && clickable.isEnabled &&
+                        clickable.isVisibleToUser)
+                ) {
+                    clickable = clickable.parent
+                    parentDepth++
+                }
+
+                if (clickable != null && clickable.isClickable &&
+                    clickable.isEnabled && clickable.isVisibleToUser &&
+                    !clickable.isPassword
+                ) {
+                    val bounds = Rect()
+                    clickable.getBoundsInScreen(bounds)
+                    val key = listOf(
+                        clickable.viewIdResourceName.orEmpty(),
+                        clickable.className?.toString().orEmpty(),
+                        bounds.left, bounds.top, bounds.right, bounds.bottom
+                    ).joinToString("|")
+                    candidates.putIfAbsent(key, clickable)
+                }
+            }
+
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child, depth + 1)
+            }
+        }
+
+        collect(root, 0)
+        if (candidates.size != 1) return false
+        return candidates.values.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     fun controlMedia(action: SahabCommand.MediaAction): Boolean {
@@ -1142,14 +1305,29 @@ class SahabAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun findScrollableNode(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        if (node.isScrollable) return node
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            val found = findScrollableNode(child)
-            if (found != null) return found
+    private fun findScrollableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0L
+
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 30 || !node.isVisibleToUser || node.isPassword) return
+            if (node.isScrollable && node.isEnabled) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                val area = bounds.width().toLong() * bounds.height().toLong()
+                if (bounds.width() > 0 && bounds.height() > 0 && area > bestArea) {
+                    best = node
+                    bestArea = area
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child, depth + 1)
+            }
         }
-        return null
+
+        collect(root, 0)
+        return best
     }
 
     private fun normalizeLabel(value: String): String = value.lowercase()
