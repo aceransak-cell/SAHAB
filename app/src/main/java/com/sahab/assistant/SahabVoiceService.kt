@@ -9,7 +9,6 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -29,9 +28,6 @@ class SahabVoiceService : Service() {
     private val taskState = TaskExecutionState()
     private val recognitionLifecycle = RecognitionLifecycle()
     private var recognizerGeneration = 0L
-    private var previousSystemMuted: Boolean? = null
-    private var previousNotificationMuted: Boolean? = null
-    private val restoreRecognitionBeeps = Runnable { restoreSystemVolume() }
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
     private var lastPartialTranscript = ""
@@ -138,10 +134,9 @@ class SahabVoiceService : Service() {
 
             override fun onPartial(text: String) {
                 if (!isCurrentRecognition(generation) || recognitionResultHandled) return
-                if (text != lastPartialTranscript) {
-                    lastPartialTranscript = text
-                    saveStatusQuietly("أستمع: $text")
-                }
+                // Keep partial hypotheses in memory only; do not persist or expose
+                // live speech text in the notification/status preference.
+                if (text != lastPartialTranscript) lastPartialTranscript = text
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
 
@@ -738,54 +733,6 @@ class SahabVoiceService : Service() {
         }
     }
 
-    private fun muteRecognitionChimeWindow() {
-        // Avoid
-        // muting notifications for the whole listening session: mute only
-        // briefly around recognizer start/end and restore the user's levels.
-        handler.removeCallbacks(restoreRecognitionBeeps)
-        silenceRecognitionBeeps()
-        handler.postDelayed(restoreRecognitionBeeps, 500L)
-    }
-
-    private fun silenceRecognitionBeeps() {
-        try {
-            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            if (previousSystemMuted == null) {
-                previousSystemMuted = audio.isStreamMute(AudioManager.STREAM_SYSTEM)
-            }
-            if (previousNotificationMuted == null) {
-                previousNotificationMuted = audio.isStreamMute(AudioManager.STREAM_NOTIFICATION)
-            }
-            if (previousSystemMuted == false &&
-                audio.getStreamVolume(AudioManager.STREAM_SYSTEM) > 0) {
-                audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0)
-            }
-            if (previousNotificationMuted == false &&
-                audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) > 0) {
-                audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_MUTE, 0)
-            }
-        } catch (_: Exception) {
-            // Some device policies do not allow muting every system audio stream.
-        }
-    }
-
-    private fun restoreSystemVolume() {
-        try {
-            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-            if (previousSystemMuted == false && audio.isStreamMute(AudioManager.STREAM_SYSTEM)) {
-                audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0)
-            }
-            if (previousNotificationMuted == false && audio.isStreamMute(AudioManager.STREAM_NOTIFICATION)) {
-                audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_UNMUTE, 0)
-            }
-        } catch (_: Exception) {
-            // Keep shutdown safe if the device blocks volume restoration.
-        } finally {
-            previousSystemMuted = null
-            previousNotificationMuted = null
-        }
-    }
-
     private fun launchMusicSearch(command: SahabCommand.PlayMusic): Boolean {
         val encoded = Uri.encode(command.query)
         val youtubeUri = Uri.parse("https://music.youtube.com/search?q=$encoded")
@@ -1296,8 +1243,6 @@ class SahabVoiceService : Service() {
         taskState.cancel()
         TaskCheckpointStore.clear(this)
         recognitionInProgress = false
-        handler.removeCallbacks(restoreRecognitionBeeps)
-        restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
         saveListening(false)
@@ -1347,8 +1292,6 @@ class SahabVoiceService : Service() {
         taskGeneration++
         taskState.cancel()
         recognitionInProgress = false
-        handler.removeCallbacks(restoreRecognitionBeeps)
-        restoreSystemVolume()
         handler.removeCallbacksAndMessages(null)
         resetRecognizer()
         saveListening(false)
