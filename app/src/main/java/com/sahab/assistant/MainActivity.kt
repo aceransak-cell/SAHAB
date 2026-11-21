@@ -105,6 +105,7 @@ class MainActivity : Activity() {
             onShowApps = ::showInstalledApps,
             onShowLearning = ::showLearningMemory,
             onShowDiagnostics = ::showDiagnostics,
+            onStopListening = ::stopListeningFromUi,
             onHidePanel = {
                 getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE).edit()
                     .putString(SahabVoiceService.KEY_UI_PANEL, "hidden").apply()
@@ -232,6 +233,22 @@ class MainActivity : Activity() {
         } catch (error: Exception) {
             statusText.text = "تعذر تشغيل الاستماع المستمر: ${error.message ?: "تحقق من الأذونات"}"
         }
+    }
+
+    private fun stopListeningFromUi() {
+        getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE).edit()
+            .putString(SahabVoiceService.KEY_UI_PANEL, "hidden")
+            .apply()
+        try {
+            startService(
+                Intent(this, SahabVoiceService::class.java)
+                    .setAction(SahabVoiceService.ACTION_STOP)
+            )
+            statusText.text = "أرسلت طلب إيقاف الاستماع."
+        } catch (error: Exception) {
+            statusText.text = "تعذر إرسال طلب إيقاف الاستماع. حاول مرة أخرى."
+        }
+        refreshListeningState()
     }
 
     private fun refreshListeningState() {
