@@ -213,11 +213,11 @@ class VoiceCommandParserTest {
     @Test
     fun recognizesEnglishNavigationAndListeningCommands() {
         assertEquals(
-            SahabCommand.Scroll(SahabCommand.Direction.UP, 1, 0.25f),
+            SahabCommand.Scroll(SahabCommand.Direction.UP, 1, 0.65f),
             VoiceCommandParser.parse("scroll up")
         )
         assertEquals(
-            SahabCommand.Scroll(SahabCommand.Direction.DOWN, 1, 0.25f),
+            SahabCommand.Scroll(SahabCommand.Direction.DOWN, 1, 0.65f),
             VoiceCommandParser.parse("scroll down")
         )
         assertEquals(
