@@ -345,6 +345,7 @@ internal class VoiceCommandExecutor(
                     }
                 }
             }
+            else -> Unit
         }
     }
 
