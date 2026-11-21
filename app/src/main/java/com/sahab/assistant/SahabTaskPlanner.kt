@@ -1,7 +1,5 @@
 package com.sahab.assistant
 
-import android.net.Uri
-import java.net.URLEncoder
 
 object SahabTaskPlanner {
     private val chatAliases = listOf("chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي", "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي", "شات", "الشات", "يا سمسم", "ياسمسم")
@@ -81,7 +79,7 @@ object SahabTaskPlanner {
             ?: Regex("^ابحث\\s+(?:عن|على|علي)\\s+(.+)$").find(text)
         val query = googleQuery?.groupValues?.get(1)?.trim()
         if (!query.isNullOrBlank()) return SahabTaskPlan("البحث على الويب عن: $query", listOf(
-            SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + encodeQueryComponent(query), "نتائج البحث")
+            SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + TaskDestinationResolver.encodeQueryComponent(query), "نتائج البحث")
         ))
 
         val explicitWebsite = text.startsWith("افتح موقع ") || text.startsWith("افتح الموقع ")
@@ -96,13 +94,13 @@ object SahabTaskPlanner {
                 systemNavigation == SahabCommand.ReturnToPreviousApp) return null
             if (explicitWebsite) {
                 val site = targetText.removePrefix("موقع ").removePrefix("الموقع ").trim()
-                val known = knownWebsite(site)
+                val known = TaskDestinationResolver.knownWebsite(site)
                 if (known != null) return SahabTaskPlan("فتح موقع $site", listOf(SahabTaskAction.OpenUrl(known, site)))
-                val direct = normalizeWebsite(site)
+                val direct = TaskDestinationResolver.normalizeWebsite(site)
                 if (direct != null) return SahabTaskPlan("فتح موقع $site", listOf(SahabTaskAction.OpenUrl(direct, site)))
-                return SahabTaskPlan("البحث عن الموقع $site", listOf(SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + encodeQueryComponent(site), "نتائج الموقع")))
+                return SahabTaskPlan("البحث عن الموقع $site", listOf(SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + TaskDestinationResolver.encodeQueryComponent(site), "نتائج الموقع")))
             }
-            val directWebsite = normalizeDeepLink(targetText)
+            val directWebsite = TaskDestinationResolver.normalizeDeepLink(targetText)
             if (directWebsite != null) return SahabTaskPlan("فتح الرابط $targetText", listOf(SahabTaskAction.OpenUrl(directWebsite, targetText)))
             val appName = targetText.removePrefix("تطبيق ").removePrefix("التطبيق ").removePrefix("برنامج ").removePrefix("the ").removeSuffix(" app").trim()
             return SahabTaskPlan("البحث عن التطبيق المثبت: $appName", listOf(SahabTaskAction.OpenInstalledApp(appName)))
@@ -121,45 +119,5 @@ object SahabTaskPlanner {
         return null
     }
 
-    private fun normalizeDeepLink(value: String): String? {
-        val candidate = value.trim()
-            .removePrefix("الرابط ")
-            .removePrefix("رابط ")
-            .removePrefix("اللينك ")
-            .trim()
-        if (candidate.isBlank()) return null
-        if (!candidate.contains("://")) return normalizeWebsite(candidate)
 
-        val uri = try { Uri.parse(candidate) } catch (_: Exception) { return null }
-        val scheme = uri.scheme?.lowercase().orEmpty()
-        return when (scheme) {
-            "http", "https" -> candidate.takeIf { !uri.host.isNullOrBlank() }
-            else -> candidate.takeIf { AppNavigationCatalog.packagesFor(uri).isNotEmpty() }
-        }
-    }
-
-    private fun knownWebsite(value: String): String? {
-        val key = normalize(value)
-        return when (key) {
-            "يوتيوب", "youtube" -> "https://www.youtube.com"
-            "واتساب", "whatsapp" -> "https://web.whatsapp.com"
-            "فيسبوك", "facebook" -> "https://www.facebook.com"
-            "انستغرام", "instagram" -> "https://www.instagram.com"
-            "تيليجرام", "telegram" -> "https://web.telegram.org"
-            "شات", "chatgpt" -> "https://chatgpt.com"
-            else -> null
-        }
-    }
-
-    private fun normalizeWebsite(value: String): String? {
-        val candidate = value.trim().removePrefix("https://").removePrefix("http://").removePrefix("www.")
-        if (candidate.contains(' ') || !candidate.contains('.')) return null
-        if (!Regex("^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?$").matches(candidate)) return null
-        return "https://$candidate"
-    }
-
-    private fun encodeQueryComponent(value: String): String =
-        URLEncoder.encode(value, "UTF-8").replace("+", "%20")
-
-    private fun normalize(raw: String): String = ArabicCommandVocabulary.normalize(raw)
 }
