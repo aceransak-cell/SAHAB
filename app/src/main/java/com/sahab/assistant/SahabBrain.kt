@@ -132,5 +132,5 @@ object SahabBrain {
         return "https://$candidate"
     }
 
-    private fun normalize(raw: String): String = ArabicTextNormalizer.forMatching(raw)
+    private fun normalize(raw: String): String = ArabicCommandVocabulary.normalize(raw)
 }
