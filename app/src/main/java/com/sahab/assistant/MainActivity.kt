@@ -2,11 +2,9 @@ package com.sahab.assistant
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -465,32 +463,9 @@ class MainActivity : Activity() {
 
     // --- Contacts ---
     private fun handlePendingContactSelection() {
-        val prefs = getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE)
-        val name = prefs.getString(SahabVoiceService.KEY_PENDING_CONTACT, null) ?: return
-        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            statusText.text = "امنح إذن جهات الاتصال لاختيار الشخص: $name"
-            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS)
-            return
-        }
-        prefs.edit().remove(SahabVoiceService.KEY_PENDING_CONTACT).apply()
-        val matches = try { ContactLookup.find(this, name) } catch (_: Exception) { emptyList() }
-        when (matches.size) {
-            0 -> statusText.text = "لم أجد جهة اتصال باسم $name"
-            1 -> openDialer(matches.first())
-            else -> AlertDialog.Builder(this)
-                .setTitle("أي شخص تقصد؟")
-                .setItems(matches.map { "${it.name} — ${it.phone}" }.toTypedArray()) { _, which ->
-                    openDialer(matches[which])
-                }
-                .setNegativeButton("إلغاء", null)
-                .show()
-        }
-    }
-
-    private fun openDialer(contact: SahabContactMatch) {
-        PendingContactMemory.clear()
-        statusText.text = "جهزت شاشة الاتصال. راجع الرقم واضغط اتصال."
-        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone))))
+        PendingContactCoordinator(this, REQUEST_CONTACTS) { message ->
+            if (!isFinishing && !isDestroyed) statusText.text = message
+        }.handlePendingSelection()
     }
 
     override fun onRequestPermissionsResult(
