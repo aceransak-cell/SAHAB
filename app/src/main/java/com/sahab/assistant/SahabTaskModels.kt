@@ -1,7 +1,5 @@
 package com.sahab.assistant
 
-import android.net.Uri
-
 sealed class SahabTaskAction {
     data object OpenChatGPT : SahabTaskAction()
     data class TypeText(val text: String, val chatComposerOnly: Boolean = false) : SahabTaskAction()
