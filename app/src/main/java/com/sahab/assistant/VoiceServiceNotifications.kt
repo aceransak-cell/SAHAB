@@ -21,11 +21,24 @@ internal object VoiceServiceNotifications {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val stop = PendingIntent.getService(
+            context,
+            1,
+            Intent(context, SahabVoiceService::class.java).setAction(SahabVoiceService.ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         return Notification.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_sahab)
             .setContentTitle("سحاب")
             .setContentText(message.take(120))
             .setContentIntent(open)
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_pause,
+                    "إيقاف الاستماع",
+                    stop
+                ).build()
+            )
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
             .build()
