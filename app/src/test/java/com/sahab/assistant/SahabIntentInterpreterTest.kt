@@ -8,7 +8,7 @@ import org.junit.Test
 class SahabIntentInterpreterTest {
     @Test
     fun classifiesChatQuestionAsCompoundChatIntent() {
-        val result = SahabIntentInterpreter.interpret("افتح شات جي بي تي واسأله عن الرياضيات")
+        val result = SahabBrain.interpret("افتح شات جي بي تي واسأله عن الرياضيات")
         assertEquals(SahabIntentDomain.CHAT_ASSISTANT, result.domain)
         assertEquals(3, result.taskPlan?.actions?.size)
         assertTrue(result.isActionable)
@@ -16,14 +16,14 @@ class SahabIntentInterpreterTest {
 
     @Test
     fun routesReferenceScrollCommandsThroughTheSameIntentPathUsedByVoiceService() {
-        val up = SahabIntentInterpreter.interpret("اطلع شوي")
+        val up = SahabBrain.interpret("اطلع شوي")
         assertEquals(SahabIntentDomain.NAVIGATION, up.domain)
         assertEquals(
             SahabCommand.Scroll(SahabCommand.Direction.UP, 1, 0.25f),
             up.command
         )
 
-        val down = SahabIntentInterpreter.interpret("انزل شوي")
+        val down = SahabBrain.interpret("انزل شوي")
         assertEquals(SahabIntentDomain.NAVIGATION, down.domain)
         assertEquals(
             SahabCommand.Scroll(SahabCommand.Direction.DOWN, 1, 0.25f),
@@ -32,13 +32,13 @@ class SahabIntentInterpreterTest {
 
         assertEquals(
             SahabCommand.Navigate(SahabCommand.Navigation.BACK),
-            SahabIntentInterpreter.interpret("ارجع").command
+            SahabBrain.interpret("ارجع").command
         )
     }
 
     @Test
     fun classifiesNaturalScreenReferenceWithoutInventingTarget() {
-        val result = SahabIntentInterpreter.interpret("اضغط على هذا")
+        val result = SahabBrain.interpret("اضغط على هذا")
         assertEquals(SahabIntentDomain.SCREEN_REFERENCE, result.domain)
         assertEquals(SahabCommand.TapReference, result.command)
         assertEquals(null, result.taskPlan)
@@ -47,7 +47,7 @@ class SahabIntentInterpreterTest {
 
     @Test
     fun incompleteLaunchIsFlaggedForClarification() {
-        val result = SahabIntentInterpreter.interpret("افتح")
+        val result = SahabBrain.interpret("افتح")
         assertTrue(result.requiresClarification)
         assertFalse(result.isActionable)
     }
@@ -55,7 +55,7 @@ class SahabIntentInterpreterTest {
     @Test
     fun keepsOriginalTranscriptSeparateFromNormalizedText() {
         val raw = "اكتب السَّلَامُ، كيف حالك؟"
-        val result = SahabIntentInterpreter.interpret(raw)
+        val result = SahabBrain.interpret(raw)
         assertEquals(raw, result.originalTranscript)
         assertEquals("اكتب السلام كيف حالك", result.normalizedTranscript)
         assertEquals(
@@ -66,7 +66,7 @@ class SahabIntentInterpreterTest {
 
     @Test
     fun contextExpiresAndDoesNotCrossApps() {
-        val analysis = SahabIntentInterpreter.interpret("اقرأ النتائج")
+        val analysis = SahabBrain.interpret("اقرأ النتائج")
         DialogueContextMemory.clear()
         DialogueContextMemory.record(analysis, "app.one", "screen-a", 1_000L)
         assertEquals("app.one", DialogueContextMemory.current("app.one", 2_000L)?.packageName)
@@ -80,11 +80,11 @@ class SahabIntentInterpreterTest {
     fun classifiesTextCorrectionAndEditingAsTextEditingIntents() {
         assertEquals(
             SahabIntentDomain.TEXT_EDITING,
-            SahabIntentInterpreter.interpret("استبدل كلمة خطأ بـ صحيح").domain
+            SahabBrain.interpret("استبدل كلمة خطأ بـ صحيح").domain
         )
         assertEquals(
             SahabIntentDomain.TEXT_EDITING,
-            SahabIntentInterpreter.interpret("احذف الكلمة السابقة").domain
+            SahabBrain.interpret("احذف الكلمة السابقة").domain
         )
     }
 }
