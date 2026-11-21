@@ -296,7 +296,9 @@ class SahabAccessibilityService : AccessibilityService() {
                         else -> ""
                     }
                     val uri = runCatching { android.net.Uri.parse(normalized) }.getOrNull()
-                    if (uri?.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()) {
+                    if (uri != null && uri.scheme in setOf("http", "https") &&
+                        !uri.host.isNullOrBlank()
+                    ) {
                         candidates.add((if (preferred) 100 else 10) to uri.toString())
                     }
                 }
