@@ -262,7 +262,7 @@ internal class VoiceTaskPlanExecutor(
                         }
                         saveStatus("أنتظر ظهور خانة الرسالة وأحاول تحديدها...")
                         taskState.waiting()
-                handler.postDelayed({ runStep(index) }, 700L)
+                        handler.postDelayed({ runStep(index) }, 700L)
                     } else if (!typed) {
                         finish("لم أتعرف بأمان على خانة الرسالة بعد عدة محاولات. لم أكتب أو أرسل شيئاً.")
                     } else {
