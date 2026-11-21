@@ -3,8 +3,6 @@ package com.sahab.assistant
 import android.Manifest
 import android.app.AlertDialog
 import android.app.role.RoleManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -375,39 +373,19 @@ class MainActivity : Activity() {
     }
 
     private fun processQuestionImage(image: File) {
-        statusText.text = "أحلل الصورة محلياً بالعربية والإنجليزية والروسية..."
-        CameraOcrEngine.recognize(this, image) { extracted ->
-            if (isFinishing || isDestroyed) {
-                image.delete()
-                return@recognize
+        QuestionImageOcrWorkflow(
+            activity = this,
+            handler = mainHandler,
+            onStatus = { message ->
+                if (!isFinishing && !isDestroyed) statusText.text = message
+            },
+            onTranscript = { text ->
+                if (!isFinishing && !isDestroyed) {
+                    transcriptText.text = text
+                    transcriptText.visibility = View.VISIBLE
+                }
             }
-            image.delete()
-            if (extracted.isBlank() ||
-                extracted.startsWith("تعذر استخراج النص:") ||
-                extracted == "لم أجد نصاً واضحاً في الصورة."
-            ) {
-                statusText.text = extracted.ifBlank { "لم أجد نصاً واضحاً في الصورة." }
-                transcriptText.text = statusText.text
-                transcriptText.visibility = View.VISIBLE
-                return@recognize
-            }
-            transcriptText.text = "النص المستخرج محلياً:\n\n$extracted"
-            transcriptText.visibility = View.VISIBLE
-            copyToClipboard(extracted)
-            statusText.text = "استخرجت النص ونسخته إلى الحافظة محلياً. أفتح ChatGPT..."
-            sendExtractedTextToChatGPT(extracted)
-        }
-    }
-
-    private fun copyToClipboard(text: String) {
-        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("SAHAB OCR", text))
-    }
-
-    private fun sendExtractedTextToChatGPT(extracted: String) {
-        QuestionImageChatHandoff(this, mainHandler) { message ->
-            if (!isFinishing && !isDestroyed) statusText.text = message
-        }.send(extracted)
+        ).process(image)
     }
 
     // --- Dialogs ---
