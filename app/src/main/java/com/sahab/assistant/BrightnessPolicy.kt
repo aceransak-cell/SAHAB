@@ -1,13 +1,13 @@
 package com.sahab.assistant
 
 /**
- * Restricts voice-controlled screen brightness to 0–3 percent.
+ * Converts voice-controlled screen brightness across the full 0–100 percent range.
  * Android itself cannot set the public brightness value below 1/255, so 0%
  * maps to the device's lowest supported brightness.
  */
 object BrightnessPolicy {
     const val MIN_PERCENT = 0
-    const val MAX_PERCENT = 3
+    const val MAX_PERCENT = 100
 
     fun clampPercent(percent: Int): Int =
         percent.coerceIn(MIN_PERCENT, MAX_PERCENT)
