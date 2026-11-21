@@ -81,7 +81,7 @@ object SahabTaskPlanner {
             ?: Regex("^ابحث\\s+(?:عن|على|علي)\\s+(.+)$").find(text)
         val query = googleQuery?.groupValues?.get(1)?.trim()
         if (!query.isNullOrBlank()) return SahabTaskPlan("البحث على الويب عن: $query", listOf(
-            SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + URLEncoder.encode(query, "UTF-8").replace("+", "%20"), "نتائج البحث")
+            SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + encodeQueryComponent(query), "نتائج البحث")
         ))
 
         val explicitWebsite = text.startsWith("افتح موقع ") || text.startsWith("افتح الموقع ")
@@ -100,7 +100,7 @@ object SahabTaskPlanner {
                 if (known != null) return SahabTaskPlan("فتح موقع $site", listOf(SahabTaskAction.OpenUrl(known, site)))
                 val direct = normalizeWebsite(site)
                 if (direct != null) return SahabTaskPlan("فتح موقع $site", listOf(SahabTaskAction.OpenUrl(direct, site)))
-                return SahabTaskPlan("البحث عن الموقع $site", listOf(SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + Uri.encode(site), "نتائج الموقع")))
+                return SahabTaskPlan("البحث عن الموقع $site", listOf(SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + encodeQueryComponent(site), "نتائج الموقع")))
             }
             val directWebsite = normalizeDeepLink(targetText)
             if (directWebsite != null) return SahabTaskPlan("فتح الرابط $targetText", listOf(SahabTaskAction.OpenUrl(directWebsite, targetText)))
@@ -157,6 +157,9 @@ object SahabTaskPlanner {
         if (!Regex("^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?$").matches(candidate)) return null
         return "https://$candidate"
     }
+
+    private fun encodeQueryComponent(value: String): String =
+        URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
     private fun normalize(raw: String): String = ArabicCommandVocabulary.normalize(raw)
 }
