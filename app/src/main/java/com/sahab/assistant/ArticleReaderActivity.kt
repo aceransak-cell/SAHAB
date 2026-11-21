@@ -80,7 +80,7 @@ class ArticleReaderActivity : Activity() {
         urlInput = EditText(this).apply {
             hint = "https://example.com/article"
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
