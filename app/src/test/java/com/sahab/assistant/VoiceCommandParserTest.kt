@@ -210,6 +210,27 @@ class VoiceCommandParserTest {
         assertEquals(SahabCommand.ShowDiagnostics, VoiceCommandParser.parse("اعرض سجل التشخيص"))
         assertEquals(SahabCommand.ClearDiagnostics, VoiceCommandParser.parse("امسح سجل التشخيص"))
     }
+    @Test
+    fun recognizesEnglishNavigationAndListeningCommands() {
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.UP, 1, 0.25f),
+            VoiceCommandParser.parse("scroll up")
+        )
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.DOWN, 1, 0.25f),
+            VoiceCommandParser.parse("scroll down")
+        )
+        assertEquals(
+            SahabCommand.Navigate(SahabCommand.Navigation.BACK),
+            VoiceCommandParser.parse("go back")
+        )
+        assertEquals(
+            SahabCommand.Navigate(SahabCommand.Navigation.HOME),
+            VoiceCommandParser.parse("go home")
+        )
+        assertEquals(SahabCommand.StopListening, VoiceCommandParser.parse("stop listening"))
+    }
+
 }
 
 
