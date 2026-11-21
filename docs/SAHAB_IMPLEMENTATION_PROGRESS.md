@@ -41,6 +41,16 @@
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 
+## Voice-first holographic interface — unreleased source work
+
+- Added `SahabHologramView`, a lightweight custom Android View with a dark holographic core, orbit rings and a voice waveform.
+- Exposed the SpeechRecognizer RMS callback through `AndroidSpeechRecognitionEngine`; the service stores a throttled, short-lived input level for the foreground UI, resets it on silence/stop, and does not persist audio or transcripts.
+- Replaced the default dashboard with the hologram, status, and one explicit microphone start/stop fallback. Secondary controls are hidden until a spoken UI shortcut requests a tools/settings/learning/diagnostics panel.
+- Added `VoiceUiCommand` as a separate presentation-command vocabulary. It does not execute phone actions and is bypassed during dictation; normal phone commands continue to the central brain.
+- Added `VoiceUiCommandTest` coverage for Arabic aliases, hide/show behavior, focused panels, and pass-through of ordinary commands.
+- Preserved local OCR/status text from being overwritten by the UI polling loop; the loop now updates those fields only when service state or the requested panel actually changes.
+- Source metadata remains 0.43.10 / versionCode 57. No Gradle build, unit tests, lint, APK installation, or physical-device verification has been run for this interface work.
+
 ## Phase A–H review
 
 The eight phases are present in source and have dedicated pure/unit-test coverage where applicable. They are source-complete, not build- or device-verified.
