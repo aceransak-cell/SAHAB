@@ -1266,21 +1266,11 @@ class SahabAccessibilityService : AccessibilityService() {
         .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
         .replace(Regex("\\s+"), " ").trim()
 
-    fun launchPackage(packageName: String): Boolean {
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return false
-        return launchExternalIntent(launchIntent)
-    }
+    fun launchPackage(packageName: String): Boolean =
+        AccessibilityAppLauncher.launchPackage(this, packageName)
 
-    fun launchExternalIntent(intent: android.content.Intent): Boolean {
-        return try {
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (intent.resolveActivity(packageManager) == null) return false
-            startActivity(intent)
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
+    fun launchExternalIntent(intent: android.content.Intent): Boolean =
+        AccessibilityAppLauncher.launchIntent(this, intent)
 
     companion object {
         @Volatile private var instance: SahabAccessibilityService? = null
