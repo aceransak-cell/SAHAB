@@ -263,7 +263,7 @@ internal class VoiceCommandExecutor(
                     saveStatus("وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT. قل السؤال التالي لتصوير صفحة أخرى، أو إنهاء وضع الأسئلة للخروج.")
                 } else {
                     try {
-                        startActivity(launch)
+                        context.startActivity(launch)
                         saveStatus("وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT.")
                     } catch (_: Exception) {
                         saveStatus("تعذر فتح الكاميرا من الخلفية. افتح سحاب ثم أعد الأمر.")
@@ -278,7 +278,7 @@ internal class VoiceCommandExecutor(
                 val opened = SahabAccessibilityService.launchIntent(launch)
                 if (opened) saveStatus("اختر الصورة التي التقطتها؛ سأستخرج النص محلياً ثم أرسله إلى ChatGPT.")
                 else try {
-                    startActivity(launch)
+                    context.startActivity(launch)
                     saveStatus("اختر الصورة التي التقطتها؛ سأستخرج النص محلياً ثم أرسله إلى ChatGPT.")
                 } catch (_: Exception) {
                     saveStatus("تعذر فتح اختيار الصور. افتح سحاب وقل: انسخ النص.")
