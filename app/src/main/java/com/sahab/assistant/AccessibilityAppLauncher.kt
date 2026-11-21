@@ -10,8 +10,8 @@ import android.content.Intent
 internal object AccessibilityAppLauncher {
 
     fun launchPackage(context: Context, packageName: String): Boolean {
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
-        return launchIntent(context, launchIntent)
+        val resolvedIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        return launchIntent(context, resolvedIntent)
     }
 
     fun launchIntent(context: Context, intent: Intent): Boolean {
