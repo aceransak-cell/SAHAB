@@ -146,67 +146,26 @@ class SahabAccessibilityService : AccessibilityService() {
     fun clickAnyLabel(labels: List<String>): Boolean = labels.any { clickByLabel(it) }
 
     fun clickOrdinal(index: Int): Boolean {
-        if (index !in 0..9) return false
         val root = rootInActiveWindow ?: return false
-        val candidates = mutableListOf<Pair<AccessibilityNodeInfo, ScreenCandidateRanker.Candidate>>()
-        fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 30 || candidates.size >= 300 || !node.isVisibleToUser || node.isPassword) return
-            val label = (node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()).trim()
-            if (label.isNotBlank()) {
-                var target: AccessibilityNodeInfo? = node
-                var levels = 0
-                while (target != null && levels < 8 && !target.isClickable) {
-                    target = target.parent
-                    levels++
-                }
-                val clickable = target
-                if (clickable != null && clickable.isClickable && clickable.isEnabled && clickable.isVisibleToUser) {
-                    val bounds = Rect()
-                    clickable.getBoundsInScreen(bounds)
-                    val minWidth = (90f * resources.displayMetrics.density).toInt()
-                    val minHeight = (36f * resources.displayMetrics.density).toInt()
-                    if (bounds.width() >= minWidth && bounds.height() >= minHeight &&
-                        candidates.none { it.second.top == bounds.top && it.second.left == bounds.left &&
-                            it.second.width == bounds.width() && it.second.height == bounds.height() }) {
-                        candidates.add(clickable to ScreenCandidateRanker.Candidate(
-                            label = label,
-                            top = bounds.top,
-                            left = bounds.left,
-                            width = bounds.width(),
-                            height = bounds.height(),
-                            role = clickable.className?.toString().orEmpty() + " " + node.className?.toString().orEmpty(),
-                            enabled = clickable.isEnabled,
-                            visible = clickable.isVisibleToUser
-                        ))
-                    }
-                }
-            }
-            for (i in 0 until node.childCount) node.getChild(i)?.let { collect(it, depth + 1) }
-        }
-        collect(root, 0)
-        val minWidth = (90f * resources.displayMetrics.density).toInt()
-        val minHeight = (36f * resources.displayMetrics.density).toInt()
-        val ordered = ScreenCandidateRanker.orderedIndices(candidates.map { it.second }, minWidth, minHeight)
-        val packageName = root.packageName?.toString().orEmpty()
-        val contextualLabel = ScreenResultMemory.resolve(packageName, screenFingerprint(), index)
-        val contextualIndex = contextualLabel?.let { wanted ->
-            ScreenResultMemory.resolveCandidateIndex(
-                ordered.map { candidates[it].second.label },
-                normalizeLabel(wanted)
-            )?.let { ordered.getOrNull(it) }
-        }
-        // Once a fresh result list supplied the ordinal meaning, never fall back
-        // to a different geometric ordering if that semantic target is ambiguous.
-        val selectedIndex = if (contextualLabel != null) contextualIndex ?: return false
-            else ordered.getOrNull(index) ?: return false
-        val selected = candidates.getOrNull(selectedIndex)?.first ?: return false
+        val selected = AccessibilityOrdinalTargetResolver.resolve(
+            root,
+            index,
+            resources.displayMetrics.density,
+            screenFingerprint()
+        ) ?: return false
         if (selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+
         val bounds = Rect()
         selected.getBoundsInScreen(bounds)
         if (bounds.width() <= 0 || bounds.height() <= 0) return false
         val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
-        return dispatchGesture(GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L)).build(), null, null)
+        return dispatchGesture(
+            GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
+                .build(),
+            null,
+            null
+        )
     }
 
     fun readInteractiveResults(): List<String> {
