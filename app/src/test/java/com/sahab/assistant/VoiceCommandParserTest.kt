@@ -281,7 +281,7 @@ class VoiceCommandParserRegressionTest {
             SahabCommand.Navigate(SahabCommand.Navigation.BACK),
             VoiceCommandParser.parse("من فضلك ارجع")
         )
-        assertTrue(SahabBrain.plan("لو سمحت يا سحاب افتح لي يوتيوب الآن") != null)
+        assertTrue(SahabBrain.interpret("لو سمحت يا سحاب افتح لي يوتيوب الآن").taskPlan != null)
     }
 
     @Test
