@@ -8,7 +8,9 @@ import android.os.Handler
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * Executes bounded scroll actions and verifies screen movement between steps.
+ * Executes bounded screen gestures and verifies movement before continuing.
+ * Horizontal requests always use a directional gesture; Android's generic
+ * scroll-forward action cannot reliably distinguish horizontal from vertical.
  */
 internal class AccessibilityScrollController(
     private val service: AccessibilityService,
@@ -17,6 +19,9 @@ internal class AccessibilityScrollController(
 ) {
 
     fun scroll(direction: SahabCommand.Direction, steps: Int): Boolean {
+        if (direction == SahabCommand.Direction.LEFT || direction == SahabCommand.Direction.RIGHT) {
+            return false
+        }
         val action = if (direction == SahabCommand.Direction.DOWN) {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
         } else {
@@ -36,7 +41,6 @@ internal class AccessibilityScrollController(
         return started
     }
 
-
     fun scrollVerified(
         direction: SahabCommand.Direction,
         steps: Int,
@@ -50,13 +54,15 @@ internal class AccessibilityScrollController(
             return
         }
 
+        val horizontal = direction == SahabCommand.Direction.LEFT ||
+            direction == SahabCommand.Direction.RIGHT
         val action = if (direction == SahabCommand.Direction.DOWN) {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
         } else {
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         }
         val total = steps.coerceIn(1, 10)
-        val travelFraction = fraction.coerceIn(0.40f, 0.82f)
+        val travelFraction = if (fraction.isFinite()) fraction.coerceIn(0.20f, 0.82f) else 0.50f
         var completed = 0
         var acceptedAny = false
         var changedAny = false
@@ -71,7 +77,11 @@ internal class AccessibilityScrollController(
         }
 
         fun verifyStep() {
-            if (finished || !isServiceActive()) return
+            if (finished) return
+            if (!isServiceActive()) {
+                finish()
+                return
+            }
             val currentRoot = service.rootInActiveWindow
             if (currentRoot?.packageName?.toString() != targetPackage) {
                 finish()
@@ -79,15 +89,15 @@ internal class AccessibilityScrollController(
             }
 
             completed++
-            val afterFingerprint = ScreenFingerprint.create(service.rootInActiveWindow)
+            val afterFingerprint = ScreenFingerprint.create(currentRoot)
             val changed = previousFingerprint.isNotBlank() &&
                 afterFingerprint.isNotBlank() &&
                 previousFingerprint != afterFingerprint
             changedAny = changedAny || changed
             previousFingerprint = afterFingerprint
 
-            // Stop on the first unverified movement. Never stack gestures while
-            // the target app is loading or while its active window has changed.
+            // Never stack gestures while the page is loading or when movement
+            // cannot be confirmed.
             if (!changed || completed >= total) finish()
             else performNext?.invoke()
         }
@@ -105,41 +115,60 @@ internal class AccessibilityScrollController(
 
             val width = bounds.width().toFloat()
             val height = bounds.height().toFloat()
-            val minTravel = 120f * service.resources.displayMetrics.density
-            val travel = (height * travelFraction).coerceAtLeast(minTravel)
-                .coerceAtMost(height * 0.82f)
-            if (travel < minTravel || width < 2f) {
+            val axisLength = if (horizontal) width else height
+            val minTravel = 72f * service.resources.displayMetrics.density
+            val travel = (axisLength * travelFraction)
+                .coerceAtLeast(minTravel)
+                .coerceAtMost(axisLength * 0.82f)
+            if (travel < minTravel || width < 2f || height < 2f) {
                 finish()
                 return
             }
 
-            val centerX = bounds.exactCenterX().coerceIn(
-                bounds.left + width * 0.15f,
-                bounds.right - width * 0.15f
-            )
+            val centerX = bounds.exactCenterX()
             val centerY = bounds.exactCenterY()
+            val startX: Float
+            val endX: Float
             val startY: Float
             val endY: Float
-            if (direction == SahabCommand.Direction.DOWN) {
-                startY = centerY + travel / 2f
-                endY = centerY - travel / 2f
+            if (horizontal) {
+                startX = if (direction == SahabCommand.Direction.LEFT) centerX + travel / 2f else centerX - travel / 2f
+                endX = if (direction == SahabCommand.Direction.LEFT) centerX - travel / 2f else centerX + travel / 2f
+                startY = centerY
+                endY = centerY
             } else {
-                startY = centerY - travel / 2f
-                endY = centerY + travel / 2f
+                startX = centerX
+                endX = centerX
+                startY = if (direction == SahabCommand.Direction.DOWN) centerY + travel / 2f else centerY - travel / 2f
+                endY = if (direction == SahabCommand.Direction.DOWN) centerY - travel / 2f else centerY + travel / 2f
             }
-            if (startY < bounds.top || startY > bounds.bottom ||
-                endY < bounds.top || endY > bounds.bottom
+
+            val marginX = width * 0.08f
+            val marginY = height * 0.08f
+            if (startX < bounds.left + marginX || startX > bounds.right - marginX ||
+                endX < bounds.left + marginX || endX > bounds.right - marginX ||
+                startY < bounds.top + marginY || startY > bounds.bottom - marginY ||
+                endY < bounds.top + marginY || endY > bounds.bottom - marginY
             ) {
                 finish()
                 return
             }
 
+            // A subtle arc avoids the rigid, abrupt feel of a perfectly straight
+            // synthetic swipe while keeping the gesture inside the content area.
+            val curve = if (horizontal) height * 0.018f else width * 0.018f
             val path = Path().apply {
-                moveTo(centerX, startY)
-                lineTo(centerX, endY)
+                moveTo(startX, startY)
+                if (horizontal) {
+                    quadTo((startX + endX) / 2f, centerY + curve, endX, endY)
+                } else {
+                    quadTo(centerX + curve, (startY + endY) / 2f, endX, endY)
+                }
             }
+            val duration = (300L + (travel / service.resources.displayMetrics.density * 0.45f).toLong())
+                .coerceIn(320L, 480L)
             val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 360L))
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, duration))
                 .build()
             val gestureWatchdog = Runnable { finish() }
             val dispatched = service.dispatchGesture(
@@ -159,8 +188,8 @@ internal class AccessibilityScrollController(
                 handler
             )
             if (dispatched) {
-                // service.dispatchGesture() only confirms queueing. Mark success after
-                // onCompleted, not before the system reports completion.
+                // Queue acceptance is not success; the callback and fingerprint
+                // check must both complete before reporting verified movement.
                 handler.postDelayed(gestureWatchdog, 2500L)
             } else {
                 finish()
@@ -169,20 +198,19 @@ internal class AccessibilityScrollController(
 
         performNext = {
             if (finished || !isServiceActive()) {
-                Unit
+                finish()
             } else {
                 val root = service.rootInActiveWindow
                 if (root == null || root.packageName?.toString() != targetPackage) {
                     finish()
                 } else {
                     val scrollable = AccessibilityNodeQueries.findScrollableNode(root) ?: root
-                    val accepted = scrollable.performAction(action)
-                    if (accepted) {
+                    if (!horizontal && scrollable.performAction(action)) {
                         acceptedAny = true
                         handler.postDelayed({ verifyStep() }, 650L)
                     } else {
-                        // Video/feed surfaces often expose no ACTION_SCROLL support.
-                        // Use one bounded gesture inside the active content region.
+                        // Horizontal direction is explicit; never send it through
+                        // the generic vertical scroll action.
                         dispatchSwipe(root, scrollable)
                     }
                 }
@@ -190,5 +218,4 @@ internal class AccessibilityScrollController(
         }
         performNext?.invoke()
     }
-
 }
