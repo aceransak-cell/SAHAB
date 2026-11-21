@@ -144,7 +144,7 @@ class MainActivity : Activity() {
             pendingAssistLaunch = true
             if (!permissionRequestInProgress) {
                 permissionRequestInProgress = true
-                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_INITIAL)
             }
             statusText.text = "اسمح لسحاب باستخدام الميكروفون لإكمال الاستدعاء."
             return
