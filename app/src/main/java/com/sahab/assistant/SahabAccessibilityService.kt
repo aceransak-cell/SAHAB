@@ -281,6 +281,8 @@ class SahabAccessibilityService : AccessibilityService() {
         val labels = when (action) {
             SahabCommand.MediaAction.PLAY -> listOf("تشغيل الفيديو", "استئناف", "تشغيل", "Play", "Resume")
             SahabCommand.MediaAction.PAUSE -> listOf("إيقاف مؤقت", "إيقاف الفيديو", "إيقاف", "Pause")
+            SahabCommand.MediaAction.NEXT_TRACK -> listOf("التالي", "الأغنية التالية", "المقطع التالي", "Next", "Next track")
+            SahabCommand.MediaAction.PREVIOUS_TRACK -> listOf("السابق", "الأغنية السابقة", "المقطع السابق", "Previous", "Previous track")
             SahabCommand.MediaAction.MUTE -> listOf("كتم الصوت", "Mute")
             SahabCommand.MediaAction.UNMUTE -> listOf("إلغاء كتم الصوت", "تشغيل الصوت", "Unmute")
         }
