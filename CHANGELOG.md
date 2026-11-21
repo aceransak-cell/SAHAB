@@ -1,3 +1,10 @@
+## 0.43.7 (versionCode 54)
+
+- Fix the missing closing parenthesis on the Android app-alias map in AppCatalog.kt. This parser error had caused cascading unresolved references for app discovery, app matching, remembered choices, and app launching in MainActivity and SahabVoiceService.
+- Preserve Android-native launcher discovery through LauncherApps / PackageManager and launch only installed Android applications; do not substitute a browser when an app is missing.
+- Increment version metadata to 0.43.7 / versionCode 54 for the next manual build.
+- Source correction only. No Gradle build, unit tests, lint, GitHub Actions run, APK installation, or device verification has been performed.
+
 ## 0.43.3 (versionCode 50)
 
 - Restore the proven v0.3.0 / versionCode 5 speech-provider lifecycle: create a fresh Android SpeechRecognizer for each listening cycle, explicitly request Arabic, and avoid aggressive silence-window overrides.
