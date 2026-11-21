@@ -1,0 +1,247 @@
+package com.sahab.assistant
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONObject
+import java.util.UUID
+
+/**
+ * Internal web reader. It scrolls the loaded page to trigger lazy content and
+ * only summarizes after the article text and bottom position remain stable.
+ */
+class ArticleReaderActivity : Activity() {
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var status: TextView
+    private lateinit var urlInput: EditText
+    private lateinit var webView: WebView
+    private var extractionStarted = false
+    private var extractionGeneration = 0
+    private var lastUrl = ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        buildReaderUi()
+        configureWebView()
+
+        val requestedUrl = intent.getStringExtra(EXTRA_URL)
+            ?: SahabAccessibilityService.currentWebUrl()
+        if (!requestedUrl.isNullOrBlank()) {
+            urlInput.setText(requestedUrl)
+            openArticle(requestedUrl)
+        } else {
+            status.text = "أدخل رابط المقالة أو افتح المقالة في المتصفح ثم اطلب تلخيصها."
+            urlInput.requestFocus()
+        }
+    }
+
+    override fun onDestroy() {
+        extractionGeneration++
+        handler.removeCallbacksAndMessages(null)
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            webView.removeAllViews()
+            webView.destroy()
+        }
+        super.onDestroy()
+    }
+
+    private fun buildReaderUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(12), dp(12), dp(8))
+        }
+        status = TextView(this).apply {
+            text = "جاهز لقراءة المقالة"
+            textSize = 16f
+            setTextColor(Color.BLACK)
+            gravity = Gravity.RIGHT
+            textDirection = View.TEXT_DIRECTION_RTL
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+        }
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        urlInput = EditText(this).apply {
+            hint = "https://example.com/article"
+            textSize = 14f
+            singleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val openButton = Button(this).apply {
+            text = "افتح واقرأ"
+            setOnClickListener { openArticle(urlInput.text?.toString().orEmpty()) }
+        }
+        controls.addView(urlInput, LinearLayout.LayoutParams(0, dp(54), 1f))
+        controls.addView(openButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(54)
+        ))
+        webView = WebView(this)
+        root.addView(status, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        root.addView(controls, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        root.addView(webView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        setContentView(root)
+    }
+
+    private fun configureWebView() {
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            allowFileAccessFromFileURLs = false
+            allowUniversalAccessFromFileURLs = false
+            mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            setSupportZoom(true)
+            builtInZoomControls = true
+            displayZoomControls = false
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            webView.settings.safeBrowsingEnabled = true
+        }
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
+                val scheme = request.url.scheme?.lowercase()
+                return scheme != "https" && scheme != "http"
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                extractionStarted = false
+                extractionGeneration++
+                lastUrl = url
+                status.text = "فتح الصفحة وتحميل المقالة..."
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    startArticleReading()
+                }
+            }
+        }
+    }
+
+    private fun openArticle(rawUrl: String) {
+        val candidate = rawUrl.trim()
+        val uri = runCatching { Uri.parse(candidate) }.getOrNull()
+        if (uri == null || uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank()) {
+            status.text = "أدخل رابطاً صحيحاً يبدأ بـ https:// أو http://."
+            return
+        }
+        extractionStarted = false
+        extractionGeneration++
+        lastUrl = uri.toString()
+        webView.loadUrl(lastUrl)
+    }
+
+    private fun startArticleReading() {
+        if (extractionStarted) return
+        extractionStarted = true
+        val generation = extractionGeneration
+        status.text = "أقرأ متن المقالة وأنزل تدريجياً حتى نهايتها..."
+        readPass(generation, pass = 0, previousLength = -1, stablePasses = 0)
+    }
+
+    private fun readPass(
+        generation: Int,
+        pass: Int,
+        previousLength: Int,
+        stablePasses: Int
+    ) {
+        if (isFinishing || isDestroyed || generation != extractionGeneration) return
+        webView.evaluateJavascript(ArticlePageExtractorScript.script) { raw ->
+            if (generation != extractionGeneration || isFinishing || isDestroyed) return@evaluateJavascript
+            val data = runCatching { JSONObject(raw ?: "{}") }.getOrNull()
+            if (data == null) {
+                failReading("تعذر تحليل بنية الصفحة. لم أبدأ التلخيص.")
+                return@evaluateJavascript
+            }
+            val articleText = data.optString("text").trim()
+            val title = data.optString("title").ifBlank { "مقالة من الإنترنت" }
+            val url = data.optString("url").ifBlank { lastUrl }
+            val atBottom = data.optBoolean("atBottom")
+            val lengthStable = articleText.length <= previousLength + 20
+            val nextStable = if (atBottom && lengthStable) stablePasses + 1 else 0
+
+            if (atBottom && nextStable >= REQUIRED_STABLE_PASSES) {
+                finishReading(title, url, articleText, generation)
+            } else if (pass + 1 >= MAX_READ_PASSES) {
+                failReading("بلغت حد القراءة الآمن قبل أن أتحقق من نهاية المقالة. لم أضع ملخصاً ناقصاً.")
+            } else {
+                webView.evaluateJavascript(
+                    "window.scrollTo(0, Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0));",
+                    null
+                )
+                status.text = "قرأت ${articleText.length} حرفاً من متن المقالة؛ أتحقق من المحتوى المحمّل..."
+                handler.postDelayed({
+                    readPass(generation, pass + 1, articleText.length, nextStable)
+                }, READ_PASS_DELAY_MS)
+            }
+        }
+    }
+
+    private fun finishReading(title: String, url: String, articleText: String, generation: Int) {
+        if (generation != extractionGeneration) return
+        val result = ArticleSummaryGenerator.summarize(title, articleText)
+        if (result == null) {
+            failReading("وصلت إلى نهاية الصفحة، لكن متن المقالة قصير أو غير واضح بما يكفي لتلخيص موثوق.")
+            return
+        }
+        val summary = ArticleSummary(
+            id = UUID.randomUUID().toString(),
+            title = title,
+            sourceUrl = url,
+            points = result.points,
+            conclusion = result.conclusion,
+            createdAtMillis = System.currentTimeMillis(),
+            sourceWordCount = result.wordCount,
+            readingComplete = true
+        )
+        ArticleSummaryStore.save(this, summary)
+        val notified = ArticleSummaryNotifications.show(this, summary)
+        status.text = if (notified) "اكتملت القراءة والتلخيص. افتح الإشعار للعودة إلى الملخص." else
+            "اكتملت القراءة والتلخيص. لم يُرسل إشعار؛ الملخص محفوظ داخل سحاب."
+        startActivity(Intent(this, ArticleSummaryActivity::class.java).apply {
+            putExtra(ArticleSummaryActivity.EXTRA_SUMMARY_ID, summary.id)
+        })
+    }
+
+    private fun failReading(message: String) {
+        status.text = message
+        extractionStarted = false
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        const val EXTRA_URL = "com.sahab.assistant.extra.ARTICLE_URL"
+        private const val MAX_READ_PASSES = 30
+        private const val REQUIRED_STABLE_PASSES = 2
+        private const val READ_PASS_DELAY_MS = 650L
+    }
+}
