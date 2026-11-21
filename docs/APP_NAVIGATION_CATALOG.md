@@ -30,3 +30,15 @@ The export also includes non-navigation schemes such as file/content and many in
 ## Refresh
 
 Re-run the package-manager export on the target device, analyze the new package sections, and regenerate `AppNavigationCatalog.kt`. Do not manually infer a package-to-path association from the aggregate output.
+## Explicit music-provider routing
+
+Voice requests that name a provider are routed to that provider rather than silently falling back to another player:
+
+- YouTube: `com.google.android.youtube` with the public `https://www.youtube.com/results?search_query=...` search URL.
+- YouTube Music: `com.google.android.apps.youtube.music` with `https://music.youtube.com/search?q=...`.
+- Spotify: `com.spotify.music` with the `spotify:search:...` URI.
+- Requests without a provider may try the configured YouTube Music and Spotify search candidates.
+
+These are **search hand-offs**, not direct track-play APIs. Opening a search page is not evidence that a song started. SAHAB must not report playback success until a later implementation can identify an unambiguous matching result, activate it, and verify the active player state. The current implementation leaves result selection to the user.
+
+App package names and URI schemes from the command catalog are hints only. A route must still be tested on the target device and accepted by Android; an app's launcher component does not prove that a custom URI is supported.
