@@ -131,7 +131,7 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
                 )
                 putStringArrayListExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
-                    arrayListOf(ARABIC_LANGUAGE_TAG, ENGLISH_LANGUAGE_TAG)
+                    arrayListOf(ARABIC_LANGUAGE_TAG, ENGLISH_LANGUAGE_TAG, RUSSIAN_LANGUAGE_TAG, SWEDISH_LANGUAGE_TAG)
                 )
             }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
@@ -146,5 +146,7 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
     private companion object {
         const val ARABIC_LANGUAGE_TAG = "ar"
         const val ENGLISH_LANGUAGE_TAG = "en-US"
+        const val RUSSIAN_LANGUAGE_TAG = "ru-RU"
+        const val SWEDISH_LANGUAGE_TAG = "sv-SE"
     }
 }
