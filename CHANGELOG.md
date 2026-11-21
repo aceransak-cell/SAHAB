@@ -5,6 +5,10 @@
 - Separate pure skill-evaluation policy (evidence freshness, smoothed confidence and bounded retry budget) from local Android persistence.
 - Add regression tests targeting the consolidated brain, task planner and learning policy.
 - Replace Android-only URI query escaping in search planning with JVM-safe UTF-8 percent encoding, and add an Arabic regression test for the generated Google-search URL.
+- Replace the button-heavy home dashboard with a dark, voice-first holographic interface; keep the microphone start/stop fallback visible and move secondary controls into contextual panels.
+- Add a lightweight animated hologram whose waveform and energy respond to Android SpeechRecognizer RMS input and whose visual state follows listening, processing, idle and error states.
+- Add isolated Arabic voice shortcuts to show tools, open settings, show learning/diagnostics panels, and hide controls; ordinary phone commands and dictation remain routed through their existing paths.
+- Add unit tests for contextual panel command aliases. The interface and speech-reactive animation remain source-only until the user runs the manual Android build and device checks.
 - Version metadata remains 0.43.10 / versionCode 57; this source-only work is not yet a release and has not been built or device-verified.
 
 ## 0.43.10 (versionCode 57)
