@@ -244,27 +244,11 @@ class MainActivity : Activity() {
 
     // --- Android assistant integration ---
     private fun requestAssistantRole() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            statusText.text = "تعيين المساعد الافتراضي يحتاج Android 10 أو أحدث."
-            return
-        }
-        val roleManager = getSystemService(RoleManager::class.java)
-        if (!roleManager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
-            statusText.text = "ميزة المساعد الافتراضي غير متاحة من نظام Android على هذا الجهاز."
-            return
-        }
-        if (roleManager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
-            statusText.text = "سحاب معيّن بالفعل كمساعد Android الافتراضي."
-            return
-        }
-        try {
-            startActivityForResult(
-                roleManager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),
-                REQUEST_ASSISTANT_ROLE
-            )
-        } catch (error: Exception) {
-            statusText.text = "تعذر طلب تعيين سحاب كمساعد افتراضي: ${error.message ?: "خطأ غير معروف"}"
-        }
+        systemAccessCoordinator().requestAssistantRole(REQUEST_ASSISTANT_ROLE)
+    }
+
+    private fun systemAccessCoordinator() = SahabSystemAccessCoordinator(this) { message ->
+        if (!isFinishing && !isDestroyed) statusText.text = message
     }
 
     private fun startListeningFromAssist() {
@@ -301,18 +285,6 @@ class MainActivity : Activity() {
             statusText.text = "إذن جهات الاتصال مفعّل"
         } else {
             requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS)
-        }
-    }
-
-    private fun openSettingsSafe(intent: Intent, label: String) {
-        try {
-            if (intent.resolveActivity(packageManager) == null) {
-                statusText.text = "تعذر فتح $label على هذا الجهاز."
-                return
-            }
-            startActivity(intent)
-        } catch (error: Exception) {
-            statusText.text = "تعذر فتح $label: ${error.message ?: "خطأ غير معروف"}"
         }
     }
 
@@ -467,37 +439,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun isSahabAccessibilityEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(
-            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        val component = ComponentName(this, SahabAccessibilityService::class.java).flattenToString()
-        return enabled.split(':').any { it.equals(component, ignoreCase = true) }
-    }
-
     private fun continueFirstRunSpecialAccessSetup() {
-        val prefs = getSharedPreferences("sahab_first_run_setup", MODE_PRIVATE)
-        if (!Settings.System.canWrite(this) &&
-            !prefs.getBoolean("brightness_settings_opened", false)
-        ) {
-            prefs.edit().putBoolean("brightness_settings_opened", true).apply()
-            openSettingsSafe(
-                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                    data = Uri.parse("package:$packageName")
-                },
-                "إعدادات تعديل إعدادات النظام"
-            )
-            return
-        }
-        if (!isSahabAccessibilityEnabled() &&
-            !prefs.getBoolean("accessibility_settings_opened", false)
-        ) {
-            prefs.edit().putBoolean("accessibility_settings_opened", true).apply()
-            openSettingsSafe(
-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                "إعدادات إمكانية الوصول"
-            )
-        }
+        systemAccessCoordinator().continueFirstRunSpecialAccessSetup()
     }
 
     // --- Voice ---
