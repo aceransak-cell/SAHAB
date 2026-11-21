@@ -141,8 +141,8 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, ARABIC_LANGUAGE_TAG)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, ARABIC_LANGUAGE_TAG)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                // Android 14+ providers may switch between Arabic and English
-                // when both speech models are installed. Providers can ignore
+                // Android 14+ providers may switch among Arabic, English, Russian, and
+                // Swedish when the corresponding speech models are installed. Providers can ignore
                 // this hint, so actual language support remains device-dependent.
                 putExtra(
                     RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,
