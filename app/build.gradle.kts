@@ -11,8 +11,8 @@ android {
         applicationId = "com.sahab.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 57
-        versionName = "0.43.10"
+        versionCode = 58
+        versionName = "0.43.11"
     }
 
     compileOptions {
