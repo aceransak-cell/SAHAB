@@ -62,7 +62,9 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
                     if (isCurrent()) listener.onBeginning()
                 }
 
-                override fun onRmsChanged(rmsdB: Float) {\n                    if (isCurrent()) listener.onLevelChanged(rmsdB)\n                }
+                override fun onRmsChanged(rmsdB: Float) {
+                    if (isCurrent()) listener.onLevelChanged(rmsdB)
+                }
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
 
                 override fun onEndOfSpeech() {
@@ -150,8 +152,5 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
 
     private companion object {
         const val ARABIC_LANGUAGE_TAG = "ar"
-        const val ENGLISH_LANGUAGE_TAG = "en-US"
-        const val RUSSIAN_LANGUAGE_TAG = "ru-RU"
-        const val SWEDISH_LANGUAGE_TAG = "sv-SE"
     }
 }
