@@ -1,6 +1,6 @@
 # SAHAB Source Audit — A–H Integration Review
 
-**Current audited source baseline:** 0.43.3 (versionCode 50), branch `main`  
+**Current audited source baseline:** 0.43.11 (versionCode 58), branch `fix/accessibility-binding-android16`  
 **Previous review correction:** 0.42.0 (versionCode 46)  
 **Package:** `com.sahab.assistant`
 
@@ -114,11 +114,19 @@ The 0.41.0 source contained a compile-time scope defect:
 - The new source has not yet passed a full Android Gradle build; do not mark this baseline build-verified until a new CI run completes.
 
 
-## Reference APK comparison — 0.43.3
+## Reference APK comparison — versions 4 and 5
 
-- The supplied archive contained only `app-debug.apk`; it did not include logcat, recognition transcripts, or source files. The repository's v0.3.0 / versionCode 5 source checkpoint was used as the matching known-good implementation reference.
-- Reference speech path: instantiate a fresh `SpeechRecognizer`, request `EXTRA_LANGUAGE=ar`, start listening, then cancel/destroy and recreate the provider on the next recognition cycle. It did not impose custom silence-window durations.
-- Prior current-source path: reused one recognizer instance between recognition cycles and added short complete/possible/minimum-silence overrides. 0.43.3 restores per-cycle provider recreation, removes those timing overrides, and keeps the newer listener guards, bounded backoff, watchdog, interpretation, dictation and task execution.
-- Reference scroll path: find the active scrollable Accessibility node and invoke `ACTION_SCROLL_FORWARD` for DOWN or `ACTION_SCROLL_BACKWARD` for UP. 0.43.3 restores this as the primary path. The gesture fallback now moves the finger opposite to content movement.
-- Home, Back and Recents are newer global Accessibility actions and remain available; they were not replaced by the v5 scroll implementation.
-- Regression tests were added for legacy scroll phrases and newer system-navigation commands. They have not been executed in this session. The new source has not been built or device-tested.
+- Both supplied archives, `SAHAB-debug-4.zip` and `SAHAB-debug-5.zip`, contain only `app-debug.apk`; neither includes source, logcat, or recognition transcripts.
+- Direct binary comparison: `classes.dex` and `classes2.dex` are byte-identical between the two APKs; `classes3.dex` differs. This proves a change in one DEX payload, but does not by itself establish which user-visible behavior changed.
+- The current review environment has no JADX/APKTool/REA decompiler available. Therefore no exact source-level claim is made about version 4 or 5 navigation behavior. The APKs must not be treated as source archives.
+- Current source inspection found that the partial-scroll fraction was passed into `scrollVerified` but ignored, and the verified path had no gesture fallback. Version 0.43.11 now honors partial fractions with touch gestures and uses a bounded fallback when native Accessibility scrolling is rejected or produces no detected screen change.
+- Home, Back and Recents use Android's global Accessibility actions. App launching uses Android launcher discovery and foreground Accessibility actions; no browser substitution is intended for app-launch requests.
+- The Android device report showed VEXOR as the enabled Accessibility service; it did not show SAHAB as enabled/bound. The user must enable SAHAB in Android Accessibility settings after installing the corrected APK. A manifest fix alone cannot turn on a protected Accessibility service.
+- The device report showed Google's recognition service and a Google hotword model labelled `X Google`, not a system-enrolled `سحاب` model. SAHAB's current wake phrase is transcript-matched by its running SpeechRecognizer session; the report does not establish DSP-level always-on wake-word support for `سحاب`.
+
+## Android 16 binding correction — 0.43.11
+
+- The manifest previously declared `SahabAccessibilityService` with `android:exported="false"`. Android's official AccessibilityService example declares the protected service exported so the system can bind it; the service retains `android.permission.BIND_ACCESSIBILITY_SERVICE` to restrict binding to the system.
+- 0.43.11 changes that declaration to `android:exported="true"`, preserves the binding permission, and does not attempt to enable Accessibility without the user's explicit action in Settings.
+- The same release restores meaningful partial scrolling and bounded gesture fallback. Screen-fingerprint checks still stop repeated movement after a no-progress result.
+- Source changes only. Build, unit tests, lint, Actions, APK installation and physical-device verification remain pending.
