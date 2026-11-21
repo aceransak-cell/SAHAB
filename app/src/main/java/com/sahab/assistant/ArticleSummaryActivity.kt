@@ -93,6 +93,13 @@ class ArticleSummaryActivity : Activity() {
             setTextColor(0xFF666666.toInt())
             setPadding(0, dp(16), 0, 0)
         }, matchWrap())
+        content.addView(text("عرض الملخصات السابقة", 16f, true).apply {
+            setPadding(0, dp(24), 0, dp(8))
+            paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+            setOnClickListener {
+                startActivity(Intent(this@ArticleSummaryActivity, ArticleSummaryHistoryActivity::class.java))
+            }
+        }, matchWrap())
 
         scroll.addView(content)
         setContentView(scroll)
