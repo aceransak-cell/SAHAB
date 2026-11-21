@@ -88,7 +88,11 @@ internal class VoiceTaskActionExecutor(
                         SahabDiagnostics.record(context, "IN_APP_NAVIGATION", accepted && changed)
                         when {
                             !accepted -> finish("لم أجد عنصراً ظاهراً وفريداً باسم ${action.target}. لم أنقر على عنصر بديل.")
-                            changed -> finish("انتقلت داخل التطبيق إلى ${action.target} وتغيرت الشاشة.")
+                            changed && index + 1 < totalSteps -> {
+                                saveStatus("انتقلت داخل التطبيق إلى ${action.target}. أتابع الخطوة التالية...")
+                                runStep(index + 1)
+                            }
+                            changed -> finish("انتقلت داخل التطبيق إلى ${action.target} وتغيرت الشاشة.", true)
                             else -> finish("قبل التطبيق النقر على ${action.target}، لكن لم أتحقق من تغير الشاشة.")
                         }
                     }
@@ -96,12 +100,18 @@ internal class VoiceTaskActionExecutor(
             }
             is SahabTaskAction.OpenUrl -> {
                 if (openWebUrl(action.url)) handler.postDelayed({
+                    if (!isCurrentTask(generation)) return@postDelayed
                     val verified = SahabAccessibilityService.hasExternalWindow()
-                    finish(
-                        if (verified) "فتحت ${action.label} وظهرت شاشة خارج سحاب."
-                        else "أرسلت طلب فتح ${action.label} لكن لم أتحقق من ظهور الصفحة.",
-                        verified
-                    )
+                    if (verified && index + 1 < totalSteps) {
+                        saveStatus("فتحت ${action.label} وتأكدت من ظهور الصفحة. أتابع الخطوة التالية...")
+                        runStep(index + 1)
+                    } else {
+                        finish(
+                            if (verified) "فتحت ${action.label} وظهرت شاشة خارج سحاب."
+                            else "أرسلت طلب فتح ${action.label} لكن لم أتحقق من ظهور الصفحة.",
+                            verified
+                        )
+                    }
                 }, 1300L) else finish("تعذر فتح ${action.label}. تأكد من وجود متصفح.")
             }
             else -> return false
