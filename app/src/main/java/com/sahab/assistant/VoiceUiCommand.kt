@@ -19,7 +19,7 @@ internal object VoiceUiCommand {
             listOf("اعرض الذاكره", "اظهر الذاكره", "افتح الذاكره", "ذاكرة التعلم")
                 .any { phrase -> text.contains(phrase) } -> Action.SHOW_LEARNING
             listOf("اعرض التشخيص", "اظهر التشخيص", "افتح التشخيص", "سجل التشخيص")
-                .any(text::contains) -> Action.SHOW_DIAGNOSTICS
+                .any { phrase -> text.contains(phrase) } -> Action.SHOW_DIAGNOSTICS
             listOf("افتح الاعدادات", "اظهر الاعدادات", "اعرض الاعدادات", "لوحة الاعدادات")
                 .any(text::contains) -> Action.SHOW_SETTINGS
             listOf("اظهر الازرار", "اظهر الادوات", "اعرض الادوات", "افتح لوحة الادوات",
