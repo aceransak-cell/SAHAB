@@ -9,6 +9,8 @@ class VoiceUiCommandTest {
     fun showsToolsWhenRequestedInArabic() {
         assertEquals(VoiceUiCommand.Action.SHOW_TOOLS, VoiceUiCommand.parse("أظهر الأدوات"))
         assertEquals(VoiceUiCommand.Action.SHOW_TOOLS, VoiceUiCommand.parse("اعرض الأزرار"))
+        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS, VoiceUiCommand.parse("إظهار الأزرار"))
+        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS, VoiceUiCommand.parse("عرض الأدوات"))
     }
 
     @Test
@@ -26,6 +28,7 @@ class VoiceUiCommandTest {
     fun hidesContextualControlsWhenRequested() {
         assertEquals(VoiceUiCommand.Action.HIDE, VoiceUiCommand.parse("أخفِ الأزرار"))
         assertEquals(VoiceUiCommand.Action.HIDE, VoiceUiCommand.parse("أخفِ الأدوات"))
+        assertEquals(VoiceUiCommand.Action.HIDE, VoiceUiCommand.parse("إخفاء الأزرار"))
     }
 
     @Test
