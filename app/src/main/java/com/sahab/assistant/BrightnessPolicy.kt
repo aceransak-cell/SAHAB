@@ -1,9 +1,9 @@
 package com.sahab.assistant
 
 /**
- * Converts between Android's 1..255 screen-brightness setting and a
- * user-facing percentage. Both endpoints are preserved: 1% maps to 1 and
- * 100% maps to 255. This is separate from the media-volume speech threshold.
+ * Restricts voice-controlled screen brightness to 0–3 percent.
+ * Android itself cannot set the public brightness value below 1/255, so 0%
+ * maps to the device's lowest supported brightness.
  */
 object BrightnessPolicy {
     const val MIN_PERCENT = 0
