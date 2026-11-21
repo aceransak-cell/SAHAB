@@ -592,12 +592,11 @@ class SahabVoiceService : Service() {
                     val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
                     val focusedText = SahabAccessibilityService.readFocusedFieldText()
                         .orEmpty().trim()
-                    if (targetPackage.isBlank() || focusedText.isBlank() ||
-                        (lastTypedText.isNotBlank() &&
-                            (targetPackage != lastTypedPackage ||
-                                focusedText != lastTypedText.trim()))
+                    if (lastTypedText.isBlank() || lastTypedPackage.isBlank() ||
+                        targetPackage.isBlank() || targetPackage != lastTypedPackage ||
+                        focusedText.isBlank() || focusedText != lastTypedText.trim()
                     ) {
-                        finish("تغير التطبيق أو محتوى حقل الكتابة بعد إدخال النص؛ أوقفت الإرسال لحماية المحادثة.")
+                        finish("لم أرسل شيئاً؛ لم أتحقق من أن النص الحالي هو النص الذي كتبته هذه المهمة في التطبيق نفسه.")
                         return
                     }
 
@@ -737,14 +736,14 @@ class SahabVoiceService : Service() {
         val encoded = Uri.encode(command.query)
         val youtubeUri = Uri.parse("https://music.youtube.com/search?q=$encoded")
         val spotifyUri = Uri.parse("spotify:search:$encoded")
+        // Respect an explicitly requested provider. Cross-provider fallback is
+        // allowed only for AUTO so SAHAB never silently opens a different app.
         val candidates = when (command.provider) {
             SahabCommand.MusicProvider.SPOTIFY -> listOf(
-                "com.spotify.music" to spotifyUri,
-                "com.google.android.apps.youtube.music" to youtubeUri
+                "com.spotify.music" to spotifyUri
             )
             SahabCommand.MusicProvider.YOUTUBE_MUSIC -> listOf(
-                "com.google.android.apps.youtube.music" to youtubeUri,
-                "com.spotify.music" to spotifyUri
+                "com.google.android.apps.youtube.music" to youtubeUri
             )
             SahabCommand.MusicProvider.AUTO -> listOf(
                 "com.google.android.apps.youtube.music" to youtubeUri,

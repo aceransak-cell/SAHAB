@@ -496,7 +496,8 @@ class SahabAccessibilityService : AccessibilityService() {
                 scrollHandler
             )
             if (dispatched) {
-                acceptedAny = true
+                // dispatchGesture() only confirms queueing. Mark success after
+                // onCompleted, not before the system reports completion.
                 scrollHandler.postDelayed(gestureWatchdog, 2500L)
             } else {
                 finish()
