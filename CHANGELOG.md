@@ -1,4 +1,5 @@
 ## 0.43.11 (versionCode 58)
+- MainActivity: refresh the Accessibility readiness button on resume so the user can see whether SAHAB's system service is actually connected; the app does not silently enable the protected service.
 - Scrolling: honor quarter/half/full requested distances. Use native Accessibility scroll actions for full-page movement, bounded touch gestures for partial movement, and a gesture fallback when a scrollable node rejects or fails to change the screen.
 
 - Fix SAHAB AccessibilityService manifest export state so Android can bind the protected service. The service remains guarded by `android.permission.BIND_ACCESSIBILITY_SERVICE`, which restricts binding to the system.
