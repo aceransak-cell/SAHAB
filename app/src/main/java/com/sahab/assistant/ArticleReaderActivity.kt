@@ -180,6 +180,10 @@ class ArticleReaderActivity : Activity() {
                 failReading("تعذر تحليل بنية الصفحة. لم أبدأ التلخيص.")
                 return@evaluateJavascript
             }
+            if (data.optBoolean("blocked")) {
+                failReading("يبدو أن المقالة محمية باشتراك أو تسجيل دخول. لن أتجاوز الحماية أو ألخص محتوى غير متاح.")
+                return@evaluateJavascript
+            }
             val articleText = data.optString("text").trim()
             val title = data.optString("title").ifBlank { "مقالة من الإنترنت" }
             val url = data.optString("url").ifBlank { lastUrl }
