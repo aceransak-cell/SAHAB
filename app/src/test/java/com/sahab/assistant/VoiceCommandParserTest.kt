@@ -439,3 +439,40 @@ class VoiceScreenTargetCommandParserTest {
         assertEquals(null, VoiceScreenTargetCommandParser.parse("افتح يوتيوب"))
     }
 }
+
+
+class HorizontalSwipeCommandTest {
+    @Test
+    fun recognizesArabicLeftAndRightSwipes() {
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.LEFT, 1, 0.65f),
+            VoiceCommandParser.parse("اسحب لليسار")
+        )
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.RIGHT, 1, 0.65f),
+            VoiceCommandParser.parse("مرر إلى اليمين")
+        )
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.LEFT, 1, 0.25f),
+            VoiceCommandParser.parse("حرك الشاشة لليسار شوي")
+        )
+    }
+
+    @Test
+    fun recognizesEnglishHorizontalSwipes() {
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.LEFT, 1, 0.65f),
+            VoiceCommandParser.parse("swipe left")
+        )
+        assertEquals(
+            SahabCommand.Scroll(SahabCommand.Direction.RIGHT, 1, 0.65f),
+            VoiceCommandParser.parse("scroll right")
+        )
+    }
+
+    @Test
+    fun doesNotInterpretBareDirectionsAsGestures() {
+        assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("يمين"))
+        assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("يسار"))
+    }
+}
