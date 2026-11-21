@@ -31,6 +31,7 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
     interface Listener {
         fun onReady()
         fun onBeginning()
+        fun onLevelChanged(rmsDb: Float)
         fun onEnd()
         fun onPartial(text: String)
         fun onResult(text: String)
@@ -61,7 +62,7 @@ internal class AndroidSpeechRecognitionEngine(context: Context) {
                     if (isCurrent()) listener.onBeginning()
                 }
 
-                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onRmsChanged(rmsdB: Float) {\n                    if (isCurrent()) listener.onLevelChanged(rmsdB)\n                }
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
 
                 override fun onEndOfSpeech() {
