@@ -37,6 +37,24 @@ object PhysicsKnowledgeEngine {
             if (values[1] <= 0.0) return "الزمن يجب أن يكون أكبر من صفر لحساب القدرة."
             return "القدرة = الشغل ÷ الزمن = ${format(values[0] / values[1])} واط."
         }
+        if (containsAny(text, "احسب الزخم", "كمية الحركة") && values.size >= 2) {
+            return "الزخم = الكتلة × السرعة = ${format(values[0] * values[1])} كغ·م/ث."
+        }
+        if (containsAny(text, "احسب الجهد", "فرق الجهد") && values.size >= 2) {
+            return "وفق قانون أوم: الجهد = التيار × المقاومة = ${format(values[0] * values[1])} فولت."
+        }
+        if (containsAny(text, "احسب التيار") && values.size >= 2) {
+            if (values[1] == 0.0) return "لا يمكن حساب التيار عندما تكون المقاومة صفراً."
+            return "وفق قانون أوم: التيار = الجهد ÷ المقاومة = ${format(values[0] / values[1])} أمبير."
+        }
+        if (containsAny(text, "احسب المقاومة") && values.size >= 2) {
+            if (values[1] == 0.0) return "لا يمكن القسمة على تيار يساوي صفراً لحساب المقاومة."
+            return "وفق قانون أوم: المقاومة = الجهد ÷ التيار = ${format(values[0] / values[1])} أوم."
+        }
+        if (containsAny(text, "احسب السرعة المتوسطة") && values.size >= 2) {
+            if (values[1] <= 0.0) return "الزمن يجب أن يكون أكبر من صفر لحساب السرعة المتوسطة."
+            return "السرعة المتوسطة = المسافة ÷ الزمن = ${format(values[0] / values[1])} وحدة مسافة لكل وحدة زمن."
+        }
 
         return when {
             containsAny(text, "قانون نيوتن الاول", "قانون نيوتن الأول", "القصور الذاتي") ->
