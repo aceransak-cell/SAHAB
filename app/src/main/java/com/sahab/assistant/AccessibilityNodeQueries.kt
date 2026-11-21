@@ -64,4 +64,17 @@ internal object AccessibilityNodeQueries {
         collect(root, 0)
         return best
     }
+    fun collectEditableCandidates(
+        node: AccessibilityNodeInfo,
+        output: MutableList<AccessibilityNodeInfo>,
+        depth: Int = 0
+    ) {
+        if (depth > 30 || output.size >= 30) return
+        if (node.isEditable && !node.isPassword && node.isVisibleToUser) output.add(node)
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            collectEditableCandidates(child, output, depth + 1)
+        }
+    }
+
 }
