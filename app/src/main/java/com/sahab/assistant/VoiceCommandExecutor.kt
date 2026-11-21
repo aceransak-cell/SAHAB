@@ -237,10 +237,10 @@ internal class VoiceCommandExecutor(
         val termuxIntent = packageManager.getLaunchIntentForPackage("com.termux")
 
         if (chatIntent == null || termuxIntent == null) {
-            val missing = buildList {
-                if (chatIntent == null) add("ChatGPT")
-                if (termuxIntent == null) add("Termux")
-            }.joinToString(" و ")
+            val missing = listOfNotNull(
+                "ChatGPT".takeIf { chatIntent == null },
+                "Termux".takeIf { termuxIntent == null }
+            ).joinToString(" و ")
             saveStatus("لم أتمكن من العثور على التطبيق التالي: $missing. تحقق من تثبيته.")
             return
         }
