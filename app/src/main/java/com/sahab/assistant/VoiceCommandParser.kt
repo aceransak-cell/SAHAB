@@ -116,7 +116,7 @@ object VoiceCommandParser {
         // track". A track/music term is required to enter the search flow.
         val mentionsMusic = listOf(
             "اغنية", "اغاني", "موسيقى", "ميوزك", "song", "songs", "music",
-            "سبوتيفاي", "spotify", "يوتيوب ميوزك", "youtube music"
+            "سبوتيفاي", "spotify", "يوتيوب ميوزك", "youtube music", "يوتيوب", "youtube"
         ).any(text::contains)
         if (musicVerb != null && mentionsMusic) {
             val provider = when {
@@ -124,11 +124,13 @@ object VoiceCommandParser {
                     SahabCommand.MusicProvider.SPOTIFY
                 listOf("يوتيوب ميوزك", "youtube music").any(text::contains) ->
                     SahabCommand.MusicProvider.YOUTUBE_MUSIC
+                listOf("على يوتيوب", "في يوتيوب", "youtube").any(text::contains) ->
+                    SahabCommand.MusicProvider.YOUTUBE
                 else -> SahabCommand.MusicProvider.AUTO
             }
             val query = text.removePrefix("$musicVerb ")
                 .replace(Regex("^(?:لي\\s+)?(?:اغنية|اغاني|موسيقى|ميوزك|song|songs|music)\\s*"), "")
-                .replace(Regex("\\s+(?:(?:على|في)\\s+)?(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music)$"), "")
+                .replace(Regex("\\s+(?:(?:على|في)\\s+)?(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music|يوتيوب|youtube)$"), "")
                 .replace(Regex("^(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music)$"), "")
                 .trim()
             if (query.isNotBlank()) return SahabCommand.PlayMusic(query, provider)
