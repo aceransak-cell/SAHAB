@@ -1,3 +1,10 @@
+## 0.43.11 (versionCode 58)
+
+- Fix SAHAB AccessibilityService manifest export state so Android can bind the protected service. The service remains guarded by `android.permission.BIND_ACCESSIBILITY_SERVICE`, which restricts binding to the system.
+- Keep Android-native global navigation and live Accessibility actions unchanged; this change restores the system binding prerequisite rather than replacing the navigation implementation.
+- Reference APKs 4 and 5 were both APK-only. Their primary `classes.dex` and `classes2.dex` are byte-identical; `classes3.dex` differs. No claim is made that their full source-level behavior has been decompiled or verified.
+- Source change only; no build, tests, lint, Actions run, APK installation, or device verification has been performed.
+
 ## 0.43.10 (versionCode 57)
 
 - Fix the build blocker in SahabIntentInterpreter.kt: remove the stale `SahabCommand.BrowserTab` branch left behind when 0.43.9 deleted that command class.
