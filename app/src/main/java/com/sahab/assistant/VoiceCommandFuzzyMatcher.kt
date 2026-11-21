@@ -67,7 +67,7 @@ internal object VoiceCommandFuzzyMatcher {
             .replace(Regex("[\\p{Punct}؟،؛:!]+"), " ")
             // ASR often stretches a letter for emphasis (رجوووع). Keep at
             // most two copies so one elongated sound costs only one edit.
-            .replace(Regex("([\\p{L}])\\1{2,}"), "$1$1")
+            .replace(Regex("([\\p{L}])\\1{2,}")) { it.value.take(2) }
             .replace(Regex("\\s+"), " ")
             .trim()
 
