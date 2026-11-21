@@ -234,6 +234,22 @@ class VoiceCommandParserTest {
         assertEquals(SahabCommand.ClearDiagnostics, VoiceCommandParser.parse("امسح سجل التشخيص"))
     }
     @Test
+    fun recognizesChatGptAndTermuxAppPairAliases() {
+        listOf(
+            "افتح شات وترمكس معاً",
+            "افتح الشات والترمكس مع بعض",
+            "شغل ChatGPT وTermux",
+            "افتح ChatGPT وTermux"
+        ).forEach { phrase ->
+            assertEquals(
+                "phrase: $phrase",
+                SahabCommand.OpenChatGPTAndTermux,
+                VoiceCommandParser.parse(phrase)
+            )
+        }
+    }
+
+    @Test
     fun recognizesEnglishNavigationAndListeningCommands() {
         assertEquals(
             SahabCommand.Scroll(SahabCommand.Direction.UP, 1, 0.65f),
