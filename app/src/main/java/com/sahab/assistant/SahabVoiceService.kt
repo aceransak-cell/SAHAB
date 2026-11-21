@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import android.speech.SpeechRecognizer
 
 class SahabVoiceService : Service() {
@@ -92,10 +93,12 @@ class SahabVoiceService : Service() {
                 handler.postDelayed({ if (active) saveStatus(notice) }, 1400L)
                 interruptedTaskNotice = null
             }
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Android denied microphone foreground-service startup", error)
             saveStatus("منع Android تشغيل الميكروفون في الخلفية. افتح سحاب وابدأ الاستماع من جديد.")
             stopSelf()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.e(TAG, "Voice foreground-service startup failed", error)
             saveStatus("تعذر تشغيل الاستماع المستمر على هذا الجهاز")
             stopSelf()
         }
@@ -411,6 +414,7 @@ class SahabVoiceService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        private const val TAG = "SahabVoiceService"
         const val ACTION_START = "com.sahab.assistant.action.START_LISTENING"
         const val ACTION_STOP = "com.sahab.assistant.action.STOP_LISTENING"
         const val PREFS = "sahab_voice_state"
