@@ -2,7 +2,7 @@
 
 - Set `SahabAccessibilityService` to `android:exported="true"` while retaining `BIND_ACCESSIBILITY_SERVICE`; the system can bind after the user enables the service in Settings.
 - Honor partial scroll fractions with touch gestures; retain native Accessibility scroll actions for full-page movement and add a bounded gesture fallback when native scrolling is rejected or does not change the screen.
-- Version 4 and 5 reference archives are APK-only. Their `classes.dex` and `classes2.dex` match byte-for-byte; `classes3.dex` differs. Exact source-level attribution to either APK remains unverified.
+- Repository history identifies version 4 as 0.2.0/versionCode 4 (commit `c9a8d210`) and version 5 as 0.3.0/versionCode 5 (commit `f15c21fa`). Version 4 kept SpeechRecognizer in MainActivity; version 5 moved it to a foreground microphone service and initially added `EXTRA_PREFER_OFFLINE=true` without the later watchdog/generation guards or wake-prefix gate. Both used the same Android Accessibility scroll actions; version 4/5 did not include the later generic installed-app resolver.
 - Device report showed SAHAB Accessibility was not enabled/bound. User action in Android Accessibility settings remains required after installation.
 - No build, tests, lint, Actions run, APK install, or device verification has been performed.
 
