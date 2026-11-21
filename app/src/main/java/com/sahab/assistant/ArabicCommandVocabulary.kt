@@ -9,7 +9,7 @@ object ArabicCommandVocabulary {
     private val leadingWrappers = listOf(
         "لو سمحت", "من فضلك", "يا سحاب", "سحاب", "ممكن", "اريد", "أريد",
         "ابغى", "أبغى", "ابي", "أتمنى", "لو تكرمت"
-    ).map { ArabicTextNormalizer.forMatching(it) }
+    ).map { ArabicTextNormalizer.forMatching(it) }.distinct()
 
     private val trailingWrappers = listOf(
         "لو سمحت", "من فضلك", "يا سحاب", "الحين", "الان", "الآن",
