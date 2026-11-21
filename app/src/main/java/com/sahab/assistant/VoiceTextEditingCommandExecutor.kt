@@ -21,7 +21,7 @@ internal class VoiceTextEditingCommandExecutor(
             SahabCommand.CopySelection -> {
                 val ok = SahabAccessibilityService.copyFocusedText()
                 SahabDiagnostics.record(context, "COPY_TEXT", ok)
-                saveStatus(if (ok) "نسخت النص المحدد إلى الحافظة." else "لم أجد تحديداً نصياً قابلاً للنسخ. حدد النص أولاً ثم قل: انسخ.")
+                saveStatus(if (ok) "نسخت النص المحدد أو النص المقروء من الشاشة إلى الحافظة وتحققت منه." else "لم أجد نصاً مقروءاً أو تحديداً صالحاً للنسخ في الشاشة الحالية.")
             }
             SahabCommand.PasteIntoField -> {
                 val ok = SahabAccessibilityService.pasteIntoFocusedField()
