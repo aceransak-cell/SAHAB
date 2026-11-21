@@ -52,7 +52,7 @@ class SahabHologramView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         attached = true
-        postInvalidateOnAnimation()
+        postInvalidateDelayed(40L)
     }
 
     override fun onDetachedFromWindow() {
@@ -166,14 +166,15 @@ class SahabHologramView @JvmOverloads constructor(
             canvas.drawLine(x, cy + radius * 0.66f - half, x, cy + radius * 0.66f + half, linePaint)
         }
 
-        phase += when (mode) {
+        val phaseStep = when (mode) {
             Mode.IDLE -> 0.008f
             Mode.LISTENING -> 0.025f + inputLevel * 0.045f
             Mode.THINKING -> 0.052f
             Mode.SPEAKING -> 0.065f
             Mode.ERROR -> 0.012f
         }
-        if (attached) postInvalidateOnAnimation()
+        phase = (phase + phaseStep) % (2f * PI.toFloat())
+        if (attached) postInvalidateDelayed(40L)
     }
 
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
