@@ -85,30 +85,15 @@ class SahabAccessibilityService : AccessibilityService() {
             .verify(1000L, { dragBetweenLabels(source, destination) }, callback)
     }
 
-    fun clickAnyLabel(labels: List<String>): Boolean = labels.any { clickByLabel(it) }
-
-    fun clickOrdinal(index: Int): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val selected = AccessibilityOrdinalTargetResolver.resolve(
-            root,
-            index,
-            resources.displayMetrics.density,
-            screenFingerprint()
-        ) ?: return false
-        if (selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-
-        val bounds = Rect()
-        selected.getBoundsInScreen(bounds)
-        if (bounds.width() <= 0 || bounds.height() <= 0) return false
-        val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
-        return dispatchGesture(
-            GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
-                .build(),
-            null,
-            null
-        )
+    private val interactionController by lazy(LazyThreadSafetyMode.NONE) {
+        AccessibilityInteractionController(this, ::screenFingerprint)
     }
+
+    fun clickAnyLabel(labels: List<String>): Boolean =
+        interactionController.clickAnyLabel(labels)
+
+    fun clickOrdinal(index: Int): Boolean =
+        interactionController.clickOrdinal(index)
 
     fun readInteractiveResults(): List<String> {
         val root = rootInActiveWindow ?: return emptyList()
@@ -165,72 +150,16 @@ class SahabAccessibilityService : AccessibilityService() {
         clickLabelVerified(target, callback)
     }
 
-    fun submitSearch(): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val field = findFocusedEditable(root, 0)
-        if (field != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) return true
-        return clickAnyLabel(listOf("بحث", "Search", "Go", "ابحث"))
-    }
+    fun submitSearch(): Boolean = interactionController.submitSearch()
 
-    fun typeIntoSearchField(value: String): Boolean {
-        val cleanValue = VoiceCommandParser.removeEmoji(value)
-        if (cleanValue.isBlank()) return false
-        val root = rootInActiveWindow ?: return false
-        val candidates = mutableListOf<AccessibilityNodeInfo>()
-        AccessibilityNodeQueries.collectEditableCandidates(root, candidates, 0)
-        if (candidates.isEmpty()) return false
-        fun score(node: AccessibilityNodeInfo): Int {
-            val label = listOf(node.hintText?.toString().orEmpty(), node.contentDescription?.toString().orEmpty(),
-                node.viewIdResourceName.orEmpty(), node.text?.toString().orEmpty()).joinToString(" ").lowercase()
-            return when {
-                listOf("search", "بحث", "ابحث", "query").any(label::contains) -> 10
-                node.isFocused -> 8
-                else -> 0
-            }
-        }
-        val ranked = candidates.map { it to score(it) }.sortedByDescending { it.second }
-        val best = ranked.first()
-        val selected = when {
-            best.second > 0 && ranked.count { it.second == best.second } == 1 -> best.first
-            candidates.size == 1 -> candidates.first()
-            else -> return false
-        }
-        selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        return selected.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
-        })
-    }
+    fun typeIntoSearchField(value: String): Boolean =
+        interactionController.typeIntoSearchField(value)
 
-    fun dragBetweenLabels(source: String, destination: String): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val start = resolveUniqueScreenTarget(root, normalizeLabel(source))?.bounds ?: return false
-        val end = resolveUniqueScreenTarget(root, normalizeLabel(destination))?.bounds ?: return false
-        if (start == end || start.contains(end.exactCenterX().toInt(), end.exactCenterY().toInt())) return false
-        val path = Path().apply {
-            moveTo(start.exactCenterX(), start.exactCenterY())
-            lineTo(end.exactCenterX(), end.exactCenterY())
-        }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 700L))
-            .build()
-        return dispatchGesture(gesture, null, null)
-    }
+    fun dragBetweenLabels(source: String, destination: String): Boolean =
+        interactionController.dragBetweenLabels(source, destination)
 
-    fun longPressByLabel(target: String): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val selected = resolveUniqueScreenTarget(root, normalizeLabel(target)) ?: return false
-        if (selected.node.isClickable &&
-            selected.node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return true
-        val path = Path().apply {
-            moveTo(selected.bounds.exactCenterX(), selected.bounds.exactCenterY())
-        }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 850L))
-            .build()
-        return dispatchGesture(gesture, null, null)
-    }
+    fun longPressByLabel(target: String): Boolean =
+        interactionController.longPressByLabel(target)
 
     fun dismissKeyboard(): Boolean {
         if (!hasFocusedTextField()) return false
@@ -279,66 +208,11 @@ class SahabAccessibilityService : AccessibilityService() {
      * Restored compatibility with the original SAHAB APK: resolve a resource view ID
      * and click only when it identifies one unambiguous, visible and enabled target.
      */
-    fun clickByViewId(viewId: String): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val requestedId = viewId.trim().removePrefix("@id/").removePrefix("id/")
-        if (requestedId.isBlank()) return false
-        val qualifiedId = if (requestedId.contains(":id/")) {
-            requestedId
-        } else {
-            "${root.packageName}:id/$requestedId"
-        }
-        val matches = try {
-            root.findAccessibilityNodeInfosByViewId(qualifiedId)
-        } catch (_: Exception) {
-            emptyList()
-        }.filter { it.isVisibleToUser && it.isEnabled && !it.isPassword }
-        if (matches.size != 1) return false
+    fun clickByViewId(viewId: String): Boolean =
+        interactionController.clickByViewId(viewId)
 
-        var target: AccessibilityNodeInfo? = matches.first()
-        var depth = 0
-        while (target != null && depth < 8 &&
-            !(target.isClickable && target.isEnabled && target.isVisibleToUser)
-        ) {
-            target = target.parent
-            depth++
-        }
-        val clickable = target ?: matches.first()
-        if (!clickable.isVisibleToUser || !clickable.isEnabled) return false
-        return clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-    }
-
-    fun clickByLabel(target: String): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val wanted = normalizeLabel(target)
-        val accessibilityResult = clickUniqueMatchingNode(root, wanted)
-        if (accessibilityResult != null) return accessibilityResult
-        return clickOcrMappedTarget(root, target)
-    }
-
-    /**
-     * OCR is only a fallback after an explicit screen-read request. A text line
-     * must map to one live, visible, enabled clickable Accessibility container;
-     * SAHAB never taps an arbitrary OCR coordinate.
-     */
-    private fun clickOcrMappedTarget(root: AccessibilityNodeInfo, target: String): Boolean =
-        AccessibilityOcrTargetMapper.click(
-            root,
-            target,
-            screenFingerprint(),
-            resources.displayMetrics
-        ) { bounds ->
-            val path = Path().apply {
-                moveTo(bounds.exactCenterX(), bounds.exactCenterY())
-            }
-            dispatchGesture(
-                GestureDescription.Builder()
-                    .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
-                    .build(),
-                null,
-                null
-            )
-        }
+    fun clickByLabel(target: String): Boolean =
+        interactionController.clickByLabel(target)
 
     private val textEditingController by lazy(LazyThreadSafetyMode.NONE) {
         AccessibilityTextEditingController(this)
@@ -413,44 +287,7 @@ class SahabAccessibilityService : AccessibilityService() {
         return labels.any { clickByLabel(it) }
     }
 
-    private fun resolveUniqueScreenTarget(
-        root: AccessibilityNodeInfo,
-        wanted: String
-    ): ResolvedAccessibilityTarget? = AccessibilityTargetResolver.resolveUnique(
-        root,
-        wanted,
-        resources.displayMetrics.density
-    )
-
-    private fun clickUniqueMatchingNode(root: AccessibilityNodeInfo, wanted: String): Boolean? {
-        val selected = resolveUniqueScreenTarget(root, wanted) ?: return null
-        if (selected.node.isClickable &&
-            selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-        val path = Path().apply {
-            moveTo(selected.bounds.exactCenterX(), selected.bounds.exactCenterY())
-        }
-        return dispatchGesture(
-            GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
-                .build(),
-            null,
-            null
-        )
-    }
-
-    private fun findFocusedEditable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? =
-        AccessibilityNodeQueries.findFocusedEditable(node, depth)
-
-    private fun collectVisibleText(node: AccessibilityNodeInfo, output: MutableSet<String>, depth: Int) {
-        AccessibilityNodeQueries.collectVisibleText(node, output, depth)
-    }
-
-    private fun findScrollableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
-        AccessibilityNodeQueries.findScrollableNode(root)
-
-    private fun normalizeLabel(value: String): String = AccessibilityTargetResolver.normalizeLabel(value)
-
-    fun launchPackage(packageName: String): Boolean =
+    fun launchPackage(packageName: String): Boolean =    fun launchPackage(packageName: String): Boolean =
         AccessibilityAppLauncher.launchPackage(this, packageName)
 
     fun launchExternalIntent(intent: android.content.Intent): Boolean =
