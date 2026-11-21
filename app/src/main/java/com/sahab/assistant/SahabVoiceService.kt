@@ -339,6 +339,7 @@ class SahabVoiceService : Service() {
         )
         SahabDiagnostics.record(this, "TASK_STARTED")
         var lastTypedText = ""
+        var lastTypedPackage = ""
         var fieldAttempts = 0
         val guardedActionSteps = mutableSetOf<Int>()
         saveStatus("فهمت المهمة. أنفذ خطواتها الآن.")
@@ -573,6 +574,7 @@ class SahabVoiceService : Service() {
                     } else {
                         fieldAttempts = 0
                         lastTypedText = action.text
+                        lastTypedPackage = SahabAccessibilityService.currentPackage().orEmpty()
                         saveStatus("كتبت النص. أتحقق من ظهوره في الحقل...")
                         handler.postDelayed({
                             if (!taskRunning || generation != taskGeneration) return@postDelayed
@@ -590,10 +592,22 @@ class SahabVoiceService : Service() {
                     }
                 }
                 SahabTaskAction.SendMessage -> {
-                    // Sending is irreversible from SAHAB's point of view.
-                    // Never retry it automatically or replay the same payload
-                    // across recognizer sessions during the duplicate window.
-                    val sendKey = "SEND|${SahabAccessibilityService.currentPackage().orEmpty()}|$lastTypedText"
+                    // A task may send only the exact text it typed in the same app.
+                    // If the user navigated elsewhere or the field changed, stop.
+                    val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
+                    val focusedText = SahabAccessibilityService.readFocusedFieldText()
+                        .orEmpty().trim()
+                    if (targetPackage.isBlank() || focusedText.isBlank() ||
+                        (lastTypedText.isNotBlank() &&
+                            (targetPackage != lastTypedPackage ||
+                                focusedText != lastTypedText.trim()))
+                    ) {
+                        finish("تغير التطبيق أو محتوى حقل الكتابة بعد إدخال النص؛ أوقفت الإرسال لحماية المحادثة.")
+                        return
+                    }
+
+                    // Sending is irreversible. Never retry automatically.
+                    val sendKey = "SEND|$targetPackage|$focusedText"
                     if (!RecentActionGuard.allow(sendKey)) {
                         finish("تجاهلت محاولة إرسال مكررة خلال ثوانٍ قليلة لحماية المحادثة.")
                         return
