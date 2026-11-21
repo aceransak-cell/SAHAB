@@ -99,6 +99,30 @@ object AppCatalog {
         if (wanted.isBlank()) return emptyList()
         val aliasEntry = AppAliasCatalog.aliases.entries.firstOrNull { normalize(it.key) == wanted }
         val query = aliasEntry?.value ?: wanted
+
+        // SAHAB is intentionally omitted from the general installed-app list to
+        // avoid showing itself as an ordinary destination. Resolve it explicitly
+        // when the user asks to reopen the assistant.
+        if (query == "sahab" || wanted == normalize(context.packageName)) {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?: return emptyList()
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val label = try {
+                context.applicationInfo.loadLabel(context.packageManager).toString()
+            } catch (_: Exception) {
+                "سحاب"
+            }
+            return listOf(
+                InstalledSahabApp(
+                    label = label,
+                    packageName = context.packageName,
+                    launchIntent = launchIntent,
+                    userHandle = Process.myUserHandle(),
+                    profileLabel = "الشخصي"
+                )
+            )
+        }
+
         val apps = installedApps(context)
         fun score(app: InstalledSahabApp): Int {
             val label = normalize(app.label)
