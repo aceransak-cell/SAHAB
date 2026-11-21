@@ -198,6 +198,7 @@
 
         <activity android:name=".ArticleReaderActivity" android:exported="false" />
         <activity android:name=".ArticleSummaryActivity" android:exported="false" />
+        <activity android:name=".ArticleSummaryHistoryActivity" android:exported="false" />
 
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
