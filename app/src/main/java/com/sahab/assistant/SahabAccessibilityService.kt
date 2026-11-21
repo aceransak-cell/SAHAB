@@ -293,13 +293,13 @@ class SahabAccessibilityService : AccessibilityService() {
                 val value = raw.trim().take(2048)
                 if (value.isNotBlank()) {
                     val normalized = when {
-                        value.startsWith("https://", true) || value.startsWith("http://", true) -> value
+                        value.startsWith("https://", true) -> value
                         value.startsWith("www.", true) || Regex("^[a-z0-9.-]+\\.[a-z]{2,}(/.*)?$", RegexOption.IGNORE_CASE).matches(value) ->
                             "https://$value"
                         else -> ""
                     }
                     val uri = runCatching { android.net.Uri.parse(normalized) }.getOrNull()
-                    if (uri != null && uri.scheme in setOf("http", "https") &&
+                    if (uri != null && uri.scheme == "https" &&
                         !uri.host.isNullOrBlank()
                     ) {
                         candidates.add((if (preferred) 100 else 10) to uri.toString())
