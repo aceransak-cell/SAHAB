@@ -20,7 +20,6 @@ class SahabVoiceService : Service() {
     }
     private var active = false
     private var dictationMode = false
-    private var taskRunning = false
     private var taskGeneration = 0L
     private var interruptedTaskNotice: String? = null
     private val taskState = TaskExecutionState()
@@ -257,7 +256,7 @@ class SahabVoiceService : Service() {
             ::saveStatus,
             { dictationMode },
             { enabled -> dictationMode = enabled },
-            { taskRunning },
+            { taskState.isActive() },
             ::executePlan,
             ::executeCommand
         )
@@ -286,8 +285,7 @@ class SahabVoiceService : Service() {
     private fun saveStatusQuietly(value: String) = stateStore.saveStatusQuietly(value)
 
     private fun executePlan(plan: SahabTaskPlan) {
-        if (taskRunning || !taskState.start(plan.actions.size)) return
-        taskRunning = true
+        if (!taskState.start(plan.actions.size)) return
         val generation = ++taskGeneration
         TaskCheckpointStore.begin(this, plan.actions.size, SahabAccessibilityService.currentPackage())
         val learningSkillId = SkillMemory.skillId(plan.actions)
@@ -306,9 +304,8 @@ class SahabVoiceService : Service() {
         saveStatus("فهمت المهمة. أنفذ خطواتها الآن.")
 
         fun finish(message: String, succeeded: Boolean? = null) {
-            if (!taskRunning || generation != taskGeneration) return
-            taskRunning = false
-            taskState.complete()
+            if (!taskState.isActive() || generation != taskGeneration) return
+                taskState.complete()
             TaskCheckpointStore.clear(this)
             // Only explicit verified outcomes train a skill. Cancellation,
             // ambiguity, missing permissions and unattempted steps are unknown,
@@ -322,7 +319,7 @@ class SahabVoiceService : Service() {
 
         fun runStep(index: Int) {
             taskState.resumed()
-            if (!active || !taskRunning || generation != taskGeneration) {
+            if (!active || !taskState.isActive() || generation != taskGeneration) {
                 taskState.cancel()
                 finish("توقفت المهمة لأن الاستماع لم يعد نشطاً.")
                 return
@@ -367,7 +364,7 @@ class SahabVoiceService : Service() {
                     } else if (opened != null) {
                         saveStatus("أرسلت طلب فتح ChatGPT. أتحقق من ظهوره...")
                         handler.postDelayed({
-                            if (!taskRunning || generation != taskGeneration) return@postDelayed
+                            if (!taskState.isActive() || generation != taskGeneration) return@postDelayed
                             if (SahabAccessibilityService.isPackageForeground(opened.packageName)) {
                                 SahabDiagnostics.record(this, "CHATGPT_LAUNCH", true)
                                 saveStatus("ظهر تطبيق ChatGPT. أنتظر خانة الرسالة...")
@@ -412,7 +409,7 @@ class SahabVoiceService : Service() {
                     } else {
                         saveStatus("أبحث عن العنصر الظاهر: ${action.target}...")
                         SahabAccessibilityService.clickScreenElementVerified(action.target) { accepted, changed ->
-                            if (!taskRunning || generation != taskGeneration) return@clickScreenElementVerified
+                            if (!taskState.isActive() || generation != taskGeneration) return@clickScreenElementVerified
                             SahabDiagnostics.record(this, "IN_APP_NAVIGATION", accepted && changed)
                             when {
                                 !accepted -> finish("لم أجد عنصراً ظاهراً وفريداً باسم ${action.target}. لم أنقر على عنصر بديل.")
@@ -439,7 +436,7 @@ class SahabVoiceService : Service() {
                     } else {
                         saveStatus("أرسلت طلب فتح ${opened.label}. أتحقق من ظهور التطبيق...")
                         fun retrySearch(attempt: Int) {
-                            if (!taskRunning || generation != taskGeneration) return
+                            if (!taskState.isActive() || generation != taskGeneration) return
                             val modalState = SahabAccessibilityService.currentModalState()
                             if (modalState.blocksAutomation) {
                                 finish(modalState.userMessage)
@@ -460,7 +457,7 @@ class SahabVoiceService : Service() {
                                 return
                             }
                             fun typeAndSubmit(alreadyTyped: Boolean = false) {
-                                if (!taskRunning || generation != taskGeneration) return
+                                if (!taskState.isActive() || generation != taskGeneration) return
                                 val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(action.query)
                                 if (!typed) {
                                     if (!taskState.retry(adaptiveRetryBudget)) {
@@ -473,7 +470,7 @@ class SahabVoiceService : Service() {
                                 }
                                 saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
                                 handler.postDelayed({
-                                    if (!taskRunning || generation != taskGeneration) return@postDelayed
+                                    if (!taskState.isActive() || generation != taskGeneration) return@postDelayed
                                     val submitted = SahabAccessibilityService.submitSearch()
                                     SahabDiagnostics.record(this, "IN_APP_SEARCH", submitted)
                                     val visibleResults = if (submitted) SahabAccessibilityService.readInteractiveResults() else emptyList()
@@ -503,7 +500,7 @@ class SahabVoiceService : Service() {
                             }
                         }
                         handler.postDelayed({
-                            if (!taskRunning || generation != taskGeneration) return@postDelayed
+                            if (!taskState.isActive() || generation != taskGeneration) return@postDelayed
                             if (SahabAccessibilityService.isPackageForeground(installed.packageName)) retrySearch(0)
                             else finish("لم أتحقق من ظهور ${installed.label} في المقدمة؛ أوقفت البحث ولم أفتح المتصفح.")
                         }, 1200L)
@@ -538,7 +535,7 @@ class SahabVoiceService : Service() {
                         lastTypedPackage = SahabAccessibilityService.currentPackage().orEmpty()
                         saveStatus("كتبت النص. أتحقق من ظهوره في الحقل...")
                         handler.postDelayed({
-                            if (!taskRunning || generation != taskGeneration) return@postDelayed
+                            if (!taskState.isActive() || generation != taskGeneration) return@postDelayed
                             val actualText = SahabAccessibilityService.readFocusedFieldText().orEmpty().trim()
                             val expectedText = action.text.trim()
                             val sameApp = SahabAccessibilityService.currentPackage() == lastTypedPackage
@@ -580,7 +577,7 @@ class SahabVoiceService : Service() {
                     } else {
                         saveStatus("أرسلت طلب الإرسال مرة واحدة. أتحقق من ظهور الرسالة...")
                         handler.postDelayed({
-                            if (!taskRunning || generation != taskGeneration) return@postDelayed
+                            if (!taskState.isActive() || generation != taskGeneration) return@postDelayed
                             val afterSignature = SahabAccessibilityService.currentScreenSignature()
                             val signatureChanged = afterSignature != null && afterSignature != beforeSignature
                             val textAppeared = textToVerify.isNotBlank() &&
@@ -601,7 +598,7 @@ class SahabVoiceService : Service() {
 
     private val currentAppSearch by lazy(LazyThreadSafetyMode.NONE) {
         VoiceCurrentAppSearch(this, handler, taskState) { generation ->
-            taskRunning && generation == taskGeneration
+            taskState.isActive() && generation == taskGeneration
         }
     }
 
@@ -979,8 +976,7 @@ class SahabVoiceService : Service() {
             }
             SahabCommand.StopListening -> stopListening()
             SahabCommand.CancelTask -> {
-                taskRunning = false
-                taskGeneration++
+                        taskGeneration++
                 taskState.cancel()
                 TaskCheckpointStore.clear(this)
                 if (active) {
@@ -1030,7 +1026,6 @@ class SahabVoiceService : Service() {
         active = false
         recognitionLifecycle.stop()
         dictationMode = false
-        taskRunning = false
         taskGeneration++
         taskState.cancel()
         TaskCheckpointStore.clear(this)
@@ -1051,7 +1046,6 @@ class SahabVoiceService : Service() {
         active = false
         recognitionLifecycle.stop()
         dictationMode = false
-        taskRunning = false
         taskGeneration++
         taskState.cancel()
         recognitionInProgress = false
