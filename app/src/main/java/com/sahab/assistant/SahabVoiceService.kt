@@ -244,7 +244,7 @@ class SahabVoiceService : Service() {
                 saveStatus("تفضل، أنا أسمعك.")
                 return
             }
-            val interpretation = SahabIntentInterpreter.interpret(commandInput)
+            val interpretation = SahabBrain.interpret(commandInput)
             val executeDuringDictation = !dictationWasActive ||
                 DictationModePolicy.shouldExecute(
                     spoken, interpretation.command, interpretation.taskPlan != null
