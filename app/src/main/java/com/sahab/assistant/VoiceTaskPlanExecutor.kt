@@ -183,7 +183,7 @@ internal class VoiceTaskPlanExecutor(
                                 return
                             }
                             if (!SahabAccessibilityService.isPackageForeground(installed.packageName)) {
-                                if (taskState.retry(adaptiveRetryBudget)) {
+                                if (VoiceTaskRetryPolicy.allowRetry(taskState, adaptiveRetryBudget)) {
                                     taskState.waiting()
                                     saveStatus("أنتظر ظهور ${opened.label} في المقدمة قبل التفاعل معه...")
                                     handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
@@ -196,7 +196,7 @@ internal class VoiceTaskPlanExecutor(
                                 if (!isCurrentTask(generation)) return
                                 val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(action.query)
                                 if (!typed) {
-                                    if (!taskState.retry(adaptiveRetryBudget)) {
+                                    if (!VoiceTaskRetryPolicy.allowRetry(taskState, adaptiveRetryBudget)) {
                                         finish("بلغت المهمة حد إعادة المحاولة الآمن.")
                                         return
                                     }
@@ -228,7 +228,7 @@ internal class VoiceTaskPlanExecutor(
                                 handler.postDelayed({ typeAndSubmit() }, 650L)
                             } else if (SahabAccessibilityService.typeSearchText(action.query)) {
                                 typeAndSubmit(true)
-                            } else if (taskState.retry(adaptiveRetryBudget)) {
+                            } else if (VoiceTaskRetryPolicy.allowRetry(taskState, adaptiveRetryBudget)) {
                                 taskState.waiting()
                                 handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
                             } else {
@@ -256,7 +256,7 @@ internal class VoiceTaskPlanExecutor(
                     }
                     if (!typed && fieldAttempts < 4) {
                         fieldAttempts++
-                        if (!taskState.retry(adaptiveRetryBudget)) {
+                        if (!VoiceTaskRetryPolicy.allowRetry(taskState, adaptiveRetryBudget)) {
                             finish("بلغت المهمة حد إعادة المحاولة الآمن.")
                             return
                         }
