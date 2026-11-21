@@ -144,7 +144,7 @@ object VoiceCommandParser {
         }
         if (text.contains("الصوت") || text.contains("صوت")) {
             val volume = VoiceCommandNumberParser.extract(text)
-            if (volume != null && listOf("ارفع", "اجعل", "اضبط", "خلي", "خل").any(text::contains)) {
+            if (volume != null && listOf("ارفع", "اخفض", "خفض", "قلل", "خفف", "اجعل", "اضبط", "خلي", "خل").any(text::contains)) {
                 return SahabCommand.Volume(volume.coerceIn(0, 100))
             }
             if (listOf("ارفع", "زيد", "علي", "زود").any(text::contains)) return SahabCommand.VolumeAdjust(1)
