@@ -87,6 +87,7 @@ internal class VoiceCommandExecutor(
                     )
                 }, 900L)
             }
+            SahabCommand.OpenChatGPTAndTermux -> openChatGPTAndTermux()
             is SahabCommand.MediaControl -> {
                 val ok = SahabAccessibilityService.controlMedia(command.action)
                 val label = when (command.action) {
@@ -228,6 +229,41 @@ internal class VoiceCommandExecutor(
             }
             else -> Unit
         }
+    }
+
+    private fun openChatGPTAndTermux() {
+        val packageManager = context.packageManager
+        val chatIntent = packageManager.getLaunchIntentForPackage("com.openai.chatgpt")
+        val termuxIntent = packageManager.getLaunchIntentForPackage("com.termux")
+
+        if (chatIntent == null || termuxIntent == null) {
+            val missing = buildList {
+                if (chatIntent == null) add("ChatGPT")
+                if (termuxIntent == null) add("Termux")
+            }.joinToString(" و ")
+            saveStatus("لم أتمكن من العثور على التطبيق التالي: $missing. تحقق من تثبيته.")
+            return
+        }
+
+        try {
+            chatIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chatIntent)
+        } catch (_: Exception) {
+            saveStatus("تعذر فتح ChatGPT؛ لم أبدأ فتح Termux.")
+            return
+        }
+
+        handler.postDelayed({
+            try {
+                termuxIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(termuxIntent)
+                saveStatus(
+                    "فتحت ChatGPT وTermux بالتتابع. لعرضهما معاً، افتح التطبيقات الأخيرة واختر تقسيم الشاشة؛ Android لا يضمن تفعيل التقسيم تلقائياً."
+                )
+            } catch (_: Exception) {
+                saveStatus("تم فتح ChatGPT، لكن تعذر فتح Termux.")
+            }
+        }, 700L)
     }
 
     private fun setVolumePercent(percent: Int) {
