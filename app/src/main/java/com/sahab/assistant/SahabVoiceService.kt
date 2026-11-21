@@ -20,9 +20,6 @@ class SahabVoiceService : Service() {
         VoiceServiceStateStore(this, PREFS, CHANNEL_ID, NOTIFICATION_ID)
     }
     private var active = false
-    private var pushToTalkSession = false
-    private var pushToTalkReleaseRequested = false
-    private var pendingPushToTalkResult = ""
     private var dictationMode = false
     private var taskGeneration = 0L
     private var interruptedTaskNotice: String? = null
@@ -31,7 +28,6 @@ class SahabVoiceService : Service() {
     private var recognizerGeneration = 0L
     private var recognitionInProgress = false
     private var recognitionResultHandled = false
-    private var lastPartialTranscript = ""
     private var lastVoiceLevelWriteAt = 0L
     private var consecutiveStartupFailures = 0
     private var consecutiveWatchdogTimeouts = 0
@@ -45,12 +41,8 @@ class SahabVoiceService : Service() {
             consecutiveWatchdogTimeouts++
             recognitionLifecycle.markBackoff()
             resetRecognizer()
-            if (pushToTalkSession && pushToTalkReleaseRequested) {
-                completePressToTalk()
-            } else {
-                saveStatus("تأخر رد محرك Android؛ أعيد إنشاء جلسة الاستماع (المحاولة $consecutiveWatchdogTimeouts)...")
-                scheduleRecognitionRestart(RecognitionRetryPolicy.watchdogDelayMs(consecutiveWatchdogTimeouts))
-            }
+            saveStatus("تأخر رد محرك Android؛ أعيد إنشاء جلسة الاستماع (المحاولة $consecutiveWatchdogTimeouts)...")
+            scheduleRecognitionRestart(RecognitionRetryPolicy.watchdogDelayMs(consecutiveWatchdogTimeouts))
         }
     }
 
@@ -72,33 +64,13 @@ class SahabVoiceService : Service() {
                 stopListening()
                 return START_NOT_STICKY
             }
-            ACTION_PRESS_TO_TALK_START -> startListening(pushToTalk = true)
-            ACTION_PRESS_TO_TALK_END -> finishPressToTalk()
             ACTION_START, null -> startListening()
         }
         return START_STICKY
     }
 
-    private fun startListening(pushToTalk: Boolean = false) {
-        if (active) {
-            if (pushToTalk) {
-                try {
-                    val notification = VoiceServiceNotifications.build(this, CHANNEL_ID)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-                    } else {
-                        startForeground(NOTIFICATION_ID, notification)
-                    }
-                    pushToTalkSession = true
-                    pushToTalkReleaseRequested = false
-                    saveListening(true)
-                    if (!recognitionInProgress) startRecognition()
-                } catch (error: Exception) {
-                    saveStatus("تعذر إعادة تشغيل الميكروفون. حاول مرة أخرى.")
-                }
-            }
-            return
-        }
+    private fun startListening() {
+        if (active) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             saveStatus("إذن الميكروفون غير متاح. افتح سحاب وامنح الإذن.")
             stopSelf()
@@ -112,9 +84,6 @@ class SahabVoiceService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             active = true
-            pushToTalkSession = pushToTalk
-            pushToTalkReleaseRequested = false
-            pendingPushToTalkResult = ""
             recognitionLifecycle.activate()
             saveListening(true)
             saveStatus("سحاب يستمع في الخلفية")
@@ -183,15 +152,8 @@ class SahabVoiceService : Service() {
 
             override fun onPartial(text: String) {
                 if (!isCurrentRecognition(generation) || recognitionResultHandled) return
-                // Keep partial hypotheses in memory only; do not persist or expose
-                // live speech text in the notification/status preference.
-                if (text != lastPartialTranscript) {
-                    lastPartialTranscript = text
-                    // Temporary in-app preview only. It is broadcast to the
-                    // foreground UI and cleared when the finger is released;
-                    // it is never written to preferences, files, or diagnostics.
-                    if (pushToTalkSession) publishLiveTranscript(text)
-                }
+                // Partial hypotheses are not dispatched as commands.
+                // Wait for the final result to avoid duplicate actions.
                 refreshRecognitionWatchdog(RECOGNITION_WATCHDOG_MS)
             }
 
@@ -205,15 +167,9 @@ class SahabVoiceService : Service() {
                     consecutiveWatchdogTimeouts = 0
                     consecutiveLanguageUnavailableFailures = 0
                     handler.removeCallbacks(recognitionWatchdog)
-                    lastPartialTranscript = ""
-                    if (pushToTalkSession) {
-                        pendingPushToTalkResult = text
-                        if (pushToTalkReleaseRequested) completePressToTalk()
-                    } else {
-                        if (text.isNotBlank()) handleRecognizedText(text)
-                        else saveStatusQuietly("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
-                        scheduleRecognitionRestart(RECOGNITION_RESTART_DELAY_MS)
-                    }
+                    if (text.isNotBlank()) handleRecognizedText(text)
+                    else saveStatusQuietly("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
+                    scheduleRecognitionRestart(RECOGNITION_RESTART_DELAY_MS)
                 }
             }
 
@@ -224,14 +180,6 @@ class SahabVoiceService : Service() {
                     recognitionInProgress = false
                     handler.removeCallbacks(recognitionWatchdog)
 
-                    // If the user has released the microphone, preserve the
-                    // latest in-memory partial hypothesis as a fallback when
-                    // Android terminates recognition without a final result.
-                    if (pushToTalkSession && pushToTalkReleaseRequested) {
-                        completePressToTalk()
-                        return@post
-                    }
-                    lastPartialTranscript = ""
                     if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) {
                         stopListening()
                         saveStatus("مزود التعرف الصوتي في Android لا يدعم العربية. اختر مزوداً يدعم العربية أو ثبّت حزمة التعرف العربية ثم أعد الاستماع.")
@@ -293,49 +241,6 @@ class SahabVoiceService : Service() {
         refreshRecognitionWatchdog(RECOGNITION_START_TIMEOUT_MS)
     }
 
-    private fun finishPressToTalk() {
-        if (!pushToTalkSession) return
-        pushToTalkReleaseRequested = true
-        if (recognitionInProgress) {
-            speechEngine.finishUtterance()
-            refreshRecognitionWatchdog(RECOGNITION_FINAL_TIMEOUT_MS)
-        } else {
-            completePressToTalk()
-        }
-    }
-
-    private fun completePressToTalk() {
-        handler.removeCallbacks(restartRecognition)
-        handler.removeCallbacks(recognitionWatchdog)
-        // Prefer Android's final result. If the provider ends the session
-        // with an error/watchdog after the user releases, use the latest
-        // partial hypothesis captured during this same press-to-talk session.
-        val recognizedText = pendingPushToTalkResult.trim()
-            .ifBlank { lastPartialTranscript.trim() }
-        pendingPushToTalkResult = ""
-        if (recognizedText.isNotBlank()) handleRecognizedText(recognizedText)
-        pushToTalkSession = false
-        pushToTalkReleaseRequested = false
-        lastPartialTranscript = ""
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putBoolean(KEY_LISTENING, false)
-            .putFloat(KEY_VOICE_LEVEL, 0f)
-            .apply()
-        publishLiveTranscript("")
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        // Keep the service instance alive long enough for any command/task
-        // just handed to VoiceInputRouter to finish. A later press starts
-        // another foreground recognition session.
-    }
-
-    private fun publishLiveTranscript(text: String) {
-        sendBroadcast(
-            Intent(ACTION_LIVE_TRANSCRIPT)
-                .setPackage(packageName)
-                .putExtra(EXTRA_LIVE_TRANSCRIPT, text)
-        )
-    }
-
     private fun refreshRecognitionWatchdog(delayMs: Long) {
         handler.removeCallbacks(recognitionWatchdog)
         handler.postDelayed(recognitionWatchdog, delayMs)
@@ -357,7 +262,6 @@ class SahabVoiceService : Service() {
     }
 
     private fun handleRecognizedText(spoken: String) {
-        lastPartialTranscript = ""
         voiceInputRouter.handle(spoken)
     }
 
@@ -471,10 +375,6 @@ class SahabVoiceService : Service() {
 
     private fun stopListening() {
         active = false
-        pushToTalkSession = false
-        pushToTalkReleaseRequested = false
-        pendingPushToTalkResult = ""
-        publishLiveTranscript("")
         recognitionLifecycle.stop()
         dictationMode = false
         taskGeneration++
@@ -512,10 +412,6 @@ class SahabVoiceService : Service() {
         private const val TAG = "SahabVoiceService"
         const val ACTION_START = "com.sahab.assistant.action.START_LISTENING"
         const val ACTION_STOP = "com.sahab.assistant.action.STOP_LISTENING"
-        const val ACTION_PRESS_TO_TALK_START = "com.sahab.assistant.action.PRESS_TO_TALK_START"
-        const val ACTION_PRESS_TO_TALK_END = "com.sahab.assistant.action.PRESS_TO_TALK_END"
-        const val ACTION_LIVE_TRANSCRIPT = "com.sahab.assistant.action.LIVE_TRANSCRIPT"
-        const val EXTRA_LIVE_TRANSCRIPT = "live_transcript"
         const val PREFS = "sahab_voice_state"
         const val KEY_LISTENING = "listening"
         const val KEY_LOCAL_ONLY = "local_only"
