@@ -2,7 +2,6 @@ package com.sahab.assistant
 
 import android.app.Activity
 import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -12,7 +11,6 @@ import android.widget.TextView
  */
 internal class VoiceUiStateController(
     private val activity: Activity,
-    private val listenButton: Button,
     private val statusText: TextView,
     private val transcriptText: TextView,
     private val hologramView: SahabHologramView,
@@ -28,8 +26,6 @@ internal class VoiceUiStateController(
         val panel = prefs.getString(SahabVoiceService.KEY_UI_PANEL, "hidden") ?: "hidden"
         val level = prefs.getFloat(SahabVoiceService.KEY_VOICE_LEVEL, 0f)
 
-        listenButton.text = if (listening) "■" else "🎙"
-        listenButton.contentDescription = if (listening) "جارٍ الاستماع؛ ارفع إصبعك للإرسال" else "اضغط مطولاً للتحدث إلى سحاب"
         if (status != lastObservedServiceStatus) {
             statusText.text = status
             lastObservedServiceStatus = status
