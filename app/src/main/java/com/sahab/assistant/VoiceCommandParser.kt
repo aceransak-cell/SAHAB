@@ -122,6 +122,7 @@ object VoiceCommandParser {
             val provider = when {
                 listOf("سبوتيفاي", "spotify").any(text::contains) ->
                     SahabCommand.MusicProvider.SPOTIFY
+                // YouTube Music contains the generic YouTube token; match it first.
                 listOf("يوتيوب ميوزك", "youtube music").any(text::contains) ->
                     SahabCommand.MusicProvider.YOUTUBE_MUSIC
                 listOf("على يوتيوب", "في يوتيوب", "youtube").any(text::contains) ->
