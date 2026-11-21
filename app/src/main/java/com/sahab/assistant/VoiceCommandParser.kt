@@ -243,7 +243,8 @@ object VoiceCommandParser {
         // Provider names alone mean "open that app", not "search for a
         // track". A track/music term is required to enter the search flow.
         val mentionsMusic = listOf(
-            "اغنية", "اغاني", "موسيقى", "ميوزك", "song", "songs", "music"
+            "اغنية", "اغاني", "موسيقى", "ميوزك", "song", "songs", "music",
+            "سبوتيفاي", "spotify", "يوتيوب ميوزك", "youtube music"
         ).any(text::contains)
         if (musicVerb != null && mentionsMusic) {
             val provider = when {
@@ -256,6 +257,7 @@ object VoiceCommandParser {
             val query = text.removePrefix("$musicVerb ")
                 .replace(Regex("^(?:لي\\s+)?(?:اغنية|اغاني|موسيقى|ميوزك|song|songs|music)\\s*"), "")
                 .replace(Regex("\\s+(?:(?:على|في)\\s+)?(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music)$"), "")
+                .replace(Regex("^(?:سبوتيفاي|spotify|يوتيوب ميوزك|youtube music)$"), "")
                 .trim()
             if (query.isNotBlank()) return SahabCommand.PlayMusic(query, provider)
         }
