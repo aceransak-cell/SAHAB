@@ -2,11 +2,8 @@ package com.sahab.assistant
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
-import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.Path
-import android.os.Build
-import android.view.Display
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -56,59 +53,14 @@ class SahabAccessibilityService : AccessibilityService() {
         @Suppress("UNUSED_PARAMETER") fraction: Float
     ): Boolean = scrollController.scroll(direction, steps)
 
-    fun readCurrentScreen(): String {
-        val root = rootInActiveWindow ?: return "لا أستطيع قراءة الشاشة الحالية. تأكد من تفعيل خدمة إمكانية الوصول."
-        val lines = linkedSetOf<String>()
-        collectVisibleText(root, lines, 0)
-        return if (lines.isEmpty()) "لم أجد نصوصاً أو عناصر مقروءة في الشاشة الحالية."
-        else lines.take(200).joinToString("\n")
+    private val screenReader by lazy(LazyThreadSafetyMode.NONE) {
+        AccessibilityScreenReader(this)
     }
+
+    fun readCurrentScreen(): String = screenReader.readCurrentScreen()
 
     fun readCurrentScreenWithOcr(callback: (String) -> Unit) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            callback(readCurrentScreen() + "\nميزة OCR تحتاج Android 11 أو أحدث.")
-            return
-        }
-        val accessibilityText = readCurrentScreen()
-        val capturedPackage = rootInActiveWindow?.packageName?.toString().orEmpty()
-        val capturedSignature = screenFingerprint()
-        try {
-            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor,
-                object : TakeScreenshotCallback {
-                    override fun onSuccess(screenshot: ScreenshotResult) {
-                        val hardwareBuffer = screenshot.hardwareBuffer
-                        val bitmap = try {
-                            Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
-                                ?.copy(Bitmap.Config.ARGB_8888, true)
-                        } finally {
-                            hardwareBuffer.close()
-                        }
-                        if (bitmap == null) {
-                            callback(accessibilityText + "\nتعذر تحويل لقطة الشاشة إلى صورة.")
-                            return
-                        }
-                        redactSensitiveRegions(bitmap)
-                        ArabicOcrEngine.recognizeDetailed(this@SahabAccessibilityService, bitmap) { ocrResult ->
-                            ScreenOcrMemory.record(capturedPackage, capturedSignature, ocrResult)
-                            callback(ScreenTextFusion.merge(accessibilityText, ocrResult.text))
-                        }
-                    }
-
-                    override fun onFailure(errorCode: Int) {
-                        callback(accessibilityText + "\nتعذر التقاط الشاشة لتحليل OCR (رمز $errorCode).")
-                    }
-                })
-        } catch (error: Exception) {
-            callback(accessibilityText + "\nتعذر بدء التقاط الشاشة: ${error.message ?: "خطأ غير معروف"}")
-        }
-    }
-
-    private fun redactSensitiveRegions(bitmap: Bitmap) {
-        AccessibilitySensitiveRegionRedactor.redact(
-            bitmap,
-            rootInActiveWindow,
-            resources.displayMetrics
-        )
+        screenReader.readWithOcr(callback)
     }
 
     fun performNavigation(action: SahabCommand.Navigation): Boolean = when (action) {
