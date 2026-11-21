@@ -33,6 +33,8 @@ class MainActivity : Activity() {
     private lateinit var listenButton: Button
     private lateinit var hologramView: SahabHologramView
     private lateinit var toolsPanel: LinearLayout
+    private var lastObservedServiceStatus: String? = null
+    private var lastObservedPanel: String? = null
     private val uiRefreshRunnable = object : Runnable {
         override fun run() {
             if (isFinishing || isDestroyed) return
@@ -635,7 +637,10 @@ class MainActivity : Activity() {
         val panel = prefs.getString(SahabVoiceService.KEY_UI_PANEL, "hidden") ?: "hidden"
         val level = prefs.getFloat(SahabVoiceService.KEY_VOICE_LEVEL, 0f)
         listenButton.text = if (listening) "إيقاف الاستماع" else "ابدأ الاستماع"
-        statusText.text = status
+        if (status != lastObservedServiceStatus) {
+            statusText.text = status
+            lastObservedServiceStatus = status
+        }
         hologramView.setInputLevel(level)
         val mode = when {
             !listening -> SahabHologramView.Mode.IDLE
@@ -664,13 +669,16 @@ class MainActivity : Activity() {
                     if (index in groupsToShow) android.view.View.VISIBLE else android.view.View.GONE
             }
         }
-        transcriptText.text = when (panel) {
-            "settings" -> "الإعدادات ظهرت بطلبك الصوتي. قل: أخفِ الأدوات لإغلاقها."
-            "learning" -> "أدوات التعلم متاحة. اختر ذاكرة التعلم لعرض الخبرة المحفوظة."
-            "diagnostics" -> "أدوات التشخيص متاحة. يمكنك فتح سجل سحاب المحلي."
-            "hidden" -> if (listening) "سحاب يستمع إليك. قل: أظهر الأدوات أو افتح الإعدادات." else
-                "قل: يا سحاب، ابدأ الاستماع. أو استدعِ سحاب من مساعد Android."
-            else -> "أظهرت أدوات سحاب. قل: أخفِ الأزرار لإخفائها."
+        if (panel != lastObservedPanel) {
+            transcriptText.text = when (panel) {
+                "settings" -> "الإعدادات ظهرت بطلبك الصوتي. قل: أخفِ الأدوات لإغلاقها."
+                "learning" -> "أدوات التعلم متاحة. اختر ذاكرة التعلم لعرض الخبرة المحفوظة."
+                "diagnostics" -> "أدوات التشخيص متاحة. يمكنك فتح سجل سحاب المحلي."
+                "hidden" -> if (listening) "سحاب يستمع إليك. قل: أظهر الأدوات أو افتح الإعدادات." else
+                    "قل: يا سحاب، ابدأ الاستماع. أو استدعِ سحاب من مساعد Android."
+                else -> "أظهرت أدوات سحاب. قل: أخفِ الأزرار لإخفائها."
+            }
+            lastObservedPanel = panel
         }
     }
 
