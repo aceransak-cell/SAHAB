@@ -263,6 +263,51 @@ class SahabAccessibilityService : AccessibilityService() {
     fun activePackageName(): String? =
         AccessibilityWindowStateReader.activePackageName(rootInActiveWindow)
 
+    private fun activeWebUrl(): String? {
+        val root = rootInActiveWindow ?: return null
+        val packageName = root.packageName?.toString().orEmpty()
+        val browserPackages = setOf(
+            "com.android.chrome", "com.sec.android.app.sbrowser",
+            "org.mozilla.firefox", "com.brave.browser", "com.microsoft.emmx",
+            "com.opera.browser", "com.vivaldi.browser", "com.duckduckgo.mobile.android"
+        )
+        if (packageName !in browserPackages) return null
+
+        val candidates = mutableListOf<Pair<Int, String>>()
+        val pending = java.util.ArrayDeque<AccessibilityNodeInfo>()
+        pending.add(root)
+        var visited = 0
+        while (pending.isNotEmpty() && visited < 500) {
+            val node = pending.removeFirst()
+            visited++
+            val viewId = node.viewIdResourceName.orEmpty().lowercase()
+            val preferred = listOf("url", "address", "location", "omnibox").any(viewId::contains)
+            val values = listOf(
+                node.text?.toString().orEmpty(),
+                node.contentDescription?.toString().orEmpty()
+            )
+            values.forEach { raw ->
+                val value = raw.trim().take(2048)
+                if (value.isNotBlank()) {
+                    val normalized = when {
+                        value.startsWith("https://", true) || value.startsWith("http://", true) -> value
+                        value.startsWith("www.", true) || Regex("^[a-z0-9.-]+\\.[a-z]{2,}(/.*)?$", RegexOption.IGNORE_CASE).matches(value) ->
+                            "https://$value"
+                        else -> ""
+                    }
+                    val uri = runCatching { android.net.Uri.parse(normalized) }.getOrNull()
+                    if (uri?.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()) {
+                        candidates.add((if (preferred) 100 else 10) to uri.toString())
+                    }
+                }
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let(pending::addLast)
+            }
+        }
+        return candidates.maxByOrNull { it.first }?.second
+    }
+
     fun isPackageForeground(packageName: String): Boolean =
         AccessibilityWindowStateReader.isPackageForeground(rootInActiveWindow, packageName)
 
@@ -380,6 +425,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun launchApp(packageName: String): Boolean = instance?.launchPackage(packageName) ?: false
         fun launchIntent(intent: android.content.Intent): Boolean = instance?.launchExternalIntent(intent) ?: false
         fun currentPackage(): String? = instance?.activePackageName()
+        fun currentWebUrl(): String? = instance?.activeWebUrl()
         fun currentScreenSignature(): String? = instance?.let { ScreenContextMemory.currentSignature(it) }
         fun isEnabled(): Boolean = instance != null
     }
