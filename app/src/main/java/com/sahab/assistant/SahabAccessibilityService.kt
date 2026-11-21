@@ -175,7 +175,7 @@ class SahabAccessibilityService : AccessibilityService() {
     fun selectTextRangeInFocusedField(startText: String, endText: String): Boolean {
         if (startText.isBlank() || endText.isBlank()) return false
         val root = rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
         val value = field.text?.toString().orEmpty()
         val start = value.indexOf(startText, ignoreCase = true)
         if (start < 0) return false
