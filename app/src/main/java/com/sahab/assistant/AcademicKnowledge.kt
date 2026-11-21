@@ -14,6 +14,8 @@ object AcademicKnowledge {
         }
         UnitAwareCalculator.answer(question)?.let { return it }
         ChemicalEquationBalancer.answer(question)?.let { return it }
+        PhysicsKnowledgeEngine.answer(question)?.let { return it }
+        ChemistryKnowledgeEngine.answer(question)?.let { return it }
         AcademicMathEngine.answer(question)?.let { return it }
 
         return AcademicReferenceKnowledge.answer(text)
