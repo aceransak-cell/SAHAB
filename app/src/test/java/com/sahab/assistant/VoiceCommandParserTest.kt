@@ -298,3 +298,20 @@ class VoiceCommandParserRegressionTest {
         assertEquals(SahabCommand.ReturnToPreviousApp, VoiceCommandParser.parse("التطبيق السابق"))
     }
 }
+
+
+class VoiceCommandNumberParserTest {
+    @Test
+    fun extractsArabicNumberWordsAndDigits() {
+        assertEquals(3, VoiceCommandNumberParser.extract("ارفع ثلاثة"))
+        assertEquals(2, VoiceCommandNumberParser.extract("انزل اثنتين"))
+        assertEquals(25, VoiceCommandNumberParser.extract("سطوع 25 بالمية"))
+        assertEquals(0, VoiceCommandNumberParser.extract("اضاءة صفر"))
+    }
+
+    @Test
+    fun ignoresNumbersOutsideSupportedRangeAndUnknownWords() {
+        assertEquals(null, VoiceCommandNumberParser.extract("لا يوجد رقم هنا"))
+        assertEquals(null, VoiceCommandNumberParser.extract("رقم 1234"))
+    }
+}
