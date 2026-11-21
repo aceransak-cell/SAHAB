@@ -15,7 +15,7 @@ internal object VoiceUiCommand {
         return when {
             listOf("اخف الازرار", "اخفي الازرار", "اخف الادوات", "اخفي الادوات",
                 "اغلق اللوحه", "اغلق لوحة الادوات", "اخف القائمه", "اخفي القائمه")
-                .any(text::contains) -> Action.HIDE
+                .any { phrase -> text.contains(phrase) } -> Action.HIDE
             listOf("اعرض الذاكره", "اظهر الذاكره", "افتح الذاكره", "ذاكرة التعلم")
                 .any(text::contains) -> Action.SHOW_LEARNING
             listOf("اعرض التشخيص", "اظهر التشخيص", "افتح التشخيص", "سجل التشخيص")
