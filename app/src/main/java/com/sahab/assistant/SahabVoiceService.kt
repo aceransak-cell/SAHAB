@@ -951,14 +951,43 @@ class SahabVoiceService : Service() {
                 saveStatus(if (ok) "أدخلت النص في الحقل النشط" else "افتح حقل الكتابة واضغط عليه أولاً")
             }
             SahabCommand.SendMessage -> {
-                val sendKey = "SEND|${SahabAccessibilityService.currentPackage().orEmpty()}"
+                val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
+                val pendingText = SahabAccessibilityService.readFocusedFieldText()
+                    .orEmpty().trim()
+                if (targetPackage.isBlank() || pendingText.isBlank()) {
+                    saveStatus("لم أرسل شيئاً؛ يجب أن يكون هناك نص غير فارغ داخل حقل كتابة نشط.")
+                    return
+                }
+
+                val sendKey = "SEND|$targetPackage|$pendingText"
                 if (!RecentActionGuard.allow(sendKey, windowMillis = 1800L)) {
                     saveStatus("تجاهلت تكرار أمر الإرسال خلال لحظات قليلة.")
                     return
                 }
-                val ok = SahabAccessibilityService.sendMessage()
-                SahabDiagnostics.record(this, "EXPLICIT_SEND", ok)
-                saveStatus(if (ok) "ضغطت زر الإرسال بناءً على طلبك." else "لم أجد زر إرسال.")
+
+                val beforeSignature = SahabAccessibilityService.currentScreenSignature()
+                val accepted = SahabAccessibilityService.sendMessage()
+                SahabDiagnostics.record(this, "EXPLICIT_SEND", accepted)
+                if (!accepted) {
+                    saveStatus("لم أضغط أي زر؛ لم أجد زر إرسال واحداً واضحاً مع بقاء حقل الكتابة نشطاً.")
+                    return
+                }
+
+                saveStatus("نفذت ضغطة الإرسال مرة واحدة بناءً على طلبك. أتحقق من ظهور الرسالة...")
+                handler.postDelayed({
+                    val sameApp = SahabAccessibilityService.currentPackage() == targetPackage
+                    val afterSignature = SahabAccessibilityService.currentScreenSignature()
+                    val signatureChanged = afterSignature != null &&
+                        afterSignature != beforeSignature
+                    val textVisible = sameApp &&
+                        SahabAccessibilityService.screenContainsText(pendingText)
+                    val verified = sameApp && signatureChanged && textVisible
+                    SahabDiagnostics.record(this, "EXPLICIT_SEND_VERIFIED", verified)
+                    saveStatus(
+                        if (verified) "تم الإرسال وظهر النص في شاشة التطبيق."
+                        else "نُفذت ضغطة الإرسال مرة واحدة، لكن تعذر التحقق من ظهور الرسالة. راجع التطبيق؛ لن أعيد الإرسال تلقائياً."
+                    )
+                }, 900L)
             }
             is SahabCommand.MediaControl -> {
                 val ok = SahabAccessibilityService.controlMedia(command.action)
