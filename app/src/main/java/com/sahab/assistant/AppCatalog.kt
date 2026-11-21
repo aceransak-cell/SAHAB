@@ -263,24 +263,31 @@ object AppCatalog {
 
     fun launch(context: Context, app: InstalledSahabApp): InstalledSahabApp? {
         val component = app.launchIntent.component ?: return null
-        val currentUser = Process.myUserHandle()
-        val user = app.userHandle ?: currentUser
-        if (user != currentUser) {
-            return try {
-                val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return null
+        val user = app.userHandle ?: Process.myUserHandle()
+
+        // Use Android's own launcher API first for both personal and work profiles.
+        // This avoids relying on an AccessibilityService instance or on a background
+        // Context.startActivity call to launch another application.
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        if (launcherApps != null) {
+            try {
                 launcherApps.startMainActivity(component, user, null, null)
-                app
+                return app
             } catch (_: Exception) {
-                null
+                // Fall through to the explicit Android launcher intent below.
             }
         }
-        val launchedByAccessibility = SahabAccessibilityService.launchIntent(app.launchIntent)
-        if (launchedByAccessibility) return app
+
+        if (user != Process.myUserHandle()) return null
         return try {
             context.startActivity(app.launchIntent)
             app
         } catch (_: Exception) {
-            null
+            try {
+                if (SahabAccessibilityService.launchIntent(app.launchIntent)) app else null
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 
