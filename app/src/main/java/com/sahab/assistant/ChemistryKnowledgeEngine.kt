@@ -17,7 +17,7 @@ object ChemistryKnowledgeEngine {
 
     fun answer(question: String): String? {
         val text = normalize(question)
-        val formulaMatch = Regex("""(?:الكتلة المولية|احسب الكتلة المولية|molar mass)\s*(?:ل|لـ|of)?\s*([A-Z][A-Za-z0-9()]*)""")
+        val formulaMatch = Regex("""(?:الكتلة المولية|احسب الكتلة المولية|molar mass)\s*(?:لـ|ل|of)?\s*([A-Z][A-Za-z0-9()]*)""")
             .find(question)
         if (formulaMatch != null) {
             val formula = formulaMatch.groupValues[1]
