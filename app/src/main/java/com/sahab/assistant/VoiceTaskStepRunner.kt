@@ -24,12 +24,12 @@ internal class VoiceTaskStepRunner(
             val packageName = SahabAccessibilityService.currentPackage().orEmpty()
             val actionKey = when (action) {
                 SahabTaskAction.OpenChatGPT -> "TASK_OPEN_CHATGPT"
-                is SahabTaskAction.OpenInstalledApp -> "TASK_OPEN_APP|$packageName|\${action.spokenName}"
-                is SahabTaskAction.ClickScreenElement -> "TASK_CLICK_ELEMENT|$packageName|\${action.target}"
-                is SahabTaskAction.SearchInApp -> "TASK_SEARCH_APP|$packageName|\${action.spokenName}|\${action.query}"
-                is SahabTaskAction.SearchCurrentApp -> "TASK_SEARCH_CURRENT|$packageName|\${action.query}"
-                is SahabTaskAction.OpenUrl -> "TASK_OPEN_URL|$packageName|\${action.url}"
-                is SahabTaskAction.TypeText -> "TASK_TYPE_TEXT|$packageName|\${action.chatComposerOnly}|\${action.text}"
+                is SahabTaskAction.OpenInstalledApp -> "TASK_OPEN_APP|$packageName|${action.spokenName}"
+                is SahabTaskAction.ClickScreenElement -> "TASK_CLICK_ELEMENT|$packageName|${action.target}"
+                is SahabTaskAction.SearchInApp -> "TASK_SEARCH_APP|$packageName|${action.spokenName}|${action.query}"
+                is SahabTaskAction.SearchCurrentApp -> "TASK_SEARCH_CURRENT|$packageName|${action.query}"
+                is SahabTaskAction.OpenUrl -> "TASK_OPEN_URL|$packageName|${action.url}"
+                is SahabTaskAction.TypeText -> "TASK_TYPE_TEXT|$packageName|${action.chatComposerOnly}|${action.text}"
                 SahabTaskAction.SendMessage -> "TASK_SEND"
             }
             if (!RecentActionGuard.allow(actionKey)) {
