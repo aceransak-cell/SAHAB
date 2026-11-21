@@ -60,6 +60,26 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun fuzzyFallbackCorrectsSmallArabicAndEnglishCommandTypos() {
+        assertEquals(
+            SahabCommand.Navigate(SahabCommand.Navigation.BACK),
+            VoiceCommandParser.parse("رجوووع")
+        )
+        assertEquals(
+            SahabCommand.Navigate(SahabCommand.Navigation.BACK),
+            VoiceCommandParser.parse("backk")
+        )
+    }
+
+    @Test
+    fun fuzzyFallbackDoesNotTurnLongSentencesIntoActions() {
+        assertEquals(
+            SahabCommand.Unknown,
+            VoiceCommandParser.parse("أريد أن أعود إلى المنزل بعد العمل")
+        )
+    }
+
+    @Test
     fun recognizesHomeNavigation() {
         assertEquals(
             SahabCommand.Navigate(SahabCommand.Navigation.HOME),
