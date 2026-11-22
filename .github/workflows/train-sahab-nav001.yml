@@ -80,6 +80,7 @@ jobs:
             --output-dir artifacts/nav001
 
       - name: Upload NAV_001 training and model artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sahab-nav001-${{ github.run_number }}
@@ -90,5 +91,5 @@ jobs:
             artifacts/nav001/sahab_nav001_fp32.onnx
             artifacts/nav001/sahab_nav001_int8.onnx
             artifacts/nav001/model_metadata.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
