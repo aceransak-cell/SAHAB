@@ -87,7 +87,6 @@ def main():
         output_names=["boxes_xyxy", "scores", "class_ids", "class_logits"],
         opset_version=17,
         do_constant_folding=True,
-        input_names=["screen_rgb"],
         dynamic_axes=None,
     )
 
