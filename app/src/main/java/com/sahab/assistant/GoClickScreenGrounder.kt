@@ -35,19 +35,14 @@ internal class GoClickScreenGrounder : Closeable {
         options.setIntraOpNumThreads(DEFAULT_CPU_THREADS)
         options.setInterOpNumThreads(1)
         try {
-            val vision = env.createSession(files.visionEncoder.absolutePath, options)
-            val text = env.createSession(files.textEncoder.absolutePath, options)
-            val decoder = env.createSession(files.decoder.absolutePath, options)
-            val tokenizerInstance = HuggingFaceTokenizer.newInstance(
+            environment = env
+            visionSession = env.createSession(files.visionEncoder.absolutePath, options)
+            textSession = env.createSession(files.textEncoder.absolutePath, options)
+            decoderSession = env.createSession(files.decoder.absolutePath, options)
+            tokenizer = HuggingFaceTokenizer.newInstance(
                 files.directory.toPath(),
                 emptyMap()
             )
-
-            environment = env
-            visionSession = vision
-            textSession = text
-            decoderSession = decoder
-            tokenizer = tokenizerInstance
             initialized.set(true)
         } catch (error: Exception) {
             visionSession?.close()
