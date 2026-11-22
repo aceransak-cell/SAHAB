@@ -36,7 +36,7 @@ Keep images, manifests and archives outside the Android source tree and APK. On 
 
 `dataset_sources.json` must contain only the source records actually used and already approved for both image and annotation training rights. Do not pass the full template unchanged: it intentionally contains other sources marked `review_required`.
 
-Each image is a **candidate crop** centered on the control, with enough surrounding UI context to preserve its visual setting. Include the complete icon and its button/background; do not crop away the arrow tip or button edge. The training pipeline letterboxes each crop to 224x224 with Lanczos and does not rotate or flip it.
+Each image is a **candidate crop** centered on the control, with enough surrounding UI context to preserve its visual setting. Include the complete icon and its button/background; do not crop away the arrow tip or button edge. The training pipeline letterboxes each crop to 224x224 with Lanczos, applies the same ImageNet mean/std normalization used by the pretrained MobileNetV3-Small backbone, and does not rotate or flip it.
 
 Every entry in `manifest.json` uses this schema:
 
@@ -90,7 +90,7 @@ The workflow:
 5. exports FP32 and static INT8 ONNX and runs ONNX Runtime CPU smoke tests;
 6. uploads the checkpoint, reports and both model artifacts.
 
-No model is production-qualified unless held-out test precision is at least 0.95 and recall at least 0.85 at the validation-selected threshold. The workflow does not claim Android latency or RAM results; those require a real-device benchmark. The proposed <=5 MB INT8 target is a target, not a measured guarantee.
+No model is production-qualified unless held-out test precision is at least 0.95 and recall at least 0.85 at the validation-selected threshold. The workflow does not claim Android latency or RAM results; those require a real-device benchmark. The exporter leaves the model unqualified unless both device measurements are supplied. After measuring on the target Android device, finalize the metadata with `python tools/vision/finalize_nav001_device_qualification.py --metadata artifacts/nav001/model_metadata.json --model artifacts/nav001/sahab_nav001_int8.onnx --p95-latency-ms MEASURED_VALUE --peak-ram-mb MEASURED_VALUE`. Never substitute estimated values. The proposed <=5 MB INT8 target is a target, not a measured guarantee.
 
 ## Current status
 
