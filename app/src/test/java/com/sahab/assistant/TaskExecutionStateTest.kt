@@ -80,7 +80,7 @@ class TaskExecutionStateTest {
                 step = 3,
                 totalSteps = 3,
                 startedAt = 0L,
-                packageName = "com.example.app".repeat(10).take(180)
+                packageName = "com.example.app".repeat(20).take(180)
             ),
             record
         )
