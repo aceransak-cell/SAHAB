@@ -21,6 +21,12 @@ internal class VoiceTaskPlanExecutor(
 ) {
 
     fun execute(plan: SahabTaskPlan) {
+        val orderedActions = plan.orderedActionsOrNull()
+        if (orderedActions == null) {
+            SahabDiagnostics.record(context, "TASK_GRAPH_REJECTED")
+            saveStatus("لم أنفذ المهمة لأن مخطط اعتماديات خطواتها غير صالح أو متناقض.")
+            return
+        }
         val lifecycle = VoiceTaskLifecycleManager(
             context,
             taskState,
@@ -77,16 +83,16 @@ internal class VoiceTaskPlanExecutor(
                 finish(modalState.userMessage)
                 return
             }
-            if (index >= plan.actions.size) {
+            if (index >= orderedActions.size) {
                 finish("انتهيت من تنفيذ خطوات المهمة.", true)
                 return
             }
-            val action = plan.actions[index]
-            if (!stepRunner.prepare(plan, index, guardedActionSteps, ::finish)) return
+            val action = orderedActions[index]
+            if (!stepRunner.prepare(action, index, orderedActions.size, guardedActionSteps, ::finish)) return
             if (actionExecutor.execute(
                     action,
                     index,
-                    plan.actions.size,
+                    orderedActions.size,
                     generation,
                     { nextIndex -> runStep(nextIndex) },
                     ::finish
