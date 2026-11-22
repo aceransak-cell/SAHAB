@@ -79,6 +79,18 @@ internal class VoiceTaskActionExecutor(
                     finish("وجدت أكثر من تطبيق مطابق: ${matches.take(5).joinToString("، ") { it.label }}. استخدم زر التطبيقات المثبتة واختر التطبيق المقصود.")
                 } else if (installed == null) {
                     finish("لم أجد تطبيقاً مثبتاً باسم ${action.spokenName}. لم أفتح المتصفح.")
+                } else if (!ForegroundAppLaunchPolicy.shouldLaunch(
+                        SahabAccessibilityService.isPackageForeground(installed.packageName)
+                    )
+                ) {
+                    saveStatus("تطبيق ${installed.label} مفتوح بالفعل في المقدمة؛ لن أعيد تشغيله.")
+                    if (index + 1 < totalSteps) {
+                        handler.post {
+                            if (isCurrentTask(generation)) runStep(index + 1)
+                        }
+                    } else {
+                        finish("تطبيق ${installed.label} مفتوح بالفعل في المقدمة.", true)
+                    }
                 } else {
                     val opened = AppCatalog.launch(context, action.spokenName)
                     if (opened == null) finish("وجدت ${installed.label} لكنه لم يفتح. لم أفتح المتصفح.")
