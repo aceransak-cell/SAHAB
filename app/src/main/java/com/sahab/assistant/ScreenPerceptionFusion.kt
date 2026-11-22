@@ -29,22 +29,21 @@ object ScreenPerceptionFusion {
             }
             .toList()
 
-        val ocrLines = ocr
-            ?.takeIf {
-                it.failureMessage == null && it.imageWidth > 0 && it.imageHeight > 0
-            }
-            ?.let(OcrLineGrouper::group)
-            .orEmpty()
-            .mapNotNull { line ->
+        val ocrImage = ocr?.takeIf {
+            it.failureMessage == null && it.imageWidth > 0 && it.imageHeight > 0
+        }
+        val ocrLines = ocrImage?.let { source ->
+            OcrLineGrouper.group(source).mapNotNull { line ->
                 if (line.confidence < MIN_OCR_CONFIDENCE) return@mapNotNull null
                 val normalized = NormalizedScreenRect(
-                    line.bounds.left.toFloat() / ocr!!.imageWidth,
-                    line.bounds.top.toFloat() / ocr.imageHeight,
-                    line.bounds.right.toFloat() / ocr.imageWidth,
-                    line.bounds.bottom.toFloat() / ocr.imageHeight
+                    line.bounds.left.toFloat() / source.imageWidth,
+                    line.bounds.top.toFloat() / source.imageHeight,
+                    line.bounds.right.toFloat() / source.imageWidth,
+                    line.bounds.bottom.toFloat() / source.imageHeight
                 ).clamp() ?: return@mapNotNull null
                 OcrEvidence(line, normalized)
             }
+        }.orEmpty()
 
         val usedAccessibilityIds = mutableSetOf<String>()
         val usedOcrIndices = mutableSetOf<Int>()
