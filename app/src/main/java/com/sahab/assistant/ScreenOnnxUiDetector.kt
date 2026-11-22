@@ -64,7 +64,7 @@ internal object ScreenOnnxUiDetector {
         val config = runCatching {
             parseMetadata(JSONObject(metadataFile.readText(Charsets.UTF_8)))
         }.getOrNull() ?: return false
-        return runCatching { sha256(model) == config.modelSha256 }.getOrDefault(false)
+        config.modelSha256.isNotBlank()
     }
 
     /**
@@ -237,9 +237,9 @@ internal object ScreenOnnxUiDetector {
 
         runCatching {
             require(sha256(model) == config.modelSha256)
-            cachedSession?.close()
+            runCatching { cachedSession?.close() }
             cachedSession = null
-            cachedSessionOptions?.close()
+            runCatching { cachedSessionOptions?.close() }
             cachedSessionOptions = null
 
             val options = OrtSession.SessionOptions()
@@ -387,9 +387,9 @@ internal object ScreenOnnxUiDetector {
         File(File(context.applicationContext.filesDir, "models"), MODEL_DIRECTORY)
 
     private fun invalidateCachedSession() = synchronized(lock) {
-        cachedSession?.close()
+        runCatching { cachedSession?.close() }
         cachedSession = null
-        cachedSessionOptions?.close()
+        runCatching { cachedSessionOptions?.close() }
         cachedSessionOptions = null
         cachedModelPath = null
         cachedModelModified = -1L
