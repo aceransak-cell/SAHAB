@@ -30,6 +30,10 @@ on:
           - release
         default: debug
 
+concurrency:
+  group: sahab-android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
