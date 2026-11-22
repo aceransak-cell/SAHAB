@@ -12,7 +12,6 @@ import kotlin.math.sin
 internal class SahabLiquidPlasmaView(context: Context) : SahabAnimatedHologramView(context) {
     private val seaGlass = 0xFF78C9BB.toInt()
     private val frost = 0xFFC5E7DD.toInt()
-    private val deepTeal = 0xFF286B70.toInt()
     private val blue = 0xFF4B91A8.toInt()
 
     override fun drawDesign(canvas: Canvas, cx: Float, cy: Float, radius: Float, phase: Float, energy: Float) {
