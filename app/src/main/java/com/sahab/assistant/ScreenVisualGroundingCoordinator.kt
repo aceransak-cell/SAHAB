@@ -55,7 +55,7 @@ internal class ScreenVisualGroundingCoordinator(
                         val hardwareBuffer = screenshot.hardwareBuffer
                         val bitmap = try {
                             Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
-                                ?.copy(Bitmap.Config.ARGB_8888, false)
+                                ?.copy(Bitmap.Config.ARGB_8888, true)
                         } finally {
                             hardwareBuffer.close()
                         }
@@ -78,7 +78,6 @@ internal class ScreenVisualGroundingCoordinator(
                                     query = query,
                                     packageName = initialPackage,
                                     signature = initialSignature,
-                                    initialSnapshot = initialSnapshot,
                                     callback = callback
                                 )
                             }
@@ -115,7 +114,6 @@ internal class ScreenVisualGroundingCoordinator(
         query: String,
         packageName: String,
         signature: String,
-        initialSnapshot: ScreenSemanticSnapshot,
         callback: (ScreenVisualGroundingOutcome) -> Unit
     ) {
         val point = try {
