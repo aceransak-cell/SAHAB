@@ -188,13 +188,18 @@ internal class AccessibilityClipboardController(
         }
         if (expected == before) return false
 
-        val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        val refreshed = service.rootInActiveWindow?.let {
-            AccessibilityNodeQueries.findFocusedEditable(it)?.text?.toString()
-        }
-        if (accepted && refreshed != null && refreshed != before) return true
-
         if (expected == null) return false
+
+        val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        if (accepted) {
+            val pasted = service.rootInActiveWindow?.let {
+                AccessibilityNodeQueries.findFocusedEditable(it)?.text?.toString()
+            }
+            return pasted == expected
+        }
+
+        // Fallback is safe only when Android rejected ACTION_PASTE. Never issue
+        // a second mutation after an accepted paste with an unverified result.
         val set = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
