@@ -6,7 +6,7 @@ import java.util.Locale
 
 object AcademicMathEngine {
     fun answer(question: String): String? {
-        var expression = AcademicTextNormalizer.normalizeDigits(question.lowercase())
+        var expression = normalizeArabicNumberWords(AcademicTextNormalizer.normalize(question))
         val percentage = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*(?:%|بالمئة|بالمية)\\s*من\\s*([0-9]+(?:\\.[0-9]+)?)").find(expression)
         if (percentage != null && listOf("احسب", "كم", "يساوي").any(expression::contains)) {
             val part = percentage.groupValues[1].toDoubleOrNull() ?: return null
@@ -50,6 +50,73 @@ object AcademicMathEngine {
             null
         } ?: return null
         return format(result)?.let { "الناتج الحسابي هو $it." }
+    }
+
+
+    /**
+     * Converts spoken Arabic cardinal numbers into bounded decimal tokens before
+     * expression parsing. Non-number words and the original user payload remain
+     * untouched outside the local calculation expression.
+     */
+    private fun normalizeArabicNumberWords(source: String): String {
+        val units = mapOf(
+            "صفر" to 0L, "واحد" to 1L, "واحدة" to 1L, "احد" to 1L, "احدى" to 1L,
+            "اثنان" to 2L, "اثنين" to 2L, "اثنتان" to 2L, "اثنتين" to 2L, "ثنين" to 2L,
+            "ثلاث" to 3L, "ثلاثة" to 3L, "اربع" to 4L, "اربعة" to 4L,
+            "خمس" to 5L, "خمسة" to 5L, "ست" to 6L, "ستة" to 6L,
+            "سبع" to 7L, "سبعة" to 7L, "ثمان" to 8L, "ثمانية" to 8L,
+            "تسع" to 9L, "تسعة" to 9L, "عشر" to 10L, "عشرة" to 10L,
+            "احدعشر" to 11L, "احدعشرة" to 11L, "اثناعشر" to 12L, "اثنتاعشر" to 12L,
+            "ثلاثةعشر" to 13L, "اربعةعشر" to 14L, "خمسةعشر" to 15L,
+            "ستةعشر" to 16L, "سبعةعشر" to 17L, "ثمانيةعشر" to 18L, "تسعةعشر" to 19L
+        )
+        val tens = mapOf(
+            "عشرون" to 20L, "عشرين" to 20L, "ثلاثون" to 30L, "ثلاثين" to 30L,
+            "اربعون" to 40L, "اربعين" to 40L, "خمسون" to 50L, "خمسين" to 50L,
+            "ستون" to 60L, "ستين" to 60L, "سبعون" to 70L, "سبعين" to 70L,
+            "ثمانون" to 80L, "ثمانين" to 80L, "تسعون" to 90L, "تسعين" to 90L
+        )
+        val hundreds = mapOf(
+            "مئة" to 100L, "مائه" to 100L, "مائة" to 100L,
+            "مئتان" to 200L, "مئتين" to 200L, "مائتان" to 200L, "مائتين" to 200L,
+            "ثلاثمئة" to 300L, "اربعمئة" to 400L, "خمسمئة" to 500L,
+            "ستمئة" to 600L, "سبعمئة" to 700L, "ثمانمئة" to 800L, "تسعمئة" to 900L
+        )
+        val scales = mapOf("الف" to 1_000L, "الاف" to 1_000L, "مليون" to 1_000_000L)
+        fun value(token: String): Long? = units[token] ?: tens[token] ?: hundreds[token] ?: scales[token]
+
+        val tokens = source.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val output = mutableListOf<String>()
+        var index = 0
+        while (index < tokens.size) {
+            val first = tokens[index].removePrefix("و")
+            if (value(first) == null) {
+                output += tokens[index++]
+                continue
+            }
+            var total = 0L
+            var group = 0L
+            var consumed = false
+            while (index < tokens.size) {
+                val token = tokens[index].removePrefix("و")
+                val number = value(token) ?: break
+                consumed = true
+                when {
+                    token in scales -> {
+                        val multiplier = group.coerceAtLeast(1L)
+                        if (multiplier > 999L || total > 1_000_000L) break
+                        total += multiplier * number
+                        group = 0L
+                    }
+                    token in hundreds || token in tens -> group += number
+                    else -> group += number
+                }
+                if (total + group > 1_000_000_000L) break
+                index++
+            }
+            if (consumed) output += (total + group).toString() else output += tokens[index++]
+        }
+        return output.joinToString(" ")
     }
 
     private fun format(value: Double): String? {
