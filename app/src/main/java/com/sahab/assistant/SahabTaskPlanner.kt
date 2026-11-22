@@ -90,7 +90,7 @@ object SahabTaskPlanner {
             SahabTaskAction.SearchInApp(source, cleanQuery)
         }
         return SahabTaskPlan(
-            description = "البحث عن $cleanQuery في \${sources.joinToString(" و")}",
+            description = "البحث عن $cleanQuery في " + sources.joinToString(" و"),
             actions = actions
         )
     }
