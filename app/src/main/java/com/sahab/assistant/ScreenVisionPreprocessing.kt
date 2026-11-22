@@ -80,13 +80,13 @@ internal data class ScreenLetterboxTransform(
     }
 }
 
-data class PreparedScreenImage(
+internal data class PreparedScreenImage(
     val bitmap: Bitmap,
     val transform: ScreenLetterboxTransform
 )
 
 /** Bounded, aspect-preserving screenshot preparation for an on-device detector. */
-object ScreenVisionPreprocessor {
+internal object ScreenVisionPreprocessor {
     const val DEFAULT_INPUT_SIZE = 960
     private const val MAX_SOURCE_PIXELS = 16_000_000L
     private const val MAX_INPUT_PIXELS = 2_000_000L
