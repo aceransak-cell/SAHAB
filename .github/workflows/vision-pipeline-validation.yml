@@ -33,6 +33,25 @@ jobs:
       - name: Generate canonical class map
         run: python tools/vision/build_class_map.py --output /tmp/sahab-class-map.json
 
+      - name: Validate ScreenParse source mapping against canonical taxonomy
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          source = json.loads(Path("tools/vision/source_mappings/screenparse_v2.json").read_text(encoding="utf-8"))
+          class_map = json.loads(Path("/tmp/sahab-class-map.json").read_text(encoding="utf-8"))
+          known_ids = {item["class_id"] for item in class_map["classes"]}
+          mapped = source["mapped_labels"]
+          assert len(mapped) >= 20, len(mapped)
+          assert not (set(mapped) & set(source["excluded_labels"])), "A source label is both mapped and excluded"
+          unknown = {item["target_class_id"] for item in mapped.values()} - known_ids
+          assert not unknown, unknown
+          assert source["source"]["dataset_license"] == "CC-BY-4.0"
+          assert source["source"]["review_status"] == "machine_proposed"
+          print(f"Validated {len(mapped)} conservative ScreenParse mappings; all remain unreviewed proposals.")
+          PY
+
       - name: Verify exact 300-class map and uniqueness
         run: |
           python - <<'PY'
