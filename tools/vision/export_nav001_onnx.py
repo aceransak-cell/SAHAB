@@ -23,6 +23,8 @@ from audit_dataset_provenance import load_json, source_registry, sha256_file
 
 
 IMAGE_SIZE = 224
+IMAGENET_MEAN = np.asarray([0.485, 0.456, 0.406], dtype=np.float32).reshape(1, 1, 3)
+IMAGENET_STD = np.asarray([0.229, 0.224, 0.225], dtype=np.float32).reshape(1, 1, 3)
 MAX_INT8_BYTES = 5_000_000
 
 
@@ -49,6 +51,7 @@ def preprocess(path: Path) -> np.ndarray:
             centering=(0.5, 0.5),
         )
     array = np.asarray(image, dtype=np.float32) / 255.0
+    array = (array - IMAGENET_MEAN) / IMAGENET_STD
     return np.transpose(array, (2, 0, 1))[None, ...].astype(np.float32)
 
 
@@ -200,8 +203,9 @@ def main():
         "architecture": "torchvision-mobilenet-v3-small",
         "input": [1, 3, IMAGE_SIZE, IMAGE_SIZE],
         "input_color": "RGB",
-        "input_range": [0.0, 1.0],
-        "preprocessing": "PIL RGB; aspect-preserving ImageOps.pad to 224x224 with Lanczos and RGB(16,16,16) padding; NCHW float32",
+        "input_range": [-2.118, 2.640],
+        "input_normalization": {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]},
+        "preprocessing": "PIL RGB; aspect-preserving ImageOps.pad to 224x224 with Lanczos and RGB(16,16,16) padding; ImageNet mean/std normalization; NCHW float32",
         "outputs": {"class_logits": ["not_back", "back"]},
         "license_id": "CC0-1.0",
         "sources": source_records,
