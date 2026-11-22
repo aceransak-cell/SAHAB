@@ -49,13 +49,20 @@ internal class VoiceTaskTextInputHandler(
             handler.postDelayed({
                 if (!isCurrentTask(generation)) return@postDelayed
                 val actualText = SahabAccessibilityService.readFocusedFieldText()
-                val verified = VoiceTaskActionVerifier.typedTextMatches(
+                val textMatches = VoiceTaskActionVerifier.typedTextMatches(
                     action.text,
                     actualText,
                     lastTypedPackage,
                     SahabAccessibilityService.currentPackage()
                 )
-                if (verified) {
+                val verification = VoiceTaskActionVerifier.classify(
+                    actionAccepted = true,
+                    postconditionVerified = textMatches,
+                    evidenceFresh = true,
+                    evidenceSource = ActionEvidenceSource.FOCUSED_TEXT,
+                    reasonCode = if (textMatches) "TYPED_TEXT_MATCHED" else "TYPED_TEXT_MISMATCH"
+                )
+                if (verification.isVerifiedSuccess) {
                     saveStatus("تأكدت من ظهور النص. أنتقل إلى الخطوة التالية...")
                     runStep(index + 1)
                 } else {
@@ -103,16 +110,27 @@ internal class VoiceTaskTextInputHandler(
                 val afterSignature = SahabAccessibilityService.currentScreenSignature()
                 val textAppeared = textToVerify.isNotBlank() &&
                     SahabAccessibilityService.screenContainsText(textToVerify)
-                val verified = VoiceTaskActionVerifier.messageSendVerified(
+                val messageVisible = VoiceTaskActionVerifier.messageSendVerified(
                     beforeSignature,
                     afterSignature,
                     textToVerify,
                     textAppeared
                 )
+                val verification = VoiceTaskActionVerifier.classify(
+                    actionAccepted = true,
+                    postconditionVerified = if (messageVisible) true else null,
+                    evidenceFresh = afterSignature != null,
+                    evidenceSource = if (messageVisible) {
+                        ActionEvidenceSource.VISIBLE_SCREEN_TEXT
+                    } else {
+                        ActionEvidenceSource.SCREEN_SIGNATURE
+                    },
+                    reasonCode = if (messageVisible) "MESSAGE_VISIBLE_AFTER_SEND" else "SEND_OUTCOME_UNCONFIRMED"
+                )
                 finish(
-                    if (verified) "تم إرسال السؤال وظهر نصه في المحادثة."
+                    if (verification.isVerifiedSuccess) "تم إرسال السؤال وظهر نصه في المحادثة."
                     else "أُرسل طلب الإرسال مرة واحدة، لكن لم أتحقق من ظهور الرسالة. راجع المحادثة يدوياً.",
-                    if (verified) true else null
+                    if (verification.isVerifiedSuccess) true else null
                 )
             }, 900L)
         }
