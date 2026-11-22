@@ -37,7 +37,8 @@ internal object AccessibilityScreenSnapshotReader {
                     focused = window.isFocused,
                     packageName = snapshot.packageName,
                     className = snapshot.windowClass,
-                    elementCount = snapshot.elements.size
+                    elementCount = snapshot.elements.size,
+                    truncated = snapshot.truncated
                 )
                 descriptor to snapshot.elements
             }
@@ -68,7 +69,7 @@ internal object AccessibilityScreenSnapshotReader {
             screenHeight = metrics.heightPixels.coerceAtLeast(1),
             density = metrics.density.coerceAtLeast(0.1f),
             elements = ordered.flatMap { it.second },
-            truncated = false,
+            truncated = ordered.any { it.first.truncated },
             windows = ordered.map { it.first }
         )
     }
