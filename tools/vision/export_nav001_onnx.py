@@ -12,6 +12,7 @@ import torch
 from PIL import Image, ImageOps
 from torch import nn
 from torchvision.models import mobilenet_v3_small
+from audit_dataset_provenance import load_json, source_registry, sha256_file
 from onnxruntime.quantization import (
     CalibrationDataReader,
     QuantFormat,
@@ -71,6 +72,7 @@ def main():
     parser.add_argument("--dataset-root", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, default=None)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/nav001"))
+    parser.add_argument("--sources-json", type=Path, required=True)
     parser.add_argument("--calibration-samples", type=int, default=256)
     parser.add_argument("--sources-json", type=Path, required=True)
     parser.add_argument("--validation-report", type=Path, default=None)
@@ -83,6 +85,30 @@ def main():
 
     manifest_path = args.manifest or args.dataset_root / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    registry = source_registry(load_json(args.sources_json))
+    used_source_ids = sorted({str(item.get("source_id", "")) for item in manifest.get("samples", [])})
+    if not used_source_ids or any(source_id not in registry for source_id in used_source_ids):
+        raise SystemExit("Manifest references missing or unapproved sources")
+    source_records = []
+    for source_id in used_source_ids:
+        source = registry[source_id]
+        if source.get("license_id") != "CC0-1.0":
+            raise SystemExit("NAV_001 pilot currently accepts only CC0-1.0 sources")
+        source_records.append({
+            "source_id": source_id,
+            "source_url": source["source_url"],
+            "license_id": source["license_id"],
+        })
+    report_path = args.output_dir / "validation_report.json"
+    if not report_path.is_file():
+        raise SystemExit("Training validation_report.json is required before export")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    test_metrics = report.get("test_metrics", {})
+    threshold = float(report.get("validation_threshold_selection", {}).get("threshold", -1))
+    precision = float(test_metrics.get("precision", -1))
+    recall = float(test_metrics.get("recall", -1))
+    if not (0.0 <= threshold <= 1.0 and 0.0 <= precision <= 1.0 and 0.0 <= recall <= 1.0):
+        raise SystemExit("Training report is missing valid held-out test metrics")
     calibration_paths = [
         args.dataset_root / item["file_name"]
         for item in manifest.get("samples", [])
@@ -185,6 +211,10 @@ def main():
     ).hexdigest()
     model_sha = hashlib.sha256(int8_path.read_bytes()).hexdigest()
 
+    manifest_bytes = manifest_path.read_bytes()
+    source_bytes = args.sources_json.read_bytes()
+    provenance_digest = hashlib.sha256(manifest_bytes + b"\\n" + source_bytes).hexdigest()
+    model_digest = sha256_file(int8_path)
     metadata = {
         "class_id": "NAV_001",
         "labels": ["not_back", "back"],
@@ -192,30 +222,27 @@ def main():
         "input": [1, 3, IMAGE_SIZE, IMAGE_SIZE],
         "input_color": "RGB",
         "input_range": [0.0, 1.0],
-        "preprocessing": "PIL RGB; ImageOps.pad to 224x224 with Lanczos and RGB(16,16,16) padding; NCHW float32",
+        "preprocessing": "PIL RGB; aspect-preserving ImageOps.pad to 224x224 with Lanczos and RGB(16,16,16) padding; NCHW float32",
         "outputs": {"class_logits": ["not_back", "back"]},
-        "model_sha256": model_sha,
-        "model_size_bytes": int8_path.stat().st_size,
-        "dataset_provenance_sha256": dataset_provenance_sha,
         "license_id": "CC0-1.0",
-        "sources": approved_sources,
-        "validation": {
-            "qualified": True,
-            "precision": precision,
-            "recall": recall,
-            "threshold": threshold,
-            "p95_latency_ms": args.p95_latency_ms,
-            "peak_ram_mb": args.peak_ram_mb,
-            "test_positive_support": int(test_metrics.get("positive_support", 0)),
-            "test_negative_support": int(test_metrics.get("negative_support", 0)),
-        },
+        "sources": source_records,
+        "model_sha256": model_digest,
+        "dataset_provenance_sha256": provenance_digest,
+        "model_size_bytes": int8_path.stat().st_size,
         "fp32_bytes": fp32_path.stat().st_size,
         "int8_bytes": int8_path.stat().st_size,
         "calibration_samples": len(calibration_paths),
         "runtime_smoke_test": "passed",
-        "device_benchmark_required": (
-            args.p95_latency_ms is None or args.peak_ram_mb is None
-        ),
+        "validation": {
+            "qualified": False,
+            "precision": precision,
+            "recall": recall,
+            "threshold": threshold,
+            "p95_latency_ms": -1.0,
+            "peak_ram_mb": -1.0,
+            "device_benchmark_status": "pending",
+            "note": "Held-out test metrics are measured; device latency and RAM are not yet measured. Installation remains blocked until the device benchmark is recorded."
+        }
     }
     (args.output_dir / "model_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
