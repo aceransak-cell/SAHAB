@@ -136,13 +136,21 @@ def main():
     if args.peak_ram_mb is not None and not 0.0 < args.peak_ram_mb <= 64.0:
         raise SystemExit("Measured Android peak RAM must be in (0, 64] MB")
 
-    calibration_paths = [
-        args.dataset_root / item["file_name"]
-        for item in manifest.get("samples", [])
-        if item.get("split") == "train"
-    ][:args.calibration_samples]
-    if len(calibration_paths) < 16 or any(not path.is_file() for path in calibration_paths):
-        raise SystemExit("At least 16 existing training crops are required for INT8 calibration")
+    calibration_by_label = {"back": [], "not_back": []}
+    for item in manifest.get("samples", []):
+        if item.get("split") in {"train"} and item.get("label") in calibration_by_label:
+            calibration_by_label[item["label"]].append(args.dataset_root / item["file_name"])
+    per_class_limit = max(8, args.calibration_samples // 2)
+    calibration_paths = (
+        calibration_by_label["back"][:per_class_limit]
+        + calibration_by_label["not_back"][:per_class_limit]
+    )
+    if (
+        len(calibration_by_label["back"]) < 8
+        or len(calibration_by_label["not_back"]) < 8
+        or any(not path.is_file() for path in calibration_paths)
+    ):
+        raise SystemExit("At least 8 existing training crops per label are required for balanced INT8 calibration")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     fp32_path = args.output_dir / "sahab_nav001_fp32.onnx"
