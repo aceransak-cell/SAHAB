@@ -67,8 +67,9 @@ internal object ScreenOnnxUiClassifier {
             metadataFile.length() !in 1L..MAX_METADATA_BYTES.toLong()
         ) return false
         return runCatching {
-            parseMetadata(JSONObject(metadataFile.readText(Charsets.UTF_8)))
-        }.isSuccess
+            val config = parseMetadata(JSONObject(metadataFile.readText(Charsets.UTF_8)))
+            model.length() == config.modelSizeBytes
+        }.getOrDefault(false)
     }
 
     /** Installs a selected model/metadata pair with SHA-256 verification and rollback. */
@@ -98,6 +99,7 @@ internal object ScreenOnnxUiClassifier {
                 copyBoundedAndHash(it, stagedModel, MAX_MODEL_BYTES)
             } ?: error("تعذر قراءة ملف النموذج")
             require(actualSha == config.modelSha256)
+            require(stagedModel.length() == config.modelSizeBytes)
             require(validateModelGraph(stagedModel))
 
             backup.deleteRecursively()
@@ -153,6 +155,9 @@ internal object ScreenOnnxUiClassifier {
         val config = runCatching {
             parseMetadata(JSONObject(metadataFile.readText(Charsets.UTF_8)))
         }.getOrElse { return unavailable("بيانات مصنف NAV_001 غير صالحة") }
+        if (modelFile.length() != config.modelSizeBytes) {
+            return unavailable("حجم النموذج لا يطابق بياناته الوصفية")
+        }
         val sessionState = ensureSession(modelFile, config)
             ?: return unavailable("تعذر تحميل مصنف NAV_001 أو التحقق من بصمته")
 
@@ -305,8 +310,9 @@ internal object ScreenOnnxUiClassifier {
         require(threshold.isFinite() && threshold in 0.05f..0.99f)
         require(p95Latency.isFinite() && p95Latency <= 150.0)
         require(peakRam.isFinite() && peakRam <= 64.0)
-        require(metadata.getLong("model_size_bytes") in 1L..MAX_MODEL_BYTES)
-        return ModelConfig(modelSha, threshold)
+        val modelSizeBytes = metadata.getLong("model_size_bytes")
+        require(modelSizeBytes in 1L..MAX_MODEL_BYTES)
+        return ModelConfig(modelSha, threshold, modelSizeBytes)
     }
 
     private fun ensureSession(model: File, config: ModelConfig): SessionState? = synchronized(lock) {
@@ -483,7 +489,11 @@ internal object ScreenOnnxUiClassifier {
     private fun unavailable(message: String) =
         ScreenOnnxClassificationResult(emptyList(), available = false, failureMessage = message)
 
-    private data class ModelConfig(val modelSha256: String, val threshold: Float)
+    private data class ModelConfig(
+        val modelSha256: String,
+        val threshold: Float,
+        val modelSizeBytes: Long
+    )
     private data class SessionState(
         val session: OrtSession,
         val inputName: String,
