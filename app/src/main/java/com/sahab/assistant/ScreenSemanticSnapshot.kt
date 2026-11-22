@@ -217,12 +217,20 @@ internal data class ScreenSemanticSnapshot(
         if (containsAny(raw, "back", "navigate_up", "arrow_back", "رجوع", "عودة",
                 "السابق", "назад")) return "زر رجوع أو انتقال للشاشة السابقة"
         if (containsAny(raw, "search", "بحث", "ابحث", "поиск")) return "زر أو عنصر بحث"
+        val symbol = symbolMeaning(element).orEmpty()
         if (element.clickable && nearbyComposerField(element) != null &&
-            symbolMeaning(element)?.contains("سهم") == true) {
-            return "مرشح زر إرسال؛ سهم مجاور لحقل الرسالة في صف الكتابة"
+            (symbol.contains("سهم") || symbol.contains("رمز إرسال"))) {
+            return "مرشح زر إرسال؛ رمز مجاور لحقل الرسالة في صف الكتابة"
+        }
+        if (element.clickable && nearbyComposerField(element) != null &&
+            symbol.contains("وجه تعبيري")) {
+            return "مرشح زر فتح لوحة الرموز التعبيرية"
+        }
+        if (element.clickable && symbol.contains("رمز قائمة")) {
+            return "زر قائمة محتمل؛ تحقق من موضعه ووصفه"
         }
         if (element.clickable && isTopBar(element) &&
-            symbolMeaning(element)?.contains("سهم") == true) {
+            symbol.contains("سهم")) {
             return "مرشح زر تنقل علوي؛ لا يُحسم أنه رجوع من شكل السهم وحده"
         }
         return symbolMeaning(element) ?: when {
@@ -278,22 +286,35 @@ internal data class ScreenSemanticSnapshot(
         var index = 0
         while (index < text.length) {
             val codePoint = text.codePointAt(index)
+            val glyph = String(Character.toChars(codePoint))
             val name = runCatching { Character.getName(codePoint) }.getOrNull().orEmpty()
-            if (name.contains("ARROW")) {
-                val direction = when {
-                    name.contains("LEFT") && name.contains("RIGHT") -> "يمين ويسار"
-                    name.contains("UP") && name.contains("DOWN") -> "أعلى وأسفل"
-                    name.contains("NORTH") && name.contains("EAST") -> "شمال شرقي"
-                    name.contains("NORTH") && name.contains("WEST") -> "شمال غربي"
-                    name.contains("SOUTH") && name.contains("EAST") -> "جنوب شرقي"
-                    name.contains("SOUTH") && name.contains("WEST") -> "جنوب غربي"
-                    name.contains("LEFT") -> "اليسار"
-                    name.contains("RIGHT") -> "اليمين"
-                    name.contains("UP") -> "الأعلى"
-                    name.contains("DOWN") -> "الأسفل"
-                    else -> "اتجاه مركب"
+            when {
+                codePoint == 0x2630 || codePoint == 0x22EE ||
+                    codePoint == 0x22EF || codePoint == 0x22F1 ->
+                    return "رمز قائمة أو خيارات إضافية ($glyph)"
+                name.contains("ARROW") -> {
+                    val direction = when {
+                        name.contains("LEFT") && name.contains("RIGHT") -> "يمين ويسار"
+                        name.contains("UP") && name.contains("DOWN") -> "أعلى وأسفل"
+                        name.contains("NORTH") && name.contains("EAST") -> "شمال شرقي"
+                        name.contains("NORTH") && name.contains("WEST") -> "شمال غربي"
+                        name.contains("SOUTH") && name.contains("EAST") -> "جنوب شرقي"
+                        name.contains("SOUTH") && name.contains("WEST") -> "جنوب غربي"
+                        name.contains("LEFT") -> "اليسار"
+                        name.contains("RIGHT") -> "اليمين"
+                        name.contains("UP") -> "الأعلى"
+                        name.contains("DOWN") -> "الأسفل"
+                        else -> "اتجاه مركب"
+                    }
+                    return "سهم Unicode باتجاه $direction ($glyph)"
                 }
-                return "سهم Unicode باتجاه $direction (${String(Character.toChars(codePoint))})"
+                name.contains("PAPER PLANE") || name.contains("ENVELOPE WITH DOWNWARDS ARROW") ->
+                    return "رمز إرسال أو رسالة ($glyph)"
+                name.contains("FACE") || name.contains("SMILE") || name.contains("GRIN") ->
+                    return "وجه تعبيري Unicode ($glyph؛ $name)"
+                name.contains("HEART") -> return "رمز قلب Unicode ($glyph)"
+                name.contains("PAPERCLIP") || name.contains("CLIP") ->
+                    return "رمز مشبك أو إرفاق ($glyph)"
             }
             index += Character.charCount(codePoint)
         }
