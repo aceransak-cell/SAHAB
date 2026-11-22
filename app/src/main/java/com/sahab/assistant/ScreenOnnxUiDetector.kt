@@ -111,7 +111,7 @@ internal object ScreenOnnxUiDetector {
                     val scores = flattenNumeric(output("scores").value)
                     val classIds = flattenNumeric(output("class_ids").value)
                     val logits = flattenNumeric(output("class_logits").value)
-                    val detections = decodeRegionOutputs(
+                    val detections = ScreenOnnxOutputDecoder.decodeRegionOutputs(
                         boxes = boxes,
                         scores = scores,
                         classIds = classIds,
@@ -244,52 +244,6 @@ internal object ScreenOnnxUiDetector {
             output[planeSize * 2 + index] = (color and 0xFF) / 255f
         }
         return output
-    }
-
-    internal fun decodeRegionOutputs(
-        boxes: FloatArray,
-        scores: FloatArray,
-        classIds: FloatArray,
-        classLogits: FloatArray
-    ): List<ScreenRawDetection> {
-        if (boxes.size != MAX_REGIONS * 4 ||
-            scores.size != MAX_REGIONS ||
-            classIds.size != MAX_REGIONS ||
-            classLogits.size != MAX_REGIONS * CLASS_COUNT
-        ) return emptyList()
-
-        val detections = ArrayList<ScreenRawDetection>()
-        for (index in 0 until MAX_REGIONS) {
-            val score = scores[index]
-            val classIdValue = classIds[index]
-            if (!score.isFinite() || score !in MIN_SCORE..1f ||
-                !classIdValue.isFinite() || classIdValue != classIdValue.toInt().toFloat()
-            ) continue
-            val classIndex = classIdValue.toInt()
-            if (classIndex !in 0 until CLASS_COUNT) continue
-
-            val offset = index * 4
-            val coordinates = boxes.sliceArray(offset until offset + 4)
-            if (coordinates.any { !it.isFinite() }) continue
-            val bounds = ScreenElementBounds(
-                coordinates[0].toInt(), coordinates[1].toInt(),
-                coordinates[2].toInt(), coordinates[3].toInt()
-            )
-            if (!bounds.isValid) continue
-
-            val logitsOffset = index * CLASS_COUNT
-            val logits = classLogits.sliceArray(logitsOffset until logitsOffset + CLASS_COUNT)
-            if (logits.any { !it.isFinite() }) continue
-            detections.add(
-                ScreenRawDetection(
-                    bounds = bounds,
-                    confidence = score,
-                    classIndex = classIndex,
-                    classLogits = logits.toList()
-                )
-            )
-        }
-        return detections
     }
 
     private fun flattenNumeric(value: Any): FloatArray {
