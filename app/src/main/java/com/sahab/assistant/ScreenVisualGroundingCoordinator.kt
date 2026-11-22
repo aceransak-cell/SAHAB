@@ -3,6 +3,7 @@ package com.sahab.assistant
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.Display
+import androidx.core.content.ContextCompat
 import java.io.Closeable
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -14,6 +15,7 @@ import kotlin.math.roundToInt
 internal class ScreenVisualGroundingCoordinator(
     private val service: SahabAccessibilityService
 ) : Closeable {
+    private val mainExecutor = ContextCompat.getMainExecutor(service)
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "Sahab-Visual-Grounding").apply { isDaemon = true }
     }
@@ -47,7 +49,7 @@ internal class ScreenVisualGroundingCoordinator(
         try {
             service.takeScreenshot(
                 Display.DEFAULT_DISPLAY,
-                service.mainExecutor,
+                mainExecutor,
                 object : android.accessibilityservice.AccessibilityService.TakeScreenshotCallback {
                     override fun onSuccess(
                         screenshot: android.accessibilityservice.AccessibilityService.ScreenshotResult
@@ -123,7 +125,7 @@ internal class ScreenVisualGroundingCoordinator(
             }
             activeModel.locate(bitmap, query)
         } catch (error: Exception) {
-            service.mainExecutor.execute {
+            mainExecutor.execute {
                 callback(
                     ScreenVisualGroundingOutcome.failure(
                         error.message ?: "فشل تحليل صورة الشاشة"
