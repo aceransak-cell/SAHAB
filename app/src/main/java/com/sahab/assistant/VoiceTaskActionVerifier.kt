@@ -7,6 +7,7 @@ package com.sahab.assistant
 internal enum class ActionEvidenceSource {
     NONE,
     FOCUSED_TEXT,
+    CLIPBOARD,
     SCREEN_SIGNATURE,
     VISIBLE_SCREEN_TEXT,
     SEARCH_RESULTS,
