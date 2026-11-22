@@ -37,13 +37,20 @@ internal class VoiceTaskActionExecutor(
                     saveStatus("أرسلت طلب فتح ChatGPT. أتحقق من ظهوره...")
                     handler.postDelayed({
                         if (!isCurrentTask(generation)) return@postDelayed
-                        if (SahabAccessibilityService.isPackageForeground(opened.packageName)) {
-                            SahabDiagnostics.record(context, "CHATGPT_LAUNCH", true)
+                        val foreground = SahabAccessibilityService.isPackageForeground(opened.packageName)
+                        val verification = VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = foreground,
+                            evidenceFresh = true,
+                            evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
+                            reasonCode = if (foreground) "CHATGPT_FOREGROUND" else "CHATGPT_NOT_FOREGROUND"
+                        )
+                        SahabDiagnostics.record(context, "CHATGPT_LAUNCH", verification.isVerifiedSuccess)
+                        if (verification.isVerifiedSuccess) {
                             saveStatus("ظهر تطبيق ChatGPT. أنتظر خانة الرسالة...")
                             runStep(index + 1)
                         } else {
-                            SahabDiagnostics.record(context, "CHATGPT_LAUNCH", false)
-                            finish("تم العثور على ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. لم أكتب أو أرسل شيئاً.")
+                            finish("تم العثور على ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. لم أكتب أو أرسل شيئاً.", false)
                         }
                     }, 1300L)
                 } else {
@@ -61,16 +68,27 @@ internal class VoiceTaskActionExecutor(
                     val opened = AppCatalog.launch(context, action.spokenName)
                     if (opened == null) finish("وجدت ${installed.label} لكنه لم يفتح. لم أفتح المتصفح.")
                     else handler.postDelayed({
-                        val verified = SahabAccessibilityService.isPackageForeground(installed.packageName)
-                        SahabDiagnostics.record(context, "APP_LAUNCH", verified)
-                        if (verified && index + 1 < totalSteps) {
+                        val foreground = SahabAccessibilityService.isPackageForeground(installed.packageName)
+                        val verification = VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = foreground,
+                            evidenceFresh = true,
+                            evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
+                            reasonCode = if (foreground) "APP_FOREGROUND" else "APP_NOT_FOREGROUND"
+                        )
+                        SahabDiagnostics.record(context, "APP_LAUNCH", verification.isVerifiedSuccess)
+                        if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
                             saveStatus("ظهر تطبيق ${installed.label}. أنتقل الآن إلى العنصر المطلوب...")
                             runStep(index + 1)
                         } else {
                             finish(
-                                if (verified) "فتحت تطبيق ${installed.label} وتأكدت من ظهوره."
+                                if (verification.isVerifiedSuccess) "فتحت تطبيق ${installed.label} وتأكدت من ظهوره."
                                 else "أرسلت طلب فتح ${installed.label}، لكن لم أتحقق من ظهوره في المقدمة.",
-                                verified
+                                when (verification.outcome) {
+                                    ActionOutcome.VERIFIED_SUCCESS -> true
+                                    ActionOutcome.VERIFIED_FAILURE -> false
+                                    ActionOutcome.AMBIGUOUS, ActionOutcome.NOT_APPLICABLE -> null
+                                }
                             )
                         }
                     }, 1100L)
@@ -85,15 +103,33 @@ internal class VoiceTaskActionExecutor(
                     saveStatus("أبحث عن العنصر الظاهر: ${action.target}...")
                     SahabAccessibilityService.clickScreenElementVerified(action.target) { accepted, changed ->
                         if (!isCurrentTask(generation)) return@clickScreenElementVerified
-                        SahabDiagnostics.record(context, "IN_APP_NAVIGATION", accepted && changed)
-                        when {
-                            !accepted -> finish("لم أجد عنصراً ظاهراً وفريداً باسم ${action.target}. لم أنقر على عنصر بديل.")
-                            changed && index + 1 < totalSteps -> {
-                                saveStatus("انتقلت داخل التطبيق إلى ${action.target}. أتابع الخطوة التالية...")
-                                runStep(index + 1)
+                        val verification = VoiceTaskActionVerifier.classify(
+                            actionAccepted = accepted,
+                            postconditionVerified = if (changed) true else null,
+                            evidenceFresh = accepted,
+                            evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
+                            reasonCode = when {
+                                !accepted -> "TARGET_NOT_CLICKED"
+                                changed -> "TARGET_CLICK_SCREEN_CHANGED"
+                                else -> "TARGET_CLICK_CHANGE_UNCONFIRMED"
                             }
-                            changed -> finish("انتقلت داخل التطبيق إلى ${action.target} وتغيرت الشاشة.", true)
-                            else -> finish("قبل التطبيق النقر على ${action.target}، لكن لم أتحقق من تغير الشاشة.")
+                        )
+                        SahabDiagnostics.record(context, "IN_APP_NAVIGATION", verification.isVerifiedSuccess)
+                        when (verification.outcome) {
+                            ActionOutcome.VERIFIED_FAILURE ->
+                                finish("لم أجد عنصراً ظاهراً وفريداً باسم ${action.target}. لم أنقر على عنصر بديل.", false)
+                            ActionOutcome.VERIFIED_SUCCESS -> {
+                                if (index + 1 < totalSteps) {
+                                    saveStatus("انتقلت داخل التطبيق إلى ${action.target}. أتابع الخطوة التالية...")
+                                    runStep(index + 1)
+                                } else {
+                                    finish("انتقلت داخل التطبيق إلى ${action.target} وتغيرت الشاشة.", true)
+                                }
+                            }
+                            ActionOutcome.AMBIGUOUS ->
+                                finish("قبل التطبيق النقر على ${action.target}، لكن لم أتحقق من تغير الشاشة.")
+                            ActionOutcome.NOT_APPLICABLE ->
+                                finish("تعذر تحديد نتيجة النقر على ${action.target}.")
                         }
                     }
                 }
@@ -101,15 +137,26 @@ internal class VoiceTaskActionExecutor(
             is SahabTaskAction.OpenUrl -> {
                 if (openWebUrl(action.url)) handler.postDelayed({
                     if (!isCurrentTask(generation)) return@postDelayed
-                    val verified = SahabAccessibilityService.hasExternalWindow()
-                    if (verified && index + 1 < totalSteps) {
+                    val externalWindow = SahabAccessibilityService.hasExternalWindow()
+                    val verification = VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = externalWindow,
+                        evidenceFresh = true,
+                        evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
+                        reasonCode = if (externalWindow) "EXTERNAL_WINDOW_VISIBLE" else "EXTERNAL_WINDOW_NOT_CONFIRMED"
+                    )
+                    if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
                         saveStatus("فتحت ${action.label} وتأكدت من ظهور الصفحة. أتابع الخطوة التالية...")
                         runStep(index + 1)
                     } else {
                         finish(
-                            if (verified) "فتحت ${action.label} وظهرت شاشة خارج سحاب."
+                            if (verification.isVerifiedSuccess) "فتحت ${action.label} وظهرت شاشة خارج سحاب."
                             else "أرسلت طلب فتح ${action.label} لكن لم أتحقق من ظهور الصفحة.",
-                            verified
+                            when (verification.outcome) {
+                                ActionOutcome.VERIFIED_SUCCESS -> true
+                                ActionOutcome.VERIFIED_FAILURE -> false
+                                ActionOutcome.AMBIGUOUS, ActionOutcome.NOT_APPLICABLE -> null
+                            }
                         )
                     }
                 }, 1300L) else finish("تعذر فتح ${action.label}. تأكد من وجود متصفح.")
