@@ -42,6 +42,7 @@ object ScreenOcrEngine {
         }
 
         ScreenMlKitLatinOcrEngine.recognize(latinCopy) { result ->
+            if (!latinCopy.isRecycled) latinCopy.recycle()
             synchronized(lock) { latinResult = result }
             publishIfReady()
         }
