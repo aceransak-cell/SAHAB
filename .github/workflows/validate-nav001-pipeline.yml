@@ -5,6 +5,7 @@ on:
     paths:
       - "tools/vision/train_nav001_classifier.py"
       - "tools/vision/export_nav001_onnx.py"
+      - "tools/vision/finalize_nav001_device_qualification.py"
       - "tools/vision/audit_dataset_provenance.py"
       - "tools/vision/test_dataset_provenance.py"
       - ".github/workflows/validate-nav001-pipeline.yml"
@@ -37,6 +38,7 @@ jobs:
           python -m py_compile \
             tools/vision/train_nav001_classifier.py \
             tools/vision/export_nav001_onnx.py \
+            tools/vision/finalize_nav001_device_qualification.py \
             tools/vision/audit_dataset_provenance.py \
             tools/vision/test_dataset_provenance.py
 
