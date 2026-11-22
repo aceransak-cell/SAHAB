@@ -26,6 +26,55 @@ enum class SahabIntentDomain {
     UNKNOWN
 }
 
+enum class SahabGoalOperation {
+    OPEN_APPLICATION,
+    OPEN_RESOURCE,
+    SEARCH,
+    READ,
+    SUMMARIZE,
+    ENTER_TEXT,
+    EDIT_TEXT,
+    SEND,
+    INTERACT_WITH_SCREEN,
+    NAVIGATE,
+    CONTROL_DEVICE,
+    CONTROL_MEDIA,
+    CAPTURE_OR_ANALYZE,
+    CONTACT_ACTION,
+    QUERY_INFORMATION,
+    MANAGE_ASSISTANT,
+    STOP,
+    UNKNOWN
+}
+
+enum class SahabGoalRisk {
+    REVERSIBLE,
+    CONTEXT_DEPENDENT,
+    NON_IDEMPOTENT,
+    UNKNOWN
+}
+
+/**
+ * Ephemeral, typed description of the outcome requested by the user.
+ *
+ * Payload and target may contain private user content. Keep this object in
+ * memory for the active interpretation only; never persist or log it.
+ * This frame describes intent and risk signals, it does not authorize actions.
+ */
+data class SahabGoalFrame(
+    val operations: List<SahabGoalOperation>,
+    val target: String? = null,
+    val payload: String? = null,
+    val requestedOutcome: String? = null,
+    val requiresFreshContext: Boolean = false,
+    val preservesVerbatimPayload: Boolean = false,
+    val risk: SahabGoalRisk = SahabGoalRisk.UNKNOWN,
+    val isComplete: Boolean = false
+) {
+    val primaryOperation: SahabGoalOperation
+        get() = operations.firstOrNull() ?: SahabGoalOperation.UNKNOWN
+}
+
 data class SahabIntentAnalysis(
     val originalTranscript: String,
     val normalizedTranscript: String,
@@ -89,6 +138,126 @@ object SahabBrain {
             requiresClarification = clarification,
             clarificationReason = if (clarification) "MISSING_TARGET_OR_ARGUMENT" else null
         )
+    }
+
+
+    private fun buildGoalFrame(
+        command: SahabCommand,
+        plan: SahabTaskPlan?,
+        domain: SahabIntentDomain,
+        requiresClarification: Boolean
+    ): SahabGoalFrame {
+        val operations = plan?.actions?.map(::operationForAction)?.distinct()
+            ?.takeIf { it.isNotEmpty() }
+            ?: listOf(operationForDomain(domain, command))
+
+        val target = plan?.actions?.firstNotNullOfOrNull { action ->
+            when (action) {
+                is SahabTaskAction.OpenInstalledApp -> action.spokenName
+                is SahabTaskAction.SearchInApp -> action.spokenName
+                is SahabTaskAction.SearchCurrentApp -> "التطبيق الحالي"
+                is SahabTaskAction.ClickScreenElement -> action.target
+                is SahabTaskAction.OpenUrl -> action.label
+                else -> null
+            }
+        }
+
+        val payload = plan?.actions?.firstNotNullOfOrNull { action ->
+            when (action) {
+                is SahabTaskAction.TypeText -> action.text
+                is SahabTaskAction.SearchInApp -> action.query
+                is SahabTaskAction.SearchCurrentApp -> action.query
+                else -> null
+            }
+        } ?: (command as? SahabCommand.AcademicQuestion)?.question
+
+        val needsFreshContext = plan?.actions?.any {
+            it is SahabTaskAction.SearchCurrentApp ||
+                it is SahabTaskAction.ClickScreenElement
+        } ?: (command is SahabCommand.Tap ||
+            command is SahabCommand.TapOrdinal ||
+            command == SahabCommand.TapReference ||
+            command is SahabCommand.Scroll ||
+            command == SahabCommand.ReadScreen ||
+            command == SahabCommand.ReadResults)
+
+        val nonIdempotent = plan?.actions?.any {
+            it == SahabTaskAction.SendMessage
+        } ?: isNonIdempotent(command)
+
+        val risk = when {
+            nonIdempotent -> SahabGoalRisk.NON_IDEMPOTENT
+            needsFreshContext -> SahabGoalRisk.CONTEXT_DEPENDENT
+            domain == SahabIntentDomain.UNKNOWN -> SahabGoalRisk.UNKNOWN
+            else -> SahabGoalRisk.REVERSIBLE
+        }
+
+        return SahabGoalFrame(
+            operations = operations,
+            target = target,
+            payload = payload,
+            requestedOutcome = plan?.description ?: domain.name,
+            requiresFreshContext = needsFreshContext,
+            preservesVerbatimPayload = plan?.actions?.any {
+                it is SahabTaskAction.TypeText
+            } ?: (command is SahabCommand.TypeText),
+            risk = risk,
+            isComplete = !requiresClarification &&
+                domain != SahabIntentDomain.UNKNOWN &&
+                operations.none { it == SahabGoalOperation.UNKNOWN }
+        )
+    }
+
+    private fun operationForAction(action: SahabTaskAction): SahabGoalOperation = when (action) {
+        SahabTaskAction.OpenChatGPT, is SahabTaskAction.OpenInstalledApp ->
+            SahabGoalOperation.OPEN_APPLICATION
+        is SahabTaskAction.OpenUrl -> SahabGoalOperation.OPEN_RESOURCE
+        is SahabTaskAction.SearchInApp, is SahabTaskAction.SearchCurrentApp ->
+            SahabGoalOperation.SEARCH
+        is SahabTaskAction.TypeText -> SahabGoalOperation.ENTER_TEXT
+        SahabTaskAction.SendMessage -> SahabGoalOperation.SEND
+        is SahabTaskAction.ClickScreenElement -> SahabGoalOperation.INTERACT_WITH_SCREEN
+    }
+
+    private fun operationForDomain(
+        domain: SahabIntentDomain,
+        command: SahabCommand
+    ): SahabGoalOperation = when (domain) {
+        SahabIntentDomain.CHAT_ASSISTANT, SahabIntentDomain.APP_LAUNCH ->
+            SahabGoalOperation.OPEN_APPLICATION
+        SahabIntentDomain.APP_SEARCH, SahabIntentDomain.WEB_SEARCH ->
+            if (command == SahabCommand.ReadAndSummarizeCurrentArticle) {
+                SahabGoalOperation.SUMMARIZE
+            } else SahabGoalOperation.SEARCH
+        SahabIntentDomain.TEXT_ENTRY, SahabIntentDomain.DICTATION ->
+            SahabGoalOperation.ENTER_TEXT
+        SahabIntentDomain.TEXT_EDITING -> when (command) {
+            SahabCommand.SendMessage -> SahabGoalOperation.SEND
+            else -> SahabGoalOperation.EDIT_TEXT
+        }
+        SahabIntentDomain.SCREEN_REFERENCE, SahabIntentDomain.SCREEN_INTERACTION ->
+            SahabGoalOperation.INTERACT_WITH_SCREEN
+        SahabIntentDomain.SCREEN_READING -> SahabGoalOperation.READ
+        SahabIntentDomain.NAVIGATION -> SahabGoalOperation.NAVIGATE
+        SahabIntentDomain.DEVICE_CONTROL -> SahabGoalOperation.CONTROL_DEVICE
+        SahabIntentDomain.MEDIA_CONTROL -> SahabGoalOperation.CONTROL_MEDIA
+        SahabIntentDomain.CAMERA_OR_OCR -> SahabGoalOperation.CAPTURE_OR_ANALYZE
+        SahabIntentDomain.CONTACT_ACTION -> SahabGoalOperation.CONTACT_ACTION
+        SahabIntentDomain.SYSTEM_INFORMATION, SahabIntentDomain.ACADEMIC_QUERY ->
+            SahabGoalOperation.QUERY_INFORMATION
+        SahabIntentDomain.TASK_CONTROL -> if (
+            command == SahabCommand.StopListening || command == SahabCommand.CancelTask
+        ) SahabGoalOperation.STOP else SahabGoalOperation.MANAGE_ASSISTANT
+        SahabIntentDomain.UNKNOWN -> SahabGoalOperation.UNKNOWN
+    }
+
+    private fun isNonIdempotent(command: SahabCommand): Boolean = when (command) {
+        SahabCommand.SendMessage,
+        is SahabCommand.CallContact,
+        SahabCommand.DeletePreviousWord,
+        SahabCommand.DeleteSelection,
+        SahabCommand.DeleteAllText -> true
+        else -> false
     }
 
     private fun domainForPlan(plan: SahabTaskPlan): SahabIntentDomain {
