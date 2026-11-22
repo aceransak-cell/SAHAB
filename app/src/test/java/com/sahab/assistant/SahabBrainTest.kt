@@ -583,4 +583,23 @@ class SahabBrainTest {
         assertTrue(!analysis.goal.isComplete)
     }
 
+
+    @Test
+    fun multiSourceSearchCanBeCombinedWithAnotherExplicitGoal() {
+        val plan = SahabTaskPlanner.plan(
+            "ابحث عن الذكاء الاصطناعي في تيليجرام ويوتيوب ثم افتح شات جي بي تي"
+        )!!
+
+        assertEquals(3, plan.actions.size)
+        assertEquals(
+            listOf(
+                SahabTaskAction.SearchInApp("تيليجرام", "الذكاء الاصطناعي"),
+                SahabTaskAction.SearchInApp("يوتيوب", "الذكاء الاصطناعي"),
+                SahabTaskAction.OpenInstalledApp("شات جي بي تي")
+            ),
+            plan.orderedActionsOrNull()
+        )
+        assertTrue(plan.graph.validate(plan.actions).isValid)
+    }
+
 }
