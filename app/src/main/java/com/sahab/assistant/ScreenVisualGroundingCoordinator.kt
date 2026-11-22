@@ -98,7 +98,7 @@ internal class ScreenVisualGroundingCoordinator(
                                 captureRoot,
                                 service.resources.displayMetrics
                             )
-                        } catch (redactionError: Exception) {
+                        } catch (_: Exception) {
                             bitmap.recycle()
                             if (!closed.get()) {
                                 callback(
