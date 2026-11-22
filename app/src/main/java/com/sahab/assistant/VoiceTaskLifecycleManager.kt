@@ -50,7 +50,10 @@ internal class VoiceTaskLifecycleManager(
     fun finish(session: Session, message: String, succeeded: Boolean? = null) {
         if (!isCurrentTask(session.generation)) return
         taskState.complete()
-        TaskCheckpointStore.clear(context)
+        val checkpointCleared = TaskCheckpointStore.clear(context)
+        if (!checkpointCleared) {
+            SahabDiagnostics.record(context, "TASK_CHECKPOINT_CLEAR_FAILED")
+        }
         // Only explicit verified outcomes train a skill. Cancellation,
         // ambiguity, missing permissions and unattempted steps are unknown,
         // not evidence that the underlying skill itself failed.
@@ -58,6 +61,9 @@ internal class VoiceTaskLifecycleManager(
             SkillMemory.recordOutcome(context, session.learningSkillId, succeeded)
         }
         SahabDiagnostics.record(context, "TASK_FINISHED", succeeded)
-        saveStatus(message)
+        saveStatus(
+            if (checkpointCleared) message
+            else "$message تعذر مسح سجل الانقطاع؛ قد يظهر تنبيه استعادة عند التشغيل التالي، دون إعادة تنفيذ تلقائية."
+        )
     }
 }
