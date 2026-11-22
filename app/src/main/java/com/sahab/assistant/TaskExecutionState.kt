@@ -96,35 +96,46 @@ object TaskCheckpointStore {
     private const val KEY_STARTED_AT = "started_at"
     private const val KEY_PACKAGE = "package"
 
-    fun begin(context: Context, totalSteps: Int, packageName: String?) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_ACTIVE, true).putInt(KEY_STEP, 0)
-            .putInt(KEY_TOTAL, totalSteps.coerceAtLeast(0))
+    /**
+     * Checkpoint writes are synchronous by design: the corresponding action
+     * must not start until its recovery marker has reached persistent storage.
+     * The payload is deliberately limited to progress metadata.
+     */
+    fun begin(context: Context, totalSteps: Int, packageName: String?): Boolean {
+        if (totalSteps <= 0) return false
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ACTIVE, true)
+            .putInt(KEY_STEP, 0)
+            .putInt(KEY_TOTAL, totalSteps)
             .putLong(KEY_STARTED_AT, System.currentTimeMillis())
-            .putString(KEY_PACKAGE, packageName.orEmpty().take(180)).apply()
+            .putString(KEY_PACKAGE, packageName.orEmpty().take(180))
+            .commit()
     }
 
-    fun update(context: Context, step: Int, totalSteps: Int, packageName: String?) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_STEP, step.coerceIn(0, totalSteps.coerceAtLeast(0)))
-            .putInt(KEY_TOTAL, totalSteps.coerceAtLeast(0))
-            .putString(KEY_PACKAGE, packageName.orEmpty().take(180)).apply()
+    fun update(context: Context, step: Int, totalSteps: Int, packageName: String?): Boolean {
+        if (totalSteps <= 0) return false
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_STEP, step.coerceIn(0, totalSteps))
+            .putInt(KEY_TOTAL, totalSteps)
+            .putString(KEY_PACKAGE, packageName.orEmpty().take(180))
+            .commit()
     }
 
-    fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
-    }
+    fun clear(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()
 
-    fun consumeInterrupted(context: Context): InterruptedTask? {
+    /** Read without acknowledging; callers clear only after the notice is delivered. */
+    fun readInterrupted(context: Context): InterruptedTask? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_ACTIVE, false)) return null
         val total = prefs.getInt(KEY_TOTAL, 0).coerceAtLeast(0)
+        if (total == 0) return null
         val step = prefs.getInt(KEY_STEP, 0).coerceIn(0, total)
-        val record = if (total > 0) InterruptedTask(
-            step, total, prefs.getLong(KEY_STARTED_AT, 0L),
-            prefs.getString(KEY_PACKAGE, "").orEmpty()
-        ) else null
-        clear(context)
-        return record
+        return InterruptedTask(
+            step,
+            total,
+            prefs.getLong(KEY_STARTED_AT, 0L).coerceAtLeast(0L),
+            prefs.getString(KEY_PACKAGE, "").orEmpty().take(180)
+        )
     }
 }
