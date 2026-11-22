@@ -3,9 +3,10 @@ package com.sahab.assistant
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
-import android.graphics.drawable.GradientDrawable
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -21,8 +22,9 @@ internal data class SahabMainScreen(
 )
 
 /**
- * Builds the main SAHAB screen and wires UI actions to Activity-owned callbacks.
- * Business state and Android lifecycle remain outside this view factory.
+ * Native Android, voice-first home screen.
+ * UI styling is deliberately isolated here; assistant services, permissions,
+ * persisted state and action callbacks remain owned by MainActivity.
  */
 internal class SahabMainScreenBuilder(
     private val activity: Activity,
@@ -36,70 +38,149 @@ internal class SahabMainScreenBuilder(
     private val onHidePanel: () -> Unit,
     private val onStopListening: () -> Unit
 ) {
-
     fun build(): SahabMainScreen {
-        val root = FrameLayout(activity)
-        val scroll = ScrollView(activity).apply { isFillViewport = true }
+        val root = FrameLayout(activity).apply {
+            setBackgroundColor(Color.rgb(4, 9, 23))
+        }
+        val scroll = ScrollView(activity).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setVerticalScrollBarEnabled(false)
+        }
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(22), dp(22), dp(22))
-            setBackgroundColor(0xFF050A18.toInt())
+            setPadding(dp(22), dp(26), dp(22), dp(112))
+            background = gradient(
+                intArrayOf(0xFF071426.toInt(), 0xFF050B19.toInt(), 0xFF090D20.toInt()),
+                dp(28).toFloat()
+            )
         }
 
-        val title = TextView(activity).apply {
+        val brand = TextView(activity).apply {
             text = "سَحاب"
-            textSize = 30f
+            textSize = 32f
             gravity = Gravity.CENTER
-            setTextColor(0xFFE8F8FF.toInt())
-            letterSpacing = 0.10f
+            letterSpacing = 0.08f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(0xFFF0FBFF.toInt())
         }
         val subtitle = TextView(activity).apply {
-            text = "مساعدك الصوتي"
+            text = "مساعدك الذكي، حاضر بصوتك"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            letterSpacing = 0.035f
+            setTextColor(0xFF8CBBD2.toInt())
+        }
+
+        val statusText = TextView(activity).apply {
+            text = "جاهز للاستماع"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(0xFF82BFD7.toInt())
+            setTextColor(0xFFB8F4FF.toInt())
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = gradient(
+                intArrayOf(0xFF102B40.toInt(), 0xFF102039.toInt()),
+                dp(30).toFloat(),
+                0x6656DFFF
+            )
+            elevation = dp(3).toFloat()
         }
-        val statusText = TextView(activity).apply {
-            text = "جاهز"
-            textSize = 16f
+
+        val hologramCard = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(14), dp(8), dp(8))
-            setTextColor(0xFF9CEEFF.toInt())
+            setPadding(dp(10), dp(12), dp(10), dp(8))
+            background = gradient(
+                intArrayOf(0xCC10253B.toInt(), 0xCC0A172C.toInt()),
+                dp(30).toFloat(),
+                0x5547CFF5
+            )
+            elevation = dp(8).toFloat()
         }
         val hologramView = SahabHologramView(activity).apply {
-            contentDescription = "الصورة الهولوغرافية التفاعلية لسحاب"
+            contentDescription = "سحاب، الصورة الهولوغرافية التفاعلية"
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
+        val hint = TextView(activity).apply {
+            text = "تحدث بشكل طبيعي، أنا أستمع إليك"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF9BC8DC.toInt())
+            setPadding(dp(8), dp(2), dp(8), dp(12))
+        }
+        hologramCard.addView(
+            hologramView,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(310))
+        )
+        hologramCard.addView(
+            hint,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34))
+        )
+
         val transcriptText = TextView(activity).apply {
-            text = "سحاب يستمع باستمرار. تحدث مباشرة لتنفيذ الأوامر."
+            text = "سيظهر هنا النص الذي يتعرف عليه سحاب أثناء الاستماع."
             textSize = 14f
             gravity = Gravity.CENTER
             visibility = View.GONE
-            setTextColor(0xFFC5D9EA.toInt())
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            setBackgroundColor(0xFF101B30.toInt())
+            setTextColor(0xFFE0F4FF.toInt())
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            background = gradient(
+                intArrayOf(0xF0182B43.toInt(), 0xF0102036.toInt()),
+                dp(22).toFloat(),
+                0x6656DFFF
+            )
             setTextIsSelectable(true)
+            elevation = dp(12).toFloat()
         }
+
         val toolsPanel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            setBackgroundColor(0xFF0C1729.toInt())
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = gradient(
+                intArrayOf(0xFF142940.toInt(), 0xFF0D1B30.toInt()),
+                dp(24).toFloat(),
+                0x6656DFFF
+            )
+            elevation = dp(5).toFloat()
+        }
+
+        fun sectionTitle(label: String): TextView = TextView(activity).apply {
+            text = label
+            textSize = 13f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF77DDF5.toInt())
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(12), dp(8), dp(6))
         }
 
         fun toolButton(label: String, action: () -> Unit): Button =
             Button(activity).apply {
                 text = label
-                textSize = 14f
-                setTextColor(0xFFE1F5FF.toInt())
-                backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF1A3150.toInt())
+                textSize = 13f
+                isAllCaps = false
+                setTextColor(0xFFE9F8FF.toInt())
+                minHeight = dp(48)
+                setPadding(dp(12), dp(7), dp(12), dp(7))
+                background = gradient(
+                    intArrayOf(0xFF244563.toInt(), 0xFF18324E.toInt()),
+                    dp(15).toFloat(),
+                    0x6656DFFF
+                )
                 setOnClickListener { withBusyGuard(action) }
             }
 
-        val settingsGroup = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val settingsGroup = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(sectionTitle("إعدادات المساعد"))
+        }
         settingsGroup.addView(toolButton("تعيين سحاب مساعداً افتراضياً", onAssistantRole))
         settingsGroup.addView(toolButton("إعدادات قراءة الشاشة والتحكم", {
-            onOpenSettings(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS), "إعدادات إمكانية الوصول")
+            onOpenSettings(
+                Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                "إعدادات إمكانية الوصول"
+            )
         }))
         settingsGroup.addView(toolButton("إعدادات البطارية", {
             onOpenSettings(
@@ -119,15 +200,25 @@ internal class SahabMainScreenBuilder(
         }))
         settingsGroup.addView(toolButton("السماح بقراءة جهات الاتصال", onContacts))
 
-        val toolsGroup = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val toolsGroup = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(sectionTitle("أدوات سحاب"))
+        }
         toolsGroup.addView(toolButton("التطبيقات المثبتة", onShowApps))
         toolsGroup.addView(toolButton("ذاكرة التعلم الذكي", onShowLearning))
         toolsGroup.addView(toolButton("سجل التشخيص المحلي", onShowDiagnostics))
         toolsGroup.addView(toolButton("إيقاف الاستماع", onStopListening))
-        val learningGroup = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        learningGroup.addView(toolButton("عرض ذاكرة التعلم الذكي", onShowLearning))
-        val diagnosticsGroup = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        diagnosticsGroup.addView(toolButton("عرض سجل التشخيص المحلي", onShowDiagnostics))
+
+        val learningGroup = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(sectionTitle("التعلم والذاكرة"))
+            addView(toolButton("عرض ذاكرة التعلم الذكي", onShowLearning))
+        }
+        val diagnosticsGroup = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(sectionTitle("حالة النظام"))
+            addView(toolButton("عرض سجل التشخيص المحلي", onShowDiagnostics))
+        }
 
         toolsPanel.addView(settingsGroup)
         toolsPanel.addView(toolsGroup)
@@ -136,24 +227,25 @@ internal class SahabMainScreenBuilder(
         toolsPanel.addView(toolButton("إخفاء الأدوات", onHidePanel))
         toolsPanel.tag = listOf(settingsGroup, toolsGroup, learningGroup, diagnosticsGroup)
 
-        listOf(
-            title to dp(46),
-            subtitle to dp(26),
-            hologramView to dp(330),
-            statusText to dp(48),
-            toolsPanel to LinearLayout.LayoutParams.WRAP_CONTENT
-        ).forEach { (view, height) ->
-            content.addView(
-                view,
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height)
-                    .apply { bottomMargin = dp(8) }
-            )
-        }
+        content.addView(brand, matchHeight(dp(48)))
+        content.addView(subtitle, matchHeight(dp(28)))
+        content.addView(statusText, centeredHeight(dp(44)).apply {
+            topMargin = dp(16)
+            bottomMargin = dp(18)
+        })
+        content.addView(hologramCard, matchHeight(LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(18)
+        })
+        content.addView(toolsPanel, matchHeight(LinearLayout.LayoutParams.WRAP_CONTENT))
+
         scroll.addView(content)
-        root.addView(scroll, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+        root.addView(
+            scroll,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
         root.addView(
             transcriptText,
             FrameLayout.LayoutParams(
@@ -161,13 +253,35 @@ internal class SahabMainScreenBuilder(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             ).apply {
-                leftMargin = dp(22)
-                rightMargin = dp(22)
+                leftMargin = dp(18)
+                rightMargin = dp(18)
                 bottomMargin = dp(18)
             }
         )
         return SahabMainScreen(root, statusText, transcriptText, hologramView, toolsPanel)
     }
+
+    private fun gradient(
+        colors: IntArray,
+        radius: Float,
+        strokeColor: Int? = null
+    ): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        colors
+    ).apply {
+        cornerRadius = radius
+        if (strokeColor != null) setStroke(dp(1), strokeColor)
+    }
+
+    private fun matchHeight(height: Int): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height).apply {
+            bottomMargin = dp(8)
+        }
+
+    private fun centeredHeight(height: Int): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, height).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
 
     private fun dp(value: Int): Int =
         (value * activity.resources.displayMetrics.density).toInt()
