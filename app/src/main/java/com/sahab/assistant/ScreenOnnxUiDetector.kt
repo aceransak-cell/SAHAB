@@ -8,6 +8,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
+import org.json.JSONObject
 import java.io.File
 import java.lang.reflect.Array as ReflectArray
 import java.nio.FloatBuffer
@@ -20,25 +21,24 @@ internal data class ScreenOnnxDetectionResult(
 )
 
 /**
- * Small-model ONNX Runtime adapter for a YOLOv8-style UI detector.
+ * ONNX adapter for SAHAB's existing Faster R-CNN MobileNetV3 export.
  *
- * Expected private app files:
- * filesDir/models/sahab_ui_yolo.onnx
- * filesDir/models/sahab_ui_yolo.labels
+ * Expected app-private files:
+ * filesDir/models/sahab_vision_300.onnx
+ * filesDir/models/sahab_vision_300.metadata.json
  *
- * The model must accept NCHW RGB float input [1,3,960,960] and emit
- * YOLOv8-style [1,4+classCount,N] or [1,N,4+classCount] output.
- * The labels file must contain the exact 300 canonical class IDs, one per line.
- * No model is bundled or silently downloaded by this component.
+ * The metadata is emitted by tools/vision/export_onnx.py and carries the
+ * canonical class map and held-out calibration temperature. This adapter
+ * intentionally does not pretend that the existing model is YOLO.
  */
 internal object ScreenOnnxUiDetector {
-    private const val MODEL_FILE = "sahab_ui_yolo.onnx"
-    private const val LABEL_FILE = "sahab_ui_yolo.labels"
+    private const val MODEL_FILE = "sahab_vision_300.onnx"
+    private const val METADATA_FILE = "sahab_vision_300.metadata.json"
     private const val MAX_MODEL_BYTES = 32L * 1024L * 1024L
-    private const val INPUT_SIZE = ScreenVisionPreprocessor.DEFAULT_INPUT_SIZE
+    private const val INPUT_SIZE = 960
     private const val CLASS_COUNT = 300
+    private const val MAX_REGIONS = 300
     private const val MIN_SCORE = 0.18f
-    private const val MAX_RAW_DETECTIONS = 25_000
 
     private val inferenceExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -48,8 +48,9 @@ internal object ScreenOnnxUiDetector {
     @Volatile private var cachedModelPath: String? = null
     @Volatile private var cachedModelModified: Long = -1L
     @Volatile private var cachedInputName: String? = null
-    @Volatile private var cachedOutputName: String? = null
+    @Volatile private var cachedOutputNames: Map<String, String> = emptyMap()
     @Volatile private var cachedLabels: List<String> = emptyList()
+    @Volatile private var cachedTemperature: Float = 1f
 
     fun detectAsync(
         context: Context,
@@ -70,24 +71,26 @@ internal object ScreenOnnxUiDetector {
         }
         val modelDirectory = File(context.applicationContext.filesDir, "models")
         val modelFile = File(modelDirectory, MODEL_FILE)
-        val labelFile = File(modelDirectory, LABEL_FILE)
-        if (!modelFile.isFile || !labelFile.isFile) {
-            return unavailable("نموذج كشف عناصر الواجهة غير مثبت بعد")
+        val metadataFile = File(modelDirectory, METADATA_FILE)
+        if (!modelFile.isFile || !metadataFile.isFile) {
+            return unavailable("نموذج الرؤية المدرّب غير مثبت بعد")
         }
-        if (modelFile.length() !in 1L..MAX_MODEL_BYTES) {
-            return unavailable("حجم نموذج كشف الواجهة خارج الحد المسموح")
-        }
-
-        val labels = runCatching { labelFile.readLines().map(String::trim).filter(String::isNotEmpty) }
-            .getOrElse { return unavailable("تعذر قراءة خريطة فئات نموذج الواجهة") }
-        if (labels.size != CLASS_COUNT || labels.toSet().size != CLASS_COUNT ||
-            labels.any { ScreenVisualClassCatalog.findById(it) == null }
+        if (modelFile.length() !in 1L..MAX_MODEL_BYTES ||
+            metadataFile.length() !in 1L..128L * 1024L
         ) {
-            return unavailable("خريطة الفئات لا تطابق الفئات القياسية الـ300")
+            return unavailable("حجم ملفات نموذج الرؤية خارج الحدود المسموحة")
         }
 
-        val sessionState = ensureSession(modelFile, labels)
-            ?: return unavailable("تعذر تحميل نموذج ONNX أو التحقق من مدخلاته ومخرجاته")
+        val metadata = runCatching {
+            JSONObject(metadataFile.readText(Charsets.UTF_8))
+        }.getOrElse {
+            return unavailable("ملف بيانات نموذج الرؤية غير صالح")
+        }
+        val modelConfig = parseModelMetadata(metadata)
+            ?: return unavailable("بنية النموذج أو خريطة فئاته لا تطابق مواصفات سحاب")
+
+        val sessionState = ensureSession(modelFile, modelConfig)
+            ?: return unavailable("تعذر تحميل نموذج ONNX أو التحقق من مداخله ومخارجه")
         val prepared = ScreenVisionPreprocessor.prepare(source, INPUT_SIZE, INPUT_SIZE)
             ?: return unavailable("تعذر تجهيز صورة الشاشة لمحرك الرؤية")
 
@@ -99,22 +102,28 @@ internal object ScreenOnnxUiDetector {
                 longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())
             ).use { tensor ->
                 sessionState.session.run(mapOf(sessionState.inputName to tensor)).use { outputs ->
-                    val value = outputs.get(sessionState.outputName).orElse(null)
-                        ?: return unavailable("لم ينتج النموذج مخرج كشف")
-                    val outputTensor = value as? OnnxTensor
-                        ?: return unavailable("مخرج النموذج ليس Tensor")
-                    val shape = (outputTensor.info as? TensorInfo)?.shape
-                        ?: return unavailable("أبعاد مخرج النموذج غير معروفة")
-                    val detections = decodeYoloV8(
-                        flattenNumeric(outputTensor.value),
-                        shape,
-                        labels.size
+                    fun output(name: String): OnnxTensor =
+                        outputs.get(sessionState.outputNames[name]).orElse(null) as? OnnxTensor
+                            ?: error("مخرج النموذج مفقود أو ليس Tensor: $name")
+
+                    val boxes = flattenNumeric(output("boxes_xyxy").value)
+                    val scores = flattenNumeric(output("scores").value)
+                    val classIds = flattenNumeric(output("class_ids").value)
+                    val logits = flattenNumeric(output("class_logits").value)
+                    val detections = decodeRegionOutputs(
+                        boxes = boxes,
+                        scores = scores,
+                        classIds = classIds,
+                        classLogits = logits
                     )
                     val candidates = ScreenVisionDecoder.decode(
                         detections = detections,
                         transform = prepared.transform,
-                        classLabels = labels,
-                        confidenceThreshold = MIN_SCORE
+                        classLabels = modelConfig.labels,
+                        confidenceThreshold = MIN_SCORE,
+                        maxDetections = MAX_REGIONS,
+                        temperature = modelConfig.classTemperature,
+                        calibrated = true
                     )
                     ScreenOnnxDetectionResult(candidates, available = true)
                 }
@@ -126,15 +135,48 @@ internal object ScreenOnnxUiDetector {
         }
     }
 
-    private fun ensureSession(model: File, labels: List<String>): SessionState? = synchronized(lock) {
+    private fun parseModelMetadata(metadata: JSONObject): ModelConfig? = runCatching {
+        require(
+            metadata.optString("architecture") ==
+                "torchvision-fasterrcnn-mobilenet-v3-large-fpn"
+        )
+        require(metadata.optBoolean("class_posterior_calibrated", false))
+        require(metadata.optString("input_color") == "RGB")
+
+        val input = metadata.getJSONArray("input")
+        require(input.length() == 4)
+        require(input.getInt(0) == 1 && input.getInt(1) == 3)
+        require(input.getInt(2) == INPUT_SIZE && input.getInt(3) == INPUT_SIZE)
+
+        val classMap = metadata.getJSONObject("class_map")
+        val labels = (1..CLASS_COUNT).map { trainId ->
+            classMap.getString(trainId.toString()).trim().uppercase()
+        }
+        require(labels.size == CLASS_COUNT && labels.toSet().size == CLASS_COUNT)
+        require(labels.all { ScreenVisualClassCatalog.findById(it) != null })
+
+        val outputs = metadata.getJSONObject("outputs")
+        require(outputs.has("boxes_xyxy"))
+        require(outputs.has("scores"))
+        require(outputs.has("class_ids"))
+        require(outputs.has("class_logits"))
+
+        val temperature = metadata.getDouble("class_temperature").toFloat()
+        require(temperature.isFinite() && temperature in 0.05f..20f)
+        ModelConfig(labels, temperature)
+    }.getOrNull()
+
+    private fun ensureSession(model: File, config: ModelConfig): SessionState? = synchronized(lock) {
         if (cachedSession != null &&
             cachedModelPath == model.absolutePath &&
             cachedModelModified == model.lastModified() &&
-            cachedLabels == labels &&
-            cachedInputName != null && cachedOutputName != null
+            cachedLabels == config.labels &&
+            cachedTemperature == config.classTemperature &&
+            cachedOutputNames.size == 4 &&
+            cachedInputName != null
         ) {
             return@synchronized SessionState(
-                cachedSession!!, cachedInputName!!, cachedOutputName!!
+                cachedSession!!, cachedInputName!!, cachedOutputNames
             )
         }
 
@@ -148,31 +190,34 @@ internal object ScreenOnnxUiDetector {
             } finally {
                 options.close()
             }
-            val input = session.inputInfo.entries.firstOrNull()
-                ?: error("النموذج لا يحتوي مدخلاً")
-            val output = session.outputInfo.entries.firstOrNull()
-                ?: error("النموذج لا يحتوي مخرجاً")
+
+            val input = session.inputInfo.entries.singleOrNull()
+                ?: error("يجب أن يحتوي النموذج على مدخل واحد")
             val inputShape = (input.value.info as? TensorInfo)?.shape
                 ?: error("مدخل النموذج ليس Tensor")
-            val outputShape = (output.value.info as? TensorInfo)?.shape
-                ?: error("مخرج النموذج ليس Tensor")
-            if (inputShape.size != 4 ||
-                (inputShape[1] != -1L && inputShape[1] != 3L) ||
-                (inputShape[2] != -1L && inputShape[2] != INPUT_SIZE.toLong()) ||
-                (inputShape[3] != -1L && inputShape[3] != INPUT_SIZE.toLong())
-            ) error("يتطلب النموذج مدخلاً NCHW بحجم 960×960 وثلاث قنوات")
-            if (outputShape.size != 3 ||
-                (outputShape[1] != (4 + labels.size).toLong() &&
-                    outputShape[2] != (4 + labels.size).toLong())
-            ) error("مخرج النموذج لا يطابق تنسيق YOLOv8 ذي 300 فئة")
+            require(inputShape.contentEquals(longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())))
 
+            val expectedOutputs = setOf("boxes_xyxy", "scores", "class_ids", "class_logits")
+            require(session.outputNames == expectedOutputs)
+            val outputShapes = session.outputInfo.mapValues { (_, node) ->
+                (node.info as? TensorInfo)?.shape ?: error("مخرج غير Tensor")
+            }
+            require(outputShapes["boxes_xyxy"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong(), 4L)) == true)
+            require(outputShapes["scores"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong())) == true)
+            require(outputShapes["class_ids"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong())) == true)
+            require(outputShapes["class_logits"]?.contentEquals(
+                longArrayOf(MAX_REGIONS.toLong(), CLASS_COUNT.toLong())
+            ) == true)
+
+            val outputNames = expectedOutputs.associateWith { it }
             cachedSession = session
             cachedModelPath = model.absolutePath
             cachedModelModified = model.lastModified()
             cachedInputName = input.key
-            cachedOutputName = output.key
-            cachedLabels = labels.toList()
-            SessionState(session, input.key, output.key)
+            cachedOutputNames = outputNames
+            cachedLabels = config.labels
+            cachedTemperature = config.classTemperature
+            SessionState(session, input.key, outputNames)
         }.getOrNull()
     }
 
@@ -192,65 +237,50 @@ internal object ScreenOnnxUiDetector {
         return output
     }
 
-    internal fun decodeYoloV8(
-        values: FloatArray,
-        shape: LongArray,
-        classCount: Int
+    internal fun decodeRegionOutputs(
+        boxes: FloatArray,
+        scores: FloatArray,
+        classIds: FloatArray,
+        classLogits: FloatArray
     ): List<ScreenRawDetection> {
-        if (shape.size != 3 || shape[0] != 1L) return emptyList()
-        val channels = 4 + classCount
-        val channelFirst = shape[1] == channels.toLong()
-        val candidateCount = if (channelFirst) shape[2].toInt() else shape[1].toInt()
-        if (candidateCount <= 0 || candidateCount > MAX_RAW_DETECTIONS ||
-            values.size != channels * candidateCount
+        if (boxes.size != MAX_REGIONS * 4 ||
+            scores.size != MAX_REGIONS ||
+            classIds.size != MAX_REGIONS ||
+            classLogits.size != MAX_REGIONS * CLASS_COUNT
         ) return emptyList()
 
-        fun value(candidate: Int, channel: Int): Float =
-            if (channelFirst) values[channel * candidateCount + candidate]
-            else values[candidate * channels + channel]
-
-        val output = ArrayList<ScreenRawDetection>()
-        for (index in 0 until candidateCount) {
-            val centerX = value(index, 0)
-            val centerY = value(index, 1)
-            val width = value(index, 2)
-            val height = value(index, 3)
-            if (!centerX.isFinite() || !centerY.isFinite() ||
-                !width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f
+        val detections = ArrayList<ScreenRawDetection>()
+        for (index in 0 until MAX_REGIONS) {
+            val score = scores[index]
+            val classIdValue = classIds[index]
+            if (!score.isFinite() || score !in MIN_SCORE..1f ||
+                !classIdValue.isFinite() || classIdValue != classIdValue.toInt().toFloat()
             ) continue
+            val classIndex = classIdValue.toInt()
+            if (classIndex !in 0 until CLASS_COUNT) continue
 
-            var bestClass = -1
-            var bestScore = 0f
-            val scores = ArrayList<Float>(classCount)
-            for (classIndex in 0 until classCount) {
-                val score = value(index, 4 + classIndex)
-                if (!score.isFinite() || score !in 0f..1f) {
-                    scores.clear()
-                    break
-                }
-                scores.add(score)
-                if (score > bestScore) {
-                    bestScore = score
-                    bestClass = classIndex
-                }
-            }
-            if (scores.size != classCount || bestClass < 0 || bestScore < MIN_SCORE) continue
+            val offset = index * 4
+            val coordinates = boxes.sliceArray(offset until offset + 4)
+            if (coordinates.any { !it.isFinite() }) continue
             val bounds = ScreenElementBounds(
-                (centerX - width / 2f).toInt(),
-                (centerY - height / 2f).toInt(),
-                (centerX + width / 2f).toInt(),
-                (centerY + height / 2f).toInt()
+                coordinates[0].toInt(), coordinates[1].toInt(),
+                coordinates[2].toInt(), coordinates[3].toInt()
             )
             if (!bounds.isValid) continue
-            output.add(
+
+            val logitsOffset = index * CLASS_COUNT
+            val logits = classLogits.sliceArray(logitsOffset until logitsOffset + CLASS_COUNT)
+            if (logits.any { !it.isFinite() }) continue
+            detections.add(
                 ScreenRawDetection(
                     bounds = bounds,
-                    confidence = bestScore,
-                    classIndex = bestClass
+                    confidence = score,
+                    classIndex = classIndex,
+                    classLogits = logits.toList()
                 )
             )
         }
-        return output
+        return detections
     }
 
     private fun flattenNumeric(value: Any): FloatArray {
@@ -274,9 +304,14 @@ internal object ScreenOnnxUiDetector {
     private fun unavailable(message: String) =
         ScreenOnnxDetectionResult(emptyList(), available = false, failureMessage = message)
 
+    private data class ModelConfig(
+        val labels: List<String>,
+        val classTemperature: Float
+    )
+
     private data class SessionState(
         val session: OrtSession,
         val inputName: String,
-        val outputName: String
+        val outputNames: Map<String, String>
     )
 }
