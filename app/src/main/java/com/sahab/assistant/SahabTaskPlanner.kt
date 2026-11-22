@@ -22,6 +22,9 @@ object SahabTaskPlanner {
                 ?: if (hasMultiSourceSearchShape(clause)) null else planAtomic(clause)
         }
         if (clausePlans.any { it == null }) {
+            if (clauses.any { hasMultiSourceSearchShape(it) && planMultiSourceSearch(it) == null }) {
+                return null
+            }
             // Preserve established grammars whose payload is not a standalone
             // command, without allowing a broad app-launch match to swallow a goal.
             val establishedCompound = planAtomic(raw)
