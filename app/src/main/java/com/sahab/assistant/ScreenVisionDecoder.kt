@@ -68,10 +68,12 @@ internal object ScreenVisionDecoder {
                 sourceBounds.bottom.toFloat() / transform.sourceHeight
             ).clamp() ?: return@mapNotNull null
 
+            val catalogClass = ScreenVisualClassCatalog.findById(label)
             DecodedDetection(
                 bounds = normalized,
                 confidence = detection.confidence,
                 classLabel = label,
+                caption = catalogClass?.labelAr.orEmpty(),
                 role = roleFromLabel(label),
                 interpretation = interpretation
             )
@@ -94,6 +96,7 @@ internal object ScreenVisionDecoder {
                 id = "screen-vision-$index",
                 bounds = detection.bounds,
                 role = detection.role,
+                caption = detection.caption,
                 confidence = detection.confidence,
                 source = ScreenPerceptionSource.VISUAL_MODEL,
                 modelLabel = detection.classLabel,
@@ -103,21 +106,23 @@ internal object ScreenVisionDecoder {
     }
 
     private fun roleFromLabel(label: String): ScreenVisualRole {
-        val normalized = label.lowercase().replace('_', ' ').replace('-', ' ')
+        val catalogClass = ScreenVisualClassCatalog.findById(label)
+        val normalized = (catalogClass?.labelEn ?: label)
+            .lowercase().replace('_', ' ').replace('-', ' ')
         return when {
             "button" in normalized || "utility" in normalized -> ScreenVisualRole.BUTTON
-            "icon" in normalized || "app" == normalized -> ScreenVisualRole.ICON
-            "text input" in normalized || "search field" in normalized ||
-                "search bar" in normalized || "input" in normalized -> ScreenVisualRole.INPUT
             "checkbox" in normalized -> ScreenVisualRole.CHECKBOX
             "switch" in normalized || "toggle" in normalized -> ScreenVisualRole.SWITCH
             "radio" in normalized -> ScreenVisualRole.RADIO
+            "text input" in normalized || "search field" in normalized ||
+                "search bar" in normalized || "password" in normalized ||
+                "email field" in normalized || "input" in normalized -> ScreenVisualRole.INPUT
             "tab" in normalized -> ScreenVisualRole.TAB
             "toolbar" in normalized -> ScreenVisualRole.TOOLBAR
-            "navigation" in normalized -> ScreenVisualRole.NAVIGATION
+            "navigation" in normalized || normalized == "back" ||
+                normalized == "forward" || normalized == "home" -> ScreenVisualRole.NAVIGATION
             "scroll" in normalized -> ScreenVisualRole.SCROLL_REGION
-            "list item" in normalized -> ScreenVisualRole.LIST_ITEM
-            "list" in normalized -> ScreenVisualRole.LIST_ITEM
+            "list item" in normalized || normalized == "list" -> ScreenVisualRole.LIST_ITEM
             "card" in normalized -> ScreenVisualRole.CARD
             "dialog" in normalized || "alert" in normalized -> ScreenVisualRole.DIALOG
             "menu" in normalized -> ScreenVisualRole.MENU
@@ -125,6 +130,13 @@ internal object ScreenVisionDecoder {
                 ScreenVisualRole.IMAGE
             "text" in normalized || "heading" in normalized || "link" in normalized ->
                 ScreenVisualRole.TEXT
+            catalogClass?.category == "navigation" -> ScreenVisualRole.NAVIGATION
+            catalogClass?.category in setOf(
+                "communication", "media", "content_actions", "system_device",
+                "browser_web", "commerce_payments", "productivity_files",
+                "maps_travel", "accessibility_feedback"
+            ) -> ScreenVisualRole.ICON
+            catalogClass?.category == "input_forms" -> ScreenVisualRole.INPUT
             else -> ScreenVisualRole.UNKNOWN
         }
     }
@@ -133,6 +145,7 @@ internal object ScreenVisionDecoder {
         val bounds: NormalizedScreenRect,
         val confidence: Float,
         val classLabel: String,
+        val caption: String,
         val role: ScreenVisualRole,
         val interpretation: ScreenVisualInterpretation?
     )
