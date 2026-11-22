@@ -13,12 +13,10 @@ internal class AccessibilityScreenReader(
 ) {
 
     fun readCurrentScreen(): String {
-        val root = service.rootInActiveWindow
-            ?: return "لا أستطيع قراءة الشاشة الحالية. تأكد من تفعيل خدمة إمكانية الوصول."
-        val snapshot = AccessibilityScreenSnapshotReader.capture(
-            root = root,
-            metrics = service.resources.displayMetrics
-        )
+        val snapshot = AccessibilityScreenSnapshotReader.capture(service)
+        if (snapshot.packageName.isBlank() && snapshot.elements.isEmpty()) {
+            return "لا أستطيع قراءة الشاشة الحالية. تأكد من تفعيل خدمة إمكانية الوصول."
+        }
         return if (snapshot.elements.isEmpty()) {
             "لم أجد عناصر مرئية يمكن قراءتها في الشاشة الحالية."
         } else {
