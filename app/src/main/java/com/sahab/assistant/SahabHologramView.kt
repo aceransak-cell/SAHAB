@@ -29,6 +29,10 @@ class SahabHologramView @JvmOverloads constructor(
         }
     }
 
+    companion object {
+        const val PREFS_KEY = "hologram_design"
+    }
+
     private var activeDesign = Design.CRYSTAL
     private var activeRenderer: SahabAnimatedHologramView? = null
     private var currentMode = Mode.IDLE
