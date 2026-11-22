@@ -163,7 +163,8 @@ object SahabBrain {
         domain: SahabIntentDomain,
         requiresClarification: Boolean
     ): SahabGoalFrame {
-        val operations = plan?.actions?.map(::operationForAction)?.distinct()
+        val plannedActions = plan?.orderedActionsOrNull() ?: plan?.actions.orEmpty()
+        val operations = plannedActions.map(::operationForAction).distinct()
             ?.takeIf { it.isNotEmpty() }
             ?: if (command == SahabCommand.ReadAndSummarizeCurrentArticle) {
                 listOf(SahabGoalOperation.READ, SahabGoalOperation.SUMMARIZE)
@@ -171,7 +172,7 @@ object SahabBrain {
                 listOf(operationForDomain(domain, command))
             }
 
-        val target = plan?.actions?.firstNotNullOfOrNull { action ->
+        val target = plannedActions.firstNotNullOfOrNull { action ->
             when (action) {
                 is SahabTaskAction.OpenInstalledApp -> action.spokenName
                 is SahabTaskAction.SearchInApp -> action.spokenName
@@ -203,7 +204,7 @@ object SahabBrain {
             else -> null
         }
 
-        val needsFreshContext = plan?.actions?.any {
+        val needsFreshContext = plannedActions.any {
             it is SahabTaskAction.SearchCurrentApp ||
                 it is SahabTaskAction.SearchInApp ||
                 it is SahabTaskAction.ClickScreenElement
