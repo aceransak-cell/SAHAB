@@ -295,11 +295,11 @@ object SahabTaskPlanner {
         // Explicit write-and-send requests are executable without a second
         // confirmation prompt. The send action is still guarded at runtime by
         // same-app, focused-field, exact-text, unique-send-control and dedupe checks.
-        val sendSuffix = "(?:(?:ثم|و)\\\\s*)?(?:ارسل(?:ه|ها)?|ابعث(?:ه|ها)?|ابعت(?:ه|ها)?|اضغط(?:\\\\s+على)?\\\\s+(?:زر\\\\s+)?الارسال|اضغط\\\\s+ارسال)$"
-        val writePrefixes = "(?:اكتب(?:\\\\s+لي)?|دون|سجل|ادخل|ضع)"
+        val sendSuffix = "(?:(?:ثم|و)\\s*)?(?:ارسل(?:ه|ها)?|ابعث(?:ه|ها)?|ابعت(?:ه|ها)?|اضغط(?:\\s+على)?\\s+(?:زر\\s+)?الارسال|اضغط\\s+ارسال)$"
+        val writePrefixes = "(?:اكتب(?:\\s+لي)?|دون|سجل|ادخل|ضع)"
         val messagePatterns = listOf(
-            Regex("^$writePrefixes\\\\s+(.+?)\\\\s+(?:(?:في|داخل)\\\\s+(?:حقل|الخانة)(?:\\\\s+(?:الرسالة|النص))?\\\\s*)?$sendSuffix"),
-            Regex("^$writePrefixes\\\\s+(?:في|داخل)\\\\s+(?:حقل|الخانة)(?:\\\\s+(?:الرسالة|النص))?\\\\s+(.+?)\\\\s*$sendSuffix")
+            Regex("^$writePrefixes\\s+(.+?)\\s+(?:(?:في|داخل)\\s+(?:حقل|الخانة)(?:\\s+(?:الرسالة|النص))?\\s*)?$sendSuffix"),
+            Regex("^$writePrefixes\\s+(?:في|داخل)\\s+(?:حقل|الخانة)(?:\\s+(?:الرسالة|النص))?\\s+(.+?)\\s*$sendSuffix")
         )
         val message = messagePatterns.firstNotNullOfOrNull { pattern ->
             pattern.find(text)?.groupValues?.get(1)?.trim()
