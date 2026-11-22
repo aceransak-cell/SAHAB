@@ -32,7 +32,8 @@ internal data class ScreenElementSnapshot(
     val actions: List<String>,
     val collectionInfo: String?,
     val collectionItemInfo: String?,
-    val rangeInfo: String?
+    val rangeInfo: String?,
+    val windowId: Int = -1
 ) {
     val actionable: Boolean
         get() = visible && enabled &&
@@ -68,6 +69,17 @@ internal data class ScreenElementBounds(
  * Fresh in-memory screen description. Persistence is deliberately left to a
  * separate, privacy-reviewed learning component.
  */
+internal data class ScreenWindowDescriptor(
+    val id: Int,
+    val type: Int,
+    val layer: Int,
+    val active: Boolean,
+    val focused: Boolean,
+    val packageName: String,
+    val className: String,
+    val elementCount: Int
+)
+
 internal data class ScreenSemanticSnapshot(
     val packageName: String,
     val windowClass: String,
@@ -76,7 +88,8 @@ internal data class ScreenSemanticSnapshot(
     val screenHeight: Int,
     val density: Float,
     val elements: List<ScreenElementSnapshot>,
-    val truncated: Boolean
+    val truncated: Boolean,
+    val windows: List<ScreenWindowDescriptor> = emptyList()
 ) {
     val actionableElements: List<ScreenElementSnapshot>
         get() = elements.filter { it.actionable }
@@ -92,6 +105,9 @@ internal data class ScreenSemanticSnapshot(
             "خريطة الشاشة: ${screenWidth}×${screenHeight}، " +
                 "العناصر المرئية ${elements.size}، العناصر التفاعلية ${actionableElements.size}"
         )
+        if (windows.isNotEmpty()) {
+            output.add("النوافذ المرصودة: ${windows.size}")
+        }
 
         val interactive = actionableElements
         if (interactive.isNotEmpty()) {
