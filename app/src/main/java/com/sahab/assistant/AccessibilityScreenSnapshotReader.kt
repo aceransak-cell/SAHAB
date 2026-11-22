@@ -5,7 +5,6 @@ import android.graphics.Rect
 import android.os.Build
 import android.util.DisplayMetrics
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityWindowInfo
 
 /**
  * Converts the live Android accessibility tree into a bounded, immutable screen map.
