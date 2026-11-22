@@ -83,14 +83,30 @@ internal class VoiceTaskSearchHandler(
                         val submitted = SahabAccessibilityService.submitSearch()
                         SahabDiagnostics.record(context, "IN_APP_SEARCH", submitted)
                         val visibleResults = if (submitted) SahabAccessibilityService.readInteractiveResults() else emptyList()
-                        val verified = VoiceTaskActionVerifier.searchResultsVerified(submitted, visibleResults.size)
+                        val resultsVerified = VoiceTaskActionVerifier.searchResultsVerified(submitted, visibleResults.size)
+                        val verification = VoiceTaskActionVerifier.classify(
+                            actionAccepted = submitted,
+                            postconditionVerified = if (resultsVerified) true else null,
+                            evidenceFresh = submitted,
+                            evidenceSource = ActionEvidenceSource.SEARCH_RESULTS,
+                            reasonCode = when {
+                                !submitted -> "SEARCH_SUBMISSION_REJECTED"
+                                resultsVerified -> "SEARCH_RESULTS_VISIBLE"
+                                else -> "SEARCH_RESULTS_NOT_CONFIRMED"
+                            }
+                        )
                         finish(
-                            when {
-                                !submitted -> "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث."
-                                verified -> "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
-                                else -> "أرسلت البحث داخل ${opened.label}، لكن لم أتحقق من ظهور نتائج قابلة للقراءة."
+                            when (verification.outcome) {
+                                ActionOutcome.VERIFIED_FAILURE -> "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث."
+                                ActionOutcome.VERIFIED_SUCCESS -> "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
+                                ActionOutcome.AMBIGUOUS -> "أرسلت البحث داخل ${opened.label}، لكن لم أتحقق من ظهور نتائج قابلة للقراءة."
+                                ActionOutcome.NOT_APPLICABLE -> "تعذر تحديد نتيجة البحث."
                             },
-                            verified
+                            when (verification.outcome) {
+                                ActionOutcome.VERIFIED_SUCCESS -> true
+                                ActionOutcome.VERIFIED_FAILURE -> false
+                                ActionOutcome.AMBIGUOUS, ActionOutcome.NOT_APPLICABLE -> null
+                            }
                         )
                     }, 450L)
                 }
