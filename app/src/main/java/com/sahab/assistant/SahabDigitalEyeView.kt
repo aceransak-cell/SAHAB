@@ -2,9 +2,7 @@ package com.sahab.assistant
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.DashPathEffect
-import android.graphics.Paint
 import android.graphics.RectF
 import kotlin.math.cos
 import kotlin.math.sin
