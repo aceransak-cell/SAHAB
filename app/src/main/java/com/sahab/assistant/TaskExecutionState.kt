@@ -105,7 +105,7 @@ object TaskCheckpointStore {
         if (totalSteps <= 0) return false
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_ACTIVE, true)
-            .putInt(KEY_STEP, 0)
+            .putInt(KEY_STEP, 1)
             .putInt(KEY_TOTAL, totalSteps)
             .putLong(KEY_STARTED_AT, System.currentTimeMillis())
             .putString(KEY_PACKAGE, packageName.orEmpty().take(180))
