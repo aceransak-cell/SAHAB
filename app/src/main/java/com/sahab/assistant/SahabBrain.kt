@@ -172,6 +172,12 @@ object SahabBrain {
                 is SahabTaskAction.OpenUrl -> action.label
                 else -> null
             }
+        } ?: when (command) {
+            is SahabCommand.Tap -> command.target
+            is SahabCommand.LongPress -> command.target
+            is SahabCommand.Drag -> command.source
+            is SahabCommand.CallContact -> command.name
+            else -> null
         }
 
         val payload = plan?.actions?.firstNotNullOfOrNull { action ->
@@ -181,10 +187,17 @@ object SahabBrain {
                 is SahabTaskAction.SearchCurrentApp -> action.query
                 else -> null
             }
-        } ?: (command as? SahabCommand.AcademicQuestion)?.query
+        } ?: when (command) {
+            is SahabCommand.TypeText -> command.text
+            is SahabCommand.PlayMusic -> command.query
+            is SahabCommand.AcademicQuestion -> command.query
+            is SahabCommand.ReplaceText -> command.newText
+            else -> null
+        }
 
         val needsFreshContext = plan?.actions?.any {
             it is SahabTaskAction.SearchCurrentApp ||
+                it is SahabTaskAction.SearchInApp ||
                 it is SahabTaskAction.ClickScreenElement
         } ?: (command is SahabCommand.Tap ||
             command is SahabCommand.TapOrdinal ||
