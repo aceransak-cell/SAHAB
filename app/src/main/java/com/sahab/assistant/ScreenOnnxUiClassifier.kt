@@ -280,7 +280,20 @@ internal object ScreenOnnxUiClassifier {
         require(input.getInt(0) == 1 && input.getInt(1) == 3)
         require(input.getInt(2) == INPUT_SIZE && input.getInt(3) == INPUT_SIZE)
         val range = metadata.getJSONArray("input_range")
-        require(range.length() == 2 && range.getDouble(0) == 0.0 && range.getDouble(1) == 1.0)
+        require(range.length() == 2 &&
+            kotlin.math.abs(range.getDouble(0) - (-2.118)) < 0.002 &&
+            kotlin.math.abs(range.getDouble(1) - 2.640) < 0.002
+        )
+        val normalization = metadata.getJSONObject("input_normalization")
+        val mean = normalization.getJSONArray("mean")
+        val std = normalization.getJSONArray("std")
+        require(mean.length() == 3 && std.length() == 3)
+        require(kotlin.math.abs(mean.getDouble(0) - 0.485) < 0.0001)
+        require(kotlin.math.abs(mean.getDouble(1) - 0.456) < 0.0001)
+        require(kotlin.math.abs(mean.getDouble(2) - 0.406) < 0.0001)
+        require(kotlin.math.abs(std.getDouble(0) - 0.229) < 0.0001)
+        require(kotlin.math.abs(std.getDouble(1) - 0.224) < 0.0001)
+        require(kotlin.math.abs(std.getDouble(2) - 0.225) < 0.0001)
         require(metadata.getJSONObject("outputs").has("class_logits"))
 
         val modelSha = metadata.getString("model_sha256").lowercase()
@@ -399,9 +412,12 @@ internal object ScreenOnnxUiClassifier {
         val output = FloatArray(planeSize * 3)
         for (index in pixels.indices) {
             val color = pixels[index]
-            output[index] = ((color shr 16) and 0xFF) / 255f
-            output[planeSize + index] = ((color shr 8) and 0xFF) / 255f
-            output[planeSize * 2 + index] = (color and 0xFF) / 255f
+            val red = ((color shr 16) and 0xFF) / 255f
+            val green = ((color shr 8) and 0xFF) / 255f
+            val blue = (color and 0xFF) / 255f
+            output[index] = (red - 0.485f) / 0.229f
+            output[planeSize + index] = (green - 0.456f) / 0.224f
+            output[planeSize * 2 + index] = (blue - 0.406f) / 0.225f
         }
         return output
     }
