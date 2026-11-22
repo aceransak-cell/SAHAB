@@ -34,6 +34,8 @@ from audit_dataset_provenance import (
 
 LABELS = {"not_back": 0, "back": 1}
 IMAGE_SIZE = 224
+IMAGENET_MEAN = np.asarray([0.485, 0.456, 0.406], dtype=np.float32).reshape(1, 1, 3)
+IMAGENET_STD = np.asarray([0.229, 0.224, 0.225], dtype=np.float32).reshape(1, 1, 3)
 
 
 def seed_everything(seed: int) -> None:
@@ -161,6 +163,7 @@ class CandidateCropDataset(Dataset):
             if random.random() < 0.15:
                 image = ImageEnhance.Color(image).enhance(random.uniform(0.90, 1.10))
         array = np.asarray(image, dtype=np.float32) / 255.0
+        array = (array - IMAGENET_MEAN) / IMAGENET_STD
         tensor = torch.from_numpy(array).permute(2, 0, 1)
         return tensor, torch.tensor(item["_label_id"], dtype=torch.long)
 
