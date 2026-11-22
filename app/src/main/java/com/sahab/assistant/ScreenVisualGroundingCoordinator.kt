@@ -1,0 +1,218 @@
+package com.sahab.assistant
+
+import android.graphics.Bitmap
+import android.os.Build
+import android.view.Display
+import java.io.Closeable
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+/**
+ * Captures a privacy-redacted screen, runs local semantic grounding off the main
+ * thread, then re-reads the live accessibility tree before exposing a match.
+ */
+internal class ScreenVisualGroundingCoordinator(
+    private val service: SahabAccessibilityService
+) : Closeable {
+    private val worker = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "Sahab-Visual-Grounding").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var model: GoClickScreenGrounder? = null
+
+    fun locate(
+        targetDescription: String,
+        callback: (ScreenVisualGroundingOutcome) -> Unit
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            callback(ScreenVisualGroundingOutcome.failure("الرؤية البصرية تحتاج Android 11 أو أحدث"))
+            return
+        }
+        val query = targetDescription.trim()
+        if (query.length !in 2..200) {
+            callback(ScreenVisualGroundingOutcome.failure("صف العنصر المطلوب بعبارة من حرفين إلى 200 حرف"))
+            return
+        }
+
+        val initialRoot = service.rootInActiveWindow
+        if (initialRoot == null) {
+            callback(ScreenVisualGroundingOutcome.failure("لا توجد نافذة تطبيق نشطة لتحليلها"))
+            return
+        }
+        val initialPackage = initialRoot.packageName?.toString().orEmpty()
+        val initialSignature = ScreenFingerprint.create(initialRoot)
+        val initialSnapshot = AccessibilityScreenSnapshotReader.capture(service)
+
+        try {
+            service.takeScreenshot(
+                Display.DEFAULT_DISPLAY,
+                service.mainExecutor,
+                object : android.accessibilityservice.AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(
+                        screenshot: android.accessibilityservice.AccessibilityService.ScreenshotResult
+                    ) {
+                        val hardwareBuffer = screenshot.hardwareBuffer
+                        val bitmap = try {
+                            Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
+                                ?.copy(Bitmap.Config.ARGB_8888, false)
+                        } finally {
+                            hardwareBuffer.close()
+                        }
+
+                        if (bitmap == null) {
+                            callback(ScreenVisualGroundingOutcome.failure("تعذر تجهيز صورة الشاشة"))
+                            return
+                        }
+
+                        AccessibilitySensitiveRegionRedactor.redact(
+                            bitmap,
+                            service.rootInActiveWindow,
+                            service.resources.displayMetrics
+                        )
+
+                        try {
+                            worker.execute {
+                                runInference(
+                                    bitmap = bitmap,
+                                    query = query,
+                                    packageName = initialPackage,
+                                    signature = initialSignature,
+                                    initialSnapshot = initialSnapshot,
+                                    callback = callback
+                                )
+                            }
+                        } catch (error: Exception) {
+                            bitmap.recycle()
+                            callback(
+                                ScreenVisualGroundingOutcome.failure(
+                                    error.message ?: "تعذر تشغيل محرك الرؤية"
+                                )
+                            )
+                        }
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        callback(
+                            ScreenVisualGroundingOutcome.failure(
+                                "تعذر التقاط الشاشة للتحليل البصري (رمز $errorCode)"
+                            )
+                        )
+                    }
+                }
+            )
+        } catch (error: Exception) {
+            callback(
+                ScreenVisualGroundingOutcome.failure(
+                    error.message ?: "تعذر بدء التقاط الشاشة"
+                )
+            )
+        }
+    }
+
+    private fun runInference(
+        bitmap: Bitmap,
+        query: String,
+        packageName: String,
+        signature: String,
+        initialSnapshot: ScreenSemanticSnapshot,
+        callback: (ScreenVisualGroundingOutcome) -> Unit
+    ) {
+        val point = try {
+            val activeModel = model ?: GoClickScreenGrounder().also {
+                it.initialize(service.applicationContext)
+                model = it
+            }
+            activeModel.locate(bitmap, query)
+        } catch (error: Exception) {
+            service.mainExecutor.execute {
+                callback(
+                    ScreenVisualGroundingOutcome.failure(
+                        error.message ?: "فشل تحليل صورة الشاشة"
+                    )
+                )
+            }
+            null
+        } finally {
+            bitmap.recycle()
+        } ?: return
+
+        service.mainExecutor.execute {
+            val currentRoot = service.rootInActiveWindow
+            val currentPackage = currentRoot?.packageName?.toString().orEmpty()
+            val currentSignature = ScreenFingerprint.create(currentRoot)
+
+            if (currentPackage != packageName || currentSignature != signature) {
+                callback(
+                    ScreenVisualGroundingOutcome(
+                        success = false,
+                        point = null,
+                        matchedElementLabel = null,
+                        matchedElementBounds = null,
+                        actionableAccessibilityMatch = false,
+                        staleScreen = true,
+                        error = "تغيرت الشاشة أثناء التحليل؛ أعد تحديد العنصر على الشاشة الحالية"
+                    )
+                )
+                return@execute
+            }
+
+            val freshSnapshot = AccessibilityScreenSnapshotReader.capture(service)
+            val displayX = (point.normalizedX * freshSnapshot.screenWidth).roundToInt()
+            val displayY = (point.normalizedY * freshSnapshot.screenHeight).roundToInt()
+
+            val matched = freshSnapshot.elements.asSequence()
+                .filter { element ->
+                    element.visible && element.enabled && !element.password &&
+                        element.bounds.isValid &&
+                        displayX >= element.bounds.left && displayX < element.bounds.right &&
+                        displayY >= element.bounds.top && displayY < element.bounds.bottom &&
+                        (element.clickable || element.longClickable || element.checkable ||
+                            element.actions.contains("نقر"))
+                }
+                .minByOrNull { it.bounds.area }
+
+            callback(
+                ScreenVisualGroundingOutcome(
+                    success = true,
+                    point = point,
+                    matchedElementLabel = matched?.let {
+                        listOf(it.label, it.hint, it.role).firstOrNull(String::isNotBlank).orEmpty()
+                    },
+                    matchedElementBounds = matched?.bounds,
+                    actionableAccessibilityMatch = matched != null,
+                    staleScreen = false,
+                    error = null
+                )
+            )
+        }
+    }
+
+    override fun close() {
+        worker.shutdownNow()
+        model?.close()
+        model = null
+    }
+}
+
+internal data class ScreenVisualGroundingOutcome(
+    val success: Boolean,
+    val point: ScreenGroundingPoint?,
+    val matchedElementLabel: String?,
+    val matchedElementBounds: ScreenElementBounds?,
+    val actionableAccessibilityMatch: Boolean,
+    val staleScreen: Boolean,
+    val error: String?
+) {
+    companion object {
+        fun failure(message: String) = ScreenVisualGroundingOutcome(
+            success = false,
+            point = null,
+            matchedElementLabel = null,
+            matchedElementBounds = null,
+            actionableAccessibilityMatch = false,
+            staleScreen = false,
+            error = message
+        )
+    }
+}
