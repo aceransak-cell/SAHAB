@@ -169,6 +169,9 @@ class SahabAccessibilityService : AccessibilityService() {
     fun copyFocusedText(): Boolean =
         AccessibilityClipboardController(this).copyFocusedText()
 
+    fun copyChatGptCodeBlock(): Boolean =
+        AccessibilityClipboardController(this).copyChatGptCodeBlock()
+
     fun pasteIntoFocusedField(): Boolean =
         AccessibilityClipboardController(this).pasteIntoFocusedField()
 
@@ -402,6 +405,7 @@ class SahabAccessibilityService : AccessibilityService() {
             instance?.dragBetweenLabels(source, destination) ?: false
         fun dismissKeyboard(): Boolean = instance?.dismissKeyboard() ?: false
         fun copyFocusedText(): Boolean = instance?.copyFocusedText() ?: false
+        fun copyChatGptCodeBlock(): Boolean = instance?.copyChatGptCodeBlock() ?: false
         fun pasteIntoFocusedField(): Boolean = instance?.pasteIntoFocusedField() ?: false
         fun selectAllInFocusedField(): Boolean = instance?.selectAllInFocusedField() ?: false
         fun selectTextRange(startText: String, endText: String): Boolean =
