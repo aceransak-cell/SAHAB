@@ -59,7 +59,7 @@ internal class VoiceTaskSearchHandler(
                     if (VoiceTaskRetryPolicy.allowRetry(taskState, retryBudget)) {
                         taskState.waiting()
                         saveStatus("أنتظر ظهور ${opened.label} في المقدمة قبل التفاعل معه...")
-                        handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
+                        handler.postDelayed({ retrySearch(attempt + 1, searchFieldOpened) }, 650L)
                     } else {
                         finish("لم أتحقق من ظهور ${opened.label} في المقدمة؛ أوقفت البحث لحماية التطبيق المفتوح.", null)
                     }
