@@ -70,6 +70,43 @@ class ScreenVisionDecoderTest {
     }
 
     @Test
+    fun attachesCalibratedSelfExplanationForCanonicalThreeHundredClassLogits() {
+        val labels = ScreenVisualClassCatalog.all.map { it.id }
+        val logits = List(300) { index -> if (index == 5) 7f else -2f }
+        val source = ScreenElementBounds(100, 200, 500, 600)
+        val decoded = ScreenVisionDecoder.decode(
+            detections = listOf(
+                ScreenRawDetection(modelBounds(source), 0.99f, 5, logits)
+            ),
+            transform = transform,
+            classLabels = labels,
+            temperature = 1.4f,
+            calibrated = true
+        )
+
+        assertEquals(1, decoded.size)
+        assertEquals("NAV_006", decoded.single().modelLabel)
+        assertEquals("NAV_006", decoded.single().interpretation?.hypotheses?.first()?.classId)
+        assertEquals(true, decoded.single().interpretation?.calibrated)
+    }
+
+    @Test
+    fun rejectsDetectionWhenClassIndexConflictsWithItsOwnPosterior() {
+        val labels = ScreenVisualClassCatalog.all.map { it.id }
+        val logits = List(300) { index -> if (index == 6) 7f else -2f }
+        val source = ScreenElementBounds(100, 200, 500, 600)
+        val decoded = ScreenVisionDecoder.decode(
+            detections = listOf(
+                ScreenRawDetection(modelBounds(source), 0.99f, 5, logits)
+            ),
+            transform = transform,
+            classLabels = labels
+        )
+
+        assertTrue(decoded.isEmpty())
+    }
+
+    @Test
     fun invalidDecoderConfigurationProducesNoCandidates() {
         val source = ScreenElementBounds(100, 200, 500, 600)
         assertTrue(
