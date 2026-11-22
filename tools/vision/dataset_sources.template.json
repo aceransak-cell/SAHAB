@@ -24,6 +24,18 @@
       "image_rights": "review_required",
       "annotation_rights": "review_required",
       "attribution": "Sunkara et al., Towards Better Semantic Understanding of Mobile Interfaces, arXiv:2210.02663; retain CC-BY-SA-4.0 attribution and review share-alike obligations."
+    },
+    {
+      "source_id": "sbs_tiny_buttons_cc0",
+      "name": "Screaming Brain Studios - Tiny Buttons Pack",
+      "source_url": "https://screamingbrainstudios.itch.io/tiny-buttons-pack",
+      "revision": "Published archive SBS - Tiny Buttons Pack.rar; pin the downloaded archive SHA-256 and acquisition date in the dataset manifest",
+      "license_id": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "rights_evidence": "The publisher's asset page explicitly identifies the pack as CC0/Public Domain and permits commercial and non-commercial use. The pack contains 216 generic square/round button and bullet sprites in multiple colors and sizes; it does not provide semantic Back-arrow labels.",
+      "image_rights": "approved_for_training",
+      "annotation_rights": "approved_for_training",
+      "attribution": "Screaming Brain Studios - Tiny Buttons Pack (CC0-1.0). Credit is not required; retain this provenance record."
     }
   ]
 }
