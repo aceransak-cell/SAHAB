@@ -81,8 +81,13 @@ The official README declares CC-BY-SA-4.0 for the annotations. This is not the
 same license as CC-BY-4.0: the share-alike condition must be reviewed before
 using annotations to train a product model. The annotation files reference
 RICO screen IDs; the underlying RICO screenshot assets have separate terms.
-Therefore, RICO Semantics is a high-priority candidate, but both annotation
-share-alike obligations and screenshot rights must be approved independently.
+The official RICO copyright notice warns that screenshots may contain
+copyrighted work, places responsibility for use on the researcher, and says
+the terms also bind an employer when the researcher works for a for-profit
+commercial entity. A person authorized to bind the relevant organization must
+review and accept those terms before the images are used. Therefore, RICO
+Semantics is a high-priority candidate, but both annotation share-alike
+obligations and screenshot rights must be approved independently.
 
 ### MoCon
 
