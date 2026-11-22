@@ -64,7 +64,7 @@ object SahabTaskPlanner {
     private fun planMultiSourceSearch(raw: String): SahabTaskPlan? {
         val text = normalize(raw)
         val searchByQuery = Regex(
-            "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$"
+            "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+)\\s+(?:في|داخل)\\s+(.+)$"
         ).find(text)
         val searchBySources = Regex(
             "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:في|داخل)\\s+(.+?)\\s+(?:عن|على|علي)\\s+(.+)$"
@@ -104,7 +104,7 @@ object SahabTaskPlanner {
     private fun hasMultiSourceSearchShape(raw: String): Boolean {
         val text = normalize(raw)
         val sourceText = Regex(
-            "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$"
+            "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+)\\s+(?:في|داخل)\\s+(.+)$"
         ).find(text)?.groupValues?.get(2)
             ?: Regex(
                 "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:في|داخل)\\s+(.+?)\\s+(?:عن|على|علي)\\s+(.+)$"
@@ -241,7 +241,7 @@ object SahabTaskPlanner {
             ))
         }
 
-        val reverseAppSearch = Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$").find(text)
+        val reverseAppSearch = Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+)\\s+(?:في|داخل)\\s+(.+)$").find(text)
         if (reverseAppSearch != null) {
             val query = reverseAppSearch.groupValues[1].trim()
             val appName = reverseAppSearch.groupValues[2].trim()
