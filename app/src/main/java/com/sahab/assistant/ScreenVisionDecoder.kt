@@ -4,7 +4,8 @@ package com.sahab.assistant
 internal data class ScreenRawDetection(
     val bounds: ScreenElementBounds,
     val confidence: Float,
-    val classIndex: Int
+    val classIndex: Int,
+    val classLogits: List<Float> = emptyList()
 )
 
 /**
@@ -18,11 +19,14 @@ internal object ScreenVisionDecoder {
         classLabels: List<String>,
         confidenceThreshold: Float = 0.18f,
         nmsIouThreshold: Float = 0.45f,
-        maxDetections: Int = 250
+        maxDetections: Int = 250,
+        temperature: Float = 1f,
+        calibrated: Boolean = false
     ): List<ScreenVisualCandidate> {
         if (!transform.isValid || classLabels.isEmpty() ||
             !confidenceThreshold.isFinite() || confidenceThreshold !in 0f..1f ||
             !nmsIouThreshold.isFinite() || nmsIouThreshold !in 0f..1f ||
+            !temperature.isFinite() || temperature <= 0f ||
             maxDetections <= 0
         ) return emptyList()
 
@@ -37,6 +41,26 @@ internal object ScreenVisionDecoder {
                 ?: return@mapNotNull null
             val label = classLabels[detection.classIndex].trim()
                 .ifBlank { return@mapNotNull null }
+            val hasCanonicalClassMap = classLabels.size == 300 &&
+                classLabels.all { ScreenVisualClassCatalog.findById(it) != null }
+            val interpretation = if (
+                detection.classLogits.size == classLabels.size && hasCanonicalClassMap
+            ) {
+                val posterior = ScreenVisionInterpreter.interpret(
+                    logits = classLabels.mapIndexed { index, classId ->
+                        ScreenClassLogit(classId, detection.classLogits[index])
+                    },
+                    evidence = ScreenInterpretationEvidence(),
+                    temperature = temperature,
+                    calibrated = calibrated
+                )
+                if (posterior.confidenceBand == ScreenInterpretationDecision.INVALID_INPUT ||
+                    posterior.hypotheses.firstOrNull()?.classId != label
+                ) return@mapNotNull null
+                posterior
+            } else {
+                null
+            }
             val normalized = NormalizedScreenRect(
                 sourceBounds.left.toFloat() / transform.sourceWidth,
                 sourceBounds.top.toFloat() / transform.sourceHeight,
@@ -48,7 +72,8 @@ internal object ScreenVisionDecoder {
                 bounds = normalized,
                 confidence = detection.confidence,
                 classLabel = label,
-                role = roleFromLabel(label)
+                role = roleFromLabel(label),
+                interpretation = interpretation
             )
         }.sortedByDescending { it.confidence }
 
@@ -71,7 +96,8 @@ internal object ScreenVisionDecoder {
                 role = detection.role,
                 confidence = detection.confidence,
                 source = ScreenPerceptionSource.VISUAL_MODEL,
-                modelLabel = detection.classLabel
+                modelLabel = detection.classLabel,
+                interpretation = detection.interpretation
             )
         }
     }
@@ -107,6 +133,7 @@ internal object ScreenVisionDecoder {
         val bounds: NormalizedScreenRect,
         val confidence: Float,
         val classLabel: String,
-        val role: ScreenVisualRole
+        val role: ScreenVisualRole,
+        val interpretation: ScreenVisualInterpretation?
     )
 }
