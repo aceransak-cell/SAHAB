@@ -67,6 +67,23 @@ classes, but the official RICO page links a separate copyright notice. Do not
 ingest screenshots or derived assets for training until the exact terms are
 reviewed and documented.
 
+### RICO Semantics
+
+https://github.com/google-research-datasets/rico_semantics
+
+This is the strongest discovered mobile-specific source for semantic icon
+training. The official README reports approximately 500k human annotations:
+350k Icon Shape annotations, 78k Icon Semantics annotations and 66k UI
+elements with text-label associations. It provides normalized bounding boxes
+and train/validation/test annotation files.
+
+The official README declares CC-BY-SA-4.0 for the annotations. This is not the
+same license as CC-BY-4.0: the share-alike condition must be reviewed before
+using annotations to train a product model. The annotation files reference
+RICO screen IDs; the underlying RICO screenshot assets have separate terms.
+Therefore, RICO Semantics is a high-priority candidate, but both annotation
+share-alike obligations and screenshot rights must be approved independently.
+
 ### MoCon
 
 The MoCon release reports 10,364 mobile screenshots and 154 icon classes.
