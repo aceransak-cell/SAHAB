@@ -201,12 +201,15 @@ internal object ScreenOnnxUiClassifier {
             .filter { it.visible && it.actionable && !it.password && !it.editable && !it.scrollable }
             .filter { it.bounds.isValid }
             .filter { it.bounds.top <= snapshot.screenHeight * 0.35f }
-            .filter { it.bounds.left <= snapshot.screenWidth * 0.65f }
             .filter {
                 it.bounds.width in minimum..maximum &&
                     it.bounds.height in minimum..maximum
             }
-            .sortedWith(compareBy<ScreenElementSnapshot> { it.bounds.top }.thenBy { it.bounds.left })
+            .sortedWith(
+                compareBy<ScreenElementSnapshot> { it.bounds.top }
+                    .thenBy { min(it.bounds.left, snapshot.screenWidth - it.bounds.right) }
+                    .thenBy { it.bounds.left }
+            )
             .take(MAX_CANDIDATES)
             .toList()
     }
