@@ -19,7 +19,7 @@ internal class VoiceCurrentAppSearch(
         retryBudget: Int,
         completion: (String, Boolean) -> Unit
     ) {
-        fun attempt(number: Int) {
+        fun attempt(number: Int, searchFieldOpened: Boolean = false) {
             if (!isCurrentTask(generation)) return
             val modalState = SahabAccessibilityService.currentModalState()
             if (modalState.blocksAutomation) {
@@ -40,7 +40,7 @@ internal class VoiceCurrentAppSearch(
                         return
                     }
                     taskState.waiting()
-                    handler.postDelayed({ attempt(number + 1) }, 500L)
+                    handler.postDelayed({ attempt(number + 1, searchFieldOpened = true) }, 500L)
                     return
                 }
 
@@ -63,7 +63,7 @@ internal class VoiceCurrentAppSearch(
             }
 
             val currentPackage = SahabAccessibilityService.currentPackage().orEmpty()
-            val opened = SahabAccessibilityService.clickAnyScreenElement(
+            val opened = searchFieldOpened || SahabAccessibilityService.clickAnyScreenElement(
                 AppInteractionProfiles.searchLabels(currentPackage)
             )
             if (opened) {
