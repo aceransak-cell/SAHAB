@@ -565,4 +565,17 @@ class SahabBrainTest {
         assertEquals(SahabGoalRisk.NON_IDEMPOTENT, analysis.goal.risk)
     }
 
+
+    @Test
+    fun unresolvedMultiSourceSearchRequestsClarificationInsteadOfWebFallback() {
+        val analysis = SahabBrain.interpret(
+            "ابحث عن الذكاء الاصطناعي في تيليجرام وتطبيق غير معروف"
+        )
+
+        assertTrue(analysis.requiresClarification)
+        assertEquals("UNRESOLVED_SEARCH_SOURCE", analysis.clarificationReason)
+        assertEquals(SahabCommand.Unknown, analysis.command)
+        assertTrue(!analysis.goal.isComplete)
+    }
+
 }
