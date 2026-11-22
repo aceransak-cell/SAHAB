@@ -27,13 +27,26 @@ object ScreenMlKitLatinOcrEngine {
 
         val width = bitmap.width
         val height = bitmap.height
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val recognizer = runCatching {
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        }.getOrElse { error ->
+            mainHandler.post {
+                callback(
+                    OcrResult(
+                        "", emptyList(), 0,
+                        error.message ?: "خدمة ML Kit OCR غير متاحة",
+                        width, height
+                    )
+                )
+            }
+            return
+        }
         val task = runCatching {
             recognizer.process(InputImage.fromBitmap(bitmap, 0))
         }.getOrElse { error ->
             recognizer.close()
             mainHandler.post {
-                callback(OcrResult("", emptyList(), 0, error.message ?: "تعذر تشغيل ML Kit OCR"))
+                callback(OcrResult("", emptyList(), 0, error.message ?: "تعذر تشغيل ML Kit OCR", width, height))
             }
             return
         }
