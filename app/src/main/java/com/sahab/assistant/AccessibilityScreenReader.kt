@@ -33,7 +33,7 @@ internal class AccessibilityScreenReader(
                 .any { value ->
                     val normalized = value.lowercase()
                     "back" in normalized || "navigate_up" in normalized ||
-                        "رجوع" in normalized || "عودة" in normalized
+                        "رجوع" in normalized || "عودة" in normalized || "назад" in normalized
                 }
         }
 
