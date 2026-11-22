@@ -32,7 +32,7 @@ internal data class GoClickDownloadProgress(
  */
 internal object GoClickModelStore {
     private const val REPOSITORY =
-        "https://huggingface.co/ThreeLucky/Goclick-Ondevice/resolve/main/"
+        "https://huggingface.co/ThreeLucky/Goclick-Ondevice/resolve/54a422baf4349195e96da87ab209cab0c4732313/"
     private const val CONNECT_TIMEOUT_MS = 20_000
     private const val READ_TIMEOUT_MS = 45_000
     private const val BUFFER_SIZE = 256 * 1024
@@ -40,13 +40,23 @@ internal object GoClickModelStore {
     private data class ModelAsset(
         val name: String,
         val minimumBytes: Long,
-        val maximumBytes: Long
+        val maximumBytes: Long,
+        val expectedSha256: String? = null
     )
 
     private val assets = listOf(
-        ModelAsset("vision_encoder_int8.onnx", 80L * MB, 115L * MB),
-        ModelAsset("encoder_model_int8.onnx", 65L * MB, 105L * MB),
-        ModelAsset("decoder_model_int8.onnx", 110L * MB, 170L * MB),
+        ModelAsset(
+            "vision_encoder_int8.onnx", 94_872_282L, 94_872_282L,
+            "7420aaf2ca55759a5a31239df9b9a5915c94e6e5a14eb8175bab408e24169d3b"
+        ),
+        ModelAsset(
+            "encoder_model_int8.onnx", 83_332_149L, 83_332_149L,
+            "cab406d70f578e70c821f5b2187cc712358b08512e496aea038724ad6f8eb449"
+        ),
+        ModelAsset(
+            "decoder_model_int8.onnx", 137_835_519L, 137_835_519L,
+            "6aa8cdb3a33598c45e35b05b5b0e6dfa2d891e64800e88f2ebd00e725160f381"
+        ),
         ModelAsset("vocab.json", 64L, 20L * MB),
         ModelAsset("tokenizer.json", 64L, 20L * MB),
         ModelAsset("tokenizer_config.json", 2L, 2L * MB),
@@ -98,8 +108,12 @@ internal object GoClickModelStore {
         )
     }
 
-    private fun isValidCachedFile(file: File, asset: ModelAsset): Boolean =
-        file.isFile && file.length() in asset.minimumBytes..asset.maximumBytes
+    private fun isValidCachedFile(file: File, asset: ModelAsset): Boolean {
+        if (!file.isFile || file.length() !in asset.minimumBytes..asset.maximumBytes) return false
+        val expectedHash = asset.expectedSha256 ?: return true
+        val marker = File(file.parentFile, "${file.name}.sha256")
+        return marker.isFile && marker.readText().trim().equals(expectedHash, ignoreCase = true)
+    }
 
     private fun downloadAtomically(
         asset: ModelAsset,
@@ -132,6 +146,7 @@ internal object GoClickModelStore {
             }
 
             var total = 0L
+            val digest = MessageDigest.getInstance("SHA-256")
             BufferedInputStream(connection.inputStream, BUFFER_SIZE).use { input ->
                 BufferedOutputStream(FileOutputStream(temporary), BUFFER_SIZE).use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
@@ -143,6 +158,7 @@ internal object GoClickModelStore {
                             error("تجاوز ملف النموذج الحد المسموح: ${asset.name}")
                         }
                         output.write(buffer, 0, count)
+                        digest.update(buffer, 0, count)
                         onProgress(total, expected)
                     }
                     output.flush()
@@ -155,12 +171,21 @@ internal object GoClickModelStore {
             if (expected != null && total != expected) {
                 error("اكتمل تنزيل غير مطابق للحجم المعلن: ${asset.name}")
             }
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            if (asset.expectedSha256 != null &&
+                !actualHash.equals(asset.expectedSha256, ignoreCase = true)
+            ) {
+                error("فشل التحقق من سلامة ملف النموذج: ${asset.name}")
+            }
 
             if (destination.exists() && !destination.delete()) {
                 error("تعذر استبدال ملف النموذج: ${asset.name}")
             }
             if (!temporary.renameTo(destination)) {
                 error("تعذر تثبيت ملف النموذج: ${asset.name}")
+            }
+            asset.expectedSha256?.let { expectedHash ->
+                File(destination.parentFile, "${destination.name}.sha256").writeText(expectedHash)
             }
         } catch (error: Exception) {
             temporary.delete()
