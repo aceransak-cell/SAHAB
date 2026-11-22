@@ -12,7 +12,6 @@ import torch
 from PIL import Image, ImageOps
 from torch import nn
 from torchvision.models import mobilenet_v3_small
-from audit_dataset_provenance import load_json, source_registry, sha256_file
 from onnxruntime.quantization import (
     CalibrationDataReader,
     QuantFormat,
@@ -20,8 +19,11 @@ from onnxruntime.quantization import (
     quantize_static,
 )
 
+from audit_dataset_provenance import load_json, source_registry, sha256_file
+
 
 IMAGE_SIZE = 224
+MAX_INT8_BYTES = 5_000_000
 
 
 def load_model(checkpoint_path: Path):
@@ -71,11 +73,10 @@ def main():
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--dataset-root", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, default=None)
+    parser.add_argument("--sources-json", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/nav001"))
-    parser.add_argument("--sources-json", type=Path, required=True)
-    parser.add_argument("--calibration-samples", type=int, default=256)
-    parser.add_argument("--sources-json", type=Path, required=True)
     parser.add_argument("--validation-report", type=Path, default=None)
+    parser.add_argument("--calibration-samples", type=int, default=256)
     parser.add_argument("--p95-latency-ms", type=float, default=None)
     parser.add_argument("--peak-ram-mb", type=float, default=None)
     args = parser.parse_args()
@@ -86,29 +87,52 @@ def main():
     manifest_path = args.manifest or args.dataset_root / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     registry = source_registry(load_json(args.sources_json))
-    used_source_ids = sorted({str(item.get("source_id", "")) for item in manifest.get("samples", [])})
-    if not used_source_ids or any(source_id not in registry for source_id in used_source_ids):
-        raise SystemExit("Manifest references missing or unapproved sources")
+    source_ids = sorted({
+        str(item.get("source_id", "")).strip()
+        for item in manifest.get("samples", [])
+    })
+    if not source_ids or "" in source_ids:
+        raise SystemExit("Training manifest contains missing source provenance")
+
     source_records = []
-    for source_id in used_source_ids:
-        source = registry[source_id]
-        if source.get("license_id") != "CC0-1.0":
-            raise SystemExit("NAV_001 pilot currently accepts only CC0-1.0 sources")
+    for source_id in source_ids:
+        source = registry.get(source_id)
+        if not source:
+            raise SystemExit(f"Unknown source in NAV_001 manifest: {source_id}")
+        if (
+            source.get("image_rights") != "approved_for_training"
+            or source.get("annotation_rights") != "approved_for_training"
+            or source.get("license_id") != "CC0-1.0"
+            or not str(source.get("source_url", "")).startswith("https://")
+        ):
+            raise SystemExit(f"Source is not approved CC0 training material: {source_id}")
         source_records.append({
             "source_id": source_id,
             "source_url": source["source_url"],
             "license_id": source["license_id"],
         })
-    report_path = args.output_dir / "validation_report.json"
-    if not report_path.is_file():
+
+    validation_path = args.validation_report or args.output_dir / "validation_report.json"
+    if not validation_path.is_file():
         raise SystemExit("Training validation_report.json is required before export")
-    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report = json.loads(validation_path.read_text(encoding="utf-8"))
+    release_gate = report.get("release_gate", {})
     test_metrics = report.get("test_metrics", {})
-    threshold = float(report.get("validation_threshold_selection", {}).get("threshold", -1))
-    precision = float(test_metrics.get("precision", -1))
-    recall = float(test_metrics.get("recall", -1))
-    if not (0.0 <= threshold <= 1.0 and 0.0 <= precision <= 1.0 and 0.0 <= recall <= 1.0):
-        raise SystemExit("Training report is missing valid held-out test metrics")
+    threshold_report = report.get("validation_threshold_selection", {})
+    if not release_gate.get("qualified", False):
+        raise SystemExit("NAV_001 held-out test did not pass its precision/recall release gate")
+
+    precision = float(test_metrics.get("precision", -1.0))
+    recall = float(test_metrics.get("recall", -1.0))
+    threshold = float(threshold_report.get("threshold", -1.0))
+    if precision < 0.95 or recall < 0.85 or not 0.05 <= threshold <= 0.99:
+        raise SystemExit("Validation report does not meet NAV_001 release thresholds")
+
+    if args.p95_latency_ms is not None and not 0.0 < args.p95_latency_ms <= 150.0:
+        raise SystemExit("Measured Android p95 latency must be in (0, 150] ms")
+    if args.peak_ram_mb is not None and not 0.0 < args.peak_ram_mb <= 64.0:
+        raise SystemExit("Measured Android peak RAM must be in (0, 64] MB")
+
     calibration_paths = [
         args.dataset_root / item["file_name"]
         for item in manifest.get("samples", [])
@@ -155,66 +179,21 @@ def main():
     if int8_outputs[0].shape != (1, 2):
         raise SystemExit(f"Unexpected INT8 output shape: {int8_outputs[0].shape}")
 
-    if int8_path.stat().st_size > 5_000_000:
+    model_size_bytes = int8_path.stat().st_size
+    if model_size_bytes > MAX_INT8_BYTES:
         raise SystemExit(
-            f"INT8 model exceeds the 5 MB pilot budget: {int8_path.stat().st_size} bytes"
+            f"INT8 model exceeds the 5 MB pilot budget: {model_size_bytes} bytes"
         )
-
-    validation_path = args.validation_report or args.output_dir / "validation_report.json"
-    if not validation_path.is_file():
-        raise SystemExit("A qualified validation_report.json from train_nav001_classifier.py is required")
-    validation_report = json.loads(validation_path.read_text(encoding="utf-8"))
-    release_gate = validation_report.get("release_gate", {})
-    test_metrics = validation_report.get("test_metrics", {})
-    threshold_report = validation_report.get("validation_threshold_selection", {})
-    if not release_gate.get("qualified", False):
-        raise SystemExit("NAV_001 held-out test did not pass its precision/recall release gate")
-    precision = float(test_metrics.get("precision", 0.0))
-    recall = float(test_metrics.get("recall", 0.0))
-    threshold = float(threshold_report.get("threshold", -1.0))
-    if precision < 0.95 or recall < 0.85 or not 0.05 <= threshold <= 0.99:
-        raise SystemExit("Validation report does not meet NAV_001 release thresholds")
-    if args.p95_latency_ms is not None and args.p95_latency_ms > 150:
-        raise SystemExit("Measured Android p95 latency exceeds 150 ms")
-    if args.peak_ram_mb is not None and args.peak_ram_mb > 64:
-        raise SystemExit("Measured Android peak RAM exceeds 64 MB")
-
-    sources_payload = json.loads(args.sources_json.read_text(encoding="utf-8"))
-    registry = {
-        item["source_id"]: item for item in sources_payload.get("sources", [])
-    }
-    source_ids = sorted({item["source_id"] for item in manifest.get("samples", [])})
-    if not source_ids:
-        raise SystemExit("Training manifest contains no source provenance")
-    approved_sources = []
-    for source_id in source_ids:
-        source = registry.get(source_id)
-        if not source:
-            raise SystemExit(f"Unknown dataset source in manifest: {source_id}")
-        if (
-            source.get("image_rights") != "approved_for_training"
-            or source.get("annotation_rights") != "approved_for_training"
-            or source.get("license_id") != "CC0-1.0"
-            or not str(source.get("source_url", "")).startswith("https://")
-        ):
-            raise SystemExit(f"Source is not approved CC0 training material: {source_id}")
-        approved_sources.append({
-            "source_id": source_id,
-            "source_url": source["source_url"],
-            "license_id": source["license_id"],
-        })
-
-    manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-    sources_sha = hashlib.sha256(args.sources_json.read_bytes()).hexdigest()
-    dataset_provenance_sha = hashlib.sha256(
-        f"{manifest_sha}:{sources_sha}".encode("ascii")
-    ).hexdigest()
-    model_sha = hashlib.sha256(int8_path.read_bytes()).hexdigest()
 
     manifest_bytes = manifest_path.read_bytes()
     source_bytes = args.sources_json.read_bytes()
-    provenance_digest = hashlib.sha256(manifest_bytes + b"\\n" + source_bytes).hexdigest()
+    provenance_digest = hashlib.sha256(manifest_bytes + b"\n" + source_bytes).hexdigest()
     model_digest = sha256_file(int8_path)
+
+    device_measured = (
+        args.p95_latency_ms is not None and args.peak_ram_mb is not None
+    )
+    device_qualified = device_measured
     metadata = {
         "class_id": "NAV_001",
         "labels": ["not_back", "back"],
@@ -228,21 +207,22 @@ def main():
         "sources": source_records,
         "model_sha256": model_digest,
         "dataset_provenance_sha256": provenance_digest,
-        "model_size_bytes": int8_path.stat().st_size,
+        "model_size_bytes": model_size_bytes,
         "fp32_bytes": fp32_path.stat().st_size,
-        "int8_bytes": int8_path.stat().st_size,
+        "int8_bytes": model_size_bytes,
         "calibration_samples": len(calibration_paths),
         "runtime_smoke_test": "passed",
         "validation": {
-            "qualified": False,
+            "qualified": bool(release_gate.get("qualified", False) and device_qualified),
             "precision": precision,
             "recall": recall,
             "threshold": threshold,
-            "p95_latency_ms": -1.0,
-            "peak_ram_mb": -1.0,
-            "device_benchmark_status": "pending",
-            "note": "Held-out test metrics are measured; device latency and RAM are not yet measured. Installation remains blocked until the device benchmark is recorded."
-        }
+            "p95_latency_ms": args.p95_latency_ms if device_measured else -1.0,
+            "peak_ram_mb": args.peak_ram_mb if device_measured else -1.0,
+            "device_benchmark_status": "measured" if device_measured else "pending",
+            "test_positive_support": int(test_metrics.get("positive_support", 0)),
+            "test_negative_support": int(test_metrics.get("negative_support", 0)),
+        },
     }
     (args.output_dir / "model_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
