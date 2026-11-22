@@ -23,6 +23,14 @@ internal class VoiceTextEditingCommandExecutor(
                 SahabDiagnostics.record(context, "COPY_TEXT", ok)
                 saveStatus(if (ok) "نسخت النص المحدد أو النص المقروء من الشاشة إلى الحافظة وتحققت منه." else "لم أجد نصاً مقروءاً أو تحديداً صالحاً للنسخ في الشاشة الحالية.")
             }
+            SahabCommand.CopyChatGptCodeBlock -> {
+                val ok = SahabAccessibilityService.copyChatGptCodeBlock()
+                SahabDiagnostics.record(context, "COPY_CHATGPT_CODE_BLOCK", ok)
+                saveStatus(
+                    if (ok) "نسخت محتوى مربع الكود من زر النسخ الخاص به في ChatGPT فقط. لم أنسخ نص الرسالة."
+                    else "لم أنسخ شيئاً: افتح ChatGPT واترك مربع كود واحداً ظاهراً بزر «Copy code / نسخ الكود» واضح. لن أستخدم نسخ الرسالة أو OCR بديلاً."
+                )
+            }
             SahabCommand.PasteIntoField -> {
                 val ok = SahabAccessibilityService.pasteIntoFocusedField()
                 SahabDiagnostics.record(context, "PASTE_TEXT", ok)
