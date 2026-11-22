@@ -3,86 +3,172 @@ package com.sahab.assistant
 import android.content.Context
 
 /**
- * Executes text-field and clipboard operations independently from navigation,
- * media and task lifecycle command dispatch.
+ * Dispatches text editing and clipboard commands.
+ * Success is reported only when the underlying controller verifies its postcondition.
  */
 internal class VoiceTextEditingCommandExecutor(
     private val context: Context,
     private val isDictationMode: () -> Boolean,
     private val saveStatus: (String) -> Unit
 ) {
+    private fun reportVerified(
+        action: String,
+        verified: Boolean,
+        source: ActionEvidenceSource,
+        successMessage: String,
+        failureMessage: String
+    ) {
+        val result = VoiceTaskActionVerifier.classify(
+            actionAccepted = verified,
+            postconditionVerified = if (verified) true else null,
+            evidenceFresh = verified,
+            evidenceSource = source,
+            reasonCode = if (verified) "${action}_POSTCONDITION_VERIFIED" else "${action}_NOT_VERIFIED"
+        )
+        SahabDiagnostics.record(context, action, result.isVerifiedSuccess)
+        saveStatus(if (result.isVerifiedSuccess) successMessage else failureMessage)
+    }
+
+    private fun reportKeyboardDismiss(accepted: Boolean) {
+        val result = VoiceTaskActionVerifier.classify(
+            actionAccepted = accepted,
+            postconditionVerified = null,
+            evidenceFresh = false,
+            evidenceSource = ActionEvidenceSource.NONE,
+            reasonCode = if (accepted) "KEYBOARD_DISMISS_UNCONFIRMED" else "KEYBOARD_DISMISS_REJECTED"
+        )
+        SahabDiagnostics.record(context, "KEYBOARD_DISMISS", result.isVerifiedSuccess)
+        saveStatus(
+            when (result.outcome) {
+                ActionOutcome.VERIFIED_FAILURE -> "لم أتمكن من إرسال طلب إغلاق لوحة المفاتيح."
+                ActionOutcome.AMBIGUOUS -> "أرسلت طلب إغلاق لوحة المفاتيح، لكن Android لم يقدم دليلاً يؤكد اختفاءها."
+                ActionOutcome.VERIFIED_SUCCESS -> "أغلقت لوحة المفاتيح."
+                ActionOutcome.NOT_APPLICABLE -> "تعذر تحديد نتيجة إغلاق لوحة المفاتيح."
+            }
+        )
+    }
+
     fun execute(command: SahabCommand): Boolean {
         when (command) {
             SahabCommand.DismissKeyboard -> {
-                val ok = SahabAccessibilityService.dismissKeyboard()
-                SahabDiagnostics.record(context, "KEYBOARD_DISMISS", ok)
-                saveStatus(if (ok) "أغلقت لوحة المفاتيح." else "لا يوجد حقل نشط يمكن إغلاق لوحة مفاتيحه.")
+                reportKeyboardDismiss(SahabAccessibilityService.dismissKeyboard())
             }
             SahabCommand.CopySelection -> {
-                val ok = SahabAccessibilityService.copyFocusedText()
-                SahabDiagnostics.record(context, "COPY_TEXT", ok)
-                saveStatus(if (ok) "نسخت النص المحدد أو النص المقروء من الشاشة إلى الحافظة وتحققت منه." else "لم أجد نصاً مقروءاً أو تحديداً صالحاً للنسخ في الشاشة الحالية.")
+                reportVerified(
+                    action = "COPY_TEXT",
+                    verified = SahabAccessibilityService.copyFocusedText(),
+                    source = ActionEvidenceSource.CLIPBOARD,
+                    successMessage = "نسخت النص إلى الحافظة وتحققت من محتواها.",
+                    failureMessage = "لم أجد نصاً صالحاً للنسخ أو تعذر التحقق من محتوى الحافظة."
+                )
             }
             SahabCommand.CopyChatGptCodeBlock -> {
-                val ok = SahabAccessibilityService.copyChatGptCodeBlock()
-                SahabDiagnostics.record(context, "COPY_CHATGPT_CODE_BLOCK", ok)
-                saveStatus(
-                    if (ok) "نسخت محتوى مربع الكود من زر النسخ الخاص به في ChatGPT فقط. لم أنسخ نص الرسالة."
-                    else "لم أنسخ شيئاً: افتح ChatGPT واترك مربع كود واحداً ظاهراً بزر «Copy code / نسخ الكود» واضح. لن أستخدم نسخ الرسالة أو OCR بديلاً."
+                reportVerified(
+                    action = "COPY_CHATGPT_CODE_BLOCK",
+                    verified = SahabAccessibilityService.copyChatGptCodeBlock(),
+                    source = ActionEvidenceSource.CLIPBOARD,
+                    successMessage = "نسخت محتوى مربع الكود من زر النسخ الخاص به وتحققت من الحافظة.",
+                    failureMessage = "لم أنسخ شيئاً: يلزم مربع كود واحد ظاهر بزر «Copy code / نسخ الكود» واضح."
                 )
             }
             SahabCommand.PasteIntoField -> {
-                val ok = SahabAccessibilityService.pasteIntoFocusedField()
-                SahabDiagnostics.record(context, "PASTE_TEXT", ok)
-                saveStatus(if (ok) "لصقت محتوى الحافظة في الحقل النشط." else "افتح حقل كتابة نشطاً وحاول اللصق.")
+                reportVerified(
+                    action = "PASTE_TEXT",
+                    verified = SahabAccessibilityService.pasteIntoFocusedField(),
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = "لصقت محتوى الحافظة وتحققت من النص الناتج.",
+                    failureMessage = "لم أتمكن من إثبات لصق محتوى الحافظة بالكامل؛ لم أكرر عملية اللصق."
+                )
             }
             SahabCommand.SelectAllText -> {
-                val ok = SahabAccessibilityService.selectAllInFocusedField()
-                SahabDiagnostics.record(context, "SELECT_ALL", ok)
-                saveStatus(if (ok) "حددت النص داخل الحقل النشط." else "لم أجد نصاً في حقل كتابة نشط.")
+                reportVerified(
+                    action = "SELECT_ALL",
+                    verified = SahabAccessibilityService.selectAllInFocusedField(),
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = "حددت النص كاملاً وتحققت من حدود التحديد.",
+                    failureMessage = "لم أتمكن من التحقق من تحديد النص كاملاً."
+                )
             }
             is SahabCommand.SelectTextRange -> {
-                val ok = SahabAccessibilityService.selectTextRange(command.startText, command.endText)
-                SahabDiagnostics.record(context, "SELECT_TEXT_RANGE", ok)
-                saveStatus(if (ok) "حددت المقطع المطلوب." else "لم أجد الكلمتين المحددتين داخل حقل الكتابة النشط.")
+                reportVerified(
+                    action = "SELECT_TEXT_RANGE",
+                    verified = SahabAccessibilityService.selectTextRange(command.startText, command.endText),
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = "حددت المقطع المطلوب وتحققت من حدود التحديد.",
+                    failureMessage = "لم أتمكن من التحقق من تحديد المقطع المطلوب."
+                )
             }
             SahabCommand.DeletePreviousWord -> {
-                val ok = SahabAccessibilityService.deletePreviousWord()
-                SahabDiagnostics.record(context, "DELETE_PREVIOUS_WORD", ok)
-                saveStatus(if (ok) "حذفت الكلمة السابقة من الحقل النشط." else "لم أتمكن من تحديد الكلمة السابقة في الحقل النشط.")
+                reportVerified(
+                    action = "DELETE_PREVIOUS_WORD",
+                    verified = SahabAccessibilityService.deletePreviousWord(),
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = "حذفت الكلمة السابقة وتحققت من النص الناتج.",
+                    failureMessage = "لم أتمكن من حذف الكلمة السابقة والتحقق من النتيجة."
+                )
             }
             SahabCommand.DeleteSelection -> {
-                val ok = SahabAccessibilityService.deleteSelection()
-                SahabDiagnostics.record(context, "DELETE_SELECTION", ok)
-                saveStatus(if (ok) "حذفت النص المحدد." else "لا يوجد تحديد نصي صالح للحذف.")
+                reportVerified(
+                    action = "DELETE_SELECTION",
+                    verified = SahabAccessibilityService.deleteSelection(),
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = "حذفت النص المحدد وتحققت من النتيجة.",
+                    failureMessage = "لم أجد تحديداً صالحاً للحذف أو تعذر التحقق من النتيجة."
+                )
             }
             SahabCommand.DeleteAllText -> {
-                val ok = SahabAccessibilityService.deleteAllText()
-                SahabDiagnostics.record(context, "DELETE_ALL_TEXT", ok)
-                saveStatus(if (ok) "أفرغت حقل الكتابة." else "لم أجد نصاً في حقل كتابة نشط.")
+                reportVerified(
+                    action = "DELETE_ALL_TEXT",
+                    verified = SahabAccessibilityService.deleteAllText(),
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = "أفرغت حقل الكتابة وتحققت من خلوه.",
+                    failureMessage = "لم أتمكن من إفراغ الحقل والتحقق من النتيجة."
+                )
             }
             SahabCommand.InsertNewLine -> {
-                val ok = SahabAccessibilityService.insertNewLine()
-                SahabDiagnostics.record(context, "INSERT_NEW_LINE", ok)
-                saveStatus(if (ok) "أضفت سطراً جديداً." else "الحقل الحالي لا يدعم إدراج سطر جديد أو لا يوجد حقل نشط.")
+                reportVerified(
+                    action = "INSERT_NEW_LINE",
+                    verified = SahabAccessibilityService.insertNewLine(),
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = "أضفت سطراً جديداً وتحققت من النص الناتج.",
+                    failureMessage = "الحقل لا يدعم سطراً جديداً أو تعذر التحقق من التعديل."
+                )
             }
             is SahabCommand.ReplaceText -> {
-                val ok = SahabAccessibilityService.replaceText(command.oldText, command.newText)
-                SahabDiagnostics.record(context, "REPLACE_TEXT", ok)
-                saveStatus(if (ok) "استبدلت النص المطلوب بعد العثور على تطابق واحد." else "لم أجد تطابقاً واحداً واضحاً للنص المطلوب استبداله؛ لم أغيّر الحقل.")
+                reportVerified(
+                    action = "REPLACE_TEXT",
+                    verified = SahabAccessibilityService.replaceText(command.oldText, command.newText),
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = "استبدلت النص بعد العثور على تطابق واحد والتحقق من النتيجة.",
+                    failureMessage = "لم أجد تطابقاً واحداً واضحاً أو تعذر التحقق؛ لم أستبدل نصاً بديلاً."
+                )
             }
             SahabCommand.UndoTextEdit -> {
-                val ok = SahabAccessibilityService.undoTextEdit()
-                SahabDiagnostics.record(context, "UNDO_TEXT_EDIT", ok)
-                saveStatus(if (ok) "تراجعت عن آخر تعديل نفذه سحاب." else "لا يوجد تعديل حديث يمكن التراجع عنه بأمان.")
+                reportVerified(
+                    action = "UNDO_TEXT_EDIT",
+                    verified = SahabAccessibilityService.undoTextEdit(),
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = "تراجعت عن آخر تعديل وتحققت من استعادة النص السابق.",
+                    failureMessage = "لا يوجد تعديل حديث صالح للتراجع أو تعذر التحقق من الاستعادة."
+                )
             }
             is SahabCommand.TypeText -> {
-                val ok = if (isDictationMode()) {
+                val verified = if (isDictationMode()) {
                     SahabAccessibilityService.appendText(command.text)
                 } else {
-                    SahabAccessibilityService.typeText(command.text)
+                    SahabAccessibilityService.typeFocusedFieldVerified(command.text).first
                 }
-                saveStatus(if (ok) "أدخلت النص في الحقل النشط" else "افتح حقل الكتابة واضغط عليه أولاً")
+                reportVerified(
+                    action = if (isDictationMode()) "DICTATION_APPEND" else "TYPE_TEXT",
+                    verified = verified,
+                    source = ActionEvidenceSource.FOCUSED_TEXT,
+                    successMessage = if (isDictationMode()) {
+                        "أضفت النص إلى الحقل وتحققت من النتيجة."
+                    } else {
+                        "أدخلت النص في الحقل وتحققت من مطابقته."
+                    },
+                    failureMessage = "لم أتمكن من إثبات إدخال النص كاملاً؛ لم أكرر الكتابة."
+                )
             }
             else -> return false
         }
