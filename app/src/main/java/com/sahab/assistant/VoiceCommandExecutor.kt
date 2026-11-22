@@ -254,14 +254,33 @@ internal class VoiceCommandExecutor(
         }
 
         handler.postDelayed({
+            if (!SahabAccessibilityService.isPackageForeground("com.openai.chatgpt")) {
+                saveStatus("أرسلت طلب فتح ChatGPT، لكن لم أتحقق من ظهوره في المقدمة؛ لم أبدأ فتح Termux.")
+                return@postDelayed
+            }
             try {
                 termuxIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(termuxIntent)
-                saveStatus(
-                    "فتحت ChatGPT وTermux بالتتابع. لعرضهما معاً، افتح التطبيقات الأخيرة واختر تقسيم الشاشة؛ Android لا يضمن تفعيل التقسيم تلقائياً."
-                )
+                handler.postDelayed({
+                    val termuxForeground = SahabAccessibilityService.isPackageForeground("com.termux")
+                    val verification = VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = if (termuxForeground) true else null,
+                        evidenceFresh = true,
+                        evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
+                        reasonCode = if (termuxForeground) "TERMUX_FOREGROUND" else "TERMUX_FOREGROUND_NOT_CONFIRMED"
+                    )
+                    SahabDiagnostics.record(context, "OPEN_CHATGPT_AND_TERMUX", verification.isVerifiedSuccess)
+                    saveStatus(
+                        if (verification.isVerifiedSuccess) {
+                            "تحققت من ظهور ChatGPT أولاً ثم Termux. لعرضهما معاً، افتح التطبيقات الأخيرة واختر تقسيم الشاشة؛ Android لا يضمن تفعيل التقسيم تلقائياً."
+                        } else {
+                            "تحققت من ظهور ChatGPT، لكن لم أتحقق من ظهور Termux في المقدمة."
+                        }
+                    )
+                }, 1000L)
             } catch (_: Exception) {
-                saveStatus("تم فتح ChatGPT، لكن تعذر فتح Termux.")
+                saveStatus("تحققت من ظهور ChatGPT، لكن تعذر فتح Termux.")
             }
         }, 700L)
     }
