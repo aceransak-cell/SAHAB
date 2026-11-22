@@ -29,7 +29,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
-    implementation(platform("ai.djl: bom:0.33.0".replace(" ", "")))
+    implementation(platform("ai.djl:bom:0.33.0"))
     implementation("ai.djl:api:0.33.0")
     implementation("ai.djl.huggingface:tokenizers:0.33.0")
     implementation("ai.djl.android:core:0.33.0")
