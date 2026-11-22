@@ -12,11 +12,14 @@ object SahabTaskPlanner {
     fun plan(raw: String): SahabTaskPlan? {
         val clauses = splitGoalClauses(raw)
         if (clauses.size < 2) {
-            return planMultiSourceSearch(raw) ?: planAtomic(raw)
+            planMultiSourceSearch(raw)?.let { return it }
+            if (hasMultiSourceSearchShape(raw)) return null
+            return planAtomic(raw)
         }
 
         val clausePlans = clauses.map { clause ->
-            planMultiSourceSearch(clause) ?: planAtomic(clause)
+            planMultiSourceSearch(clause)
+                ?: if (hasMultiSourceSearchShape(clause)) null else planAtomic(clause)
         }
         if (clausePlans.any { it == null }) {
             // Preserve established grammars whose payload is not a standalone
@@ -93,6 +96,19 @@ object SahabTaskPlanner {
             description = "البحث عن $cleanQuery في " + sources.joinToString(" و"),
             actions = actions
         )
+    }
+
+    private fun hasMultiSourceSearchShape(raw: String): Boolean {
+        val text = normalize(raw)
+        val sourceText = Regex(
+            "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$"
+        ).find(text)?.groupValues?.get(2)
+            ?: Regex(
+                "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:في|داخل)\\s+(.+?)\\s+(?:عن|على|علي)\\s+(.+)$"
+            ).find(text)?.groupValues?.get(1)
+            ?: return false
+        return sourceText.split(Regex("\\s+و\\s*"))
+            .count { it.isNotBlank() } >= 2
     }
 
     private fun isKnownAppAlias(source: String): Boolean {
