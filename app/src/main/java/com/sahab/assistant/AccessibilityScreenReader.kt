@@ -62,7 +62,7 @@ internal class AccessibilityScreenReader(
                         )
 
                         val detectorBitmap = if (
-                            needsBackVisualEvidence && ScreenOnnxUiDetector.isModelInstalled(service)
+                            needsBackVisualEvidence && ScreenOnnxUiClassifier.isModelInstalled(service)
                         ) {
                             runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
                         } else null
@@ -75,11 +75,11 @@ internal class AccessibilityScreenReader(
                                 return@recognize
                             }
 
-                            ScreenOnnxUiDetector.detectAsync(service, detectorBitmap) { detection ->
+                            ScreenOnnxUiClassifier.classifyAsync(service, detectorBitmap, snapshot) { classification ->
                                 if (!detectorBitmap.isRecycled) detectorBitmap.recycle()
-                                if (!detection.available || detection.candidates.isEmpty()) {
+                                if (!classification.available || classification.candidates.isEmpty()) {
                                     callback(baseText)
-                                    return@detectAsync
+                                    return@classifyAsync
                                 }
 
                                 val geometry = ScreenImageGeometry(
@@ -91,7 +91,7 @@ internal class AccessibilityScreenReader(
                                 val regions = ScreenPerceptionFusion.fuse(
                                     snapshot = snapshot,
                                     ocr = ocrResult,
-                                    visualCandidates = detection.candidates,
+                                    visualCandidates = classification.candidates,
                                     geometry = geometry
                                 )
                                 val visualNotes = regions.asSequence()
