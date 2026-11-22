@@ -21,12 +21,18 @@ internal class VoiceTaskLifecycleManager(
 
     fun begin(plan: SahabTaskPlan): Session? {
         if (!taskState.start(plan.actions.size)) return null
-        val generation = nextTaskGeneration()
-        TaskCheckpointStore.begin(
+        val checkpointSaved = TaskCheckpointStore.begin(
             context,
             plan.actions.size,
             SahabAccessibilityService.currentPackage()
         )
+        if (!checkpointSaved) {
+            taskState.cancel()
+            saveStatus("تعذر حفظ نقطة استعادة المهمة؛ لم أبدأ تنفيذ أي خطوة.")
+            SahabDiagnostics.record(context, "TASK_CHECKPOINT_START_FAILED")
+            return null
+        }
+        val generation = nextTaskGeneration()
         val learningSkillId = SkillMemory.skillId(plan.actions)
         val now = System.currentTimeMillis()
         val priorOutcome = SkillMemory.outcomes(context)
