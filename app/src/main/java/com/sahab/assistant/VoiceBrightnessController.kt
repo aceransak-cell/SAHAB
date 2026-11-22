@@ -36,9 +36,15 @@ internal class VoiceBrightnessController(
             Settings.System.SCREEN_BRIGHTNESS,
             BrightnessPolicy.toSystemValue(safe)
         )
+        val actual = Settings.System.getInt(
+            context.contentResolver,
+            Settings.System.SCREEN_BRIGHTNESS,
+            -1
+        )
+        val verified = changed && actual == BrightnessPolicy.toSystemValue(safe)
         onStatus(
-            if (changed) "مستوى سطوع الشاشة الآن $safe%."
-            else "تعذر تغيير سطوع الشاشة."
+            if (verified) "تحققت من ضبط سطوع الشاشة إلى $safe%."
+            else "طلبت ضبط سطوع الشاشة إلى $safe%، لكن تعذر التحقق من القيمة الفعلية."
         )
     }
 }
