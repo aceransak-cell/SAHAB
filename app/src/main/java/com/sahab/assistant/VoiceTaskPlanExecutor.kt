@@ -27,6 +27,10 @@ internal class VoiceTaskPlanExecutor(
             saveStatus("لم أنفذ المهمة لأن مخطط اعتماديات خطواتها غير صالح أو متناقض.")
             return
         }
+        val executionPlan = plan.copy(
+            actions = orderedActions,
+            graph = SahabTaskGraph.linear(orderedActions)
+        )
         val lifecycle = VoiceTaskLifecycleManager(
             context,
             taskState,
@@ -34,7 +38,7 @@ internal class VoiceTaskPlanExecutor(
             nextTaskGeneration,
             saveStatus
         )
-        val session = lifecycle.begin(plan) ?: return
+        val session = lifecycle.begin(executionPlan) ?: return
         val generation = session.generation
         val adaptiveRetryBudget = session.adaptiveRetryBudget
         val guardedActionSteps = mutableSetOf<Int>()
