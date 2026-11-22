@@ -112,21 +112,6 @@ object SahabTaskPlanner {
     }
 
 
-    /**
-     * Split only on explicit temporal/sequence language. The conjunction "و"
-     * is deliberately not a separator because it commonly occurs inside names
-     * and verbatim user payloads.
-     */
-    private fun splitExplicitGoalClauses(raw: String): List<String> {
-        val separator = Regex(
-            "\\s*(?:،?\\s*(?:ثم|وبعدها|وبعد ذلك|بعد ذلك)\\s*|\\s*;\\s*)",
-            RegexOption.IGNORE_CASE
-        )
-        return raw.split(separator)
-            .map { it.trim().trim(',', '،', ';', ' ') }
-            .filter { it.isNotBlank() }
-    }
-
     private fun planAtomic(raw: String): SahabTaskPlan? {
         val text = normalize(raw)
         if (text.isBlank()) return null
