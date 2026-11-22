@@ -246,8 +246,7 @@ internal object ScreenOnnxUiDetector {
                 ScreenRawDetection(
                     bounds = bounds,
                     confidence = bestScore,
-                    classIndex = bestClass,
-                    classLogits = scores
+                    classIndex = bestClass
                 )
             )
         }
