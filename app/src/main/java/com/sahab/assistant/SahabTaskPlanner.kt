@@ -63,7 +63,8 @@ object SahabTaskPlanner {
     }
 
     private fun containsExplicitSequence(raw: String): Boolean =
-        Regex("(?:\\bثم\\b|وبعدها|وبعد ذلك|بعد ذلك|;)").containsMatchIn(raw)
+        Regex("(?:^|\\s)ثم(?:\\s|$)|وبعدها|وبعد ذلك|بعد ذلك|;")
+            .containsMatchIn(raw)
 
     /**
      * Infer only dependencies guaranteed by the action semantics. This is not
