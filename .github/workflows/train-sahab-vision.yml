@@ -42,7 +42,8 @@ jobs:
           test -f "$DATASET_ROOT/train/annotations.json"
           test -d "$DATASET_ROOT/val/images"
           test -f "$DATASET_ROOT/val/annotations.json"
-          echo "GPU and dataset paths are available."
+          test -f "$DATASET_ROOT/dataset_sources.json"
+          echo "GPU, dataset splits and source-rights registry are available."
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -59,6 +60,18 @@ jobs:
       - name: Generate canonical 300-class label map
         run: |
           python tools/vision/build_class_map.py --output tools/vision/class_map.json
+
+      - name: Audit source rights, human review, image hashes and split isolation
+        env:
+          DATASET_ROOT: ${{ inputs.dataset_root }}
+        run: |
+          python tools/vision/audit_dataset_provenance.py \
+            --sources-json "$DATASET_ROOT/dataset_sources.json" \
+            --train-images "$DATASET_ROOT/train/images" \
+            --train-json "$DATASET_ROOT/train/annotations.json" \
+            --val-images "$DATASET_ROOT/val/images" \
+            --val-json "$DATASET_ROOT/val/annotations.json" \
+            --report dataset-provenance-report.json
 
       - name: Validate labels, image files, app-level split and class coverage
         env:
@@ -104,6 +117,7 @@ jobs:
             artifacts/sahab-vision/sahab_vision_300.onnx
             artifacts/sahab-vision/sahab_vision_300.metadata.json
             dataset-validation.json
+            dataset-provenance-report.json
             tools/vision/class_map.json
           if-no-files-found: error
           retention-days: 30
