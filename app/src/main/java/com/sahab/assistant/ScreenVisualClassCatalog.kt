@@ -454,6 +454,16 @@ internal object ScreenVisualClassCatalog {
 
     fun highPriority(): List<ScreenVisualClass> = all.filter { it.priority == 1 }
 
+    /**
+     * Converts an exact catalog label into the detector's canonical English
+     * target phrase. Unknown or compound phrases are preserved unchanged;
+     * this method never guesses by fuzzy similarity.
+     */
+    fun visualQueryForTarget(value: String): String {
+        val matches = findExactAlias(value)
+        return matches.singleOrNull()?.labelEn ?: value.trim()
+    }
+
     private fun normalize(value: String): String =
         value.trim().lowercase()
             .replace(Regex("\\s+"), " ")
