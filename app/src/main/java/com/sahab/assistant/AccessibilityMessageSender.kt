@@ -21,8 +21,11 @@ internal class AccessibilityMessageSender(
         if (!field.isEnabled || !field.isVisibleToUser || field.isPassword) return false
         if (field.text?.toString().orEmpty().isBlank()) return false
 
+        // ChatGPT exposes the send icon as a non-clickable child labelled
+        // "إرسال رسالة"; its clickable parent is the actual action target.
+        // normalizeLabel() removes Arabic hamza, so keep normalized labels here.
         val sendLabels = setOf(
-            "ارسال", "ارسل", "ارسال الرسالة",
+            "ارسال", "ارسل", "ارسال الرسالة", "ارسال رسالة",
             "send", "send message", "send a message"
         )
         val candidates = linkedMapOf<String, AccessibilityNodeInfo>()
