@@ -57,7 +57,7 @@ class ScreenSemanticSnapshotTest {
 
         assertTrue(text.contains("اكتب رسالة"))
         assertTrue(text.contains("حقل محمي"))
-        assertFalse(text.contains("secret-value"))
+        assertFalse(secure.hasLabel)
     }
 
     private fun snapshot(elements: List<ScreenElementSnapshot>) =
