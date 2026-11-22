@@ -52,7 +52,7 @@ class SahabVoiceService : Service() {
         // interactive text for cross-session target matching.
         getSharedPreferences("app_learning_memory", MODE_PRIVATE).edit().clear().apply()
         TaskCheckpointStore.readInterrupted(this)?.let { interrupted ->
-            interruptedTaskNotice = "انقطعت مهمة سابقة عند الخطوة ${interrupted.step} من ${interrupted.totalSteps}. لم أعد تنفيذ أي خطوة تلقائياً؛ أعد طلب المهمة من البداية بعد مراجعة التطبيق المفتوح."
+            interruptedTaskNotice = "انقطع تنفيذ مهمة سابقة أثناء الخطوة ${interrupted.step} من ${interrupted.totalSteps}. لم أستأنفها أو أكرر أي إجراء تلقائياً؛ راجع التطبيق المفتوح ثم أعد طلب المهمة."
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, interruptedTaskNotice).apply()
         }
         VoiceServiceNotifications.createChannel(this, CHANNEL_ID)
