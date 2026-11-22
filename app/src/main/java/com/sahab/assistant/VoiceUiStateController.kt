@@ -18,6 +18,7 @@ internal class VoiceUiStateController(
 ) {
     private var lastObservedServiceStatus: String? = null
     private var lastObservedPanel: String? = null
+    private var lastObservedHologramStyle: String? = null
 
     fun refresh() {
         val prefs = activity.getSharedPreferences(SahabVoiceService.PREFS, Activity.MODE_PRIVATE)
@@ -25,6 +26,12 @@ internal class VoiceUiStateController(
         val status = prefs.getString(SahabVoiceService.KEY_STATUS, "جاهز") ?: "جاهز"
         val panel = prefs.getString(SahabVoiceService.KEY_UI_PANEL, "hidden") ?: "hidden"
         val level = prefs.getFloat(SahabVoiceService.KEY_VOICE_LEVEL, 0f)
+        val hologramStyle = prefs.getString(SahabHologramView.PREFS_KEY, "crystal") ?: "crystal"
+
+        if (hologramStyle != lastObservedHologramStyle) {
+            hologramView.setDesign(hologramStyle)
+            lastObservedHologramStyle = hologramStyle
+        }
 
         if (status != lastObservedServiceStatus) {
             statusText.text = status
