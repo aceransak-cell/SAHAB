@@ -123,7 +123,8 @@ data class ScreenVisualCandidate(
     val caption: String = "",
     val confidence: Float,
     val source: ScreenPerceptionSource,
-    val modelLabel: String = ""
+    val modelLabel: String = "",
+    val interpretation: ScreenVisualInterpretation? = null
 ) {
     val isUsable: Boolean
         get() = id.isNotBlank() && bounds.isValid && confidence.isFinite() &&
