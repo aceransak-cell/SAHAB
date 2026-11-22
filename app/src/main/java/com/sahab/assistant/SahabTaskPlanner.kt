@@ -10,19 +10,25 @@ object SahabTaskPlanner {
      * A compound plan is returned only when every clause is understood.
      */
     fun plan(raw: String): SahabTaskPlan? {
-        val wholeGoal = planAtomic(raw)
-        if (wholeGoal != null) return wholeGoal
-
         val clauses = splitExplicitGoalClauses(raw)
-        if (clauses.size < 2) return null
+        if (clauses.size < 2) return planAtomic(raw)
 
-        val clausePlans = clauses.map { clause -> planAtomic(clause) ?: return null }
-        val actions = clausePlans.flatMap { it.actions }
+        val clausePlans = clauses.map { clause -> planAtomic(clause) ?: return@map null }
+        if (clausePlans.any { it == null }) {
+            // Preserve the established write-then-send grammar, whose first
+            // clause is intentionally a payload rather than a standalone task.
+            val establishedCompound = planAtomic(raw)
+            return establishedCompound?.takeIf { plan ->
+                plan.actions.any { it is SahabTaskAction.TypeText } &&
+                    SahabTaskAction.SendMessage in plan.actions
+            }
+        }
+        val actions = clausePlans.filterNotNull().flatMap { it.actions }
         if (actions.isEmpty()) return null
 
         val steps = mutableListOf<SahabTaskStep>()
         var previousStepId: String? = null
-        clausePlans.forEachIndexed { clauseIndex, clausePlan ->
+        clausePlans.filterNotNull().forEachIndexed { clauseIndex, clausePlan ->
             clausePlan.actions.forEachIndexed { actionIndex, action ->
                 val stepId = "goal-${clauseIndex + 1}-step-${actionIndex + 1}"
                 val dependencies = if (actionIndex > 0) {
@@ -35,7 +41,7 @@ object SahabTaskPlanner {
             }
         }
 
-        val description = clausePlans.joinToString(" ثم ") { it.description }
+        val description = clausePlans.filterNotNull().joinToString(" ثم ") { it.description }
         val graph = SahabTaskGraph(steps)
         if (!graph.validate(actions).isValid) return null
         return SahabTaskPlan(description, actions, graph)
