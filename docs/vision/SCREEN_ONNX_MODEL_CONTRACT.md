@@ -1,47 +1,69 @@
-# SAHAB on-device screen detector contract
+# SAHAB compact on-device screen detector
 
 ## Runtime status
 
-The Android ONNX adapter is implemented in `ScreenOnnxUiDetector.kt` and matches the model exported by `tools/vision/export_onnx.py`. The repository does **not** currently contain a trained ONNX model artifact. The detector therefore reports “model not installed” and returns no visual candidates until the trained artifact and its metadata are installed. ONNX Runtime alone is not a detector.
+The Android ONNX adapter is a lazy, optional one-class pilot for `NAV_001` (Back / رجوع). It is not a 300-class detector and does not bundle model weights in the APK. The repository currently contains no trained NAV_001 ONNX artifact, so detection remains inactive until a model passes the admission gates and is installed.
+
+The 300-class Faster R-CNN MobileNetV3 pipeline remains a research/training baseline. It is not accepted by this Android runtime and must not be shipped as a screen model.
 
 ## Runtime files
 
-Place both files in the app-private directory:
+The installer stores the model in app-private storage:
 
-- `filesDir/models/sahab_vision_300.onnx`
-- `filesDir/models/sahab_vision_300.metadata.json`
+- `filesDir/models/nav_001/nav_001_yolo_int8.onnx`
+- `filesDir/models/nav_001/nav_001_yolo_int8.metadata.json`
 
-The metadata must be produced by the repository's exporter. It carries the exact canonical class map and the held-out class-posterior calibration temperature. The runtime validates the architecture name, input shape, output names, class IDs, and calibration state before opening a session.
+Use `ScreenOnnxUiDetector.installModelFromUris` with the model and metadata selected through Android's document picker. Installation is staged, checksum-verified, graph-validated, and atomically swapped. If the swap fails, the previous model directory is restored.
 
-## Supported model signature
+The model is loaded only when visual inference is requested. The runtime keeps one ONNX session and serializes inference on one worker. No model is downloaded automatically because no approved model URL/artifact is available yet.
 
-- Architecture: `torchvision-fasterrcnn-mobilenet-v3-large-fpn`.
-- Input: float32 NCHW RGB tensor, shape `[1, 3, 960, 960]`.
-- Input range: `[0, 1]`, RGB channel order.
-- Preprocessing: aspect-preserving 960×960 letterbox; gray padding; source-coordinate restoration through `ScreenLetterboxTransform`.
-- Output names: `boxes_xyxy`, `scores`, `class_ids`, `class_logits`.
-- Output shapes: `[300,4]`, `[300]`, `[300]`, and `[300,300]` respectively.
-- Boxes are float32 model-input pixel coordinates; class IDs are zero-based; logits are foreground class logits for the canonical 300 classes.
-- Class-posterior temperature must be calibrated on the held-out validation split.
+## Required model signature
 
-The runtime does not accept a generic YOLO model, a COCO model, a mismatched class order, uncalibrated metadata, or alternate output heads.
+- Architecture identifier: `yolov8n-int8`.
+- Exactly one semantic class: `NAV_001`.
+- Model file maximum: 5 MiB.
+- Input: float32 NCHW RGB tensor, shape `[1, 3, 640, 640]`.
+- Input range: `[0, 1]`.
+- Preprocessing: aspect-preserving 640×640 letterbox with reversible source-coordinate mapping.
+- Output format: YOLOv8 single-class tensor `[1,5,N]` or `[1,N,5]`.
+- Per candidate: center-x, center-y, width, height, class score; coordinates are model-input pixels and score is in `[0,1]`.
 
-## Model admission requirements
+The runtime rejects generic COCO weights, multi-class models, objectness-based YOLOv5 output, incompatible input/output shapes, missing provenance, and unverified hashes.
 
-Before shipping any model:
+## Required metadata
 
-1. Record the exact training data sources, rights, human review status, model architecture, training recipe, and license.
-2. Publish a SHA-256 checksum and verify it before installation.
-3. Confirm that the model was trained for the exact 300-class canonical map.
-4. Keep train, validation, calibration, and test data isolated by source application/site to prevent screen-template leakage.
-5. Measure precision, recall, per-class AP, calibration error, latency, peak memory, and model file size on representative Android devices.
-6. Test Arabic, English, and Russian interfaces, dark/light themes, scaled displays, overlays, and accessibility-hidden controls.
-7. Treat detections as perception evidence only. A visual box never authorizes a tap; revalidate the target against the live Accessibility tree and current screen state.
+The JSON must include:
+
+- `architecture`: `yolov8n-int8`
+- `class_id`: `NAV_001`
+- `output_format`: `yolov8-single-class`
+- `input_shape`: `[1,3,640,640]`
+- `input_color`: `RGB`
+- `input_range`: `[0.0,1.0]`
+- `model_sha256`: 64-character SHA-256 hex digest
+- `source_url`, `license_id`, and `dataset_provenance_sha256`
+- `validation.precision` >= 0.95
+- `validation.recall` >= 0.85
+- `validation.p95_latency_ms` <= 150
+- `validation.peak_ram_mb` <= 64
+
+The runtime validates these fields before accepting the model. The values must come from real held-out evaluation and representative Android-device measurements, never estimates.
+
+## Release budgets
+
+- NAV_001 pilot artifact: <= 5 MiB.
+- Cumulative optional visual-model cache: target <= 20 MiB.
+- Additional peak RAM during inference: <= 64 MiB.
+- p95 inference latency: <= 150 ms on a representative mid-range Android device.
+
+If these limits cannot be met without unacceptable precision loss, do not ship the model or relax the limits silently.
+
+## Training and data policy
+
+Positive NAV_001 samples must depict an unambiguous back/return arrow. The CC0 Tiny Buttons Pack is approved only for generic button-appearance examples or correctly reviewed hard negatives; it is not a Back-arrow dataset and must not be relabelled as positive NAV_001 data. Preserve arrow direction and include forward/next, close, menu, and decorative-arrow hard negatives.
+
+Record source, license, source revision, archive SHA-256, acquisition date, transformation, annotation rationale and human review for every sample. Keep screenshots, datasets and checkpoints outside the Android repository and APK.
 
 ## Safety and privacy
 
-The adapter does not download models, upload screenshots, persist screenshots, or perform gestures. It loads only app-private model files. Missing, malformed, oversized, or incompatible files fail closed and produce no candidates.
-
-## Current limitation
-
-No trained model artifact is included in this commit. The Android runtime is wired to the repository's actual MobileNet Faster R-CNN exporter, but visual UI detection is not yet active on-device. Do not describe the 300-class taxonomy as a trained detector.
+The model produces perception evidence only. A visual box never authorizes a tap. The action path must still revalidate the target against the live Accessibility tree, active-window identity and current screen fingerprint, then verify the post-action result. Missing, malformed, oversized, uncalibrated or incompatible model files fail closed.
