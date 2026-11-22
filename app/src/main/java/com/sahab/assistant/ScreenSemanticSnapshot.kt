@@ -77,7 +77,8 @@ internal data class ScreenWindowDescriptor(
     val focused: Boolean,
     val packageName: String,
     val className: String,
-    val elementCount: Int
+    val elementCount: Int,
+    val truncated: Boolean
 )
 
 internal data class ScreenSemanticSnapshot(
@@ -123,6 +124,7 @@ internal data class ScreenSemanticSnapshot(
                     if (element.scrollable) add("قابل للتمرير")
                     if (element.editable) add("حقل إدخال")
                 }.joinToString("، ")
+                val windowText = if (element.windowId >= 0) "النافذة ${element.windowId}؛ " else ""
                 val geometry = if (bounds.isValid) {
                     "الموضع ${bounds.left},${bounds.top} إلى ${bounds.right},${bounds.bottom}"
                 } else {
@@ -130,7 +132,7 @@ internal data class ScreenSemanticSnapshot(
                 }
                 val actionsText = element.actions.take(6).joinToString("، ")
                 output.add(
-                    "${index + 1}. ${element.role}: $label؛ $geometry" +
+                    "${index + 1}. ${element.role}: $label؛ $windowText$geometry" +
                         (if (state.isNotBlank()) "؛ $state" else "") +
                         (if (actionsText.isNotBlank()) "؛ الإجراءات: $actionsText" else "")
                 )
