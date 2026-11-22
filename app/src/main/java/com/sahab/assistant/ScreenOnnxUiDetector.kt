@@ -276,24 +276,22 @@ internal object ScreenOnnxUiDetector {
 
     private fun validateModelGraph(model: File): Boolean = runCatching {
         val options = OrtSession.SessionOptions()
-        val session = try {
-            environment.createSession(model.absolutePath, options)
-        } finally {
-            // SessionOptions remains alive until the session has been closed below.
-        }
+        var session: OrtSession? = null
         try {
-            val input = session.inputInfo.entries.singleOrNull() ?: error("input")
+            val created = environment.createSession(model.absolutePath, options)
+            session = created
+            val input = created.inputInfo.entries.singleOrNull() ?: error("input")
             val inputShape = (input.value.info as? TensorInfo)?.shape ?: error("input tensor")
             require(inputShape.contentEquals(longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())))
-            val output = session.outputInfo.entries.singleOrNull() ?: error("output")
+            val output = created.outputInfo.entries.singleOrNull() ?: error("output")
             val outputShape = (output.value.info as? TensorInfo)?.shape ?: error("output tensor")
             require(outputShape.size == 3 && outputShape[0] == 1L)
             require(outputShape[1] == 5L || outputShape[2] == 5L)
+            true
         } finally {
-            session.close()
+            session?.close()
             options.close()
         }
-        true
     }.getOrDefault(false)
 
     private fun bitmapToNchw(bitmap: Bitmap): FloatArray {
