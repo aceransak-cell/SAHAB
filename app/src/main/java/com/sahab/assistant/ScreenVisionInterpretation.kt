@@ -26,12 +26,12 @@ internal data class ScreenInterpretationEvidence(
     val screenUnchanged: Boolean = false
 )
 
-internal data class ScreenClassHypothesis(
+data class ScreenClassHypothesis(
     val classId: String,
     val probability: Float
 )
 
-internal enum class ScreenInterpretationDecision {
+enum class ScreenInterpretationDecision {
     STRONG_MATCH,
     AMBIGUOUS,
     LOW_EVIDENCE,
@@ -44,7 +44,7 @@ internal enum class ScreenInterpretationDecision {
  * Temperature is learned on a held-out calibration split. The default of 1.0
  * means uncalibrated model logits; callers must not label them calibrated.
  */
-internal data class ScreenVisualInterpretation(
+data class ScreenVisualInterpretation(
     val hypotheses: List<ScreenClassHypothesis>,
     val normalizedEntropy: Float,
     val topTwoMargin: Float,
