@@ -44,7 +44,7 @@ internal class VoiceTaskSearchHandler(
             finish("وجدت ${installed.label} لكنه تعذر تشغيله. لم أستخدم المتصفح.", null)
         } else {
             saveStatus("أرسلت طلب فتح ${opened.label}. أتحقق من ظهور التطبيق...")
-            fun retrySearch(attempt: Int) {
+            fun retrySearch(attempt: Int, searchFieldOpened: Boolean = false) {
                 if (!isCurrentTask(generation)) return
                 val modalState = SahabAccessibilityService.currentModalState()
                 if (modalState.blocksAutomation) {
@@ -74,7 +74,7 @@ internal class VoiceTaskSearchHandler(
                             return
                         }
                         taskState.waiting()
-                        handler.postDelayed({ retrySearch(attempt + 1) }, 500L)
+                        handler.postDelayed({ retrySearch(attempt + 1, searchFieldOpened = true) }, 500L)
                         return
                     }
                     saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
@@ -110,7 +110,7 @@ internal class VoiceTaskSearchHandler(
                         )
                     }, 450L)
                 }
-                val searchOpened = SahabAccessibilityService.clickAnyScreenElement(
+                val searchOpened = searchFieldOpened || SahabAccessibilityService.clickAnyScreenElement(
                     AppInteractionProfiles.searchLabels(installed.packageName)
                 )
                 if (searchOpened) {
