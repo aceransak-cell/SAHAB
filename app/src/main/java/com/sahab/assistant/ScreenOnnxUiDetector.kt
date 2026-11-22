@@ -192,7 +192,7 @@ internal object ScreenOnnxUiDetector {
         return output
     }
 
-    private fun decodeYoloV8(
+    internal fun decodeYoloV8(
         values: FloatArray,
         shape: LongArray,
         classCount: Int
