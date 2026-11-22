@@ -29,7 +29,7 @@ internal class VoiceTextEditingCommandExecutor(
             reasonCode = if (verified) "${action}_POSTCONDITION_VERIFIED" else "${action}_POSTCONDITION_UNCONFIRMED"
         )
         SahabDiagnostics.record(context, action, result.isVerifiedSuccess)
-        saveStatus(if (result.isVerifiedSuccess) successMessage else "أرسلت الإجراء أو حاولت تنفيذه، لكن لم أتمكن من تأكيد النتيجة: $failureMessage")
+        saveStatus(if (result.isVerifiedSuccess) successMessage else "لم أتمكن من تأكيد النتيجة: $failureMessage")
     }
 
     private fun reportKeyboardDismiss(accepted: Boolean) {
