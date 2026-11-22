@@ -45,6 +45,7 @@ internal object ScreenOnnxUiDetector {
     private val environment: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
     private val lock = Any()
     @Volatile private var cachedSession: OrtSession? = null
+    @Volatile private var cachedSessionOptions: OrtSession.SessionOptions? = null
     @Volatile private var cachedModelPath: String? = null
     @Volatile private var cachedModelModified: Long = -1L
     @Volatile private var cachedInputName: String? = null
@@ -183,41 +184,48 @@ internal object ScreenOnnxUiDetector {
         runCatching {
             cachedSession?.close()
             cachedSession = null
+            cachedSessionOptions?.close()
+            cachedSessionOptions = null
+
             val options = OrtSession.SessionOptions()
-            options.setIntraOpNumThreads(2)
-            val session = try {
-                environment.createSession(model.absolutePath, options)
-            } finally {
+            var session: OrtSession? = null
+            try {
+                options.setIntraOpNumThreads(2)
+                session = environment.createSession(model.absolutePath, options)
+
+                val input = session.inputInfo.entries.singleOrNull()
+                    ?: error("يجب أن يحتوي النموذج على مدخل واحد")
+                val inputShape = (input.value.info as? TensorInfo)?.shape
+                    ?: error("مدخل النموذج ليس Tensor")
+                require(inputShape.contentEquals(longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())))
+
+                val expectedOutputs = setOf("boxes_xyxy", "scores", "class_ids", "class_logits")
+                require(session.outputNames == expectedOutputs)
+                val outputShapes = session.outputInfo.mapValues { (_, node) ->
+                    (node.info as? TensorInfo)?.shape ?: error("مخرج غير Tensor")
+                }
+                require(outputShapes["boxes_xyxy"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong(), 4L)) == true)
+                require(outputShapes["scores"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong())) == true)
+                require(outputShapes["class_ids"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong())) == true)
+                require(outputShapes["class_logits"]?.contentEquals(
+                    longArrayOf(MAX_REGIONS.toLong(), CLASS_COUNT.toLong())
+                ) == true)
+
+                val outputNames = expectedOutputs.associateWith { it }
+                cachedSession = session
+                cachedSessionOptions = options
+                cachedModelPath = model.absolutePath
+                cachedModelModified = model.lastModified()
+                cachedInputName = input.key
+                cachedOutputNames = outputNames
+                cachedLabels = config.labels
+                cachedTemperature = config.classTemperature
+                SessionState(session, input.key, outputNames)
+            } catch (error: Exception) {
+                session?.close()
                 options.close()
+                throw error
             }
-
-            val input = session.inputInfo.entries.singleOrNull()
-                ?: error("يجب أن يحتوي النموذج على مدخل واحد")
-            val inputShape = (input.value.info as? TensorInfo)?.shape
-                ?: error("مدخل النموذج ليس Tensor")
-            require(inputShape.contentEquals(longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())))
-
-            val expectedOutputs = setOf("boxes_xyxy", "scores", "class_ids", "class_logits")
-            require(session.outputNames == expectedOutputs)
-            val outputShapes = session.outputInfo.mapValues { (_, node) ->
-                (node.info as? TensorInfo)?.shape ?: error("مخرج غير Tensor")
-            }
-            require(outputShapes["boxes_xyxy"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong(), 4L)) == true)
-            require(outputShapes["scores"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong())) == true)
-            require(outputShapes["class_ids"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong())) == true)
-            require(outputShapes["class_logits"]?.contentEquals(
-                longArrayOf(MAX_REGIONS.toLong(), CLASS_COUNT.toLong())
-            ) == true)
-
-            val outputNames = expectedOutputs.associateWith { it }
-            cachedSession = session
-            cachedModelPath = model.absolutePath
-            cachedModelModified = model.lastModified()
-            cachedInputName = input.key
-            cachedOutputNames = outputNames
-            cachedLabels = config.labels
-            cachedTemperature = config.classTemperature
-            SessionState(session, input.key, outputNames)
         }.getOrNull()
     }
 
