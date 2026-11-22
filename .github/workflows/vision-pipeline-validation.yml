@@ -50,6 +50,15 @@ jobs:
           assert source["source"]["dataset_license"] == "CC-BY-4.0"
           assert source["source"]["review_status"] == "machine_proposed"
           print(f"Validated {len(mapped)} conservative ScreenParse mappings; all remain unreviewed proposals.")
+
+          registry = json.loads(Path("tools/vision/dataset_sources.template.json").read_text(encoding="utf-8"))
+          sources = {item["source_id"]: item for item in registry["sources"]}
+          assert set(sources) == {"screenparse_v2", "rico_semantics"}
+          assert sources["screenparse_v2"]["license_id"] == "CC-BY-4.0"
+          assert sources["rico_semantics"]["license_id"] == "CC-BY-SA-4.0"
+          assert all(item["image_rights"] == "review_required" for item in sources.values())
+          assert all(item["annotation_rights"] == "review_required" for item in sources.values() if item["source_id"] == "rico_semantics")
+          print("Validated source registry template; unresolved rights remain blocked.")
           PY
 
       - name: Verify exact 300-class map and uniqueness
