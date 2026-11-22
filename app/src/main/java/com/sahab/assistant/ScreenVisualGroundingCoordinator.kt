@@ -44,7 +44,6 @@ internal class ScreenVisualGroundingCoordinator(
         }
         val initialPackage = initialRoot.packageName?.toString().orEmpty()
         val initialSignature = ScreenFingerprint.create(initialRoot)
-        val initialSnapshot = AccessibilityScreenSnapshotReader.capture(service)
 
         try {
             service.takeScreenshot(
@@ -137,7 +136,7 @@ internal class ScreenVisualGroundingCoordinator(
             bitmap.recycle()
         } ?: return
 
-        service.mainExecutor.execute {
+        mainExecutor.execute {
             val currentRoot = service.rootInActiveWindow
             val currentPackage = currentRoot?.packageName?.toString().orEmpty()
             val currentSignature = ScreenFingerprint.create(currentRoot)
