@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "source": {
+    "dataset_id": "docling-project/screenparse",
+    "revision": "main",
+    "dataset_license": "CC-BY-4.0",
+    "source_domain_field": "url",
+    "split_unit": "registrable_domain",
+    "annotation_quality": "automated_dom_extraction_vlm_refinement_and_quality_filtering",
+    "review_status": "machine_proposed",
+    "notes": [
+      "This source contains web screenshots, not native Android application screenshots.",
+      "The dataset card declares CC-BY-4.0 for the dataset; review third-party page content and attribution obligations before approving image use.",
+      "Mappings are conservative structural equivalences only. They do not turn web component labels into semantic icon/action labels.",
+      "No annotation from this source is considered human-verified until a reviewer checks the box and its Sahab class mapping."
+    ]
+  },
+  "mapped_labels": {
+    "Button": {
+      "target_class_id": "LAY_001",
+      "rationale": "A button is the same generic actionable UI component."
+    },
+    "Tab": {
+      "target_class_id": "LAY_003",
+      "rationale": "A tab is a navigation tab component."
+    },
+    "Tab Bar": {
+      "target_class_id": "LAY_004",
+      "rationale": "A tab bar is a tab-bar container."
+    },
+    "Navigation Bar": {
+      "target_class_id": "LAY_005",
+      "rationale": "A navigation bar is a navigation component."
+    },
+    "Bottom navigation": {
+      "target_class_id": "LAY_006",
+      "rationale": "The source label explicitly identifies bottom navigation."
+    },
+    "Toolbar": {
+      "target_class_id": "LAY_008",
+      "rationale": "A toolbar is a toolbar component."
+    },
+    "Card": {
+      "target_class_id": "LAY_009",
+      "rationale": "A card is a card container."
+    },
+    "List Item": {
+      "target_class_id": "LAY_010",
+      "rationale": "A list item is a list item component."
+    },
+    "Modal": {
+      "target_class_id": "LAY_012",
+      "rationale": "A modal is a dialog surface."
+    },
+    "Popup Menu": {
+      "target_class_id": "LAY_014",
+      "rationale": "A popup menu is a popup-menu component."
+    },
+    "Tooltip": {
+      "target_class_id": "LAY_015",
+      "rationale": "A tooltip is a tooltip component."
+    },
+    "Progress bar": {
+      "target_class_id": "LAY_017",
+      "rationale": "A progress bar is a progress indicator."
+    },
+    "Carousel": {
+      "target_class_id": "LAY_023",
+      "rationale": "A carousel is a carousel component."
+    },
+    "Pagination": {
+      "target_class_id": "LAY_024",
+      "rationale": "A pagination component is explicitly represented."
+    },
+    "Checkbox": {
+      "target_class_id": "INP_004",
+      "rationale": "A checkbox is a checkbox input."
+    },
+    "Radiobox": {
+      "target_class_id": "INP_005",
+      "rationale": "A radiobox is a radio-button input."
+    },
+    "Switch": {
+      "target_class_id": "INP_006",
+      "rationale": "A switch is a binary toggle input."
+    },
+    "Toggles": {
+      "target_class_id": "INP_006",
+      "rationale": "The source class describes toggle controls."
+    },
+    "Slider": {
+      "target_class_id": "INP_007",
+      "rationale": "A slider is a slider input."
+    },
+    "Select": {
+      "target_class_id": "INP_008",
+      "rationale": "A select control is a dropdown/select input."
+    },
+    "Text Input": {
+      "target_class_id": "INP_001",
+      "rationale": "A generic text input maps to a generic text field."
+    },
+    "Search Field": {
+      "target_class_id": "INP_003",
+      "rationale": "A search field is explicitly represented in the Sahab taxonomy."
+    },
+    "Search Bar": {
+      "target_class_id": "INP_003",
+      "rationale": "A search bar is the same search-input function."
+    },
+    "Link": {
+      "target_class_id": "WEB_012",
+      "rationale": "A link is a hyperlink; external-link status is not inferred."
+    },
+    "Calendar": {
+      "target_class_id": "FIL_015",
+      "rationale": "The source class is a calendar component."
+    },
+    "File Icon": {
+      "target_class_id": "FIL_003",
+      "rationale": "A file icon identifies a generic file object."
+    },
+    "ContextMenu": {
+      "target_class_id": "LAY_014",
+      "rationale": "A context menu is a menu surface; retain its source label in provenance."
+    }
+  },
+  "excluded_labels": {
+    "Utility Button": "Generic utility controls cannot be assigned a specific action class.",
+    "Menu": "The label does not distinguish a menu trigger from an opened menu.",
+    "Page control": "May represent carousel dots or other page indicators.",
+    "Date-Time picker": "Cannot distinguish date picker from time picker.",
+    "Alert": "Does not distinguish success, warning, error or information state.",
+    "Notification": "A notification surface is not the same as the notification action icon.",
+    "Avatar": "An avatar image is not necessarily a profile control.",
+    "Logo": "A logo is not one of the current action classes.",
+    "App Icon": "An application icon does not identify a specific action.",
+    "Image": "Generic image content is not a semantic control.",
+    "Video": "A video region is not a playback control.",
+    "Text": "Text regions are not a semantic action class.",
+    "Heading": "Heading text is not a semantic action class.",
+    "Image": "Generic image content is not a semantic control.",
+    "Breadcrumb": "Breadcrumb semantics are not equivalent to generic site navigation.",
+    "Sidebar": "A sidebar is a layout region, not a navigation action.",
+    "List": "A list container is not a list item.",
+    "Scroll": "A scrollable region is not a scrollbar control.",
+    "Stepper": "A stepper is not pagination.",
+    "Picker": "The picker subtype is unspecified.",
+    "Status Bar": "The system status bar is not represented by this source taxonomy.",
+    "Window": "A window is a broad container rather than a specific Sahab class.",
+    "Screen": "A screen boundary is not a UI control.",
+    "Column/Browser": "This is a broad layout or browser region.",
+    "Dock Menu": "The source class has no exact current taxonomy equivalent.",
+    "Edit Menu": "The source class has no exact current taxonomy equivalent.",
+    "Rating Indicator": "Rating UI is not represented by the current Sahab 300-class taxonomy.",
+    "Badge": "A badge is not equivalent to a chip or status state without more evidence.",
+    "Chart": "No exact chart class exists in the current taxonomy.",
+    "Table": "No exact table class exists in the current taxonomy.",
+    "Code snippet": "Code content is not a UI control.",
+    "Page control": "The exact control semantics are ambiguous."
+  }
+}
