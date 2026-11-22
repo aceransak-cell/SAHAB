@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_dataset_provenance import audit_split, source_registry
+from audit_dataset_provenance import audit_split, assert_split_isolation, source_registry
 
 
 class DatasetProvenanceTests(unittest.TestCase):
@@ -100,16 +100,12 @@ class DatasetProvenanceTests(unittest.TestCase):
             )
 
     def test_same_app_cannot_be_split_across_train_and_validation(self):
-        registry = source_registry(self.registry_payload)
-        train_apps, _, _ = audit_split(
-            "train", self._write_coco("train-leak.json", self.coco),
-            self.image_root, registry
-        )
-        val_apps, _, _ = audit_split(
-            "validation", self._write_coco("val-leak.json", self.coco),
-            self.image_root, registry
-        )
-        self.assertTrue(train_apps & val_apps)
+        with self.assertRaisesRegex(ValueError, "Application leakage"):
+            assert_split_isolation({"demo.app"}, {"demo.app"}, {self.digest}, set())
+
+    def test_identical_image_cannot_cross_split_boundary(self):
+        with self.assertRaisesRegex(ValueError, "Image-content leakage"):
+            assert_split_isolation({"train.app"}, {"validation.app"}, {self.digest}, {self.digest})
 
     def _write_coco(self, name, payload):
         path = self.root / name
