@@ -60,6 +60,18 @@
       "image_rights": "approved_for_training",
       "annotation_rights": "approved_for_training",
       "attribution": "Token GameDev, Arrow Icons Pack (tg_arrow_icon_pack_1.0.zip), CC0-1.0. Attribution is not required; retain this provenance record."
+    },
+    {
+      "source_id": "motionlab_line_icons48_cc0",
+      "name": "MOTION/LAB Line Icons 48",
+      "source_url": "https://motionlab.one/assets/line-icons-48",
+      "revision": "48-file CC0-1.0 asset pack; pin downloaded ZIP SHA-256 and acquisition date in the dataset manifest",
+      "license_id": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "rights_evidence": "The publisher states the 48 original SVG icons are released under CC0-1.0 and require no attribution. The pack includes four arrows, four chevrons and visually similar controls such as menu and close; each sample still requires human semantic review.",
+      "image_rights": "approved_for_training",
+      "annotation_rights": "approved_for_training",
+      "attribution": "MOTION/LAB Line Icons 48, CC0-1.0. Attribution is not required; retain this provenance record."
     }
   ]
 }
