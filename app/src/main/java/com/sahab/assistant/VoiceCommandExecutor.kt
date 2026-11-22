@@ -147,35 +147,6 @@ internal class VoiceCommandExecutor(
                 setDictationMode(false)
                 saveStatus("انتهى وضع الإملاء. لن أكتب الكلام العادي بعد الآن.")
             }
-            SahabCommand.ReturnToPreviousApp -> {
-                val previousPackage = SahabAccessibilityService.previousAppPackage()
-                if (previousPackage.isNullOrBlank()) {
-                    saveStatus("لا يوجد تطبيق سابق حديث يمكن الرجوع إليه.")
-                } else {
-                    val matches = AppCatalog.findMatches(context, previousPackage, honorSavedChoice = false)
-                    when {
-                        matches.isEmpty() -> saveStatus("التطبيق السابق لم يعد متاحاً أو لم يعد ظاهراً في قائمة Android.")
-                        matches.size > 1 -> saveStatus("وجدت أكثر من نسخة للتطبيق السابق. اختر النسخة المطلوبة من قائمة التطبيقات المثبتة.")
-                        else -> {
-                            val opened = AppCatalog.launch(context, matches.single())
-                            if (opened == null) {
-                                saveStatus("تعذر فتح التطبيق السابق في ملفه الأصلي.")
-                            } else {
-                                saveStatus("طلبت العودة إلى " + opened.label + " · " + opened.profileLabel + ". أتحقق من ظهوره...")
-                                handler.postDelayed({
-                                    val verified = SahabAccessibilityService.isPackageForeground(opened.packageName)
-                                    SahabDiagnostics.record(context, "RETURN_PREVIOUS_APP", verified)
-                                    saveStatus(if (verified) {
-                                        "ظهر التطبيق السابق في المقدمة: " + opened.label + "."
-                                    } else {
-                                        "أرسلت طلب العودة إلى التطبيق السابق، لكن لم أتحقق من ظهوره. لم أفتح تطبيقاً بديلاً."
-                                    })
-                                }, 1000L)
-                            }
-                        }
-                    }
-                }
-            }
             is SahabCommand.SystemStatus -> {
                 val answer = when (command.kind) {
                     SahabCommand.SystemStatus.Kind.BATTERY -> SystemStatusHelper.batteryStatus(context)
