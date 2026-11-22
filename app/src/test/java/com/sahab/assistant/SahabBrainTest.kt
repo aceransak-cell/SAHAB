@@ -602,4 +602,17 @@ class SahabBrainTest {
         assertTrue(plan.graph.validate(plan.actions).isValid)
     }
 
+
+    @Test
+    fun unresolvedMultiSourceClauseCannotFallBackToWebSearchInsideCompoundGoal() {
+        val analysis = SahabBrain.interpret(
+            "ابحث عن الذكاء الاصطناعي في تيليجرام وتطبيق غير معروف ثم افتح يوتيوب"
+        )
+
+        assertEquals(null, analysis.taskPlan)
+        assertEquals(SahabCommand.Unknown, analysis.command)
+        assertTrue(analysis.requiresClarification)
+        assertEquals("UNRESOLVED_SEARCH_SOURCE", analysis.clarificationReason)
+    }
+
 }
