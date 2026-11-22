@@ -234,13 +234,7 @@ internal object ScreenOnnxUiClassifier {
             sessionState.session.run(mapOf(sessionState.inputName to tensor)).use { outputs ->
                 val output = outputs.get(sessionState.outputName).orElse(null) as? OnnxTensor
                     ?: return null
-                val logits = flattenNumeric(output.value)
-                if (logits.size != 2 || logits.any { !it.isFinite() }) return null
-                val maximum = max(logits[0], logits[1])
-                val notBack = exp((logits[0] - maximum).coerceAtLeast(-80f))
-                val back = exp((logits[1] - maximum).coerceAtLeast(-80f))
-                val total = notBack + back
-                if (!total.isFinite() || total <= 0f) null else (back / total).coerceIn(0f, 1f)
+                ScreenBinaryClassifierScore.backProbability(flattenNumeric(output.value))
             }
         }
     }
