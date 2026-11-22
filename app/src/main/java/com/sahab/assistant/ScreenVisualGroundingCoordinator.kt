@@ -79,8 +79,7 @@ internal class ScreenVisualGroundingCoordinator(
                             return
                         }
 
-                        val captureRoot = service.rootInActiveWindow
-                        if (ScreenFingerprint.create(captureRoot) != initialSignature) {
+                        if (currentScreenFingerprint() != initialSignature) {
                             bitmap.recycle()
                             if (!closed.get()) {
                                 callback(
@@ -250,9 +249,8 @@ internal class ScreenVisualGroundingCoordinator(
         runCatching { service.windows }.getOrNull().orEmpty().forEach { window ->
             runCatching { window.root }.getOrNull()?.let(roots::add)
         }
-        val uniqueRoots = roots.distinctBy(ScreenFingerprint::create)
-        check(uniqueRoots.isNotEmpty()) { "لا توجد شجرة وصول لحماية بيانات الشاشة" }
-        uniqueRoots.forEach { root ->
+        check(roots.isNotEmpty()) { "لا توجد شجرة وصول لحماية بيانات الشاشة" }
+        roots.forEach { root ->
             AccessibilitySensitiveRegionRedactor.redact(
                 bitmap,
                 root,
