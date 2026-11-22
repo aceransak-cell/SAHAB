@@ -56,7 +56,7 @@ internal class AccessibilityScreenReader(
                             service.rootInActiveWindow,
                             service.resources.displayMetrics
                         )
-                        ArabicOcrEngine.recognizeDetailed(service, bitmap) { ocrResult ->
+                        ScreenOcrEngine.recognize(service, bitmap) { ocrResult ->
                             ScreenOcrMemory.record(capturedPackage, capturedSignature, ocrResult)
                             callback(ScreenTextFusion.merge(accessibilityText, ocrResult.text))
                         }
