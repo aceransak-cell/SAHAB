@@ -258,7 +258,7 @@ def metrics(records, false_negatives, ground_truth_counts):
     }
 
 
-def fit_temperature(records) -> float:
+def fit_detection_confidence_temperature(records) -> float:
     if not records:
         return 1.0
     scores = torch.tensor([min(0.9999, max(0.0001, item[1])) for item in records])
@@ -276,6 +276,84 @@ def fit_temperature(records) -> float:
 
     optimizer.step(closure)
     return float(log_temperature.detach().exp().clamp(0.05, 20.0))
+
+
+@torch.no_grad()
+def collect_positive_roi_logits(model, loader, device):
+    """Collect foreground class logits from proposals matched to held-out GT boxes."""
+    model.eval()
+    collected_logits, collected_labels = [], []
+    for batch in loader:
+        images, targets = move_batch(batch, device)
+        image_list, transformed_targets = model.transform(images, targets)
+        features = model.backbone(image_list.tensors)
+        proposals, _ = model.rpn(image_list, features, None)
+        pooled = model.roi_heads.box_roi_pool(features, proposals, image_list.image_sizes)
+        representations = model.roi_heads.box_head(pooled)
+        class_logits, _ = model.roi_heads.box_predictor(representations)
+        proposal_lengths = [len(item) for item in proposals]
+        split_logits = torch.split(class_logits, proposal_lengths)
+
+        for proposal_boxes, logits, target in zip(
+            proposals, split_logits, transformed_targets
+        ):
+            gt_boxes = target["boxes"]
+            gt_labels = target["labels"]
+            if not len(proposal_boxes) or not len(gt_boxes):
+                continue
+            overlaps = box_iou(proposal_boxes, gt_boxes)
+            best_iou, best_gt = overlaps.max(dim=1)
+            positive = torch.where(best_iou >= 0.50)[0]
+            if not len(positive):
+                continue
+            # Bound calibration memory while retaining the best-matching proposals.
+            if len(positive) > 256:
+                positive = positive[torch.argsort(best_iou[positive], descending=True)[:256]]
+            foreground_logits = logits[positive, 1:]
+            foreground_labels = gt_labels[best_gt[positive]] - 1
+            collected_logits.append(foreground_logits.detach().float().cpu())
+            collected_labels.append(foreground_labels.detach().long().cpu())
+
+    if not collected_logits:
+        return torch.empty((0, NUM_CLASSES)), torch.empty((0,), dtype=torch.long)
+    return torch.cat(collected_logits), torch.cat(collected_labels)
+
+
+def fit_class_posterior_temperature(class_logits, class_labels) -> float:
+    """Fit temperature with multiclass NLL on held-out positive proposals."""
+    if class_logits.numel() == 0 or class_labels.numel() == 0:
+        return 1.0
+    log_temperature = torch.nn.Parameter(torch.zeros(()))
+    optimizer = torch.optim.LBFGS([log_temperature], lr=0.1, max_iter=80)
+
+    def closure():
+        optimizer.zero_grad()
+        temperature = log_temperature.exp().clamp(0.05, 20.0)
+        loss = torch.nn.functional.cross_entropy(class_logits / temperature, class_labels)
+        loss.backward()
+        return loss
+
+    optimizer.step(closure)
+    return float(log_temperature.detach().exp().clamp(0.05, 20.0))
+
+
+def multiclass_expected_calibration_error(class_logits, class_labels, temperature, bins=15):
+    if class_logits.numel() == 0:
+        return 1.0
+    probabilities = torch.softmax(class_logits / temperature, dim=1)
+    confidence, prediction = probabilities.max(dim=1)
+    correct = prediction.eq(class_labels).float()
+    error = 0.0
+    for index in range(bins):
+        low, high = index / bins, (index + 1) / bins
+        mask = (confidence >= low) & (
+            confidence < high if index < bins - 1 else confidence <= high
+        )
+        if mask.any():
+            error += float(mask.float().mean()) * abs(
+                float(confidence[mask].mean()) - float(correct[mask].mean())
+            )
+    return error
 
 
 def expected_calibration_error(records, temperature: float, bins: int = 15) -> float:
@@ -363,18 +441,31 @@ def main():
 
         if row["validation_macro_f1"] > best_f1:
             best_f1 = row["validation_macro_f1"]
-            temperature = fit_temperature(records)
-            report["calibration"] = {
-                "temperature": temperature,
-                "expected_calibration_error": expected_calibration_error(records, temperature),
-                "method": "held-out validation detections matched to GT at IoU 0.50",
+            detection_temperature = fit_detection_confidence_temperature(records)
+            class_logits, class_targets = collect_positive_roi_logits(model, val_loader, device)
+            class_temperature = fit_class_posterior_temperature(class_logits, class_targets)
+            class_calibrated = class_logits.numel() > 0
+            report["detection_confidence_calibration"] = {
+                "temperature": detection_temperature,
+                "expected_calibration_error": expected_calibration_error(records, detection_temperature),
+                "method": "held-out detections matched to GT at IoU 0.50",
+            }
+            report["class_posterior_calibration"] = {
+                "temperature": class_temperature,
+                "expected_calibration_error": multiclass_expected_calibration_error(
+                    class_logits, class_targets, class_temperature
+                ),
+                "matched_validation_proposals": int(class_targets.numel()),
+                "method": "multiclass NLL on held-out RPN proposals matched to GT at IoU 0.50",
+                "calibrated": class_calibrated,
             }
             checkpoint = {
                 "state_dict": model.state_dict(),
                 "num_classes": NUM_CLASSES,
                 "class_map": class_map,
-                "temperature": temperature,
-                "calibrated": True,
+                "class_temperature": class_temperature,
+                "class_posterior_calibrated": class_calibrated,
+                "detection_confidence_temperature": detection_temperature,
                 "validation": report,
                 "epoch": epoch,
                 "architecture": "torchvision-fasterrcnn-mobilenet-v3-large-fpn",
