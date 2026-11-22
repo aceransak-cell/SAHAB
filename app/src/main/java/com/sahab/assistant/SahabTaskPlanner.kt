@@ -53,6 +53,9 @@ object SahabTaskPlanner {
         return SahabTaskPlan(description, actions, graph)
     }
 
+    fun isUnresolvedMultiSourceSearch(raw: String): Boolean =
+        hasMultiSourceSearchShape(raw) && planMultiSourceSearch(raw) == null
+
     /**
      * Expands a search over several explicitly named, known app aliases into
      * one independently verifiable search action per source. Unknown source
