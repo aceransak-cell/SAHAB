@@ -124,18 +124,32 @@ object TaskCheckpointStore {
     fun clear(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()
 
+    /** Decode persisted metadata without acknowledging or clearing it. */
+    internal fun decodeInterrupted(
+        active: Boolean,
+        step: Int,
+        totalSteps: Int,
+        startedAt: Long,
+        packageName: String?
+    ): InterruptedTask? {
+        if (!active || totalSteps <= 0) return null
+        return InterruptedTask(
+            step.coerceIn(0, totalSteps),
+            totalSteps,
+            startedAt.coerceAtLeast(0L),
+            packageName.orEmpty().take(180)
+        )
+    }
+
     /** Read without acknowledging; callers clear only after the notice is delivered. */
     fun readInterrupted(context: Context): InterruptedTask? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(KEY_ACTIVE, false)) return null
-        val total = prefs.getInt(KEY_TOTAL, 0).coerceAtLeast(0)
-        if (total == 0) return null
-        val step = prefs.getInt(KEY_STEP, 0).coerceIn(0, total)
-        return InterruptedTask(
-            step,
-            total,
-            prefs.getLong(KEY_STARTED_AT, 0L).coerceAtLeast(0L),
-            prefs.getString(KEY_PACKAGE, "").orEmpty().take(180)
+        return decodeInterrupted(
+            active = prefs.getBoolean(KEY_ACTIVE, false),
+            step = prefs.getInt(KEY_STEP, 0),
+            totalSteps = prefs.getInt(KEY_TOTAL, 0),
+            startedAt = prefs.getLong(KEY_STARTED_AT, 0L),
+            packageName = prefs.getString(KEY_PACKAGE, "")
         )
     }
 }
