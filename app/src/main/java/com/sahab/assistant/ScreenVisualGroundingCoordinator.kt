@@ -165,8 +165,7 @@ internal class ScreenVisualGroundingCoordinator(
                         element.bounds.isValid &&
                         displayX >= element.bounds.left && displayX < element.bounds.right &&
                         displayY >= element.bounds.top && displayY < element.bounds.bottom &&
-                        (element.clickable || element.longClickable || element.checkable ||
-                            element.actions.contains("نقر"))
+                        element.clickable
                 }
                 .minByOrNull { it.bounds.area }
 
