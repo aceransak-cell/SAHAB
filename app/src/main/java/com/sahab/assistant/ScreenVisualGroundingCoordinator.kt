@@ -201,6 +201,10 @@ internal data class ScreenVisualGroundingOutcome(
     val staleScreen: Boolean,
     val error: String?
 ) {
+    val safeToTap: Boolean
+        get() = success && !staleScreen && point?.isValid == true &&
+            actionableAccessibilityMatch && matchedElementBounds?.isValid == true
+
     companion object {
         fun failure(message: String) = ScreenVisualGroundingOutcome(
             success = false,
