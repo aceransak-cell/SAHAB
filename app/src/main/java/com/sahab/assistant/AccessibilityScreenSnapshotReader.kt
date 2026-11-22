@@ -236,10 +236,10 @@ internal object AccessibilityScreenSnapshotReader {
                 AccessibilityNodeInfo.ACTION_CLEAR_SELECTION -> "إلغاء التحديد"
                 AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> "تمرير للأمام"
                 AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> "تمرير للخلف"
-                AccessibilityNodeInfo.ACTION_SCROLL_UP -> "تمرير لأعلى"
-                AccessibilityNodeInfo.ACTION_SCROLL_DOWN -> "تمرير لأسفل"
-                AccessibilityNodeInfo.ACTION_SCROLL_LEFT -> "تمرير لليسار"
-                AccessibilityNodeInfo.ACTION_SCROLL_RIGHT -> "تمرير لليمين"
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.id -> "تمرير لأعلى"
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.id -> "تمرير لأسفل"
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.id -> "تمرير لليسار"
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id -> "تمرير لليمين"
                 AccessibilityNodeInfo.ACTION_SET_TEXT -> "إدخال نص"
                 AccessibilityNodeInfo.ACTION_SET_SELECTION -> "تحديد نص"
                 AccessibilityNodeInfo.ACTION_COPY -> "نسخ"
@@ -248,7 +248,7 @@ internal object AccessibilityScreenSnapshotReader {
                 AccessibilityNodeInfo.ACTION_EXPAND -> "توسيع"
                 AccessibilityNodeInfo.ACTION_COLLAPSE -> "طي"
                 AccessibilityNodeInfo.ACTION_DISMISS -> "إغلاق"
-                AccessibilityNodeInfo.ACTION_SHOW_ON_SCREEN -> "إظهار على الشاشة"
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id -> "إظهار على الشاشة"
                 else -> null
             }
         }.distinct()
