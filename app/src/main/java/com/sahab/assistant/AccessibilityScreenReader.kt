@@ -70,7 +70,10 @@ internal class AccessibilityScreenReader(
                         ScreenOcrEngine.recognize(service, bitmap) { ocrResult ->
                             ScreenOcrMemory.record(capturedPackage, capturedSignature, ocrResult)
                             val baseText = ScreenTextFusion.merge(accessibilityText, ocrResult.text)
-                            if (detectorBitmap == null) {
+                            val ocrAlreadyNamesBack = listOf("back", "رجوع", "عودة", "назад")
+                                .any { token -> ocrResult.text.contains(token, ignoreCase = true) }
+                            if (detectorBitmap == null || ocrAlreadyNamesBack) {
+                                detectorBitmap?.let { if (!it.isRecycled) it.recycle() }
                                 callback(baseText)
                                 return@recognize
                             }
