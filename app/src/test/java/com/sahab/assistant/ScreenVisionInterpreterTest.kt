@@ -49,6 +49,21 @@ class ScreenVisionInterpreterTest {
     }
 
     @Test
+    fun exactSemanticEvidenceCanSupportOrContradictTheLeadingClass() {
+        val supported = ScreenVisionInterpreter.interpret(
+            listOf(ScreenClassLogit("NAV_006", 5f), ScreenClassLogit("NAV_007", 0f)),
+            stableEvidence
+        )
+        val contradicted = ScreenVisionInterpreter.interpret(
+            listOf(ScreenClassLogit("NAV_006", 5f), ScreenClassLogit("NAV_007", 0f)),
+            stableEvidence.copy(accessibilityLabel = "Settings")
+        )
+
+        assertTrue(supported.supportingEvidence.any { it.contains("exactly matches catalog class NAV_006") })
+        assertTrue(contradicted.contradictingEvidence.any { it.contains("NAV_007") })
+    }
+
+    @Test
     fun uncalibratedLogitsAreExplicitlyMarkedUncalibrated() {
         val result = ScreenVisionInterpreter.interpret(
             logits = listOf(ScreenClassLogit("NAV_006", 4f), ScreenClassLogit("NAV_007", 0f)),
