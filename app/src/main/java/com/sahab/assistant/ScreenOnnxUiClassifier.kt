@@ -17,7 +17,6 @@ import java.io.InputStream
 import java.nio.FloatBuffer
 import java.security.MessageDigest
 import java.util.concurrent.Executors
-import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
