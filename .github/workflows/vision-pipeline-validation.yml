@@ -1,13 +1,6 @@
 name: SAHAB Vision Pipeline Validation
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "tools/vision/**"
-      - "docs/vision/**"
-      - "app/src/main/java/com/sahab/assistant/ScreenVisualClassCatalog.kt"
-      - ".github/workflows/vision-pipeline-validation.yml"
   workflow_dispatch:
 
 permissions:
