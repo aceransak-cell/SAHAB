@@ -107,12 +107,14 @@ object SahabBrain {
     private fun domainForCommand(command: SahabCommand): SahabIntentDomain = when (command) {
         SahabCommand.OpenChatGPT -> SahabIntentDomain.CHAT_ASSISTANT
         is SahabCommand.TypeText -> SahabIntentDomain.TEXT_ENTRY
-        SahabCommand.SendMessage, SahabCommand.CopySelection, SahabCommand.PasteIntoField,
+        SahabCommand.SendMessage, SahabCommand.CopySelection,
+        SahabCommand.CopyChatGptCodeBlock, SahabCommand.PasteIntoField,
         SahabCommand.SelectAllText, is SahabCommand.SelectTextRange,
         SahabCommand.DeletePreviousWord, SahabCommand.DeleteSelection,
         SahabCommand.DeleteAllText, SahabCommand.InsertNewLine, SahabCommand.UndoTextEdit,
         is SahabCommand.ReplaceText, SahabCommand.DismissKeyboard ->
             SahabIntentDomain.TEXT_EDITING
+        SahabCommand.OpenChatGPTAndTermux -> SahabIntentDomain.APP_LAUNCH
         SahabCommand.StartDictation, SahabCommand.StopDictation -> SahabIntentDomain.DICTATION
         SahabCommand.TapReference, is SahabCommand.TapOrdinal -> SahabIntentDomain.SCREEN_REFERENCE
         is SahabCommand.Tap, is SahabCommand.LongPress, is SahabCommand.Drag ->
