@@ -53,9 +53,7 @@ object ScreenOcrEngine {
 
     private fun combine(multilingual: OcrResult, latin: OcrResult): OcrResult {
         val successful = listOf(multilingual, latin).filter { it.failureMessage == null }
-        val primary = successful.firstOrNull() ?: multilingual
-        val secondary = successful.getOrNull(1)
-        val words = (primary.words + secondary?.words.orEmpty())
+        val words = successful.flatMap { it.words }
             .asSequence()
             .filter { it.hasUsableGeometry }
             .distinctBy { word ->
@@ -69,7 +67,9 @@ object ScreenOcrEngine {
             }
             .take(OcrResult.MAX_WORDS)
             .toList()
-        val text = ScreenTextFusion.merge(primary.text, secondary?.text.orEmpty())
+        val text = successful.fold("") { accumulated, result ->
+            ScreenTextFusion.merge(accumulated, result.text)
+        }
         val confidences = words.map { it.confidence }.filter { it > 0f }
         val meanConfidence = if (confidences.isEmpty()) 0
             else confidences.average().toInt().coerceIn(0, 100)
@@ -78,7 +78,9 @@ object ScreenOcrEngine {
             text = text,
             words = words,
             meanConfidence = meanConfidence,
-            failureMessage = if (text.isBlank() && failures.isNotEmpty()) failures.joinToString("; ") else null,
+            failureMessage = if (successful.isEmpty() && failures.isNotEmpty()) {
+                failures.joinToString("; ")
+            } else null,
             imageWidth = maxOf(multilingual.imageWidth, latin.imageWidth),
             imageHeight = maxOf(multilingual.imageHeight, latin.imageHeight)
         )
