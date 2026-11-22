@@ -34,19 +34,19 @@ internal class SahabCrystalCoreView(context: Context) : SahabAnimatedHologramVie
         val left = cx - r * 0.92f
         val right = cx + r * 0.92f
 
-        drawFacet(canvas, intArrayOf(
+        drawFacet(canvas, arrayOf(
             px(cx, top), px(upperLeftX, shoulderY), px(cx, cy), px(upperRightX, shoulderY)
         ), intArrayOf(0xD9D8FFFF.toInt(), 0xB95DAFBF.toInt(), 0xB93A7F8D.toInt(), 0xE5E8FFFF.toInt()))
-        drawFacet(canvas, intArrayOf(
+        drawFacet(canvas, arrayOf(
             px(upperLeftX, shoulderY), px(left, sideY), px(cx - r * 0.42f, bottom * 0.0f + cy + r * 0.56f), px(cx, cy)
         ), intArrayOf(0xA94C9BAA.toInt(), 0xC7D2F4F1.toInt(), 0xB83A7C89.toInt(), 0xD9B7E9E8.toInt()))
-        drawFacet(canvas, intArrayOf(
+        drawFacet(canvas, arrayOf(
             px(upperRightX, shoulderY), px(cx, cy), px(cx + r * 0.42f, cy + r * 0.56f), px(right, sideY)
         ), intArrayOf(0xD8E4FFFF.toInt(), 0xB76AAEB6.toInt(), 0xB43B7885.toInt(), 0xC7C5E1DF.toInt()))
-        drawFacet(canvas, intArrayOf(
+        drawFacet(canvas, arrayOf(
             px(left, sideY), px(cx, cy), px(cx, bottom), px(cx - r * 0.42f, cy + r * 0.56f)
         ), intArrayOf(0xA92C6574.toInt(), 0xB9A7D9D8.toInt(), 0xD9E5F5F2.toInt(), 0xB84B9098.toInt()))
-        drawFacet(canvas, intArrayOf(
+        drawFacet(canvas, arrayOf(
             px(cx, cy), px(right, sideY), px(cx + r * 0.42f, cy + r * 0.56f), px(cx, bottom)
         ), intArrayOf(0xC7C6F1ED.toInt(), 0xA93E7884.toInt(), 0xB9E2F2EE.toInt(), 0xD9A8D7D7.toInt()))
 
