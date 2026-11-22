@@ -439,21 +439,17 @@ class SahabBrainTest {
     }
 
     @Test
-    fun infersChatOpenBeforeComposerAndMessageSendDependencies() {
-        val plan = SahabTaskPlanner.plan(
-            "اكتب له عن الذكاء الاصطناعي وافتح شات جي بي تي ثم ارسل"
-        ) ?: SahabTaskPlanner.plan(
-            "افتح شات جي بي تي واكتب له عن الذكاء الاصطناعي"
-        )!!
-
-        val ordered = plan.orderedActionsOrNull()
-        assertTrue(ordered != null)
-        assertEquals(SahabTaskAction.OpenChatGPT, ordered!!.first())
-        assertTrue(ordered.any { it is SahabTaskAction.TypeText })
-        assertTrue(
-            ordered.indexOfFirst { it is SahabTaskAction.TypeText } <
-                ordered.indexOf(SahabTaskAction.SendMessage).takeIf { it >= 0 } ?: Int.MAX_VALUE
+    fun brainReportsInferredPrerequisiteOrderInGoalFrame() {
+        val analysis = SahabBrain.interpret(
+            "ابحث عن القنوات في تيليجرام وافتح تيليجرام"
         )
+
+        assertEquals(
+            listOf(SahabGoalOperation.OPEN_APPLICATION, SahabGoalOperation.SEARCH),
+            analysis.goal.operations
+        )
+        assertEquals("تيليجرام", analysis.goal.target)
+        assertEquals("القنوات", analysis.goal.payload)
     }
 
     @Test
