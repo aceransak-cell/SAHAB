@@ -18,7 +18,7 @@ from typing import Any
 
 import torch
 from PIL import Image, ImageEnhance
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 from torchvision.models.detection import (
     FasterRCNN_MobileNet_V3_Large_FPN_Weights,
     fasterrcnn_mobilenet_v3_large_fpn,
@@ -108,6 +108,29 @@ class CocoGuiDataset(Dataset):
             "iscrowd": torch.zeros((len(labels),), dtype=torch.int64),
         }
         return tensor, target
+
+
+def build_class_balanced_sampler(dataset: CocoGuiDataset) -> WeightedRandomSampler:
+    """Oversample images containing rare classes without duplicating annotations."""
+    frequencies = Counter(
+        int(annotation["category_id"])
+        for annotations in dataset.annotations.values()
+        for annotation in annotations
+    )
+    weights = []
+    for image_id in dataset.image_ids:
+        classes = {
+            int(annotation["category_id"])
+            for annotation in dataset.annotations.get(image_id, [])
+        }
+        if not classes:
+            weights.append(0.05)
+            continue
+        weights.append(
+            sum(1.0 / math.sqrt(max(1, frequencies[class_id])) for class_id in classes)
+            / len(classes)
+        )
+    return WeightedRandomSampler(weights, num_samples=len(weights), replacement=True)
 
 
 def collate(batch):
@@ -300,8 +323,9 @@ def main():
 
     train_data = CocoGuiDataset(args.train_images, args.train_json, training=True, class_map=class_map)
     val_data = CocoGuiDataset(args.val_images, args.val_json, training=False, class_map=class_map)
+    train_sampler = build_class_balanced_sampler(train_data)
     train_loader = DataLoader(
-        train_data, batch_size=args.batch_size, shuffle=True,
+        train_data, batch_size=args.batch_size, sampler=train_sampler,
         num_workers=args.workers, pin_memory=True, collate_fn=collate,
         persistent_workers=args.workers > 0,
     )
