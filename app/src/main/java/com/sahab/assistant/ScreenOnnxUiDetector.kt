@@ -103,7 +103,7 @@ internal object ScreenOnnxUiDetector {
             ).use { tensor ->
                 sessionState.session.run(mapOf(sessionState.inputName to tensor)).use { outputs ->
                     fun output(name: String): OnnxTensor =
-                        outputs.get(sessionState.outputNames[name]).orElse(null) as? OnnxTensor
+                        outputs.get(sessionState.outputNames.getValue(name)).orElse(null) as? OnnxTensor
                             ?: error("مخرج النموذج مفقود أو ليس Tensor: $name")
 
                     val boxes = flattenNumeric(output("boxes_xyxy").value)
