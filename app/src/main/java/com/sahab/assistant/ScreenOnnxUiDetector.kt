@@ -38,7 +38,7 @@ internal object ScreenOnnxUiDetector {
     private const val INPUT_SIZE = ScreenVisionPreprocessor.DEFAULT_INPUT_SIZE
     private const val CLASS_COUNT = 300
     private const val MIN_SCORE = 0.18f
-    private const val MAX_RAW_DETECTIONS = 2_000
+    private const val MAX_RAW_DETECTIONS = 25_000
 
     private val inferenceExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
