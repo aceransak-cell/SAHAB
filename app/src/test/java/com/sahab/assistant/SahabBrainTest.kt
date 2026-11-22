@@ -390,4 +390,13 @@ class SahabBrainTest {
         )
     }
 
+
+    @Test
+    fun keepsSequenceWordInsideSingleWebSearchQueryWhenDecompositionIsNotValid() {
+        val plan = SahabTaskPlanner.plan("ابحث عن العلم ثم العمل")!!
+
+        val action = plan.actions.single() as SahabTaskAction.OpenUrl
+        assertTrue(action.url.startsWith("https://www.google.com/search?q="))
+    }
+
 }
