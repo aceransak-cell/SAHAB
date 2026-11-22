@@ -157,7 +157,11 @@ object SahabBrain {
     ): SahabGoalFrame {
         val operations = plan?.actions?.map(::operationForAction)?.distinct()
             ?.takeIf { it.isNotEmpty() }
-            ?: listOf(operationForDomain(domain, command))
+            ?: if (command == SahabCommand.ReadAndSummarizeCurrentArticle) {
+                listOf(SahabGoalOperation.READ, SahabGoalOperation.SUMMARIZE)
+            } else {
+                listOf(operationForDomain(domain, command))
+            }
 
         val target = plan?.actions?.firstNotNullOfOrNull { action ->
             when (action) {
@@ -187,7 +191,8 @@ object SahabBrain {
             command == SahabCommand.TapReference ||
             command is SahabCommand.Scroll ||
             command == SahabCommand.ReadScreen ||
-            command == SahabCommand.ReadResults)
+            command == SahabCommand.ReadResults ||
+            command == SahabCommand.ReadAndSummarizeCurrentArticle)
 
         val nonIdempotent = plan?.actions?.any {
             it == SahabTaskAction.SendMessage
