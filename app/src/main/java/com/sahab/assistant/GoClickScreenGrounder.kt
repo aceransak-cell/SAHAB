@@ -95,6 +95,7 @@ internal class GoClickScreenGrounder : Closeable {
                 val idsBuffer = longBuffer(ids)
                 val attentionBuffer = longBuffer(attention)
                 val encoderInputs = linkedMapOf<String, OnnxTensor>()
+                encoderInputs["image_features"] = imageFeatures
                 OnnxTensor.createTensor(
                     env, idsBuffer, longArrayOf(1, ids.size.toLong())
                 ).use { idsTensor ->
