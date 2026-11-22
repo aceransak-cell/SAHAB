@@ -15,12 +15,14 @@ internal class AccessibilityScreenReader(
     fun readCurrentScreen(): String {
         val root = service.rootInActiveWindow
             ?: return "لا أستطيع قراءة الشاشة الحالية. تأكد من تفعيل خدمة إمكانية الوصول."
-        val lines = linkedSetOf<String>()
-        AccessibilityNodeQueries.collectVisibleText(root, lines)
-        return if (lines.isEmpty()) {
-            "لم أجد نصوصاً أو عناصر مقروءة في الشاشة الحالية."
+        val snapshot = AccessibilityScreenSnapshotReader.capture(
+            root = root,
+            metrics = service.resources.displayMetrics
+        )
+        return if (snapshot.elements.isEmpty()) {
+            "لم أجد عناصر مرئية يمكن قراءتها في الشاشة الحالية."
         } else {
-            lines.take(200).joinToString("\n")
+            snapshot.toReadableText()
         }
     }
 
