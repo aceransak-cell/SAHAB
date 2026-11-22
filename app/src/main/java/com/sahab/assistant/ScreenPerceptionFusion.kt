@@ -1,0 +1,188 @@
+package com.sahab.assistant
+
+/**
+ * Combines model regions, OCR word geometry and the live accessibility snapshot.
+ *
+ * The fusion layer preserves provenance and never upgrades a visual/OCR-only region
+ * into an actionable target. Accessibility identity is attached only after geometric
+ * overlap with a fresh, visible node has been established.
+ */
+object ScreenPerceptionFusion {
+    private const val MAX_REGIONS = 500
+    private const val MIN_ACCESSIBILITY_OVERLAP = 0.55f
+    private const val MIN_OCR_OVERLAP = 0.35f
+    private const val MIN_OCR_CONFIDENCE = 45f
+
+    fun fuse(
+        snapshot: ScreenSemanticSnapshot,
+        ocr: OcrResult?,
+        visualCandidates: List<ScreenVisualCandidate>,
+        geometry: ScreenImageGeometry
+    ): List<ScreenPerceptionRegion> {
+        if (!geometry.isValid) return emptyList()
+
+        val accessibility = snapshot.elements.asSequence()
+            .filter { it.visible && it.bounds.isValid }
+            .mapNotNull { element ->
+                val normalized = geometry.toNormalized(element.bounds) ?: return@mapNotNull null
+                AccessibilityEvidence(element, normalized)
+            }
+            .toList()
+
+        val ocrLines = ocr
+            ?.takeIf {
+                it.failureMessage == null && it.imageWidth > 0 && it.imageHeight > 0
+            }
+            ?.let(OcrLineGrouper::group)
+            .orEmpty()
+            .mapNotNull { line ->
+                if (line.confidence < MIN_OCR_CONFIDENCE) return@mapNotNull null
+                val normalized = NormalizedScreenRect(
+                    line.bounds.left.toFloat() / ocr!!.imageWidth,
+                    line.bounds.top.toFloat() / ocr.imageHeight,
+                    line.bounds.right.toFloat() / ocr.imageWidth,
+                    line.bounds.bottom.toFloat() / ocr.imageHeight
+                ).clamp() ?: return@mapNotNull null
+                OcrEvidence(line, normalized)
+            }
+
+        val usedAccessibilityIds = mutableSetOf<String>()
+        val usedOcrIndices = mutableSetOf<Int>()
+        val regions = mutableListOf<ScreenPerceptionRegion>()
+
+        visualCandidates.asSequence()
+            .filter { it.isUsable }
+            .sortedByDescending { it.confidence }
+            .take(MAX_REGIONS)
+            .forEach { candidate ->
+                val accessibleMatch = accessibility
+                    .asSequence()
+                    .filter { it.element.id !in usedAccessibilityIds }
+                    .map { it to overlapCoverage(candidate.bounds, it.bounds) }
+                    .filter { it.second >= MIN_ACCESSIBILITY_OVERLAP }
+                    .maxByOrNull { it.second }
+                    ?.first
+
+                val ocrMatch = ocrLines.mapIndexedNotNull { index, line ->
+                    if (index in usedOcrIndices) return@mapIndexedNotNull null
+                    val coverage = overlapCoverage(candidate.bounds, line.bounds)
+                    if (coverage >= MIN_OCR_OVERLAP) index to (line to coverage) else null
+                }.maxByOrNull { it.second.second }
+
+                val evidence = linkedSetOf(candidate.source)
+                if (accessibleMatch != null) {
+                    evidence.add(ScreenPerceptionSource.ACCESSIBILITY)
+                    usedAccessibilityIds.add(accessibleMatch.element.id)
+                }
+                val ocrLine = ocrMatch?.let { match ->
+                    usedOcrIndices.add(match.first)
+                    evidence.add(ScreenPerceptionSource.OCR)
+                    match.second.first.line
+                }
+
+                val accessibleElement = accessibleMatch?.element
+                val caption = listOf(
+                    candidate.caption,
+                    ocrLine?.text.orEmpty(),
+                    accessibleElement?.let(::bestLabel).orEmpty()
+                ).firstOrNull { it.isNotBlank() }.orEmpty()
+
+                regions.add(
+                    ScreenPerceptionRegion(
+                        bounds = candidate.bounds,
+                        role = candidate.role.takeIf { it != ScreenVisualRole.UNKNOWN }
+                            ?: accessibleElement?.let { roleFrom(it.role + " " + it.className) }
+                            ?: ScreenVisualRole.UNKNOWN,
+                        caption = caption.take(512),
+                        confidence = candidate.confidence,
+                        evidence = evidence,
+                        accessibilityElementId = accessibleElement?.id,
+                        accessibilityActionable = accessibleElement?.actionable == true
+                    )
+                )
+            }
+
+        accessibility.forEach { item ->
+            if (item.element.id in usedAccessibilityIds || regions.size >= MAX_REGIONS) return@forEach
+            regions.add(
+                ScreenPerceptionRegion(
+                    bounds = item.bounds,
+                    role = roleFrom(item.element.role + " " + item.element.className),
+                    caption = bestLabel(item.element).take(512),
+                    confidence = 1f,
+                    evidence = setOf(ScreenPerceptionSource.ACCESSIBILITY),
+                    accessibilityElementId = item.element.id,
+                    accessibilityActionable = item.element.actionable
+                )
+            )
+        }
+
+        ocrLines.forEachIndexed { index, item ->
+            if (index in usedOcrIndices || regions.size >= MAX_REGIONS) return@forEachIndexed
+            val alreadyRepresented = regions.any {
+                overlapCoverage(it.bounds, item.bounds) >= MIN_OCR_OVERLAP
+            }
+            if (!alreadyRepresented) {
+                regions.add(
+                    ScreenPerceptionRegion(
+                        bounds = item.bounds,
+                        role = ScreenVisualRole.TEXT,
+                        caption = item.line.text.take(512),
+                        confidence = (item.line.confidence / 100f).coerceIn(0f, 1f),
+                        evidence = setOf(ScreenPerceptionSource.OCR)
+                    )
+                )
+            }
+        }
+
+        return regions.take(MAX_REGIONS)
+    }
+
+    private fun overlapCoverage(
+        first: NormalizedScreenRect,
+        second: NormalizedScreenRect
+    ): Float {
+        if (!first.isValid || !second.isValid) return 0f
+        val intersectionWidth =
+            (minOf(first.right, second.right) - maxOf(first.left, second.left)).coerceAtLeast(0f)
+        val intersectionHeight =
+            (minOf(first.bottom, second.bottom) - maxOf(first.top, second.top)).coerceAtLeast(0f)
+        val intersection = intersectionWidth * intersectionHeight
+        val smallerArea = minOf(first.area, second.area)
+        return if (smallerArea > 0f) (intersection / smallerArea).coerceIn(0f, 1f) else 0f
+    }
+
+    private fun bestLabel(element: ScreenElementSnapshot): String =
+        listOf(element.label, element.hint, element.stateDescription)
+            .firstOrNull { it.isNotBlank() }.orEmpty()
+
+    private fun roleFrom(value: String): ScreenVisualRole {
+        val role = value.lowercase()
+        return when {
+            "edittext" in role || "textfield" in role || "حقل" in role -> ScreenVisualRole.INPUT
+            "button" in role || "زر" in role -> ScreenVisualRole.BUTTON
+            "checkbox" in role || "مربع اختيار" in role -> ScreenVisualRole.CHECKBOX
+            "switch" in role || "مفتاح" in role -> ScreenVisualRole.SWITCH
+            "radio" in role -> ScreenVisualRole.RADIO
+            "tab" in role || "علامة تبويب" in role -> ScreenVisualRole.TAB
+            "toolbar" in role || "شريط الأدوات" in role -> ScreenVisualRole.TOOLBAR
+            "navigation" in role || "تنقل" in role -> ScreenVisualRole.NAVIGATION
+            "scroll" in role || "تمرير" in role -> ScreenVisualRole.SCROLL_REGION
+            "image" in role || "صورة" in role -> ScreenVisualRole.IMAGE
+            "dialog" in role || "حوار" in role -> ScreenVisualRole.DIALOG
+            "menu" in role || "قائمة" in role -> ScreenVisualRole.MENU
+            "text" in role || "نص" in role -> ScreenVisualRole.TEXT
+            else -> ScreenVisualRole.UNKNOWN
+        }
+    }
+
+    private data class AccessibilityEvidence(
+        val element: ScreenElementSnapshot,
+        val bounds: NormalizedScreenRect
+    )
+
+    private data class OcrEvidence(
+        val line: OcrLine,
+        val bounds: NormalizedScreenRect
+    )
+}
