@@ -2,7 +2,6 @@ package com.sahab.assistant
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -12,7 +11,6 @@ internal class SahabNeuralWaveView(context: Context) : SahabAnimatedHologramView
     private val mint = 0xFF86CFC4.toInt()
     private val ice = 0xFFB8E6E4.toInt()
     private val blue = 0xFF579BB2.toInt()
-    private val muted = 0xFF376A7B.toInt()
 
     override fun drawDesign(canvas: Canvas, cx: Float, cy: Float, radius: Float, phase: Float, energy: Float) {
         val breathe = 1f + 0.025f * sin(phase * 0.8f)
