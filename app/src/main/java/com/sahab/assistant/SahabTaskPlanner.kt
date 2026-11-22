@@ -19,8 +19,14 @@ object SahabTaskPlanner {
             // clause is intentionally a payload rather than a standalone task.
             val establishedCompound = planAtomic(raw)
             return establishedCompound?.takeIf { plan ->
-                plan.actions.any { it is SahabTaskAction.TypeText } &&
-                    SahabTaskAction.SendMessage in plan.actions
+                val establishedWriteAndSend =
+                    plan.actions.any { it is SahabTaskAction.TypeText } &&
+                        SahabTaskAction.SendMessage in plan.actions
+                val singleWebSearch = plan.actions.singleOrNull()
+                    .let { it as? SahabTaskAction.OpenUrl }
+                    ?.url
+                    ?.startsWith("https://www.google.com/search?q=") == true
+                establishedWriteAndSend || singleWebSearch
             }
         }
         val actions = clausePlans.filterNotNull().flatMap { it.actions }
