@@ -7,7 +7,7 @@ package com.sahab.assistant
  * into an actionable target. Accessibility identity is attached only after geometric
  * overlap with a fresh, visible node has been established.
  */
-object ScreenPerceptionFusion {
+internal object ScreenPerceptionFusion {
     private const val MAX_REGIONS = 500
     private const val MIN_ACCESSIBILITY_OVERLAP = 0.55f
     private const val MIN_OCR_OVERLAP = 0.35f
