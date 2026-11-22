@@ -189,7 +189,7 @@ object SahabBrain {
             else -> null
         }
 
-        val payload = plan?.actions?.firstNotNullOfOrNull { action ->
+        val payload = plannedActions.firstNotNullOfOrNull { action ->
             when (action) {
                 is SahabTaskAction.TypeText -> action.text
                 is SahabTaskAction.SearchInApp -> action.query
@@ -204,10 +204,12 @@ object SahabBrain {
             else -> null
         }
 
-        val needsFreshContext = plannedActions.any {
-            it is SahabTaskAction.SearchCurrentApp ||
-                it is SahabTaskAction.SearchInApp ||
-                it is SahabTaskAction.ClickScreenElement
+        val needsFreshContext = plan?.let {
+            plannedActions.any { action ->
+                action is SahabTaskAction.SearchCurrentApp ||
+                    action is SahabTaskAction.SearchInApp ||
+                    action is SahabTaskAction.ClickScreenElement
+            }
         } ?: (command is SahabCommand.Tap ||
             command is SahabCommand.TapOrdinal ||
             command == SahabCommand.TapReference ||
@@ -216,8 +218,8 @@ object SahabBrain {
             command == SahabCommand.ReadResults ||
             command == SahabCommand.ReadAndSummarizeCurrentArticle)
 
-        val nonIdempotent = plan?.actions?.any {
-            it == SahabTaskAction.SendMessage
+        val nonIdempotent = plan?.let {
+            plannedActions.any { action -> action == SahabTaskAction.SendMessage }
         } ?: isNonIdempotent(command)
 
         val risk = when {
@@ -227,8 +229,8 @@ object SahabBrain {
             else -> SahabGoalRisk.REVERSIBLE
         }
 
-        val preservesVerbatimPayload = plan?.actions?.any {
-            it is SahabTaskAction.TypeText
+        val preservesVerbatimPayload = plan?.let {
+            plannedActions.any { action -> action is SahabTaskAction.TypeText }
         } ?: (command is SahabCommand.TypeText)
         val constraints = buildSet {
             if (needsFreshContext) add(SahabGoalConstraint.REQUIRE_FRESH_CONTEXT)
