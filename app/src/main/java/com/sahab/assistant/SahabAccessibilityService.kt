@@ -153,7 +153,8 @@ class SahabAccessibilityService : AccessibilityService() {
 
         // Visual grounding is a fallback only. It must map back to one unique,
         // currently clickable accessibility node before any click is dispatched.
-        locateVisualTarget(target) { result ->
+        val visualQuery = ScreenVisualClassCatalog.visualQueryForTarget(target)
+        locateVisualTarget(visualQuery) { result ->
             val bounds = result.matchedElementBounds
             if (!result.safeToTap || bounds == null ||
                 screenFingerprint() != before ||
