@@ -146,8 +146,38 @@ class SahabAccessibilityService : AccessibilityService() {
     fun clickLabelVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
         val before = screenFingerprint()
         val packageName = rootInActiveWindow?.packageName?.toString().orEmpty()
-        val accepted = clickByLabel(target)
-        if (!accepted) { callback(false, false); return }
+        if (clickByLabel(target)) {
+            completeVerifiedTap(before, packageName, target, callback)
+            return
+        }
+
+        // Visual grounding is a fallback only. It must map back to one unique,
+        // currently clickable accessibility node before any click is dispatched.
+        locateVisualTarget(target) { result ->
+            val bounds = result.matchedElementBounds
+            if (!result.success || result.staleScreen ||
+                !result.actionableAccessibilityMatch || bounds == null ||
+                screenFingerprint() != before ||
+                rootInActiveWindow?.packageName?.toString().orEmpty() != packageName
+            ) {
+                callback(false, false)
+                return@locateVisualTarget
+            }
+
+            if (!interactionController.clickByBounds(bounds)) {
+                callback(false, false)
+                return@locateVisualTarget
+            }
+            completeVerifiedTap(before, packageName, target, callback)
+        }
+    }
+
+    private fun completeVerifiedTap(
+        before: String,
+        packageName: String,
+        target: String,
+        callback: (Boolean, Boolean) -> Unit
+    ) {
         scrollHandler.postDelayed({
             val after = screenFingerprint()
             val changed = before.isNotBlank() && after.isNotBlank() && before != after
