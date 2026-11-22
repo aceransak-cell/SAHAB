@@ -48,6 +48,15 @@ class ScreenVisualClassCatalogTest {
     }
 
     @Test
+    fun visualQueryUsesCanonicalLabelOnlyForExactCatalogMatches() {
+        assertEquals("back", ScreenVisualClassCatalog.visualQueryForTarget("رجوع"))
+        assertEquals(
+            "maybe the back button",
+            ScreenVisualClassCatalog.visualQueryForTarget("maybe the back button")
+        )
+    }
+
+    @Test
     fun idsAreStableAndCaseInsensitive() {
         assertNotNull(ScreenVisualClassCatalog.findById("nav_001"))
         assertEquals(
