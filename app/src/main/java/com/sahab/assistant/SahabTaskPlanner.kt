@@ -11,9 +11,13 @@ object SahabTaskPlanner {
      */
     fun plan(raw: String): SahabTaskPlan? {
         val clauses = splitGoalClauses(raw)
-        if (clauses.size < 2) return planAtomic(raw)
+        if (clauses.size < 2) {
+            return planMultiSourceSearch(raw) ?: planAtomic(raw)
+        }
 
-        val clausePlans = clauses.map { clause -> planAtomic(clause) }
+        val clausePlans = clauses.map { clause ->
+            planMultiSourceSearch(clause) ?: planAtomic(clause)
+        }
         if (clausePlans.any { it == null }) {
             // Preserve established grammars whose payload is not a standalone
             // command, without allowing a broad app-launch match to swallow a goal.
@@ -44,6 +48,57 @@ object SahabTaskPlanner {
             if (hasExplicitSequence) " ثم " else "، "
         ) { it.description }
         return SahabTaskPlan(description, actions, graph)
+    }
+
+    /**
+     * Expands a search over several explicitly named, known app aliases into
+     * one independently verifiable search action per source. Unknown source
+     * names are never guessed or converted into browser searches.
+     */
+    private fun planMultiSourceSearch(raw: String): SahabTaskPlan? {
+        val text = normalize(raw)
+        val searchByQuery = Regex(
+            "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+?)\\s+(?:في|داخل)\\s+(.+)$"
+        ).find(text)
+        val searchBySources = Regex(
+            "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:في|داخل)\\s+(.+?)\\s+(?:عن|على|علي)\\s+(.+)$"
+        ).find(text)
+
+        val query: String
+        val sourcesText: String
+        when {
+            searchByQuery != null -> {
+                query = searchByQuery.groupValues[1].trim()
+                sourcesText = searchByQuery.groupValues[2].trim()
+            }
+            searchBySources != null -> {
+                sourcesText = searchBySources.groupValues[1].trim()
+                query = searchBySources.groupValues[2].trim()
+            }
+            else -> return null
+        }
+
+        val sources = sourcesText.split(Regex("\\s+و\\s*"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+        if (sources.size !in 2..4 || query.isBlank()) return null
+        if (sources.any { source -> !isKnownAppAlias(source) }) return null
+
+        val cleanQuery = VoiceCommandParser.removeEmoji(query).trim()
+        if (cleanQuery.isBlank()) return null
+        val actions = sources.map { source ->
+            SahabTaskAction.SearchInApp(source, cleanQuery)
+        }
+        return SahabTaskPlan(
+            description = "البحث عن $cleanQuery في \${sources.joinToString(" و")}",
+            actions = actions
+        )
+    }
+
+    private fun isKnownAppAlias(source: String): Boolean {
+        val normalized = AppCatalog.normalize(source)
+        return AppAliasCatalog.aliases.keys.any { AppCatalog.normalize(it) == normalized } ||
+            AppAliasCatalog.aliases.values.any { AppCatalog.normalize(it) == normalized }
     }
 
     /**
