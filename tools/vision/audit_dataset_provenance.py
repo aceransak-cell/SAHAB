@@ -150,6 +150,27 @@ def audit_split(
     }
 
 
+
+def assert_split_isolation(
+    train_apps: set[str],
+    val_apps: set[str],
+    train_hashes: set[str],
+    val_hashes: set[str],
+) -> None:
+    overlap_apps = sorted(train_apps & val_apps)
+    if overlap_apps:
+        raise ValueError(
+            "Application leakage between train and validation: "
+            + ", ".join(overlap_apps[:20])
+        )
+    overlap_hashes = train_hashes & val_hashes
+    if overlap_hashes:
+        raise ValueError(
+            f"Image-content leakage: {len(overlap_hashes)} identical images "
+            "cross the split boundary"
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sources-json", type=Path, required=True)
@@ -167,12 +188,10 @@ def main() -> None:
     val_apps, val_hashes, val_stats = audit_split(
         "validation", args.val_json, args.val_images, registry
     )
-    overlap_apps = sorted(train_apps & val_apps)
-    if overlap_apps:
-        raise SystemExit("Application leakage between train and validation: " + ", ".join(overlap_apps[:20]))
-    overlap_hashes = train_hashes & val_hashes
-    if overlap_hashes:
-        raise SystemExit(f"Image-content leakage: {len(overlap_hashes)} identical images cross the split boundary")
+    try:
+        assert_split_isolation(train_apps, val_apps, train_hashes, val_hashes)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
 
     report = {
         "status": "passed",
