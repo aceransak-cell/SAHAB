@@ -149,6 +149,19 @@ internal data class ScreenSemanticSnapshot(
             nonInteractiveText.take((maxElements - output.size).coerceAtLeast(0))
                 .forEach(output::add)
         }
+
+        // Preserve the existence and semantic role of secure fields without
+        // exposing their value, hint, resource text, or any entered content.
+        val protectedFieldRoles = elements
+            .filter { it.visible && it.password }
+            .map { it.role.ifBlank { "حقل محمي" } }
+            .distinct()
+        if (protectedFieldRoles.isNotEmpty()) {
+            output.add("حقول محمية (من دون قراءة محتواها):")
+            protectedFieldRoles.take((maxElements - output.size).coerceAtLeast(0))
+                .forEach(output::add)
+        }
+
         if (truncated) output.add("تنبيه: تم بلوغ حد أمان جمع العناصر؛ قد توجد عناصر إضافية.")
         return output.joinToString("\n")
     }
