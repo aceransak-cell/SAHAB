@@ -145,6 +145,7 @@
     "Modal": "The dataset class is listed in the schema summary but has no count in the published class-frequency table; do not assume usable coverage.",
     "ContextMenu": "Only two annotations are reported, which is insufficient and too noisy for reliable mapping.",
     "Side Bar": "A sidebar is a layout region, not a navigation action.",
-    "Steppers": "A stepper is not pagination."
+    "Steppers": "A stepper is not pagination.",
+    "Page control": "May represent carousel dots or other page indicators."
   }
 }
