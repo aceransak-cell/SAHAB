@@ -79,11 +79,36 @@ internal class ScreenVisualGroundingCoordinator(
                             return
                         }
 
-                        AccessibilitySensitiveRegionRedactor.redact(
-                            bitmap,
-                            service.rootInActiveWindow,
-                            service.resources.displayMetrics
-                        )
+                        val captureRoot = service.rootInActiveWindow
+                        if (ScreenFingerprint.create(captureRoot) != initialSignature) {
+                            bitmap.recycle()
+                            if (!closed.get()) {
+                                callback(
+                                    ScreenVisualGroundingOutcome.failure(
+                                        "تغيرت الشاشة أثناء التقاطها؛ أعد المحاولة"
+                                    )
+                                )
+                            }
+                            return
+                        }
+
+                        try {
+                            AccessibilitySensitiveRegionRedactor.redact(
+                                bitmap,
+                                captureRoot,
+                                service.resources.displayMetrics
+                            )
+                        } catch (redactionError: Exception) {
+                            bitmap.recycle()
+                            if (!closed.get()) {
+                                callback(
+                                    ScreenVisualGroundingOutcome.failure(
+                                        "تعذر إخفاء البيانات الحساسة؛ أوقفت التحليل البصري"
+                                    )
+                                )
+                            }
+                            return
+                        }
 
                         try {
                             worker.execute {
