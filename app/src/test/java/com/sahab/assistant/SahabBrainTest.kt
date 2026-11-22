@@ -116,4 +116,63 @@ class SahabBrainTest {
         assertEquals(null, SahabTaskPlanner.plan("افتح الأولى"))
         assertEquals(null, SahabTaskPlanner.plan("اضغط على الثانية"))
     }
+    @Test
+    fun buildsTypedGoalForCompoundMessageWithoutLosingPayload() {
+        val analysis = SahabBrain.interpret("اكتب مرحباً بالعالم ثم ارسل")
+
+        assertEquals(
+            listOf(SahabGoalOperation.ENTER_TEXT, SahabGoalOperation.SEND),
+            analysis.goal.operations
+        )
+        assertEquals("مرحباً بالعالم", analysis.goal.payload)
+        assertTrue(analysis.goal.preservesVerbatimPayload)
+        assertEquals(SahabGoalRisk.NON_IDEMPOTENT, analysis.goal.risk)
+        assertTrue(analysis.goal.isComplete)
+    }
+
+    @Test
+    fun resolvesCurrentAppSearchAsContextDependentGoal() {
+        val analysis = SahabBrain.interpret("فتش في التطبيق الحالي عن الطقس")
+
+        assertEquals(SahabGoalOperation.SEARCH, analysis.goal.primaryOperation)
+        assertEquals("التطبيق الحالي", analysis.goal.target)
+        assertEquals("الطقس", analysis.goal.payload)
+        assertTrue(analysis.goal.requiresFreshContext)
+        assertEquals(SahabGoalRisk.CONTEXT_DEPENDENT, analysis.goal.risk)
+    }
+
+    @Test
+    fun screenReadingRequiresFreshContext() {
+        val analysis = SahabBrain.interpret("اقرأ الشاشة")
+
+        assertEquals(SahabGoalOperation.READ, analysis.goal.primaryOperation)
+        assertTrue(analysis.goal.requiresFreshContext)
+        assertTrue(analysis.goal.isComplete)
+    }
+
+    @Test
+    fun incompleteActionDoesNotBecomeACompleteGoal() {
+        val analysis = SahabBrain.interpret("افتح")
+
+        assertTrue(analysis.requiresClarification)
+        assertEquals(SahabGoalOperation.UNKNOWN, analysis.goal.primaryOperation)
+        assertTrue(!analysis.goal.isComplete)
+    }
+
+    @Test
+    fun stopListeningHasExplicitStopGoal() {
+        val analysis = SahabBrain.interpret("توقف عن الاستماع")
+
+        assertEquals(listOf(SahabGoalOperation.STOP), analysis.goal.operations)
+        assertTrue(analysis.goal.isComplete)
+    }
+
+    @Test
+    fun blankInputHasNoGoalOperations() {
+        val analysis = SahabBrain.interpret("   ")
+
+        assertTrue(analysis.goal.operations.isEmpty())
+        assertTrue(!analysis.goal.isComplete)
+    }
+
 }
