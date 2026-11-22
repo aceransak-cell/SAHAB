@@ -1,8 +1,10 @@
 package com.sahab.assistant
 
 import android.accessibilityservice.AccessibilityService
-import android.os.Bundle
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
 import android.graphics.Rect
+import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
@@ -119,43 +121,98 @@ internal class AccessibilityTextEditingController(
         ).joinToString("|")
     }
 
+    /**
+     * Resolve ChatGPT's composer using its own labels, ancestor labels, focused
+     * editable state and lower-screen composer geometry. Never choose an arbitrary
+     * editable field when multiple candidates are plausible.
+     */
     fun typeIntoMessageField(value: String): Boolean {
         if (value.isBlank()) return false
         val root = service.rootInActiveWindow ?: return false
         if (root.packageName?.toString() != "com.openai.chatgpt") return false
+
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         AccessibilityNodeQueries.collectEditableCandidates(root, candidates, 0)
         if (candidates.isEmpty()) return false
 
-        fun score(node: AccessibilityNodeInfo): Int {
-            val label = listOf(
-                node.text?.toString().orEmpty(),
-                node.contentDescription?.toString().orEmpty(),
-                node.hintText?.toString().orEmpty(),
-                node.viewIdResourceName.orEmpty()
-            ).joinToString(" ").lowercase()
-            return when {
-                listOf("message", "ask anything", "اسأل", "اسال", "رسالة", "اكتب رسالتك",
-                    "prompt", "composer", "message_input").any(label::contains) -> 10
-                else -> 0
+        val phrases = listOf(
+            "message", "ask anything", "ask chatgpt", "reply to chatgpt",
+            "write a reply", "write your message", "type a message", "prompt", "composer",
+            "message_input", "اسأل", "اسال", "اسأل chatgpt", "الرد على chatgpt",
+            "اكتب رد", "اكتب الرد", "اكتب رسالتك", "أرسل رسالتك", "ارسل رسالتك",
+            "رسالة", "رسالتك", "اكتب رسالة"
+        ).map(AccessibilityTargetResolver::normalizeLabel)
+
+        fun contextualLabel(node: AccessibilityNodeInfo): String {
+            val parts = mutableListOf<String>()
+            var current: AccessibilityNodeInfo? = node
+            var depth = 0
+            while (current != null && depth < 5) {
+                parts += current.text?.toString().orEmpty()
+                parts += current.contentDescription?.toString().orEmpty()
+                parts += current.hintText?.toString().orEmpty()
+                parts += current.viewIdResourceName.orEmpty()
+                current = current.parent
+                depth++
             }
+            return AccessibilityTargetResolver.normalizeLabel(parts.joinToString(" "))
         }
 
-        val ranked = candidates.map { it to score(it) }.sortedByDescending { it.second }
-        val bestScore = ranked.first().second
-        val selected = if (bestScore > 0 && ranked.count { it.second == bestScore } == 1) {
-            ranked.first().first
-        } else {
-            return false
+        val metrics = service.resources.displayMetrics
+        val ranked = candidates.map { node ->
+            val label = contextualLabel(node)
+            val bounds = Rect().also(node::getBoundsInScreen)
+            val widthRatio = bounds.width().toFloat() / metrics.widthPixels.coerceAtLeast(1)
+            val bottomRatio = bounds.bottom.toFloat() / metrics.heightPixels.coerceAtLeast(1)
+            val phraseScore = phrases.maxOfOrNull { phrase ->
+                if (phrase.length >= 5 && label.contains(phrase)) {
+                    if (phrase in setOf("رسالة", "رسالتك", "message")) 8 else 20
+                } else 0
+            } ?: 0
+            val geometryScore = if (
+                widthRatio >= 0.45f && bottomRatio >= 0.55f &&
+                bounds.height() >= (28f * metrics.density).toInt() &&
+                bounds.height() <= (240f * metrics.density).toInt()
+            ) 6 else 0
+            val focusScore = if (node.isFocused) 12 else 0
+            node to (phraseScore + geometryScore + focusScore)
+        }.sortedByDescending { it.second }
+
+        val best = ranked.first()
+        val selected = when {
+            best.second >= 20 && ranked.count { it.second == best.second } == 1 -> best.first
+            best.second >= 18 && ranked.count { it.second == best.second } == 1 -> best.first
+            best.second >= 6 && best.first.isFocused &&
+                ranked.count { it.second >= 6 && it.first.isFocused } == 1 -> best.first
+            else -> return false
         }
+        if (!selected.isEnabled || !selected.isVisibleToUser || selected.isPassword) return false
+
         selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val clicked = selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (!clicked && !dispatchHumanLikeTap(selected)) return false
+
         return selected.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             }
         )
+    }
+
+    /**
+     * Short touch fallback only when the node's native click action is unavailable.
+     * A 90 ms tap is deliberate; 400 ms risks being interpreted as a long press.
+     */
+    private fun dispatchHumanLikeTap(node: AccessibilityNodeInfo): Boolean {
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (bounds.isEmpty) return false
+        val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 90L))
+            .build()
+        return service.dispatchGesture(gesture, null, null)
     }
 
     fun screenContainsText(expected: String): Boolean {
