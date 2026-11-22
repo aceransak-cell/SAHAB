@@ -88,6 +88,83 @@ internal class AccessibilityClipboardController(
         return writeAndVerify(visibleText)
     }
 
+    /**
+     * Copies only through ChatGPT's dedicated code-block copy control.
+     * It never reads message text, OCR text, image text, or a focused editor.
+     * Ambiguous/multiple controls are rejected rather than guessed.
+     */
+    fun copyChatGptCodeBlock(): Boolean {
+        val root = service.rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != "com.openai.chatgpt") return false
+
+        val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        fun clipboardText(): String? = try {
+            clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(service)?.toString()
+        } catch (_: Exception) {
+            null
+        }
+
+        val previous = clipboardText()
+        val acceptedLabels = setOf(
+            "copy code",
+            "copy code block",
+            "نسخ الكود",
+            "نسخ الشيفرة",
+            "نسخ التعليمات البرمجية"
+        )
+        val targets = linkedMapOf<String, AccessibilityNodeInfo>()
+
+        fun normalizeLabel(value: CharSequence?): String =
+            value?.toString()?.trim()?.lowercase()
+                ?.replace(Regex("\\s+"), " ")
+                .orEmpty()
+
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 30 || targets.size > 40 || !node.isVisibleToUser ||
+                !node.isEnabled || node.isPassword
+            ) return
+
+            val labels = listOf(node.text, node.contentDescription, node.hintText)
+            val isCodeCopyControl = labels.any { normalizeLabel(it) in acceptedLabels }
+            if (isCodeCopyControl) {
+                var clickable: AccessibilityNodeInfo? = node
+                var parentDepth = 0
+                while (clickable != null && parentDepth < 6 &&
+                    (!clickable.isClickable || !clickable.isEnabled || !clickable.isVisibleToUser)
+                ) {
+                    clickable = clickable.parent
+                    parentDepth++
+                }
+                if (clickable != null) {
+                    val bounds = android.graphics.Rect()
+                    clickable.getBoundsInScreen(bounds)
+                    val key = listOf(
+                        clickable.viewIdResourceName.orEmpty(),
+                        bounds.left, bounds.top, bounds.right, bounds.bottom
+                    ).joinToString("|")
+                    targets[key] = clickable
+                }
+            }
+
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child, depth + 1)
+            }
+        }
+
+        collect(root, 0)
+        if (targets.size != 1) return false
+
+        val clicked = targets.values.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (!clicked) return false
+
+        val copied = clipboardText() ?: return false
+        return copied.isNotBlank() &&
+            copied.length <= MAX_COPY_CHARS &&
+            copied != previous
+    }
+
     fun pasteIntoFocusedField(): Boolean {
         val root = service.rootInActiveWindow ?: return false
         val field = AccessibilityNodeQueries.findFocusedEditable(root) ?: return false
