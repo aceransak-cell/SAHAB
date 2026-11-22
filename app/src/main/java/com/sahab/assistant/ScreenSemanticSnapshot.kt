@@ -284,10 +284,17 @@ internal data class ScreenSemanticSnapshot(
         val text = listOf(element.label, element.hint, element.stateDescription,
             element.resourceId).joinToString(" ")
         var index = 0
+        val unicodeParts = linkedSetOf<String>()
         while (index < text.length) {
             val codePoint = text.codePointAt(index)
             val glyph = String(Character.toChars(codePoint))
             val name = runCatching { Character.getName(codePoint) }.getOrNull().orEmpty()
+            val type = Character.getType(codePoint)
+            if (name.isNotBlank() &&
+                (type == Character.OTHER_SYMBOL.toInt() || type == Character.MODIFIER_SYMBOL.toInt())
+            ) {
+                unicodeParts.add(name)
+            }
             when {
                 codePoint == 0x2630 || codePoint == 0x22EE ||
                     codePoint == 0x22EF || codePoint == 0x22F1 ->
@@ -317,6 +324,10 @@ internal data class ScreenSemanticSnapshot(
                     return "رمز مشبك أو إرفاق ($glyph)"
             }
             index += Character.charCount(codePoint)
+        }
+        if (unicodeParts.isNotEmpty()) {
+            val names = unicodeParts.take(4).joinToString("، ")
+            return "رمز أو تسلسل Unicode؛ وصفه الاسمي: $names"
         }
         return null
     }
