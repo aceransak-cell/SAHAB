@@ -45,7 +45,7 @@ class ScreenVisionInterpreterTest {
         )
 
         assertEquals(ScreenInterpretationDecision.AMBIGUOUS, result.confidenceBand)
-        assertTrue(result.contradictingEvidence.any { it.contains("active window") })
+        assertTrue(result.contradictingEvidence.any { it.contains("verified as active") })
     }
 
     @Test
