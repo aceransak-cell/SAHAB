@@ -187,4 +187,32 @@ class SahabBrainTest {
         assertTrue(analysis.goal.isComplete)
     }
 
+    @Test
+    fun directTextEntryRetainsExactPayloadInGoalFrame() {
+        val analysis = SahabBrain.interpret("اكتب مرحباً، كيف حالك؟")
+
+        assertEquals(SahabGoalOperation.ENTER_TEXT, analysis.goal.primaryOperation)
+        assertEquals("مرحباً، كيف حالك؟", analysis.goal.payload)
+        assertTrue(analysis.goal.preservesVerbatimPayload)
+    }
+
+    @Test
+    fun appSearchRequiresFreshTargetContext() {
+        val analysis = SahabBrain.interpret("فتش عن القنوات في تيليجرام")
+
+        assertEquals(SahabGoalOperation.SEARCH, analysis.goal.primaryOperation)
+        assertEquals("تيليجرام", analysis.goal.target)
+        assertEquals("القنوات", analysis.goal.payload)
+        assertTrue(analysis.goal.requiresFreshContext)
+    }
+
+    @Test
+    fun contactActionIsMarkedNonIdempotent() {
+        val analysis = SahabBrain.interpret("اتصل بأحمد")
+
+        assertEquals(SahabGoalOperation.CONTACT_ACTION, analysis.goal.primaryOperation)
+        assertEquals("احمد", analysis.goal.target)
+        assertEquals(SahabGoalRisk.NON_IDEMPOTENT, analysis.goal.risk)
+    }
+
 }
