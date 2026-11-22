@@ -64,7 +64,7 @@ jobs:
               for source_id in ("screenparse_v2", "rico_semantics")
           )
           assert sources["rico_semantics"]["annotation_rights"] == "review_required"
-          assert "not a semantic Back-arrow dataset" in sources["sbs_tiny_buttons_cc0"]["rights_evidence"]
+          assert "does not provide semantic Back-arrow labels" in sources["sbs_tiny_buttons_cc0"]["rights_evidence"]
           print("Validated source registry: restricted datasets remain blocked; CC0 sprite scope is explicit.")
           PY
 
