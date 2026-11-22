@@ -28,6 +28,6 @@ A visual point that cannot be grounded to a unique clickable accessibility node 
 
 ## Integrity
 
-The three INT8 ONNX weights are downloaded from the pinned revision and verified against their published SHA-256 object digests before installation in app-private storage. Incomplete downloads are discarded. Cached weights are reused after their integrity marker and expected size are checked.
+The three INT8 ONNX weights are downloaded from the pinned revision and verified against their published SHA-256 object digests before installation in app-private storage. Incomplete downloads are discarded. Cached weights are re-hashed against the published SHA-256 digests before reuse.
 
 The model is downloaded only when the visual fallback is first needed. Once downloaded, inference can run offline.
