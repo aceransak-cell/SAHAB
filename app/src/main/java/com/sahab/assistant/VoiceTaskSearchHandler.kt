@@ -37,7 +37,16 @@ internal class VoiceTaskSearchHandler(
     ) {
         val matches = AppCatalog.findMatches(context, action.spokenName)
         val installed = matches.singleOrNull()
-        val opened = if (installed == null) null else AppCatalog.launch(context, action.spokenName)
+        val opened = if (installed == null) {
+            null
+        } else if (ForegroundAppLaunchPolicy.shouldLaunch(
+                SahabAccessibilityService.isPackageForeground(installed.packageName)
+            )
+        ) {
+            AppCatalog.launch(context, action.spokenName)
+        } else {
+            installed
+        }
         if (installed == null && matches.size > 1) {
             finish("وجدت أكثر من تطبيق مطابق: ${matches.take(5).joinToString("، ") { it.label }}. اختر التطبيق من زر التطبيقات المثبتة ثم أعد أمر البحث.", null)
         } else if (installed == null) {
