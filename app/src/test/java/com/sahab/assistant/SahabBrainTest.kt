@@ -127,6 +127,7 @@ class SahabBrainTest {
         assertEquals("مرحباً بالعالم", analysis.goal.payload)
         assertTrue(analysis.goal.preservesVerbatimPayload)
         assertEquals(SahabGoalRisk.NON_IDEMPOTENT, analysis.goal.risk)
+        assertTrue(SahabGoalConstraint.NO_AUTOMATIC_REPLAY in analysis.goal.constraints)
         assertTrue(analysis.goal.isComplete)
     }
 
@@ -138,6 +139,7 @@ class SahabBrainTest {
         assertEquals("التطبيق الحالي", analysis.goal.target)
         assertEquals("الطقس", analysis.goal.payload)
         assertTrue(analysis.goal.requiresFreshContext)
+        assertTrue(SahabGoalConstraint.REQUIRE_FRESH_CONTEXT in analysis.goal.constraints)
         assertEquals(SahabGoalRisk.CONTEXT_DEPENDENT, analysis.goal.risk)
     }
 
@@ -155,6 +157,7 @@ class SahabBrainTest {
         val analysis = SahabBrain.interpret("افتح")
 
         assertTrue(analysis.requiresClarification)
+        assertTrue(SahabGoalConstraint.CLARIFICATION_REQUIRED in analysis.goal.constraints)
         assertEquals(SahabGoalOperation.UNKNOWN, analysis.goal.primaryOperation)
         assertTrue(!analysis.goal.isComplete)
     }
@@ -194,6 +197,7 @@ class SahabBrainTest {
         assertEquals(SahabGoalOperation.ENTER_TEXT, analysis.goal.primaryOperation)
         assertEquals("مرحباً، كيف حالك؟", analysis.goal.payload)
         assertTrue(analysis.goal.preservesVerbatimPayload)
+        assertTrue(SahabGoalConstraint.PRESERVE_VERBATIM_PAYLOAD in analysis.goal.constraints)
     }
 
     @Test
