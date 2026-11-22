@@ -296,23 +296,23 @@ object SahabTaskPlanner {
         // Separate the send instruction first, then parse the text payload so field
         // targeting phrases never leak into the literal text being typed.
         val sendSuffix = Regex(
-            """\\s*(?:(?:ثم|و)\\s*)?(?:ارسل(?:ه|ها)?|أرسل(?:ه|ها)?|ابعث(?:ه|ها)?|ابعت(?:ه|ها)?|اضغط(?:\\s+على)?\\s+(?:زر\\s+)?(?:الارسال|الإرسال)|اضغط\\s+ارسال)\\s*[.!؟?،,؛;]*$"""
+            """\s*(?:(?:ثم|و)\s*)?(?:ارسل(?:ه|ها)?|أرسل(?:ه|ها)?|ابعث(?:ه|ها)?|ابعت(?:ه|ها)?|اضغط(?:\s+على)?\s+(?:زر\s+)?(?:الارسال|الإرسال)|اضغط\s+ارسال)\s*[.!؟?،,؛;]*$"""
         )
         val sendMatch = sendSuffix.find(raw.trim())
         if (sendMatch != null) {
             val beforeSend = raw.trim().substring(0, sendMatch.range.first).trim()
             val writePrefix = Regex(
-                """^(?:اكتب(?:\\s+لي)?|دون|دوّن|سجل|ادخل|أدخل|ضع)\\s+(.+)$"""
+                """^(?:اكتب(?:\s+لي)?|دون|دوّن|سجل|ادخل|أدخل|ضع)\s+(.+)$"""
             ).find(beforeSend)
 
             if (writePrefix != null) {
                 var payload = writePrefix.groupValues[1].trim()
                 payload = payload.replaceFirst(
-                    Regex("""^(?:في|داخل)\\s+(?:حقل|الخانة)(?:\\s+(?:الرسالة|النص))?\\s+"""),
+                    Regex("""^(?:في|داخل)\s+(?:حقل|الخانة)(?:\s+(?:الرسالة|النص))?\s+"""),
                     ""
                 )
                 payload = payload.replace(
-                    Regex("""\\s+(?:في|داخل)\\s+(?:حقل|الخانة)(?:\\s+(?:الرسالة|النص))?$"""),
+                    Regex("""\s+(?:في|داخل)\s+(?:حقل|الخانة)(?:\s+(?:الرسالة|النص))?$"""),
                     ""
                 ).trim()
 
