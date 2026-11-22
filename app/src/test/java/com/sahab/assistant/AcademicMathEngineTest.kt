@@ -2,6 +2,7 @@ package com.sahab.assistant
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AcademicMathEngineTest {
@@ -47,9 +48,9 @@ class AcademicMathEngineTest {
     @Test
     fun teachesTheArabicAlphabetFromAcademicKnowledge() {
         val answer = AcademicKnowledge.answer("علمني الحروف العربية")
-        assert(answer.contains("28 حرفاً"))
-        assert(answer.contains("ا، ب، ت، ث"))
-        assert(answer.contains("ي"))
+        assertTrue(answer.contains("28 حرفاً"))
+        assertTrue(answer.contains("ا، ب، ت، ث"))
+        assertTrue(answer.contains("ي"))
     }
 
 }
