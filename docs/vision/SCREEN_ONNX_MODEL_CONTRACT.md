@@ -21,7 +21,7 @@ The model is loaded only when visual inference is requested. The runtime keeps o
 
 - Architecture identifier: `yolov8n-int8`.
 - Exactly one semantic class: `NAV_001`.
-- Model file maximum: 5 MiB.
+- Model file maximum: 5 MB.
 - Input: float32 NCHW RGB tensor, shape `[1, 3, 640, 640]`.
 - Input range: `[0, 1]`.
 - Preprocessing: aspect-preserving 640×640 letterbox with reversible source-coordinate mapping.
@@ -51,7 +51,7 @@ The runtime validates these fields before accepting the model. The values must c
 
 ## Release budgets
 
-- NAV_001 pilot artifact: <= 5 MiB.
+- NAV_001 pilot artifact: <= 5 MB.
 - Cumulative optional visual-model cache: target <= 20 MiB.
 - Additional peak RAM during inference: <= 64 MiB.
 - p95 inference latency: <= 150 ms on a representative mid-range Android device.
