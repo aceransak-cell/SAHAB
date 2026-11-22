@@ -40,10 +40,10 @@ internal class VoiceTaskActionExecutor(
                         val foreground = SahabAccessibilityService.isPackageForeground(opened.packageName)
                         val verification = VoiceTaskActionVerifier.classify(
                             actionAccepted = true,
-                            postconditionVerified = foreground,
+                            postconditionVerified = if (foreground) true else null,
                             evidenceFresh = true,
                             evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                            reasonCode = if (foreground) "CHATGPT_FOREGROUND" else "CHATGPT_NOT_FOREGROUND"
+                            reasonCode = if (foreground) "CHATGPT_FOREGROUND" else "CHATGPT_FOREGROUND_NOT_CONFIRMED"
                         )
                         SahabDiagnostics.record(context, "CHATGPT_LAUNCH", verification.isVerifiedSuccess)
                         if (verification.isVerifiedSuccess) {
@@ -71,10 +71,10 @@ internal class VoiceTaskActionExecutor(
                         val foreground = SahabAccessibilityService.isPackageForeground(installed.packageName)
                         val verification = VoiceTaskActionVerifier.classify(
                             actionAccepted = true,
-                            postconditionVerified = foreground,
+                            postconditionVerified = if (foreground) true else null,
                             evidenceFresh = true,
                             evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                            reasonCode = if (foreground) "APP_FOREGROUND" else "APP_NOT_FOREGROUND"
+                            reasonCode = if (foreground) "APP_FOREGROUND" else "APP_FOREGROUND_NOT_CONFIRMED"
                         )
                         SahabDiagnostics.record(context, "APP_LAUNCH", verification.isVerifiedSuccess)
                         if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
@@ -140,7 +140,7 @@ internal class VoiceTaskActionExecutor(
                     val externalWindow = SahabAccessibilityService.hasExternalWindow()
                     val verification = VoiceTaskActionVerifier.classify(
                         actionAccepted = true,
-                        postconditionVerified = externalWindow,
+                        postconditionVerified = if (externalWindow) true else null,
                         evidenceFresh = true,
                         evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
                         reasonCode = if (externalWindow) "EXTERNAL_WINDOW_VISIBLE" else "EXTERNAL_WINDOW_NOT_CONFIRMED"
