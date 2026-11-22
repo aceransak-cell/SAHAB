@@ -10,6 +10,22 @@ internal class VoiceCommandScreenInteractionExecutor(
     private val context: Context,
     private val saveStatus: (String) -> Unit
 ) {
+    private fun verifyScreenAction(
+        action: String,
+        accepted: Boolean,
+        changed: Boolean
+    ): ActionVerificationResult = VoiceTaskActionVerifier.classify(
+        actionAccepted = accepted,
+        postconditionVerified = if (changed) true else null,
+        evidenceFresh = accepted,
+        evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
+        reasonCode = when {
+            !accepted -> "${action}_REJECTED"
+            changed -> "${action}_SCREEN_CHANGED"
+            else -> "${action}_CHANGE_UNCONFIRMED"
+        }
+    )
+
     fun execute(command: SahabCommand): Boolean {
         when (command) {
             is SahabCommand.Scroll -> {
@@ -17,7 +33,8 @@ internal class VoiceCommandScreenInteractionExecutor(
                 SahabAccessibilityService.scrollCurrentScreenVerified(
                     command.direction, command.steps, command.fraction
                 ) { accepted, changed ->
-                    SahabDiagnostics.record(context, "SCROLL", accepted && changed)
+                    val verification = verifyScreenAction("SCROLL", accepted, changed)
+                    SahabDiagnostics.record(context, "SCROLL", verification.isVerifiedSuccess)
                     saveStatus(when {
                         !accepted -> "تعذر بدء التمرير. تحقق من خدمة إمكانية الوصول."
                         changed -> "تم التمرير وتغير محتوى الشاشة."
@@ -28,7 +45,8 @@ internal class VoiceCommandScreenInteractionExecutor(
             SahabCommand.TapReference -> {
                 saveStatus("أتحقق من مرجعك إلى آخر عنصر على الشاشة الحالية...")
                 SahabAccessibilityService.clickLastVerifiedTarget { accepted, changed ->
-                    SahabDiagnostics.record(context, "REFERENCE_TAP", accepted && changed)
+                    val verification = verifyScreenAction("REFERENCE_TAP", accepted, changed)
+                    SahabDiagnostics.record(context, "REFERENCE_TAP", verification.isVerifiedSuccess)
                     saveStatus(when {
                         !accepted -> "لم أجد مرجعاً واضحاً وصالحاً على الشاشة الحالية. قل اسم العنصر أو اقرأ النتائج مجدداً."
                         changed -> "نفذت الإجراء على العنصر الذي أشرت إليه وتغيرت الشاشة."
@@ -39,7 +57,8 @@ internal class VoiceCommandScreenInteractionExecutor(
             is SahabCommand.Tap -> {
                 saveStatus("أبحث عن العنصر المطلوب وأتحقق من نتيجة الضغط...")
                 SahabAccessibilityService.clickScreenElementVerified(command.target) { accepted, changed ->
-                    SahabDiagnostics.record(context, "ELEMENT_TAP", accepted && changed)
+                    val verification = verifyScreenAction("ELEMENT_TAP", accepted, changed)
+                    SahabDiagnostics.record(context, "ELEMENT_TAP", verification.isVerifiedSuccess)
                     saveStatus(when {
                         !accepted -> "لم أجد عنصراً واضحاً قابلاً للضغط."
                         changed -> "ضغطت على العنصر وتغيرت الشاشة."
@@ -50,7 +69,8 @@ internal class VoiceCommandScreenInteractionExecutor(
             is SahabCommand.TapOrdinal -> {
                 saveStatus("أتحقق من العناصر المرئية قبل اختيار العنصر رقم ${command.index + 1}...")
                 SahabAccessibilityService.clickScreenOrdinalVerified(command.index) { accepted, changed ->
-                    SahabDiagnostics.record(context, "ORDINAL_TAP", accepted && changed)
+                    val verification = verifyScreenAction("ORDINAL_TAP", accepted, changed)
+                    SahabDiagnostics.record(context, "ORDINAL_TAP", verification.isVerifiedSuccess)
                     saveStatus(when {
                         !accepted -> "لم أجد نتيجة مناسبة للترتيب المطلوب؛ لم أنفذ ضغطاً عشوائياً."
                         changed -> "تغيرت الشاشة بعد اختيار العنصر رقم ${command.index + 1}."
@@ -60,7 +80,8 @@ internal class VoiceCommandScreenInteractionExecutor(
             }
             is SahabCommand.LongPress -> {
                 SahabAccessibilityService.longPressScreenElementVerified(command.target) { accepted, changed ->
-                    SahabDiagnostics.record(context, "LONG_PRESS", accepted && changed)
+                    val verification = verifyScreenAction("LONG_PRESS", accepted, changed)
+                    SahabDiagnostics.record(context, "LONG_PRESS", verification.isVerifiedSuccess)
                     saveStatus(when {
                         !accepted -> "لم أجد العنصر المطلوب للضغط المطول."
                         changed -> "نفذت الضغط المطول وتغيرت الشاشة."
@@ -70,7 +91,8 @@ internal class VoiceCommandScreenInteractionExecutor(
             }
             is SahabCommand.Drag -> {
                 SahabAccessibilityService.dragScreenElementsVerified(command.source, command.destination) { accepted, changed ->
-                    SahabDiagnostics.record(context, "DRAG", accepted && changed)
+                    val verification = verifyScreenAction("DRAG", accepted, changed)
+                    SahabDiagnostics.record(context, "DRAG", verification.isVerifiedSuccess)
                     saveStatus(when {
                         !accepted -> "لم أتعرف على موضعي العنصرين للسحب."
                         changed -> "نفذت السحب وتغيرت الشاشة."
@@ -108,7 +130,8 @@ internal class VoiceCommandScreenInteractionExecutor(
                         SahabCommand.Navigation.BACK -> "NAV_BACK"
                         SahabCommand.Navigation.RECENTS -> "NAV_RECENTS"
                     }
-                    SahabDiagnostics.record(context, event, accepted && changed)
+                    val verification = verifyScreenAction(event, accepted, changed)
+                    SahabDiagnostics.record(context, event, verification.isVerifiedSuccess)
                     saveStatus(when {
                         !accepted -> "تعذر طلب الانتقال إلى $label."
                         changed -> "انتقلت إلى $label وتم التحقق من تغير الشاشة."
