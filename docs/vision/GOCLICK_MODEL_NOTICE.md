@@ -1,33 +1,20 @@
-# SAHAB visual grounding model notice
+# GoClick model removal notice
 
-SAHAB uses the GoClick on-device GUI grounding model from
-[ThreeLucky/Goclick-Ondevice](https://huggingface.co/ThreeLucky/Goclick-Ondevice).
+The heavyweight GoClick / Florence-2 visual-grounding integration has been removed from SAHAB.
 
-- Model family: Florence-2 based natural-language GUI point grounding
-- Runtime: ONNX Runtime for Android
-- Model license: MIT (as declared by the model repository)
-- Pinned model revision: `54a422baf4349195e96da87ab209cab0c4732313`
-- Quantization: INT8
-- Weight files: vision encoder, text encoder, and autoregressive decoder
-- Approximate weight download: 303 MB; downloaded on first visual-grounding request, not bundled into the base APK
-- Runtime mode: local inference after download; no screenshot upload is performed by this model path
+## Reason
 
-## Scope and safety
+- Its three INT8 ONNX weight files required approximately 303 MB of model downloads.
+- Its DJL and Hugging Face tokenizer dependencies added runtime and packaging complexity.
+- The project is prioritizing compact on-device perception components.
 
-GoClick returns a point for a natural-language target description. It does not return a calibrated confidence score or a complete inventory of every screen element.
+## Current behavior
 
-SAHAB therefore treats the point as a visual hypothesis, not as permission to tap. Before the visual fallback can click, it:
-1. Captures the screen through Android Accessibility.
-2. Redacts sensitive regions before model inference.
-3. Runs inference on a background worker.
-4. Rejects the result if the foreground package or screen fingerprint changed.
-5. Requires the point to land inside one unique, visible, enabled, clickable accessibility node with matching current bounds.
-6. Rechecks the screen immediately before dispatching the accessibility click.
+- Accessibility remains the primary source for actionable UI elements.
+- Existing OCR and screen-perception fusion components remain in place.
+- If Accessibility cannot identify a requested target, SAHAB now fails safely instead of downloading a large model or guessing screen coordinates.
+- ONNX Runtime remains a dependency for future compact, validated detector models; it is not removed by this change.
 
-A visual point that cannot be grounded to a unique clickable accessibility node is returned as non-actionable. No blind coordinate tap is performed by this integration.
+## Future replacement policy
 
-## Integrity
-
-The three INT8 ONNX weights are downloaded from the pinned revision and verified against their published SHA-256 object digests before installation in app-private storage. Incomplete downloads are discarded. Cached weights are re-hashed against the published SHA-256 digests before reuse.
-
-The model is downloaded only when the visual fallback is first needed. Once downloaded, inference can run offline.
+Any replacement visual model must be compact, have documented licensing and provenance, include verified model integrity checks, run within measured Android memory and latency budgets, and pass held-out evaluation before it can authorize any action. Visual detections remain hypotheses and must be revalidated against a fresh Accessibility snapshot before interaction.
