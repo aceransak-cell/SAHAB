@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  * Reversible letterbox transform. Model boxes are mapped back to original screenshot
  * pixels without stretching the screen or shifting touch coordinates.
  */
-data class ScreenLetterboxTransform(
+internal data class ScreenLetterboxTransform(
     val sourceWidth: Int,
     val sourceHeight: Int,
     val inputWidth: Int,
