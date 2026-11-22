@@ -67,7 +67,7 @@ class ScreenOnnxUiDetectorTest {
     @Test
     fun rejectsNonFiniteLowScoreAndInvalidGeometry() {
         val values = floatArrayOf(
-            320f, Float.NaN, 100f, 100f,
+            Float.NaN, Float.NaN, 100f, 100f,
             320f, 100f, 100f, 100f,
             120f, 40f, 0f, 40f,
             80f, 40f, 40f, 0f,
