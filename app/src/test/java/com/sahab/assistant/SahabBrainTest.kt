@@ -219,4 +219,113 @@ class SahabBrainTest {
         assertEquals(SahabGoalRisk.NON_IDEMPOTENT, analysis.goal.risk)
     }
 
+    @Test
+    fun linearPlanBuildsExplicitOrderedDependencies() {
+        val plan = SahabTaskPlanner.plan("افتح شات جي بي تي واكتب له عن الذكاء الاصطناعي")!!
+
+        val validation = plan.graph.validate(plan.actions)
+
+        assertTrue(validation.isValid)
+        assertEquals(plan.actions, validation.orderedSteps.map { it.action })
+        assertTrue(validation.orderedSteps.first().dependencies.isEmpty())
+        assertEquals(setOf(validation.orderedSteps[0].id), validation.orderedSteps[1].dependencies)
+    }
+
+    @Test
+    fun dependencyGraphSupportsBranchesAndJoinsWithStableOrder() {
+        val open = SahabTaskAction.OpenChatGPT
+        val type = SahabTaskAction.TypeText("السؤال", true)
+        val search = SahabTaskAction.SearchCurrentApp("الطقس")
+        val send = SahabTaskAction.SendMessage
+        val graph = SahabTaskGraph(
+            listOf(
+                SahabTaskStep("send", send, setOf("type", "search")),
+                SahabTaskStep("search", search, setOf("open")),
+                SahabTaskStep("open", open),
+                SahabTaskStep("type", type, setOf("open"))
+            )
+        )
+
+        val validation = graph.validate(listOf(open, type, search, send))
+
+        assertTrue(validation.isValid)
+        assertEquals(listOf(open, search, type, send), validation.orderedSteps.map { it.action })
+    }
+
+    @Test
+    fun dependencyGraphRejectsMissingPrerequisites() {
+        val graph = SahabTaskGraph(
+            listOf(SahabTaskStep("send", SahabTaskAction.SendMessage, setOf("missing")))
+        )
+
+        val validation = graph.validate()
+
+        assertTrue(!validation.isValid)
+        assertTrue(SahabTaskGraphIssue.MISSING_DEPENDENCY in validation.issues)
+    }
+
+    @Test
+    fun dependencyGraphRejectsCycles() {
+        val graph = SahabTaskGraph(
+            listOf(
+                SahabTaskStep("first", SahabTaskAction.OpenChatGPT, setOf("second")),
+                SahabTaskStep("second", SahabTaskAction.SendMessage, setOf("first"))
+            )
+        )
+
+        val validation = graph.validate()
+
+        assertTrue(!validation.isValid)
+        assertTrue(SahabTaskGraphIssue.CYCLE in validation.issues)
+        assertTrue(validation.orderedSteps.isEmpty())
+    }
+
+    @Test
+    fun dependencyGraphRejectsDuplicateAndSelfReferencingStepIds() {
+        val duplicate = SahabTaskGraph(
+            listOf(
+                SahabTaskStep("same", SahabTaskAction.OpenChatGPT),
+                SahabTaskStep("same", SahabTaskAction.SendMessage)
+            )
+        )
+        val selfReference = SahabTaskGraph(
+            listOf(SahabTaskStep("loop", SahabTaskAction.OpenChatGPT, setOf("loop")))
+        )
+
+        assertTrue(SahabTaskGraphIssue.DUPLICATE_STEP_ID in duplicate.validate().issues)
+        assertTrue(SahabTaskGraphIssue.SELF_DEPENDENCY in selfReference.validate().issues)
+    }
+
+    @Test
+    fun taskPlanRejectsGraphThatDoesNotRepresentItsActions() {
+        val plan = SahabTaskPlan(
+            "خطة غير متطابقة",
+            listOf(SahabTaskAction.OpenChatGPT),
+            SahabTaskGraph(listOf(SahabTaskStep("send", SahabTaskAction.SendMessage)))
+        )
+
+        assertEquals(null, plan.orderedActionsOrNull())
+        assertTrue(SahabTaskGraphIssue.ACTION_MISMATCH in plan.graph.validate(plan.actions).issues)
+    }
+
+    @Test
+    fun taskPlanUsesTopologicalOrderInsteadOfDeclarationOrder() {
+        val first = SahabTaskAction.OpenChatGPT
+        val second = SahabTaskAction.TypeText("نص", true)
+        val third = SahabTaskAction.SendMessage
+        val plan = SahabTaskPlan(
+            "خطة معتمدة على ترتيب الاعتماديات",
+            listOf(first, second, third),
+            SahabTaskGraph(
+                listOf(
+                    SahabTaskStep("third", third, setOf("second")),
+                    SahabTaskStep("first", first),
+                    SahabTaskStep("second", second, setOf("first"))
+                )
+            )
+        )
+
+        assertEquals(listOf(first, second, third), plan.orderedActionsOrNull())
+    }
+
 }
