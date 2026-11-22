@@ -56,6 +56,7 @@ def validate_manifest(manifest_path: Path, image_root: Path, sources_path: Path)
     seen_ids: set[str] = set()
     seen_hashes: dict[str, str] = {}
     apps_by_split: dict[str, set[str]] = defaultdict(set)
+    groups_by_split: dict[str, set[str]] = defaultdict(set)
     hashes_by_split: dict[str, set[str]] = defaultdict(set)
     counts: dict[str, Counter[str]] = defaultdict(Counter)
     normalized = []
@@ -66,6 +67,7 @@ def validate_manifest(manifest_path: Path, image_root: Path, sources_path: Path)
         label = str(item.get("label", "")).strip()
         source_id = str(item.get("source_id", "")).strip()
         source_app = str(item.get("source_app", "")).strip()
+        source_group = str(item.get("source_group", "")).strip()
         license_id = str(item.get("license_id", "")).strip()
         declared_hash = str(item.get("image_sha256", "")).strip().lower()
         if not sample_id or sample_id in seen_ids:
@@ -84,6 +86,8 @@ def validate_manifest(manifest_path: Path, image_root: Path, sources_path: Path)
             raise ValueError(f"{sample_id}: license_id does not match source registry")
         if not source_app:
             raise ValueError(f"{sample_id}: source_app/template-family is required")
+        if not source_group:
+            raise ValueError(f"{sample_id}: source_group/original-asset-family is required")
         if item.get("review_status") != REVIEWED_ANNOTATION:
             raise ValueError(f"{sample_id}: sample must be human_verified")
         for field in ("reviewer_id", "mapping_rationale", "provenance_id"):
@@ -102,6 +106,7 @@ def validate_manifest(manifest_path: Path, image_root: Path, sources_path: Path)
             raise ValueError(f"Duplicate image content: {sample_id} and {seen_hashes[actual_hash]}")
         seen_hashes[actual_hash] = sample_id
         apps_by_split[split].add(source_app)
+        groups_by_split[split].add(source_group)
         hashes_by_split[split].add(actual_hash)
         counts[split][label] += 1
         normalized.append({**item, "_path": image_path, "_label_id": LABELS[label]})
@@ -110,11 +115,17 @@ def validate_manifest(manifest_path: Path, image_root: Path, sources_path: Path)
     for index, left in enumerate(splits):
         for right in splits[index + 1:]:
             overlap_apps = apps_by_split[left] & apps_by_split[right]
+            overlap_groups = groups_by_split[left] & groups_by_split[right]
             overlap_hashes = hashes_by_split[left] & hashes_by_split[right]
             if overlap_apps:
                 raise ValueError(
                     f"Template/app-family leakage between {left} and {right}: "
                     + ", ".join(sorted(overlap_apps)[:10])
+                )
+            if overlap_groups:
+                raise ValueError(
+                    f"Original-asset leakage between {left} and {right}: "
+                    + ", ".join(sorted(overlap_groups)[:10])
                 )
             if overlap_hashes:
                 raise ValueError(f"Image-content leakage between {left} and {right}")
@@ -123,7 +134,10 @@ def validate_manifest(manifest_path: Path, image_root: Path, sources_path: Path)
         for label in LABELS:
             if counts[split][label] == 0:
                 raise ValueError(f"{split} split has no {label} samples")
-    return normalized, counts, {key: sorted(value) for key, value in apps_by_split.items()}
+    return normalized, counts, {
+        "app_or_template_families": {key: sorted(value) for key, value in apps_by_split.items()},
+        "original_asset_families": {key: sorted(value) for key, value in groups_by_split.items()},
+    }
 
 
 class CandidateCropDataset(Dataset):
@@ -229,8 +243,8 @@ def main():
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=20261122)
-    parser.add_argument("--min-train-per-class", type=int, default=50)
-    parser.add_argument("--min-eval-per-class", type=int, default=10)
+    parser.add_argument("--min-train-per-class", type=int, default=100)
+    parser.add_argument("--min-eval-per-class", type=int, default=25)
     parser.add_argument("--minimum-validation-precision", type=float, default=0.95)
     parser.add_argument("--patience", type=int, default=8)
     parser.add_argument("--no-pretrained", action="store_true")
