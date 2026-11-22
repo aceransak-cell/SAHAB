@@ -115,6 +115,7 @@ internal object ScreenOnnxUiDetector {
             true
         } catch (_: Exception) {
             staging.deleteRecursively()
+            if (!target.exists() && backup.exists()) backup.renameTo(target)
             false
         }
     }
@@ -198,6 +199,8 @@ internal object ScreenOnnxUiDetector {
         require(input.length() == 4)
         require(input.getInt(0) == 1 && input.getInt(1) == 3)
         require(input.getInt(2) == INPUT_SIZE && input.getInt(3) == INPUT_SIZE)
+        val range = metadata.getJSONArray("input_range")
+        require(range.length() == 2 && range.getDouble(0) == 0.0 && range.getDouble(1) == 1.0)
 
         val sha = metadata.getString("model_sha256").lowercase()
         require(sha.matches(Regex("[a-f0-9]{64}")))
