@@ -38,6 +38,59 @@ After a reproducible baseline exists, compare a compact one-stage detector and
 quantized ONNX/TFLite-compatible candidates on the same held-out data and
 real Android devices.
 
+## Lightweight first-class pilot: NAV_001 (Back)
+
+The first pilot class is `NAV_001` (Back / رجوع). The Screaming Brain
+Studios Tiny Buttons Pack is registered as `sbs_tiny_buttons_cc0` in
+`tools/vision/dataset_sources.template.json`. Its publisher explicitly
+releases the 216 generic button/bullet sprites under CC0 and permits commercial
+use. The pack is **not** a semantic Back-arrow dataset: its sprites may only be
+used as generic button-appearance examples or hard negatives where the reviewed
+annotation actually supports that role. They must never be relabelled as Back
+positives merely because they look like buttons.
+
+Positive NAV_001 examples must depict an unambiguous back/return arrow and be
+created from original synthetic vector geometry or acquired from a separately
+verified CC0/public-domain source. Preserve direction: do not horizontally flip
+left/right arrows. Include visually similar hard negatives (forward/next,
+close, menu, and decorative arrows) with their correct labels. Record source,
+archive SHA-256, acquisition date, transformation and annotation review for
+every image. Do not claim a useful trained class until real held-out evaluation
+passes.
+
+## Model and app-size budget (mandatory)
+
+The 300-class Faster R-CNN training script is a research baseline, not an
+Android shipping target. Do not use it to create a separate large model for
+each class, and do not bundle training datasets, checkpoints, Python runtimes,
+or model weights inside the APK.
+
+For the first on-device pilot:
+- train and evaluate NAV_001 as an isolated experiment; keep its data and
+  checkpoints outside the Android repository and APK;
+- prefer one shared compact detector/backbone for later classes, with class
+  heads/label metadata, rather than 300 independent models;
+- export an INT8-quantized ONNX/TFLite-compatible artifact only after accuracy
+  checks; load it lazily and keep it out of the base APK;
+- download/install a model only when the visual feature is first needed,
+  verify its SHA-256, and use atomic replacement with rollback;
+- reuse one inference session and preprocessing buffers; never run all models
+  for every screen or create parallel inference workers;
+- retain Accessibility/OCR as the fast default and invoke visual inference
+  only when semantic evidence is insufficient.
+
+Proposed release budgets (acceptance limits, not measured results):
+- NAV_001 pilot artifact: target <= 5 MB;
+- cumulative optional visual-model cache: target <= 20 MB;
+- additional peak RAM during inference: target <= 64 MB;
+- p95 inference latency: target <= 150 ms on a representative mid-range
+  Android device.
+
+If a model cannot meet the budgets without unacceptable precision loss, do not
+ship it or silently relax the limits. Benchmark on real devices before
+marking any class production-ready. Model downloads and cached weights must
+remain separate from the APK size.
+
 ## Dataset sources and licensing decisions
 
 ### RICO
