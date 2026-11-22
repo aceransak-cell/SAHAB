@@ -144,10 +144,17 @@ object TaskCheckpointStore {
     /** Read without acknowledging; callers clear only after the notice is delivered. */
     fun readInterrupted(context: Context): InterruptedTask? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val active = prefs.getBoolean(KEY_ACTIVE, false)
+        if (!active) return null
+        val totalSteps = prefs.getInt(KEY_TOTAL, 0)
+        if (totalSteps <= 0) {
+            clear(context)
+            return null
+        }
         return decodeInterrupted(
-            active = prefs.getBoolean(KEY_ACTIVE, false),
+            active = true,
             step = prefs.getInt(KEY_STEP, 0),
-            totalSteps = prefs.getInt(KEY_TOTAL, 0),
+            totalSteps = totalSteps,
             startedAt = prefs.getLong(KEY_STARTED_AT, 0L),
             packageName = prefs.getString(KEY_PACKAGE, "")
         )
