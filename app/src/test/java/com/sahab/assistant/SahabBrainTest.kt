@@ -328,4 +328,66 @@ class SahabBrainTest {
         assertEquals(listOf(first, second, third), plan.orderedActionsOrNull())
     }
 
+
+    @Test
+    fun decomposesExplicitSequentialGoalIntoValidatedDependencies() {
+        val plan = SahabTaskPlanner.plan(
+            "افتح يوتيوب ثم ابحث عن القنوات في تيليجرام"
+        )!!
+
+        assertEquals(
+            listOf(
+                SahabTaskAction.OpenInstalledApp("يوتيوب"),
+                SahabTaskAction.SearchInApp("تيليجرام", "القنوات")
+            ),
+            plan.orderedActionsOrNull()
+        )
+        val validation = plan.graph.validate(plan.actions)
+        assertTrue(validation.isValid)
+        assertEquals(2, validation.orderedSteps.size)
+        assertEquals(
+            setOf(validation.orderedSteps.first().id),
+            validation.orderedSteps.last().dependencies
+        )
+    }
+
+    @Test
+    fun decomposesMultipleGoalClausesInSpokenOrder() {
+        val plan = SahabTaskPlanner.plan(
+            "افتح يوتيوب ثم افتح تيليجرام ثم ابحث عن القنوات في تيليجرام"
+        )!!
+
+        assertEquals(3, plan.actions.size)
+        assertEquals(
+            listOf(
+                SahabTaskAction.OpenInstalledApp("يوتيوب"),
+                SahabTaskAction.OpenInstalledApp("تيليجرام"),
+                SahabTaskAction.SearchInApp("تيليجرام", "القنوات")
+            ),
+            plan.orderedActionsOrNull()
+        )
+        assertTrue(plan.graph.validate(plan.actions).isValid)
+    }
+
+    @Test
+    fun compoundGoalIsRejectedWhenAnyClauseIsNotUnderstood() {
+        assertEquals(
+            null,
+            SahabTaskPlanner.plan("افتح يوتيوب ثم نفذ شيئاً غير مدعوم")
+        )
+    }
+
+    @Test
+    fun explicitDecompositionDoesNotSplitVerbatimTextOnConjunction() {
+        val plan = SahabTaskPlanner.plan("اكتب البحث والتطوير ثم ارسل")!!
+
+        assertEquals(
+            listOf(
+                SahabTaskAction.TypeText("البحث والتطوير"),
+                SahabTaskAction.SendMessage
+            ),
+            plan.actions
+        )
+    }
+
 }
