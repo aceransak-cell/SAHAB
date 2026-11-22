@@ -34,6 +34,23 @@ class ScreenVisionDecoderTest {
     }
 
     @Test
+    fun resolvesCanonicalBackPilotToNavigationRoleAndArabicCaption() {
+        val source = ScreenElementBounds(100, 200, 500, 600)
+        val decoded = ScreenVisionDecoder.decode(
+            detections = listOf(ScreenRawDetection(modelBounds(source), 0.94f, 0)),
+            transform = transform,
+            classLabels = listOf("NAV_001")
+        )
+
+        assertEquals(1, decoded.size)
+        assertEquals(ScreenVisualRole.NAVIGATION, decoded.single().role)
+        assertEquals(
+            ScreenVisualClassCatalog.findById("NAV_001")?.labelAr,
+            decoded.single().caption
+        )
+    }
+
+    @Test
     fun suppressesOverlappingDetectionsOfSameClassButKeepsDifferentClasses() {
         val source = ScreenElementBounds(100, 200, 500, 600)
         val box = modelBounds(source)
