@@ -40,7 +40,7 @@ internal class SahabMainScreenBuilder(
 ) {
     fun build(): SahabMainScreen {
         val root = FrameLayout(activity).apply {
-            setBackgroundColor(Color.rgb(4, 9, 23))
+            setBackgroundColor(Color.rgb(7, 13, 20))
         }
         val scroll = ScrollView(activity).apply {
             isFillViewport = true
@@ -52,7 +52,7 @@ internal class SahabMainScreenBuilder(
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(22), dp(26), dp(22), dp(112))
             background = gradient(
-                intArrayOf(0xFF071426.toInt(), 0xFF050B19.toInt(), 0xFF090D20.toInt()),
+                intArrayOf(0xFF081521.toInt(), 0xFF0A1822.toInt(), 0xFF0D1C27.toInt()),
                 dp(28).toFloat()
             )
         }
@@ -63,26 +63,26 @@ internal class SahabMainScreenBuilder(
             gravity = Gravity.CENTER
             letterSpacing = 0.08f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(0xFFF0FBFF.toInt())
+            setTextColor(0xFFE7F0EE.toInt())
         }
         val subtitle = TextView(activity).apply {
             text = "مساعدك الذكي، حاضر بصوتك"
             textSize = 13f
             gravity = Gravity.CENTER
             letterSpacing = 0.035f
-            setTextColor(0xFF8CBBD2.toInt())
+            setTextColor(0xFF9EB9B6.toInt())
         }
 
         val statusText = TextView(activity).apply {
             text = "جاهز للاستماع"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(0xFFB8F4FF.toInt())
+            setTextColor(0xFFC6E4DF.toInt())
             setPadding(dp(18), dp(10), dp(18), dp(10))
             background = gradient(
-                intArrayOf(0xFF102B40.toInt(), 0xFF102039.toInt()),
+                intArrayOf(0xFF18313A.toInt(), 0xFF142A35.toInt()),
                 dp(30).toFloat(),
-                0x6656DFFF
+                0x557DBDB3
             )
             elevation = dp(3).toFloat()
         }
@@ -92,9 +92,9 @@ internal class SahabMainScreenBuilder(
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(12), dp(10), dp(8))
             background = gradient(
-                intArrayOf(0xCC10253B.toInt(), 0xCC0A172C.toInt()),
+                intArrayOf(0xCC142833.toInt(), 0xCC0D1E29.toInt()),
                 dp(30).toFloat(),
-                0x5547CFF5
+                0x5577BDB4
             )
             elevation = dp(8).toFloat()
         }
@@ -106,7 +106,7 @@ internal class SahabMainScreenBuilder(
             text = "تحدث بشكل طبيعي، أنا أستمع إليك"
             textSize = 13f
             gravity = Gravity.CENTER
-            setTextColor(0xFF9BC8DC.toInt())
+            setTextColor(0xFFA9C4C1.toInt())
             setPadding(dp(8), dp(2), dp(8), dp(12))
         }
         hologramCard.addView(
@@ -126,9 +126,9 @@ internal class SahabMainScreenBuilder(
             setTextColor(0xFFE0F4FF.toInt())
             setPadding(dp(18), dp(14), dp(18), dp(14))
             background = gradient(
-                intArrayOf(0xF0182B43.toInt(), 0xF0102036.toInt()),
+                intArrayOf(0xF01C303A.toInt(), 0xF0142730.toInt()),
                 dp(22).toFloat(),
-                0x6656DFFF
+                0x557DBDB3
             )
             setTextIsSelectable(true)
             elevation = dp(12).toFloat()
@@ -139,9 +139,9 @@ internal class SahabMainScreenBuilder(
             visibility = View.GONE
             setPadding(dp(14), dp(14), dp(14), dp(14))
             background = gradient(
-                intArrayOf(0xFF142940.toInt(), 0xFF0D1B30.toInt()),
+                intArrayOf(0xFF182B35.toInt(), 0xFF10232D.toInt()),
                 dp(24).toFloat(),
-                0x6656DFFF
+                0x557DBDB3
             )
             elevation = dp(5).toFloat()
         }
@@ -150,7 +150,7 @@ internal class SahabMainScreenBuilder(
             text = label
             textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(0xFF77DDF5.toInt())
+            setTextColor(0xFF83BDB4.toInt())
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(12), dp(8), dp(6))
         }
@@ -164,9 +164,9 @@ internal class SahabMainScreenBuilder(
                 minHeight = dp(48)
                 setPadding(dp(12), dp(7), dp(12), dp(7))
                 background = gradient(
-                    intArrayOf(0xFF244563.toInt(), 0xFF18324E.toInt()),
+                    intArrayOf(0xFF28434A.toInt(), 0xFF1D343D.toInt()),
                     dp(15).toFloat(),
-                    0x6656DFFF
+                    0x557DBDB3
                 )
                 setOnClickListener { withBusyGuard(action) }
             }
