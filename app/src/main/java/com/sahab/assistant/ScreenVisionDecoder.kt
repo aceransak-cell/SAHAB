@@ -30,6 +30,8 @@ internal object ScreenVisionDecoder {
             maxDetections <= 0
         ) return emptyList()
 
+        val hasCanonicalClassMap = classLabels.size == 300 &&
+            classLabels.all { ScreenVisualClassCatalog.findById(it) != null }
         val mapped = detections.mapNotNull { detection ->
             if (!detection.confidence.isFinite() ||
                 detection.confidence < confidenceThreshold ||
@@ -41,8 +43,6 @@ internal object ScreenVisionDecoder {
                 ?: return@mapNotNull null
             val label = classLabels[detection.classIndex].trim()
                 .ifBlank { return@mapNotNull null }
-            val hasCanonicalClassMap = classLabels.size == 300 &&
-                classLabels.all { ScreenVisualClassCatalog.findById(it) != null }
             val interpretation = if (
                 detection.classLogits.size == classLabels.size && hasCanonicalClassMap
             ) {
