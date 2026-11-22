@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import java.io.Closeable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 /**
@@ -17,6 +18,7 @@ internal class ScreenVisualGroundingCoordinator(
     private val service: SahabAccessibilityService
 ) : Closeable {
     private val mainExecutor = ContextCompat.getMainExecutor(service)
+    private val closed = AtomicBoolean(false)
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "Sahab-Visual-Grounding").apply { isDaemon = true }
     }
@@ -28,6 +30,10 @@ internal class ScreenVisualGroundingCoordinator(
         targetDescription: String,
         callback: (ScreenVisualGroundingOutcome) -> Unit
     ) {
+        if (closed.get()) {
+            callback(ScreenVisualGroundingOutcome.failure("محرك الرؤية متوقف"))
+            return
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             callback(ScreenVisualGroundingOutcome.failure("الرؤية البصرية تحتاج Android 11 أو أحدث"))
             return
@@ -119,13 +125,14 @@ internal class ScreenVisualGroundingCoordinator(
         callback: (ScreenVisualGroundingOutcome) -> Unit
     ) {
         val point = try {
+            if (closed.get()) return
             val activeModel = model ?: GoClickScreenGrounder().also {
                 it.initialize(service.applicationContext)
                 model = it
             }
             activeModel.locate(bitmap, query)
         } catch (error: Exception) {
-            mainExecutor.execute {
+            if (!closed.get()) mainExecutor.execute {
                 callback(
                     ScreenVisualGroundingOutcome.failure(
                         error.message ?: "فشل تحليل صورة الشاشة"
@@ -137,7 +144,9 @@ internal class ScreenVisualGroundingCoordinator(
             bitmap.recycle()
         } ?: return
 
+        if (closed.get()) return
         mainExecutor.execute {
+            if (closed.get()) return@execute
             val currentRoot = service.rootInActiveWindow
             val currentPackage = currentRoot?.packageName?.toString().orEmpty()
             val currentSignature = ScreenFingerprint.create(currentRoot)
@@ -188,6 +197,7 @@ internal class ScreenVisualGroundingCoordinator(
     }
 
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
         worker.shutdownNow()
         Thread({
             try {
