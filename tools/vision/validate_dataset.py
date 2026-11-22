@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
 
-def read_coco(path: Path):
+def read_coco(path: Path, expected_classes: dict[int, str]):
     payload = json.loads(path.read_text(encoding="utf-8"))
     categories = {int(item["id"]): item["name"] for item in payload.get("categories", [])}
     if set(categories) != set(range(1, 301)):
         raise ValueError(f"{path}: category IDs must be exactly 1..300")
+    if any(categories[class_id] != expected_classes[class_id] for class_id in expected_classes):
+        raise ValueError(f"{path}: category names must exactly match canonical Sahab class IDs")
     images = {int(item["id"]): item for item in payload.get("images", [])}
     if not images:
         raise ValueError(f"{path}: no images found")
@@ -25,7 +28,7 @@ def read_coco(path: Path):
         if category_id not in categories:
             raise ValueError(f"{path}: unknown category_id {category_id}")
         bbox = annotation.get("bbox", [])
-        if len(bbox) != 4 or any(float(value) != float(value) for value in bbox):
+        if len(bbox) != 4 or any(not math.isfinite(float(value)) for value in bbox):
             raise ValueError(f"{path}: invalid bbox in annotation {annotation.get('id')}")
         x, y, width, height = map(float, bbox)
         if width <= 0 or height <= 0:
@@ -51,8 +54,8 @@ def main():
     if set(expected) != set(range(1, 301)) or len(set(expected.values())) != 300:
         raise SystemExit("Class map must define 300 unique IDs with train_id 1..300")
 
-    train, train_images, train_counts = read_coco(args.train_json)
-    val, val_images, val_counts = read_coco(args.val_json)
+    train, train_images, train_counts = read_coco(args.train_json, expected)
+    val, val_images, val_counts = read_coco(args.val_json, expected)
     for split_name, images, root in (
         ("train", train_images, args.train_images),
         ("validation", val_images, args.val_images),
