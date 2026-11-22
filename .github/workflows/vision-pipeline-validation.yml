@@ -1,0 +1,46 @@
+name: SAHAB Vision Pipeline Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/vision/**"
+      - "docs/vision/**"
+      - "app/src/main/java/com/sahab/assistant/ScreenVisualClassCatalog.kt"
+      - ".github/workflows/vision-pipeline-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile training and data-validation tools
+        run: python -m py_compile tools/vision/*.py
+
+      - name: Generate canonical class map
+        run: python tools/vision/build_class_map.py --output /tmp/sahab-class-map.json
+
+      - name: Verify exact 300-class map and uniqueness
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          payload = json.loads(Path("/tmp/sahab-class-map.json").read_text(encoding="utf-8"))
+          classes = payload["classes"]
+          assert len(classes) == 300, len(classes)
+          assert [item["train_id"] for item in classes] == list(range(1, 301))
+          assert len({item["class_id"] for item in classes}) == 300
+          assert all(item["label_ar"] and item["label_en"] for item in classes)
+          print("Validated 300 unique Sahab classes.")
+          PY
