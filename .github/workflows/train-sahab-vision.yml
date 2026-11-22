@@ -54,7 +54,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
-          python -m pip install pillow==11.0.0 numpy==2.1.3
+          python -m pip install pillow==11.0.0 numpy==1.26.4 onnx==1.17.0 onnxruntime==1.20.1
 
       - name: Generate canonical 300-class label map
         run: |
@@ -87,6 +87,12 @@ jobs:
             --batch-size ${{ inputs.batch_size }} \
             --output artifacts/sahab-vision
 
+      - name: Export ONNX model and run inference smoke test
+        run: |
+          python tools/vision/export_onnx.py \
+            --checkpoint artifacts/sahab-vision/best_checkpoint.pt \
+            --output artifacts/sahab-vision/sahab_vision_300.onnx
+
       - name: Upload model and per-class evaluation
         uses: actions/upload-artifact@v4
         with:
@@ -95,6 +101,8 @@ jobs:
             artifacts/sahab-vision/best_checkpoint.pt
             artifacts/sahab-vision/validation_report.json
             artifacts/sahab-vision/training_history.json
+            artifacts/sahab-vision/sahab_vision_300.onnx
+            artifacts/sahab-vision/sahab_vision_300.metadata.json
             dataset-validation.json
             tools/vision/class_map.json
           if-no-files-found: error
