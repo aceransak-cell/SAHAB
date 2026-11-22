@@ -48,7 +48,27 @@ internal class VoiceContactController(
             PendingContactMemory.clear()
             context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE)
                 .edit().putString(SahabVoiceService.KEY_PENDING_CONTACT, name).apply()
-            onStatus("افتح سحاب وامنحه إذن جهات الاتصال لإكمال طلب الاتصال.")
+            // Bring SAHAB to the foreground so the hosting Activity can
+            // present Android's runtime permission dialog. MainActivity resumes
+            // the saved contact request from onResume().
+            val foregroundIntent = Intent(context, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            val foregroundRequested = runCatching {
+                context.startActivity(foregroundIntent)
+                true
+            }.getOrDefault(false)
+            onStatus(
+                if (foregroundRequested) {
+                    "فتحت سحاب لإظهار إذن جهات الاتصال. اختر السماح أو الرفض من نافذة Android."
+                } else {
+                    "تعذر إظهار سحاب تلقائياً. افتح سحاب لإظهار إذن جهات الاتصال."
+                }
+            )
             return
         }
 
