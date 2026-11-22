@@ -63,12 +63,15 @@ internal class VoiceTaskPlanExecutor(
         )
 
         fun runStep(index: Int) {
-            taskState.resumed()
-            if (!isServiceActive() || !isCurrentTask(generation)) {
-                taskState.cancel()
+            // A delayed callback from an older generation must be a no-op.
+            // In particular, never resume or cancel TaskExecutionState before
+            // proving that this callback still owns the active task.
+            if (!isCurrentTask(generation)) return
+            if (!isServiceActive()) {
                 finish("توقفت المهمة لأن الاستماع لم يعد نشطاً.")
                 return
             }
+            taskState.resumed()
             val modalState = SahabAccessibilityService.currentModalState()
             if (modalState.blocksAutomation) {
                 finish(modalState.userMessage)
