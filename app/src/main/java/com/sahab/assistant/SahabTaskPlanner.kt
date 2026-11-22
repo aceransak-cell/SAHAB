@@ -292,24 +292,37 @@ object SahabTaskPlanner {
             return SahabTaskPlan("البحث عن التطبيق المثبت: $appName", listOf(SahabTaskAction.OpenInstalledApp(appName)))
         }
 
-        // Explicit write-and-send requests are executable without a second
-        // confirmation prompt. The send action is still guarded at runtime by
-        // same-app, focused-field, exact-text, unique-send-control and dedupe checks.
-        val sendSuffix = "(?:(?:ثم|و)\\s*)?(?:ارسل(?:ه|ها)?|أرسل(?:ه|ها)?|ابعث(?:ه|ها)?|ابعت(?:ه|ها)?|اضغط(?:\\s+على)?\\s+(?:زر\\s+)?(?:الارسال|الإرسال)|اضغط\\s+ارسال)$"
-        val writePrefixes = "(?:اكتب(?:\\s+لي)?|دون|دوّن|سجل|ادخل|أدخل|ضع)"
-        val messagePatterns = listOf(
-            Regex("^$writePrefixes\\s+(.+?)\\s+(?:(?:في|داخل)\\s+(?:حقل|الخانة)(?:\\s+(?:الرسالة|النص))?\\s*)?$sendSuffix"),
-            Regex("^$writePrefixes\\s+(?:في|داخل)\\s+(?:حقل|الخانة)(?:\\s+(?:الرسالة|النص))?\\s+(.+?)\\s*$sendSuffix")
+        // Only create a send plan when the user explicitly requested sending.
+        // Separate the send instruction first, then parse the text payload so field
+        // targeting phrases never leak into the literal text being typed.
+        val sendSuffix = Regex(
+            """\\s*(?:(?:ثم|و)\\s*)?(?:ارسل(?:ه|ها)?|أرسل(?:ه|ها)?|ابعث(?:ه|ها)?|ابعت(?:ه|ها)?|اضغط(?:\\s+على)?\\s+(?:زر\\s+)?(?:الارسال|الإرسال)|اضغط\\s+ارسال)\\s*[.!؟?،,؛;]*$"""
         )
-        val rawMessage = messagePatterns.firstNotNullOfOrNull { pattern ->
-            pattern.find(raw.trim())?.groupValues?.get(1)?.trim()
+        val sendMatch = sendSuffix.find(raw.trim())
+        if (sendMatch != null) {
+            val beforeSend = raw.trim().substring(0, sendMatch.range.first).trim()
+            val writePrefix = Regex(
+                """^(?:اكتب(?:\\s+لي)?|دون|دوّن|سجل|ادخل|أدخل|ضع)\\s+(.+)$"""
+            ).find(beforeSend)
+
+            if (writePrefix != null) {
+                var payload = writePrefix.groupValues[1].trim()
+                payload = payload.replaceFirst(
+                    Regex("""^(?:في|داخل)\\s+(?:حقل|الخانة)(?:\\s+(?:الرسالة|النص))?\\s+"""),
+                    ""
+                )
+                payload = payload.replace(
+                    Regex("""\\s+(?:في|داخل)\\s+(?:حقل|الخانة)(?:\\s+(?:الرسالة|النص))?$"""),
+                    ""
+                ).trim()
+
+                val message = VoiceCommandParser.removeEmoji(payload).trim()
+                if (message.isNotBlank()) return SahabTaskPlan(
+                    "كتابة النص ثم إرساله",
+                    listOf(SahabTaskAction.TypeText(message), SahabTaskAction.SendMessage)
+                )
+            }
         }
-        val message = (rawMessage ?: messagePatterns.firstNotNullOfOrNull { pattern ->
-            pattern.find(text)?.groupValues?.get(1)?.trim()
-        })?.let { VoiceCommandParser.removeEmoji(it) }
-        if (!message.isNullOrBlank()) return SahabTaskPlan("كتابة النص ثم إرساله", listOf(
-            SahabTaskAction.TypeText(message), SahabTaskAction.SendMessage
-        ))
         return null
     }
 
