@@ -84,7 +84,8 @@ data class SahabIntentAnalysis(
     /** Heuristic rule-match strength; this is not a calibrated ML probability. */
     val confidence: Float,
     val requiresClarification: Boolean,
-    val clarificationReason: String? = null
+    val clarificationReason: String? = null,
+    val goal: SahabGoalFrame = SahabGoalFrame(emptyList())
 ) {
     val isActionable: Boolean get() = taskPlan != null || command != SahabCommand.Unknown
 }
@@ -95,7 +96,7 @@ object SahabBrain {
         if (normalized.isBlank()) {
             return SahabIntentAnalysis(
                 raw, normalized, SahabIntentDomain.UNKNOWN, SahabCommand.Unknown,
-                null, 0f, false
+                null, 0f, false, goal = SahabGoalFrame(emptyList(), isComplete = false)
             )
         }
 
@@ -109,7 +110,13 @@ object SahabBrain {
                 command = SahabCommand.StopListening,
                 taskPlan = null,
                 confidence = 1f,
-                requiresClarification = false
+                requiresClarification = false,
+                goal = SahabGoalFrame(
+                    operations = listOf(SahabGoalOperation.STOP),
+                    requestedOutcome = "إيقاف الاستماع",
+                    risk = SahabGoalRisk.REVERSIBLE,
+                    isComplete = true
+                )
             )
         }
 
@@ -136,7 +143,8 @@ object SahabBrain {
             taskPlan = plan,
             confidence = confidence,
             requiresClarification = clarification,
-            clarificationReason = if (clarification) "MISSING_TARGET_OR_ARGUMENT" else null
+            clarificationReason = if (clarification) "MISSING_TARGET_OR_ARGUMENT" else null,
+            goal = buildGoalFrame(command, plan, domain, clarification)
         )
     }
 
@@ -169,7 +177,7 @@ object SahabBrain {
                 is SahabTaskAction.SearchCurrentApp -> action.query
                 else -> null
             }
-        } ?: (command as? SahabCommand.AcademicQuestion)?.question
+        } ?: (command as? SahabCommand.AcademicQuestion)?.query
 
         val needsFreshContext = plan?.actions?.any {
             it is SahabTaskAction.SearchCurrentApp ||
