@@ -458,4 +458,20 @@ class SahabBrainTest {
         assertEquals(true, ForegroundAppLaunchPolicy.shouldLaunch(false))
     }
 
+
+    @Test
+    fun explicitThenKeepsSpokenOrderEvenWhenItDiffersFromInferredPrerequisites() {
+        val plan = SahabTaskPlanner.plan(
+            "ابحث عن القنوات في تيليجرام ثم افتح تيليجرام"
+        )!!
+
+        assertEquals(
+            listOf(
+                SahabTaskAction.SearchInApp("تيليجرام", "القنوات"),
+                SahabTaskAction.OpenInstalledApp("تيليجرام")
+            ),
+            plan.orderedActionsOrNull()
+        )
+    }
+
 }
