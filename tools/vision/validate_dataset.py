@@ -31,8 +31,14 @@ def read_coco(path: Path, expected_classes: dict[int, str]):
         if len(bbox) != 4 or any(not math.isfinite(float(value)) for value in bbox):
             raise ValueError(f"{path}: invalid bbox in annotation {annotation.get('id')}")
         x, y, width, height = map(float, bbox)
-        if width <= 0 or height <= 0:
-            raise ValueError(f"{path}: non-positive bbox in annotation {annotation.get('id')}")
+        image = images[image_id]
+        image_width, image_height = int(image.get("width", 0)), int(image.get("height", 0))
+        if image_width <= 0 or image_height <= 0:
+            raise ValueError(f"{path}: image {image_id} has invalid dimensions")
+        if x < 0 or y < 0 or width <= 0 or height <= 0:
+            raise ValueError(f"{path}: invalid bbox geometry in annotation {annotation.get('id')}")
+        if x + width > image_width + 1 or y + height > image_height + 1:
+            raise ValueError(f"{path}: bbox exceeds image bounds in annotation {annotation.get('id')}")
         counts[category_id] += 1
     return payload, images, counts
 
