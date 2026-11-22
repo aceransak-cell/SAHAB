@@ -29,6 +29,16 @@ internal class VoiceInputRouter(
         // Wake words are optional: explicit commands remain executable without them.
         val commandInput = DictationModePolicy.stripWakePrefix(spoken)
         if (!dictationWasActive) {
+            val visualDesign = SahabHologramStyleCommand.parse(commandInput)
+            if (visualDesign != null) {
+                context.getSharedPreferences(
+                    SahabVoiceService.PREFS,
+                    Context.MODE_PRIVATE
+                ).edit().putString(SahabHologramView.PREFS_KEY, visualDesign.key).apply()
+                saveStatus("اعتمدت تصميم سحاب: ${visualDesign.spokenName}.")
+                return
+            }
+
             val uiAction = VoiceUiCommand.parse(commandInput)
             if (uiAction != null) {
                 context.getSharedPreferences(
