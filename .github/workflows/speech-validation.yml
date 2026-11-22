@@ -2,6 +2,13 @@ name: SAHAB Source Validation
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/src/main/java/com/sahab/assistant/**"
+      - "app/src/test/java/com/sahab/assistant/**"
+      - ".github/workflows/speech-validation.yml"
 
 permissions:
   contents: read
