@@ -2,6 +2,7 @@ package com.sahab.assistant
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,6 +62,49 @@ class TaskExecutionStateTest {
         assertEquals(
             TaskExecutionState.Snapshot(TaskExecutionState.Phase.RUNNING, 0, 1, 0),
             state.snapshot()
+        )
+    }
+
+    @Test
+    fun interruptedCheckpointMetadataIsBoundedAndPrivacyLimited() {
+        val record = TaskCheckpointStore.decodeInterrupted(
+            active = true,
+            step = 9,
+            totalSteps = 3,
+            startedAt = -10L,
+            packageName = "com.example.app".repeat(20)
+        )
+
+        assertEquals(
+            TaskCheckpointStore.InterruptedTask(
+                step = 3,
+                totalSteps = 3,
+                startedAt = 0L,
+                packageName = "com.example.app".repeat(10).take(180)
+            ),
+            record
+        )
+    }
+
+    @Test
+    fun inactiveOrEmptyCheckpointMetadataIsNotRecovered() {
+        assertNull(
+            TaskCheckpointStore.decodeInterrupted(
+                active = false,
+                step = 1,
+                totalSteps = 2,
+                startedAt = 10L,
+                packageName = "com.example.app"
+            )
+        )
+        assertNull(
+            TaskCheckpointStore.decodeInterrupted(
+                active = true,
+                step = 0,
+                totalSteps = 0,
+                startedAt = 10L,
+                packageName = "com.example.app"
+            )
         )
     }
 
