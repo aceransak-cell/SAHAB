@@ -8,7 +8,11 @@ The repository contains:
 - dataset validation for exact class IDs, image integrity, class coverage and app-level train/validation separation;
 - held-out validation matching at IoU 0.50;
 - per-class precision, recall, F1 and support reporting;
-- a scalar confidence-temperature fit against held-out true/false detections;
+- separate held-out temperature calibration for (a) class posterior logits
+  matched to ground-truth regions and (b) detection confidence as a true/false
+  localization signal;
+- ONNX export carrying each candidate region's 300 foreground logits, with an
+  ONNX Runtime CPU smoke test before the artifact is accepted;
 - an Android-side posterior interpreter that reports ranked hypotheses, entropy,
   top-two margin, supporting evidence and missing/contradicting evidence.
 
@@ -129,18 +133,22 @@ The workflow:
 2. generates the class map directly from the Kotlin taxonomy;
 3. blocks training if app leakage, missing images, invalid boxes or insufficient
    class support are detected;
-4. trains for the selected number of epochs;
-5. fits confidence temperature on held-out validation detections;
-6. uploads the checkpoint, class map, history and per-class report as an
-   Actions artifact.
+4. trains for the selected number of epochs with class-balanced image sampling;
+5. calibrates class posterior logits on held-out RPN proposals matched to
+   ground-truth boxes, separately calibrating detector true/false confidence;
+6. exports ONNX with per-region class logits and runs an ONNX Runtime smoke test;
+7. uploads the checkpoint, ONNX model, metadata, class map, history and
+   per-class report as an Actions artifact.
 
 A CPU-only GitHub runner is intentionally rejected. Do not silently run a long
 300-class training job on CPU and call it intensive training.
 
 ## Self-explanation and uncertainty
 
-The Android interpreter consumes classification-head logits, not guessed
-labels. It returns:
+The Android interpreter consumes the 300 foreground
+classification-head logits emitted by the exported ONNX model, not guessed
+labels. The export stores the fitted class-posterior temperature separately
+from the detector's true/false confidence temperature. It returns:
 - top class hypotheses and normalized probabilities;
 - normalized entropy (distribution uncertainty);
 - top-two probability margin (how clearly the leading class wins);
