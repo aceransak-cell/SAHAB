@@ -23,6 +23,7 @@ internal object VoiceTextEditingCommandParser {
         if (selectionRange != null) return SahabCommand.SelectTextRange(
             selectionRange.groupValues[1].trim(), selectionRange.groupValues[2].trim()
         )
+        if (listOf("انسخ امر ترمكس", "انسخ كود ترمكس", "انسخ امر تيرمكس", "انسخ كود تيرمكس", "انسخ الكود من شات جي بي تي", "انسخ كود الشات", "copy termux command", "copy termux code").any { text == it || text.startsWith(it + " ") }) return SahabCommand.CopyChatGptCodeBlock
         if (listOf("انسخ المحدد", "انسخ", "copy").any { text == it || text.startsWith(it + " ") }) return SahabCommand.CopySelection
         if (listOf("الصق النص", "الصق", "لصق", "paste").any { text == it || text.startsWith(it + " ") }) return SahabCommand.PasteIntoField
         return null
