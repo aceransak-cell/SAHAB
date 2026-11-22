@@ -27,6 +27,9 @@ jobs:
       - name: Compile training and data-validation tools
         run: python -m py_compile tools/vision/*.py
 
+      - name: Test dataset provenance and split isolation
+        run: python -m unittest discover -s tools/vision -p 'test_*.py' -v
+
       - name: Generate canonical class map
         run: python tools/vision/build_class_map.py --output /tmp/sahab-class-map.json
 
