@@ -137,7 +137,7 @@ class CandidateCropDataset(Dataset):
     def __getitem__(self, index: int):
         item = self.samples[index]
         with Image.open(item["_path"]) as source:
-            image = ImageOps.fit(source.convert("RGB"), (IMAGE_SIZE, IMAGE_SIZE), method=Image.Resampling.LANCZOS)
+            image = ImageOps.pad(source.convert("RGB"), (IMAGE_SIZE, IMAGE_SIZE), method=Image.Resampling.LANCZOS, color=(16, 16, 16), centering=(0.5, 0.5))
         if self.training:
             # Preserve arrow direction and shape: deliberately no flips or rotations.
             if random.random() < 0.35:
