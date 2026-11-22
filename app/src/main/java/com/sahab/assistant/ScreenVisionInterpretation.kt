@@ -103,10 +103,19 @@ internal object ScreenVisionInterpreter {
         val visual = evidence.visualDescription?.takeIf { it.isNotBlank() }
         val geometry = evidence.geometryPrior?.takeIf { it.isNotBlank() }
 
-        if (label != null) supporting += "Accessibility label present: $label"
+        if (label != null) {
+            supporting += "Accessibility label present: $label"
+            recordExactSemanticEvidence("Accessibility label", label, top.classId, supporting, contradicting)
+        }
         if (role != null) supporting += "Accessibility role present: $role"
-        if (ocr != null) supporting += "OCR text present: $ocr"
-        if (visual != null) supporting += "Visual description present: $visual"
+        if (ocr != null) {
+            supporting += "OCR text present: $ocr"
+            recordExactSemanticEvidence("OCR text", ocr, top.classId, supporting, contradicting)
+        }
+        if (visual != null) {
+            supporting += "Visual description present: $visual"
+            recordExactSemanticEvidence("Visual description", visual, top.classId, supporting, contradicting)
+        }
         if (geometry != null) supporting += "Geometry context present: $geometry"
         if (evidence.sameWindow) supporting += "Target belongs to the active window"
         else contradicting += "Target window has not been verified as active"
@@ -132,6 +141,21 @@ internal object ScreenVisionInterpreter {
             contradictingEvidence = contradicting,
             calibrated = calibrated
         )
+    }
+
+    private fun recordExactSemanticEvidence(
+        source: String,
+        value: String,
+        predictedClassId: String,
+        supporting: MutableList<String>,
+        contradicting: MutableList<String>
+    ) {
+        val exactMatches = ScreenVisualClassCatalog.findExactAlias(value)
+        if (exactMatches.any { it.id == predictedClassId }) {
+            supporting += "$source exactly matches catalog class $predictedClassId"
+        } else if (exactMatches.isNotEmpty()) {
+            contradicting += "$source exactly matches a different class: ${exactMatches.joinToString { it.id }}"
+        }
     }
 
     private fun invalid() = ScreenVisualInterpretation(
