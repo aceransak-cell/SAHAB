@@ -59,6 +59,29 @@ class VoiceTaskActionVerifierTest {
     }
 
     @Test
+    fun clipboardEvidenceCanVerifyCopyAndMissingEvidenceStaysAmbiguous() {
+        val copied = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = true,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.CLIPBOARD,
+            reasonCode = "COPY_VERIFIED"
+        )
+        assertEquals(ActionOutcome.VERIFIED_SUCCESS, copied.outcome)
+        assertEquals(ActionEvidenceSource.CLIPBOARD, copied.evidenceSource)
+
+        val unconfirmedPaste = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = null,
+            evidenceFresh = false,
+            evidenceSource = ActionEvidenceSource.FOCUSED_TEXT,
+            reasonCode = "PASTE_POSTCONDITION_UNCONFIRMED"
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, unconfirmedPaste.outcome)
+        assertFalse(unconfirmedPaste.isVerifiedSuccess)
+    }
+
+    @Test
     fun typedTextRequiresExactTextAndSamePackage() {
         assertTrue(VoiceTaskActionVerifier.typedTextMatches("hello", " hello ", "app", "app"))
         assertFalse(VoiceTaskActionVerifier.typedTextMatches("hello", "hello!", "app", "app"))
