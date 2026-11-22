@@ -2,6 +2,7 @@ package com.sahab.assistant
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import ai.onnxruntime.OnnxTensor
@@ -10,8 +11,11 @@ import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 import java.lang.reflect.Array as ReflectArray
 import java.nio.FloatBuffer
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 internal data class ScreenOnnxDetectionResult(
@@ -21,24 +25,21 @@ internal data class ScreenOnnxDetectionResult(
 )
 
 /**
- * ONNX adapter for SAHAB's existing Faster R-CNN MobileNetV3 export.
+ * Lazy optional one-class NAV_001 detector.
  *
- * Expected app-private files:
- * filesDir/models/sahab_vision_300.onnx
- * filesDir/models/sahab_vision_300.metadata.json
- *
- * The metadata is emitted by tools/vision/export_onnx.py and carries the
- * canonical class map and held-out calibration temperature. This adapter
- * intentionally does not pretend that the existing model is YOLO.
+ * Model weights are not bundled in the APK. The only accepted model is an
+ * INT8 YOLOv8-Nano export with a strict 5 MB size budget and a metadata file
+ * containing provenance, SHA-256 and held-out device/accuracy measurements.
  */
 internal object ScreenOnnxUiDetector {
-    private const val MODEL_FILE = "sahab_vision_300.onnx"
-    private const val METADATA_FILE = "sahab_vision_300.metadata.json"
-    private const val MAX_MODEL_BYTES = 32L * 1024L * 1024L
-    private const val INPUT_SIZE = 960
-    private const val CLASS_COUNT = 300
-    private const val MAX_REGIONS = 300
+    private const val MODEL_DIRECTORY = "nav_001"
+    private const val MODEL_FILE = "nav_001_yolo_int8.onnx"
+    private const val METADATA_FILE = "nav_001_yolo_int8.metadata.json"
+    private const val MAX_MODEL_BYTES = 5L * 1024L * 1024L
+    private const val MAX_METADATA_BYTES = 64 * 1024
+    private const val INPUT_SIZE = 640
     private const val MIN_SCORE = 0.18f
+    private const val MAX_DETECTIONS = 80
 
     private val inferenceExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -48,10 +49,75 @@ internal object ScreenOnnxUiDetector {
     @Volatile private var cachedSessionOptions: OrtSession.SessionOptions? = null
     @Volatile private var cachedModelPath: String? = null
     @Volatile private var cachedModelModified: Long = -1L
+    @Volatile private var cachedModelSha256: String? = null
     @Volatile private var cachedInputName: String? = null
-    @Volatile private var cachedOutputNames: Map<String, String> = emptyMap()
-    @Volatile private var cachedLabels: List<String> = emptyList()
-    @Volatile private var cachedTemperature: Float = 1f
+    @Volatile private var cachedOutputName: String? = null
+
+    fun isModelInstalled(context: Context): Boolean {
+        val directory = modelDirectory(context)
+        val model = File(directory, MODEL_FILE)
+        val metadataFile = File(directory, METADATA_FILE)
+        if (!model.isFile || !metadataFile.isFile ||
+            model.length() !in 1L..MAX_MODEL_BYTES ||
+            metadataFile.length() !in 1L..MAX_METADATA_BYTES
+        ) return false
+        val config = runCatching {
+            parseMetadata(JSONObject(metadataFile.readText(Charsets.UTF_8)))
+        }.getOrNull() ?: return false
+        return runCatching { sha256(model) == config.modelSha256 }.getOrDefault(false)
+    }
+
+    /**
+     * Installs a model selected by the user through a document picker.
+     * A staged directory is verified before an atomic swap; the previous
+     * working model is restored if the swap fails.
+     */
+    fun installModelFromUris(
+        context: Context,
+        modelUri: Uri,
+        metadataUri: Uri
+    ): Boolean {
+        val resolver = context.applicationContext.contentResolver
+        val base = File(context.applicationContext.filesDir, "models")
+        if (!base.exists() && !base.mkdirs()) return false
+        val staging = File(base, ".$MODEL_DIRECTORY.installing")
+        val target = File(base, MODEL_DIRECTORY)
+        val backup = File(base, ".$MODEL_DIRECTORY.previous")
+        staging.deleteRecursively()
+        if (!staging.mkdirs()) return false
+
+        return try {
+            val metadataBytes = resolver.openInputStream(metadataUri)?.use {
+                readBounded(it, MAX_METADATA_BYTES)
+            } ?: error("تعذر قراءة بيانات النموذج")
+            val config = parseMetadata(JSONObject(String(metadataBytes, Charsets.UTF_8)))
+            val stagedMetadata = File(staging, METADATA_FILE)
+            stagedMetadata.writeBytes(metadataBytes)
+
+            val stagedModel = File(staging, MODEL_FILE)
+            val actualSha = resolver.openInputStream(modelUri)?.use {
+                copyBoundedAndHash(it, stagedModel, MAX_MODEL_BYTES)
+            } ?: error("تعذر قراءة ملف النموذج")
+            require(actualSha == config.modelSha256) { "بصمة SHA-256 للنموذج غير مطابقة" }
+            require(validateModelGraph(stagedModel)) { "بنية ONNX لا تطابق نموذج NAV_001" }
+
+            backup.deleteRecursively()
+            val hadPrevious = target.exists()
+            if (hadPrevious && !target.renameTo(backup)) {
+                error("تعذر حفظ النموذج السابق قبل الاستبدال")
+            }
+            if (!staging.renameTo(target)) {
+                if (hadPrevious) backup.renameTo(target)
+                error("تعذر تثبيت النموذج الجديد")
+            }
+            backup.deleteRecursively()
+            invalidateCachedSession()
+            true
+        } catch (_: Exception) {
+            staging.deleteRecursively()
+            false
+        }
+    }
 
     fun detectAsync(
         context: Context,
@@ -65,35 +131,29 @@ internal object ScreenOnnxUiDetector {
         }
     }
 
-    /** Call from a worker thread; ONNX inference is synchronous. */
+    /** Call from a worker thread; inference is serialized on one cached session. */
     fun detect(context: Context, source: Bitmap): ScreenOnnxDetectionResult {
         if (source.isRecycled || source.width <= 0 || source.height <= 0) {
             return unavailable("صورة الشاشة غير صالحة")
         }
-        val modelDirectory = File(context.applicationContext.filesDir, "models")
-        val modelFile = File(modelDirectory, MODEL_FILE)
-        val metadataFile = File(modelDirectory, METADATA_FILE)
+        val directory = modelDirectory(context)
+        val modelFile = File(directory, MODEL_FILE)
+        val metadataFile = File(directory, METADATA_FILE)
         if (!modelFile.isFile || !metadataFile.isFile) {
-            return unavailable("نموذج الرؤية المدرّب غير مثبت بعد")
+            return unavailable("نموذج NAV_001 الاختياري غير مثبت")
         }
         if (modelFile.length() !in 1L..MAX_MODEL_BYTES ||
-            metadataFile.length() !in 1L..128L * 1024L
-        ) {
-            return unavailable("حجم ملفات نموذج الرؤية خارج الحدود المسموحة")
-        }
+            metadataFile.length() !in 1L..MAX_METADATA_BYTES
+        ) return unavailable("حجم نموذج NAV_001 يتجاوز الميزانية")
 
-        val metadata = runCatching {
-            JSONObject(metadataFile.readText(Charsets.UTF_8))
-        }.getOrElse {
-            return unavailable("ملف بيانات نموذج الرؤية غير صالح")
-        }
-        val modelConfig = parseModelMetadata(metadata)
-            ?: return unavailable("بنية النموذج أو خريطة فئاته لا تطابق مواصفات سحاب")
+        val config = runCatching {
+            parseMetadata(JSONObject(metadataFile.readText(Charsets.UTF_8)))
+        }.getOrElse { return unavailable("بيانات نموذج NAV_001 غير صالحة") }
 
-        val sessionState = ensureSession(modelFile, modelConfig)
-            ?: return unavailable("تعذر تحميل نموذج ONNX أو التحقق من مداخله ومخارجه")
+        val sessionState = ensureSession(modelFile, config)
+            ?: return unavailable("تعذر تحميل نموذج NAV_001 أو التحقق من سلامته")
         val prepared = ScreenVisionPreprocessor.prepare(source, INPUT_SIZE, INPUT_SIZE)
-            ?: return unavailable("تعذر تجهيز صورة الشاشة لمحرك الرؤية")
+            ?: return unavailable("تعذر تجهيز صورة الشاشة للنموذج الصغير")
 
         return try {
             val input = bitmapToNchw(prepared.bitmap)
@@ -103,132 +163,138 @@ internal object ScreenOnnxUiDetector {
                 longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())
             ).use { tensor ->
                 sessionState.session.run(mapOf(sessionState.inputName to tensor)).use { outputs ->
-                    fun output(name: String): OnnxTensor =
-                        outputs.get(sessionState.outputNames.getValue(name)).orElse(null) as? OnnxTensor
-                            ?: error("مخرج النموذج مفقود أو ليس Tensor: $name")
-
-                    val boxes = flattenNumeric(output("boxes_xyxy").value)
-                    val scores = flattenNumeric(output("scores").value)
-                    val classIds = flattenNumeric(output("class_ids").value)
-                    val logits = flattenNumeric(output("class_logits").value)
-                    val detections = ScreenOnnxOutputDecoder.decodeRegionOutputs(
-                        boxes = boxes,
-                        scores = scores,
-                        classIds = classIds,
-                        classLogits = logits
+                    val output = outputs.get(sessionState.outputName).orElse(null) as? OnnxTensor
+                        ?: error("مخرج NAV_001 غير متاح")
+                    val shape = (output.info as? TensorInfo)?.shape
+                        ?: error("أبعاد مخرج NAV_001 غير معروفة")
+                    val detections = ScreenOnnxOutputDecoder.decodeNav001(
+                        values = flattenNumeric(output.value),
+                        shape = shape
                     )
                     val candidates = ScreenVisionDecoder.decode(
                         detections = detections,
                         transform = prepared.transform,
-                        classLabels = modelConfig.labels,
+                        classLabels = listOf("NAV_001"),
                         confidenceThreshold = MIN_SCORE,
-                        maxDetections = MAX_REGIONS,
-                        temperature = modelConfig.classTemperature,
-                        calibrated = true
+                        maxDetections = MAX_DETECTIONS
                     )
                     ScreenOnnxDetectionResult(candidates, available = true)
                 }
             }
         } catch (error: Exception) {
-            unavailable("فشل استدلال ONNX: ${error.message ?: "خطأ غير معروف"}")
+            unavailable("فشل استدلال NAV_001: ${error.message ?: "خطأ غير معروف"}")
         } finally {
             if (!prepared.bitmap.isRecycled) prepared.bitmap.recycle()
         }
     }
 
-    private fun parseModelMetadata(metadata: JSONObject): ModelConfig? = runCatching {
-        require(
-            metadata.optString("architecture") ==
-                "torchvision-fasterrcnn-mobilenet-v3-large-fpn"
-        )
-        require(metadata.optBoolean("class_posterior_calibrated", false))
+    private fun parseMetadata(metadata: JSONObject): ModelConfig {
+        require(metadata.optString("architecture") == "yolov8n-int8")
+        require(metadata.optString("class_id") == "NAV_001")
+        require(metadata.optString("output_format") == "yolov8-single-class")
         require(metadata.optString("input_color") == "RGB")
 
-        val input = metadata.getJSONArray("input")
+        val input = metadata.getJSONArray("input_shape")
         require(input.length() == 4)
         require(input.getInt(0) == 1 && input.getInt(1) == 3)
         require(input.getInt(2) == INPUT_SIZE && input.getInt(3) == INPUT_SIZE)
 
-        val classMap = metadata.getJSONObject("class_map")
-        val labels = (1..CLASS_COUNT).map { trainId ->
-            classMap.getString(trainId.toString()).trim().uppercase()
-        }
-        require(labels.size == CLASS_COUNT && labels.toSet().size == CLASS_COUNT)
-        require(labels.all { ScreenVisualClassCatalog.findById(it) != null })
+        val sha = metadata.getString("model_sha256").lowercase()
+        require(sha.matches(Regex("[a-f0-9]{64}")))
+        val source = metadata.getString("source_url").trim()
+        val license = metadata.getString("license_id").trim()
+        val provenanceSha = metadata.getString("dataset_provenance_sha256").lowercase()
+        require(source.isNotBlank() && license.isNotBlank())
+        require(provenanceSha.matches(Regex("[a-f0-9]{64}")))
 
-        val outputs = metadata.getJSONObject("outputs")
-        require(outputs.has("boxes_xyxy"))
-        require(outputs.has("scores"))
-        require(outputs.has("class_ids"))
-        require(outputs.has("class_logits"))
+        val validation = metadata.getJSONObject("validation")
+        val precision = validation.getDouble("precision")
+        val recall = validation.getDouble("recall")
+        val p95LatencyMs = validation.getDouble("p95_latency_ms")
+        val peakRamMb = validation.getDouble("peak_ram_mb")
+        require(precision.isFinite() && precision >= 0.95)
+        require(recall.isFinite() && recall >= 0.85)
+        require(p95LatencyMs.isFinite() && p95LatencyMs <= 150.0)
+        require(peakRamMb.isFinite() && peakRamMb <= 64.0)
 
-        val temperature = metadata.getDouble("class_temperature").toFloat()
-        require(temperature.isFinite() && temperature in 0.05f..20f)
-        ModelConfig(labels, temperature)
-    }.getOrNull()
+        return ModelConfig(sha)
+    }
 
     private fun ensureSession(model: File, config: ModelConfig): SessionState? = synchronized(lock) {
         if (cachedSession != null &&
             cachedModelPath == model.absolutePath &&
             cachedModelModified == model.lastModified() &&
-            cachedLabels == config.labels &&
-            cachedTemperature == config.classTemperature &&
-            cachedOutputNames.size == 4 &&
-            cachedInputName != null
+            cachedModelSha256 == config.modelSha256 &&
+            cachedInputName != null && cachedOutputName != null
         ) {
             return@synchronized SessionState(
-                cachedSession!!, cachedInputName!!, cachedOutputNames
+                cachedSession!!, cachedInputName!!, cachedOutputName!!
             )
         }
 
         runCatching {
+            require(sha256(model) == config.modelSha256)
             cachedSession?.close()
             cachedSession = null
             cachedSessionOptions?.close()
             cachedSessionOptions = null
 
             val options = OrtSession.SessionOptions()
-            var session: OrtSession? = null
+            var createdSession: OrtSession? = null
             try {
                 options.setIntraOpNumThreads(2)
-                val createdSession = environment.createSession(model.absolutePath, options)
-                session = createdSession
-
-                val input = createdSession.inputInfo.entries.singleOrNull()
-                    ?: error("يجب أن يحتوي النموذج على مدخل واحد")
+                val session = environment.createSession(model.absolutePath, options)
+                createdSession = session
+                val input = session.inputInfo.entries.singleOrNull()
+                    ?: error("يجب أن يحتوي نموذج NAV_001 على مدخل واحد")
                 val inputShape = (input.value.info as? TensorInfo)?.shape
-                    ?: error("مدخل النموذج ليس Tensor")
+                    ?: error("مدخل NAV_001 ليس Tensor")
                 require(inputShape.contentEquals(longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())))
 
-                val expectedOutputs = setOf("boxes_xyxy", "scores", "class_ids", "class_logits")
-                require(createdSession.outputNames == expectedOutputs)
-                val outputShapes = createdSession.outputInfo.mapValues { (_, node) ->
-                    (node.info as? TensorInfo)?.shape ?: error("مخرج غير Tensor")
-                }
-                require(outputShapes["boxes_xyxy"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong(), 4L)) == true)
-                require(outputShapes["scores"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong())) == true)
-                require(outputShapes["class_ids"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong())) == true)
-                require(outputShapes["class_logits"]?.contentEquals(
-                    longArrayOf(MAX_REGIONS.toLong(), CLASS_COUNT.toLong())
-                ) == true)
+                val output = session.outputInfo.entries.singleOrNull()
+                    ?: error("يجب أن يحتوي نموذج NAV_001 على مخرج واحد")
+                val outputShape = (output.value.info as? TensorInfo)?.shape
+                    ?: error("مخرج NAV_001 ليس Tensor")
+                require(outputShape.size == 3 && outputShape[0] == 1L)
+                require(outputShape[1] == 5L || outputShape[2] == 5L)
 
-                val outputNames = expectedOutputs.associateWith { it }
-                cachedSession = createdSession
+                cachedSession = session
                 cachedSessionOptions = options
                 cachedModelPath = model.absolutePath
                 cachedModelModified = model.lastModified()
+                cachedModelSha256 = config.modelSha256
                 cachedInputName = input.key
-                cachedOutputNames = outputNames
-                cachedLabels = config.labels
-                cachedTemperature = config.classTemperature
-                SessionState(createdSession, input.key, outputNames)
+                cachedOutputName = output.key
+                SessionState(session, input.key, output.key)
             } catch (error: Exception) {
-                session?.close()
+                createdSession?.close()
                 options.close()
                 throw error
             }
         }.getOrNull()
     }
+
+    private fun validateModelGraph(model: File): Boolean = runCatching {
+        val options = OrtSession.SessionOptions()
+        val session = try {
+            environment.createSession(model.absolutePath, options)
+        } finally {
+            // SessionOptions remains alive until the session has been closed below.
+        }
+        try {
+            val input = session.inputInfo.entries.singleOrNull() ?: error("input")
+            val inputShape = (input.value.info as? TensorInfo)?.shape ?: error("input tensor")
+            require(inputShape.contentEquals(longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())))
+            val output = session.outputInfo.entries.singleOrNull() ?: error("output")
+            val outputShape = (output.value.info as? TensorInfo)?.shape ?: error("output tensor")
+            require(outputShape.size == 3 && outputShape[0] == 1L)
+            require(outputShape[1] == 5L || outputShape[2] == 5L)
+        } finally {
+            session.close()
+            options.close()
+        }
+        true
+    }.getOrDefault(false)
 
     private fun bitmapToNchw(bitmap: Bitmap): FloatArray {
         val width = bitmap.width
@@ -264,17 +330,81 @@ internal object ScreenOnnxUiDetector {
         return values.toFloatArray()
     }
 
+    private fun copyBoundedAndHash(
+        input: InputStream,
+        destination: File,
+        maxBytes: Long
+    ): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        var total = 0L
+        FileOutputStream(destination).use { output ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= maxBytes) { "ملف النموذج يتجاوز 5 MB" }
+                digest.update(buffer, 0, count)
+                output.write(buffer, 0, count)
+            }
+        }
+        require(total > 0L)
+        return digest.digest().toHex()
+    }
+
+    private fun readBounded(input: InputStream, maxBytes: Int): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= maxBytes) { "ملف بيانات النموذج كبير جداً" }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().toHex()
+    }
+
+    private fun ByteArray.toHex(): String =
+        joinToString("") { byte -> "%02x".format(byte) }
+
+    private fun modelDirectory(context: Context): File =
+        File(File(context.applicationContext.filesDir, "models"), MODEL_DIRECTORY)
+
+    private fun invalidateCachedSession() = synchronized(lock) {
+        cachedSession?.close()
+        cachedSession = null
+        cachedSessionOptions?.close()
+        cachedSessionOptions = null
+        cachedModelPath = null
+        cachedModelModified = -1L
+        cachedModelSha256 = null
+        cachedInputName = null
+        cachedOutputName = null
+    }
+
     private fun unavailable(message: String) =
         ScreenOnnxDetectionResult(emptyList(), available = false, failureMessage = message)
 
-    private data class ModelConfig(
-        val labels: List<String>,
-        val classTemperature: Float
-    )
+    private data class ModelConfig(val modelSha256: String)
 
     private data class SessionState(
         val session: OrtSession,
         val inputName: String,
-        val outputNames: Map<String, String>
+        val outputName: String
     )
 }
