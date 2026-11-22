@@ -48,7 +48,7 @@ data class NormalizedScreenRect(
  * Explicit transform between screenshot pixels and Android display coordinates.
  * Offsets are display pixels, never density-independent pixels.
  */
-data class ScreenImageGeometry(
+internal data class ScreenImageGeometry(
     val imageWidth: Int,
     val imageHeight: Int,
     val displayWidth: Int,
