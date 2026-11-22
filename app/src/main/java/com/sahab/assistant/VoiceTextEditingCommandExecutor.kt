@@ -19,14 +19,17 @@ internal class VoiceTextEditingCommandExecutor(
         failureMessage: String
     ) {
         val result = VoiceTaskActionVerifier.classify(
-            actionAccepted = verified,
+            // The legacy Boolean APIs combine precondition, dispatch and
+            // postcondition checks. A false value cannot prove which failed.
+            // Keep it ambiguous instead of claiming a definite rejection.
+            actionAccepted = true,
             postconditionVerified = if (verified) true else null,
             evidenceFresh = verified,
             evidenceSource = source,
-            reasonCode = if (verified) "${action}_POSTCONDITION_VERIFIED" else "${action}_NOT_VERIFIED"
+            reasonCode = if (verified) "${action}_POSTCONDITION_VERIFIED" else "${action}_POSTCONDITION_UNCONFIRMED"
         )
         SahabDiagnostics.record(context, action, result.isVerifiedSuccess)
-        saveStatus(if (result.isVerifiedSuccess) successMessage else failureMessage)
+        saveStatus(if (result.isVerifiedSuccess) successMessage else "أرسلت الإجراء أو حاولت تنفيذه، لكن لم أتمكن من تأكيد النتيجة: $failureMessage")
     }
 
     private fun reportKeyboardDismiss(accepted: Boolean) {
