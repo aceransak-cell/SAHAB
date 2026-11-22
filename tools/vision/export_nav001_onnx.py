@@ -114,7 +114,6 @@ def main():
         activation_type=QuantType.QUInt8,
         weight_type=QuantType.QInt8,
         per_channel=True,
-        calibrate_method=None,
     )
     int8_graph = onnx.load(str(int8_path))
     onnx.checker.check_model(int8_graph)
