@@ -5,8 +5,8 @@ object SahabTaskPlanner {
     private val chatAliases = listOf("chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي", "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي", "شات", "الشات", "يا سمسم", "ياسمسم")
 
     /**
-     * Decomposes explicit sequential clauses before trying broad atomic
-     * patterns, preventing a launch matcher from swallowing the remaining goal.
+     * Decomposes explicit sequence markers and action-led conjunctions, then
+     * infers only prerequisites guaranteed by the requested action semantics.
      * A compound plan is returned only when every clause is understood.
      */
     fun plan(raw: String): SahabTaskPlan? {
