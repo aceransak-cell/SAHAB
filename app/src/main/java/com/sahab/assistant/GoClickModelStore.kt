@@ -7,6 +7,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 internal data class GoClickModelFiles(
     val directory: File,
@@ -111,8 +112,7 @@ internal object GoClickModelStore {
     private fun isValidCachedFile(file: File, asset: ModelAsset): Boolean {
         if (!file.isFile || file.length() !in asset.minimumBytes..asset.maximumBytes) return false
         val expectedHash = asset.expectedSha256 ?: return true
-        val marker = File(file.parentFile, "${file.name}.sha256")
-        return marker.isFile && marker.readText().trim().equals(expectedHash, ignoreCase = true)
+        return sha256(file).equals(expectedHash, ignoreCase = true)
     }
 
     private fun downloadAtomically(
@@ -184,15 +184,26 @@ internal object GoClickModelStore {
             if (!temporary.renameTo(destination)) {
                 error("تعذر تثبيت ملف النموذج: ${asset.name}")
             }
-            asset.expectedSha256?.let { expectedHash ->
-                File(destination.parentFile, "${destination.name}.sha256").writeText(expectedHash)
-            }
+
         } catch (error: Exception) {
             temporary.delete()
             throw error
         } finally {
             connection?.disconnect()
         }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered(BUFFER_SIZE).use { input ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
 }
