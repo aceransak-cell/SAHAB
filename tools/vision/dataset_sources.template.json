@@ -48,6 +48,18 @@
       "image_rights": "approved_for_training",
       "annotation_rights": "approved_for_training",
       "attribution": "knekko, CC0 Arrows (OpenGameArt, 2026-01-17), CC0-1.0. Attribution is not required; retain this provenance record."
+    },
+    {
+      "source_id": "token_gamedev_arrow_icons_cc0",
+      "name": "Arrow Icons Pack - Token GameDev",
+      "source_url": "https://tokengamedev.itch.io/arrow-icons-pack",
+      "revision": "tg_arrow_icon_pack_1.0.zip; pin downloaded archive SHA-256 and acquisition date in the dataset manifest",
+      "license_id": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "rights_evidence": "The publisher states that the pack contains 400+ arrow icons in PNG and SVG and explicitly declares CC0, allowing personal, commercial and educational use. The page currently labels the pack In development; verify the downloaded archive and retain its exact hash. Every arrow must be manually classified by semantics and direction.",
+      "image_rights": "approved_for_training",
+      "annotation_rights": "approved_for_training",
+      "attribution": "Token GameDev, Arrow Icons Pack (tg_arrow_icon_pack_1.0.zip), CC0-1.0. Attribution is not required; retain this provenance record."
     }
   ]
 }
