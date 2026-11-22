@@ -217,7 +217,7 @@ internal object AccessibilityScreenSnapshotReader {
             name.contains("scrollview") -> "منطقة تمرير"
             name.contains("webview") -> "محتوى ويب"
             name.contains("toolbar") -> "شريط أدوات"
-            name.contains("tab") -> "تبويب"
+            name == "tab" || name.contains("tabwidget") || name.endsWith("tabview") -> "تبويب"
             name.contains("imageview") -> "صورة"
             name.contains("textview") -> "نص"
             name.contains("surfaceview") || name.contains("textureview") -> "سطح رسومي"
