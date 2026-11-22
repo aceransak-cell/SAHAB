@@ -50,7 +50,7 @@ internal class ScreenVisualGroundingCoordinator(
             return
         }
         val initialPackage = initialRoot.packageName?.toString().orEmpty()
-        val initialSignature = ScreenFingerprint.create(initialRoot)
+        val initialSignature = currentScreenFingerprint()
 
         try {
             service.takeScreenshot(
@@ -93,11 +93,7 @@ internal class ScreenVisualGroundingCoordinator(
                         }
 
                         try {
-                            AccessibilitySensitiveRegionRedactor.redact(
-                                bitmap,
-                                captureRoot,
-                                service.resources.displayMetrics
-                            )
+                            redactSensitiveWindows(bitmap)
                         } catch (_: Exception) {
                             bitmap.recycle()
                             if (!closed.get()) {
@@ -186,7 +182,7 @@ internal class ScreenVisualGroundingCoordinator(
             if (closed.get()) return@execute
             val currentRoot = service.rootInActiveWindow
             val currentPackage = currentRoot?.packageName?.toString().orEmpty()
-            val currentSignature = ScreenFingerprint.create(currentRoot)
+            val currentSignature = currentScreenFingerprint()
 
             if (currentPackage != packageName || currentSignature != signature) {
                 callback(
@@ -207,8 +203,12 @@ internal class ScreenVisualGroundingCoordinator(
             val displayX = (point.normalizedX * freshSnapshot.screenWidth).roundToInt()
             val displayY = (point.normalizedY * freshSnapshot.screenHeight).roundToInt()
 
+            val foregroundWindowId = freshSnapshot.windows.firstOrNull { it.active }?.id
+                ?: freshSnapshot.windows.firstOrNull { it.focused }?.id
+                ?: freshSnapshot.windows.maxByOrNull { it.layer }?.id
             val matched = freshSnapshot.elements.asSequence()
                 .filter { element ->
+                    (foregroundWindowId == null || element.windowId == foregroundWindowId) &&
                     element.visible && element.enabled && !element.password &&
                         element.bounds.isValid &&
                         displayX >= element.bounds.left && displayX < element.bounds.right &&
@@ -229,6 +229,34 @@ internal class ScreenVisualGroundingCoordinator(
                     staleScreen = false,
                     error = null
                 )
+            )
+        }
+    }
+
+
+    private fun currentScreenFingerprint(): String {
+        val windows = runCatching { service.windows }.getOrNull().orEmpty()
+        if (windows.isEmpty()) return ScreenFingerprint.create(service.rootInActiveWindow)
+        return windows.sortedBy { it.layer }.joinToString("#") { window ->
+            val root = runCatching { window.root }.getOrNull()
+            "${window.id}:${window.type}:${window.layer}:${window.isActive}:${window.isFocused}:" +
+                ScreenFingerprint.create(root)
+        }
+    }
+
+    private fun redactSensitiveWindows(bitmap: Bitmap) {
+        val roots = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
+        service.rootInActiveWindow?.let(roots::add)
+        runCatching { service.windows }.getOrNull().orEmpty().forEach { window ->
+            runCatching { window.root }.getOrNull()?.let(roots::add)
+        }
+        val uniqueRoots = roots.distinctBy(ScreenFingerprint::create)
+        check(uniqueRoots.isNotEmpty()) { "لا توجد شجرة وصول لحماية بيانات الشاشة" }
+        uniqueRoots.forEach { root ->
+            AccessibilitySensitiveRegionRedactor.redact(
+                bitmap,
+                root,
+                service.resources.displayMetrics
             )
         }
     }
