@@ -15,22 +15,23 @@ internal class VoiceAppNavigationCommandExecutor(
     fun execute(command: SahabCommand): Boolean {
         when (command) {
             SahabCommand.StartQuestionCapture -> {
-                context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE).edit()
-                    .putBoolean(SahabVoiceService.KEY_QUESTION_CAPTURE_MODE, true).apply()
                 val launch = Intent(context, MainActivity::class.java).apply {
                     action = MainActivity.ACTION_CAPTURE_QUESTION_PAGE
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
-                val opened = SahabAccessibilityService.launchIntent(launch)
-                if (opened) {
-                    saveStatus("وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT. قل السؤال التالي لتصوير صفحة أخرى، أو إنهاء وضع الأسئلة للخروج.")
+                if (launchMainActivity(launch)) {
+                    context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE).edit()
+                        .putBoolean(SahabVoiceService.KEY_QUESTION_CAPTURE_MODE, true).apply()
+                    verifyForegroundLaunch(
+                        action = "QUESTION_CAPTURE_LAUNCH",
+                        expectedPackage = context.packageName,
+                        successMessage = "وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT. قل السؤال التالي لتصوير صفحة أخرى، أو إنهاء وضع الأسئلة للخروج.",
+                        ambiguousMessage = "أرسلت طلب فتح وضع تصوير الأسئلة، لكن لم أتحقق من ظهور شاشة سحاب. لم أبدأ أي إجراء آخر."
+                    )
                 } else {
-                    try {
-                        context.startActivity(launch)
-                        saveStatus("وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT.")
-                    } catch (_: Exception) {
-                        saveStatus("تعذر فتح الكاميرا من الخلفية. افتح سحاب ثم أعد الأمر.")
-                    }
+                    context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE).edit()
+                        .putBoolean(SahabVoiceService.KEY_QUESTION_CAPTURE_MODE, false).apply()
+                    saveStatus("تعذر فتح الكاميرا من الخلفية. افتح سحاب ثم أعد الأمر.")
                 }
             }
             SahabCommand.ImportQuestionImage -> {
@@ -38,12 +39,14 @@ internal class VoiceAppNavigationCommandExecutor(
                     action = MainActivity.ACTION_PICK_QUESTION_IMAGE
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
-                val opened = SahabAccessibilityService.launchIntent(launch)
-                if (opened) saveStatus("اختر الصورة التي التقطتها؛ سأستخرج النص محلياً ثم أرسله إلى ChatGPT.")
-                else try {
-                    context.startActivity(launch)
-                    saveStatus("اختر الصورة التي التقطتها؛ سأستخرج النص محلياً ثم أرسله إلى ChatGPT.")
-                } catch (_: Exception) {
+                if (launchMainActivity(launch)) {
+                    verifyForegroundLaunch(
+                        action = "QUESTION_IMAGE_IMPORT_LAUNCH",
+                        expectedPackage = context.packageName,
+                        successMessage = "اختر الصورة التي التقطتها؛ سأستخرج النص محلياً ثم أرسله إلى ChatGPT.",
+                        ambiguousMessage = "أرسلت طلب فتح اختيار الصور، لكن لم أتحقق من ظهور شاشة سحاب. افتح شاشة الاختيار يدوياً قبل المتابعة."
+                    )
+                } else {
                     saveStatus("تعذر فتح اختيار الصور. افتح سحاب وقل: انسخ النص.")
                 }
             }
@@ -53,13 +56,54 @@ internal class VoiceAppNavigationCommandExecutor(
                 saveStatus("أنهيت وضع تصوير الأسئلة.")
             }
             SahabCommand.OpenChatGPT -> {
-                val ok = SahabAccessibilityService.launchApp("com.openai.chatgpt")
-                saveStatus(if (ok) "طلبت فتح ChatGPT" else "تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
+                val accepted = SahabAccessibilityService.launchApp("com.openai.chatgpt")
+                if (accepted) {
+                    verifyForegroundLaunch(
+                        action = "OPEN_CHATGPT",
+                        expectedPackage = "com.openai.chatgpt",
+                        successMessage = "ظهر تطبيق ChatGPT في المقدمة.",
+                        ambiguousMessage = "أرسلت طلب فتح ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. افتحه يدوياً قبل متابعة الأوامر."
+                    )
+                } else {
+                    SahabDiagnostics.record(context, "OPEN_CHATGPT", false)
+                    saveStatus("تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
+                }
             }
             SahabCommand.ReturnToPreviousApp -> returnToPreviousApp()
             else -> return false
         }
         return true
+    }
+
+    private fun launchMainActivity(intent: Intent): Boolean {
+        if (SahabAccessibilityService.launchIntent(intent)) return true
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun verifyForegroundLaunch(
+        action: String,
+        expectedPackage: String,
+        successMessage: String,
+        ambiguousMessage: String
+    ) {
+        saveStatus("أرسلت طلب فتح الشاشة المطلوبة. أتحقق من ظهورها...")
+        handler.postDelayed({
+            val foreground = SahabAccessibilityService.isPackageForeground(expectedPackage)
+            val verification = VoiceTaskActionVerifier.classify(
+                actionAccepted = true,
+                postconditionVerified = if (foreground) true else null,
+                evidenceFresh = true,
+                evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
+                reasonCode = if (foreground) "${action}_FOREGROUND" else "${action}_FOREGROUND_NOT_CONFIRMED"
+            )
+            SahabDiagnostics.record(context, action, verification.isVerifiedSuccess)
+            saveStatus(if (verification.isVerifiedSuccess) successMessage else ambiguousMessage)
+        }, 1000L)
     }
 
     private fun returnToPreviousApp() {
@@ -79,9 +123,16 @@ internal class VoiceAppNavigationCommandExecutor(
                 } else {
                     saveStatus("طلبت العودة إلى " + opened.label + " · " + opened.profileLabel + ". أتحقق من ظهوره...")
                     handler.postDelayed({
-                        val verified = SahabAccessibilityService.isPackageForeground(opened.packageName)
-                        SahabDiagnostics.record(context, "RETURN_PREVIOUS_APP", verified)
-                        saveStatus(if (verified) {
+                        val foreground = SahabAccessibilityService.isPackageForeground(opened.packageName)
+                        val verification = VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = if (foreground) true else null,
+                            evidenceFresh = true,
+                            evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
+                            reasonCode = if (foreground) "RETURN_PREVIOUS_APP_FOREGROUND" else "RETURN_PREVIOUS_APP_FOREGROUND_NOT_CONFIRMED"
+                        )
+                        SahabDiagnostics.record(context, "RETURN_PREVIOUS_APP", verification.isVerifiedSuccess)
+                        saveStatus(if (verification.isVerifiedSuccess) {
                             "ظهر التطبيق السابق في المقدمة: " + opened.label + "."
                         } else {
                             "أرسلت طلب العودة إلى التطبيق السابق، لكن لم أتحقق من ظهوره. لم أفتح تطبيقاً بديلاً."
