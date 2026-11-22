@@ -34,6 +34,37 @@ class TaskExecutionStateTest {
     }
 
     @Test
+    fun cancelledTaskCannotBeResumedRetriedOrAdvancedByLateCallbacks() {
+        val state = TaskExecutionState()
+        assertTrue(state.start(3))
+        state.waiting()
+        state.cancel()
+
+        state.resumed()
+        state.checkpoint(2)
+
+        assertEquals(TaskExecutionState.Phase.CANCELLED, state.snapshot().phase)
+        assertEquals(0, state.snapshot().currentStep)
+        assertFalse(state.retry(3))
+    }
+
+    @Test
+    fun terminalTaskCanStartFreshWithoutInheritingOldRetryOrCheckpointState() {
+        val state = TaskExecutionState()
+        assertTrue(state.start(3))
+        assertTrue(state.retry(2))
+        state.checkpoint(2)
+        state.cancel()
+
+        assertTrue(state.start(1))
+
+        assertEquals(
+            TaskExecutionState.Snapshot(TaskExecutionState.Phase.RUNNING, 0, 1, 0),
+            state.snapshot()
+        )
+    }
+
+    @Test
     fun retriesAreBounded() {
         val state = TaskExecutionState()
         state.start(1)
