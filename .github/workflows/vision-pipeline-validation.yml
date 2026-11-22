@@ -53,12 +53,19 @@ jobs:
 
           registry = json.loads(Path("tools/vision/dataset_sources.template.json").read_text(encoding="utf-8"))
           sources = {item["source_id"]: item for item in registry["sources"]}
-          assert set(sources) == {"screenparse_v2", "rico_semantics"}
+          assert set(sources) == {"screenparse_v2", "rico_semantics", "sbs_tiny_buttons_cc0"}
           assert sources["screenparse_v2"]["license_id"] == "CC-BY-4.0"
           assert sources["rico_semantics"]["license_id"] == "CC-BY-SA-4.0"
-          assert all(item["image_rights"] == "review_required" for item in sources.values())
-          assert all(item["annotation_rights"] == "review_required" for item in sources.values() if item["source_id"] == "rico_semantics")
-          print("Validated source registry template; unresolved rights remain blocked.")
+          assert sources["sbs_tiny_buttons_cc0"]["license_id"] == "CC0-1.0"
+          assert sources["sbs_tiny_buttons_cc0"]["image_rights"] == "approved_for_training"
+          assert sources["sbs_tiny_buttons_cc0"]["annotation_rights"] == "approved_for_training"
+          assert all(
+              sources[source_id]["image_rights"] == "review_required"
+              for source_id in ("screenparse_v2", "rico_semantics")
+          )
+          assert sources["rico_semantics"]["annotation_rights"] == "review_required"
+          assert "not a semantic Back-arrow dataset" in sources["sbs_tiny_buttons_cc0"]["rights_evidence"]
+          print("Validated source registry: restricted datasets remain blocked; CC0 sprite scope is explicit.")
           PY
 
       - name: Verify exact 300-class map and uniqueness
