@@ -1,9 +1,11 @@
 package com.sahab.assistant
 
+import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Build
 import android.util.DisplayMetrics
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 
 /**
  * Converts the live Android accessibility tree into a bounded, immutable screen map.
@@ -15,9 +17,68 @@ internal object AccessibilityScreenSnapshotReader {
     private const val MAX_LABEL_LENGTH = 512
 
     fun capture(
+        service: AccessibilityService,
+        nowMillis: Long = System.currentTimeMillis()
+    ): ScreenSemanticSnapshot {
+        val metrics = service.resources.displayMetrics
+        val windowSnapshots = runCatching { service.windows }.getOrNull().orEmpty()
+            .mapNotNull { window ->
+                val root = runCatching { window.root }.getOrNull() ?: return@mapNotNull null
+                val snapshot = capture(
+                    root = root,
+                    metrics = metrics,
+                    nowMillis = nowMillis,
+                    windowId = window.id
+                )
+                val descriptor = ScreenWindowDescriptor(
+                    id = window.id,
+                    type = window.type,
+                    layer = window.layer,
+                    active = window.isActive,
+                    focused = window.isFocused,
+                    packageName = snapshot.packageName,
+                    className = snapshot.windowClass,
+                    elementCount = snapshot.elements.size
+                )
+                descriptor to snapshot.elements
+            }
+
+        if (windowSnapshots.isEmpty()) {
+            val root = service.rootInActiveWindow
+                ?: return ScreenSemanticSnapshot(
+                    packageName = "", windowClass = "", capturedAtMillis = nowMillis,
+                    screenWidth = metrics.widthPixels.coerceAtLeast(1),
+                    screenHeight = metrics.heightPixels.coerceAtLeast(1),
+                    density = metrics.density.coerceAtLeast(0.1f),
+                    elements = emptyList(), truncated = false
+                )
+            return capture(root, metrics, nowMillis)
+        }
+
+        val ordered = windowSnapshots.sortedWith(
+            compareByDescending<Pair<ScreenWindowDescriptor, List<ScreenElementSnapshot>>> { it.first.active }
+                .thenByDescending { it.first.focused }
+                .thenByDescending { it.first.layer }
+        )
+        val primary = ordered.first()
+        return ScreenSemanticSnapshot(
+            packageName = primary.first.packageName,
+            windowClass = primary.first.className,
+            capturedAtMillis = nowMillis,
+            screenWidth = metrics.widthPixels.coerceAtLeast(1),
+            screenHeight = metrics.heightPixels.coerceAtLeast(1),
+            density = metrics.density.coerceAtLeast(0.1f),
+            elements = ordered.flatMap { it.second },
+            truncated = false,
+            windows = ordered.map { it.first }
+        )
+    }
+
+    fun capture(
         root: AccessibilityNodeInfo,
         metrics: DisplayMetrics,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        windowId: Int = -1
     ): ScreenSemanticSnapshot {
         val elements = ArrayList<ScreenElementSnapshot>()
         var visited = 0
@@ -51,7 +112,8 @@ internal object AccessibilityScreenSnapshotReader {
                         selected = node.isSelected, scrollable = node.isScrollable,
                         importantForAccessibility = node.isImportantForAccessibility,
                         actions = actionNames(node), collectionInfo = null,
-                        collectionItemInfo = null, rangeInfo = null
+                        collectionItemInfo = null, rangeInfo = null,
+                        windowId = windowId
                     )
                 )
                 return
@@ -98,7 +160,8 @@ internal object AccessibilityScreenSnapshotReader {
                         importantForAccessibility = node.isImportantForAccessibility,
                         actions = actions, collectionInfo = collectionInfo(node),
                         collectionItemInfo = collectionItemInfo(node),
-                        rangeInfo = rangeInfo(node)
+                        rangeInfo = rangeInfo(node),
+                        windowId = windowId
                     )
                 )
             }
