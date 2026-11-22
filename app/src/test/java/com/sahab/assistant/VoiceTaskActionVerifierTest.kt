@@ -6,6 +6,58 @@ import org.junit.Test
 
 class VoiceTaskActionVerifierTest {
     @Test
+    fun sharedOutcomeClassificationDistinguishesSuccessFailureAndAmbiguity() {
+        val success = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = true,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.FOCUSED_TEXT,
+            reasonCode = "TEXT_MATCHED"
+        )
+        assertEquals(ActionOutcome.VERIFIED_SUCCESS, success.outcome)
+        assertTrue(success.isVerifiedSuccess)
+        assertEquals(ActionEvidenceSource.FOCUSED_TEXT, success.evidenceSource)
+
+        val failure = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = false,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.FOCUSED_TEXT,
+            reasonCode = "TEXT_MISMATCH"
+        )
+        assertEquals(ActionOutcome.VERIFIED_FAILURE, failure.outcome)
+        assertFalse(failure.isVerifiedSuccess)
+
+        val inconclusive = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = null,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.SCREEN_SIGNATURE,
+            reasonCode = "POSTCONDITION_NOT_OBSERVED"
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, inconclusive.outcome)
+
+        val stale = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = true,
+            evidenceFresh = false,
+            evidenceSource = ActionEvidenceSource.SCREEN_SIGNATURE,
+            reasonCode = "STALE_EVIDENCE"
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, stale.outcome)
+
+        val rejected = VoiceTaskActionVerifier.classify(
+            actionAccepted = false,
+            postconditionVerified = null,
+            evidenceFresh = false,
+            evidenceSource = ActionEvidenceSource.VISIBLE_SCREEN_TEXT,
+            reasonCode = "ACTION_REJECTED"
+        )
+        assertEquals(ActionOutcome.VERIFIED_FAILURE, rejected.outcome)
+        assertEquals(ActionEvidenceSource.NONE, rejected.evidenceSource)
+    }
+
+    @Test
     fun typedTextRequiresExactTextAndSamePackage() {
         assertTrue(VoiceTaskActionVerifier.typedTextMatches("hello", " hello ", "app", "app"))
         assertFalse(VoiceTaskActionVerifier.typedTextMatches("hello", "hello!", "app", "app"))
