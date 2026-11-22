@@ -40,21 +40,9 @@
       "target_class_id": "LAY_008",
       "rationale": "A toolbar is a toolbar component."
     },
-    "Card": {
-      "target_class_id": "LAY_009",
-      "rationale": "A card is a card container."
-    },
     "List Item": {
       "target_class_id": "LAY_010",
       "rationale": "A list item is a list item component."
-    },
-    "Modal": {
-      "target_class_id": "LAY_012",
-      "rationale": "A modal is a dialog surface."
-    },
-    "Popup Menu": {
-      "target_class_id": "LAY_014",
-      "rationale": "A popup menu is a popup-menu component."
     },
     "Tooltip": {
       "target_class_id": "LAY_015",
@@ -120,28 +108,24 @@
       "target_class_id": "FIL_003",
       "rationale": "A file icon identifies a generic file object."
     },
-    "ContextMenu": {
+    "PopUp Menu": {
       "target_class_id": "LAY_014",
-      "rationale": "A context menu is a menu surface; retain its source label in provenance."
+      "rationale": "A popup menu is a menu surface; retain its source label in provenance."
     }
   },
   "excluded_labels": {
     "Utility Button": "Generic utility controls cannot be assigned a specific action class.",
     "Menu": "The label does not distinguish a menu trigger from an opened menu.",
-    "Page control": "May represent carousel dots or other page indicators.",
     "Date-Time picker": "Cannot distinguish date picker from time picker.",
     "Alert": "Does not distinguish success, warning, error or information state.",
     "Notification": "A notification surface is not the same as the notification action icon.",
     "Avatar": "An avatar image is not necessarily a profile control.",
     "Logo": "A logo is not one of the current action classes.",
     "App Icon": "An application icon does not identify a specific action.",
-    "Image": "Generic image content is not a semantic control.",
     "Video": "A video region is not a playback control.",
     "Text": "Text regions are not a semantic action class.",
     "Heading": "Heading text is not a semantic action class.",
-    "Image": "Generic image content is not a semantic control.",
     "Breadcrumb": "Breadcrumb semantics are not equivalent to generic site navigation.",
-    "Sidebar": "A sidebar is a layout region, not a navigation action.",
     "List": "A list container is not a list item.",
     "Scroll": "A scrollable region is not a scrollbar control.",
     "Stepper": "A stepper is not pagination.",
@@ -157,6 +141,10 @@
     "Chart": "No exact chart class exists in the current taxonomy.",
     "Table": "No exact table class exists in the current taxonomy.",
     "Code snippet": "Code content is not a UI control.",
-    "Page control": "The exact control semantics are ambiguous."
+    "Card": "The dataset class is listed in the schema summary but has no count in the published class-frequency table; do not assume usable coverage.",
+    "Modal": "The dataset class is listed in the schema summary but has no count in the published class-frequency table; do not assume usable coverage.",
+    "ContextMenu": "Only two annotations are reported, which is insufficient and too noisy for reliable mapping.",
+    "Side Bar": "A sidebar is a layout region, not a navigation action.",
+    "Steppers": "A stepper is not pagination."
   }
 }
