@@ -30,7 +30,7 @@ class ScreenOnnxUiDetectorTest {
         classIds[second] = 299f
         logits[second * 300 + 299] = 6f
 
-        val result = ScreenOnnxUiDetector.decodeRegionOutputs(
+        val result = ScreenOnnxOutputDecoder.decodeRegionOutputs(
             boxes = boxes,
             scores = scores,
             classIds = classIds,
@@ -49,7 +49,7 @@ class ScreenOnnxUiDetectorTest {
 
     @Test
     fun rejectsMalformedOutputLengths() {
-        val result = ScreenOnnxUiDetector.decodeRegionOutputs(
+        val result = ScreenOnnxOutputDecoder.decodeRegionOutputs(
             boxes = FloatArray(4),
             scores = FloatArray(1),
             classIds = FloatArray(1),
@@ -87,7 +87,7 @@ class ScreenOnnxUiDetectorTest {
         boxes[10] = 50f
         boxes[11] = 50f
 
-        val result = ScreenOnnxUiDetector.decodeRegionOutputs(
+        val result = ScreenOnnxOutputDecoder.decodeRegionOutputs(
             boxes = boxes,
             scores = scores,
             classIds = classIds,
