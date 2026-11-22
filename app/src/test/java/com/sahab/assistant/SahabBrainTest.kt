@@ -175,4 +175,16 @@ class SahabBrainTest {
         assertTrue(!analysis.goal.isComplete)
     }
 
+    @Test
+    fun articleReadingGoalPreservesReadThenSummarizeOrder() {
+        val analysis = SahabBrain.interpret("اقرأ المقال الحالي ولخصه")
+
+        assertEquals(
+            listOf(SahabGoalOperation.READ, SahabGoalOperation.SUMMARIZE),
+            analysis.goal.operations
+        )
+        assertTrue(analysis.goal.requiresFreshContext)
+        assertTrue(analysis.goal.isComplete)
+    }
+
 }
