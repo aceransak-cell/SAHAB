@@ -36,4 +36,20 @@ class AcademicMathEngineTest {
         assertEquals("الجذر التربيعي هو 5.", AcademicMathEngine.answer("احسب الجذر التربيعي لـ 25"))
         assertEquals("لا يوجد جذر تربيعي حقيقي لعدد سالب.", AcademicMathEngine.answer("جذر -9"))
     }
+
+    @Test
+    fun evaluatesSpokenArabicNumbersAndTens() {
+        assertEquals("الناتج الحسابي هو 12.", AcademicMathEngine.answer("احسب خمسة زائد سبعة"))
+        assertEquals("الناتج الحسابي هو 125.", AcademicMathEngine.answer("احسب مئة وخمسة زائد عشرين"))
+        assertEquals("الناتج الحسابي هو 21.", AcademicMathEngine.answer("احسب واحد وعشرين"))
+    }
+
+    @Test
+    fun teachesTheArabicAlphabetFromAcademicKnowledge() {
+        val answer = AcademicKnowledge.answer("علمني الحروف العربية")
+        assert(answer.contains("28 حرفاً"))
+        assert(answer.contains("ا، ب، ت، ث"))
+        assert(answer.contains("ي"))
+    }
+
 }
