@@ -38,13 +38,18 @@ internal class VoiceTaskStepRunner(
                 return false
             }
         }
-        taskState.checkpoint(index + 1)
-        TaskCheckpointStore.update(
+        val checkpointSaved = TaskCheckpointStore.update(
             context,
             index + 1,
             plan.actions.size,
             SahabAccessibilityService.currentPackage()
         )
+        if (!checkpointSaved) {
+            SahabDiagnostics.record(context, "TASK_CHECKPOINT_UPDATE_FAILED")
+            finish("تعذر حفظ تقدم المهمة بأمان؛ أوقفت تنفيذ الخطوة التالية.")
+            return false
+        }
+        taskState.checkpoint(index + 1)
         return true
     }
 }
