@@ -194,7 +194,7 @@ object SahabBrain {
         val orderedSteps = graphValidation?.orderedSteps.orEmpty()
         val plannedActions = orderedSteps.map { it.action }
         val requirements = orderedSteps.map(::requirementForStep)
-        val operations = plannedActions.map(::operationForAction).distinct()
+        val operations = plannedActions.map(::operationForAction)
             .takeIf { it.isNotEmpty() }
             ?: if (command == SahabCommand.ReadAndSummarizeCurrentArticle) {
                 listOf(SahabGoalOperation.READ, SahabGoalOperation.SUMMARIZE)
