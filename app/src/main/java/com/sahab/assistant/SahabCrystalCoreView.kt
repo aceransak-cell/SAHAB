@@ -38,7 +38,7 @@ internal class SahabCrystalCoreView(context: Context) : SahabAnimatedHologramVie
             px(cx, top), px(upperLeftX, shoulderY), px(cx, cy), px(upperRightX, shoulderY)
         ), intArrayOf(0xD9D8FFFF.toInt(), 0xB95DAFBF.toInt(), 0xB93A7F8D.toInt(), 0xE5E8FFFF.toInt()))
         drawFacet(canvas, arrayOf(
-            px(upperLeftX, shoulderY), px(left, sideY), px(cx - r * 0.42f, bottom * 0.0f + cy + r * 0.56f), px(cx, cy)
+            px(upperLeftX, shoulderY), px(left, sideY), px(cx - r * 0.42f, cy + r * 0.56f), px(cx, cy)
         ), intArrayOf(0xA94C9BAA.toInt(), 0xC7D2F4F1.toInt(), 0xB83A7C89.toInt(), 0xD9B7E9E8.toInt()))
         drawFacet(canvas, arrayOf(
             px(upperRightX, shoulderY), px(cx, cy), px(cx + r * 0.42f, cy + r * 0.56f), px(right, sideY)
