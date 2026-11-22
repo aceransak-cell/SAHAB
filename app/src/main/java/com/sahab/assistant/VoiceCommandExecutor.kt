@@ -79,10 +79,24 @@ internal class VoiceCommandExecutor(
                         afterSignature != beforeSignature
                     val textVisible = sameApp &&
                         SahabAccessibilityService.screenContainsText(pendingText)
-                    val verified = sameApp && signatureChanged && textVisible
-                    SahabDiagnostics.record(context, "EXPLICIT_SEND_VERIFIED", verified)
+                    val verification = VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = if (sameApp && signatureChanged && textVisible) true else null,
+                        evidenceFresh = sameApp && signatureChanged,
+                        evidenceSource = ActionEvidenceSource.SCREEN_SIGNATURE,
+                        reasonCode = if (sameApp && signatureChanged && textVisible) {
+                            "EXPLICIT_SEND_CONFIRMED"
+                        } else {
+                            "EXPLICIT_SEND_CONFIRMATION_MISSING"
+                        }
+                    )
+                    SahabDiagnostics.record(
+                        context,
+                        "EXPLICIT_SEND_VERIFIED",
+                        verification.isVerifiedSuccess
+                    )
                     saveStatus(
-                        if (verified) "تم الإرسال وظهر النص في شاشة التطبيق."
+                        if (verification.isVerifiedSuccess) "تم الإرسال وظهر النص في شاشة التطبيق."
                         else "نُفذت ضغطة الإرسال مرة واحدة، لكن تعذر التحقق من ظهور الرسالة. راجع التطبيق؛ لن أعيد الإرسال تلقائياً."
                     )
                 }, 900L)
