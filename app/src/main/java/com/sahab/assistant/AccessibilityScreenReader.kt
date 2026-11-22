@@ -6,23 +6,17 @@ import android.os.Build
 import android.view.Display
 
 /**
- * Reads the active screen through accessibility and performs privacy-masked OCR.
+ * Reads the active screen through accessibility and privacy-masked OCR.
+ * The optional NAV_001 model is invoked only when Accessibility lacks a
+ * semantic Back/Return target and a verified small model is installed.
  */
 internal class AccessibilityScreenReader(
     private val service: AccessibilityService
 ) {
 
-    fun readCurrentScreen(): String {
-        val snapshot = AccessibilityScreenSnapshotReader.capture(service)
-        if (snapshot.packageName.isBlank() && snapshot.elements.isEmpty()) {
-            return "لا أستطيع قراءة الشاشة الحالية. تأكد من تفعيل خدمة إمكانية الوصول."
-        }
-        return if (snapshot.elements.isEmpty()) {
-            "لم أجد عناصر مرئية يمكن قراءتها في الشاشة الحالية."
-        } else {
-            snapshot.toReadableText()
-        }
-    }
+    fun readCurrentScreen(): String = readableSnapshot(
+        AccessibilityScreenSnapshotReader.capture(service)
+    )
 
     fun readWithOcr(callback: (String) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -30,9 +24,19 @@ internal class AccessibilityScreenReader(
             return
         }
 
-        val accessibilityText = readCurrentScreen()
-        val capturedPackage = service.rootInActiveWindow?.packageName?.toString().orEmpty()
+        val snapshot = AccessibilityScreenSnapshotReader.capture(service)
+        val accessibilityText = readableSnapshot(snapshot)
+        val capturedPackage = snapshot.packageName
         val capturedSignature = ScreenFingerprint.create(service.rootInActiveWindow)
+        val needsBackVisualEvidence = snapshot.elements.none { element ->
+            listOf(element.label, element.hint, element.stateDescription, element.resourceId)
+                .any { value ->
+                    val normalized = value.lowercase()
+                    "back" in normalized || "navigate_up" in normalized ||
+                        "رجوع" in normalized || "عودة" in normalized
+                }
+        }
+
         try {
             service.takeScreenshot(
                 Display.DEFAULT_DISPLAY,
@@ -56,9 +60,63 @@ internal class AccessibilityScreenReader(
                             service.rootInActiveWindow,
                             service.resources.displayMetrics
                         )
+
+                        val detectorBitmap = if (
+                            needsBackVisualEvidence && ScreenOnnxUiDetector.isModelInstalled(service)
+                        ) {
+                            runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                        } else null
+
                         ScreenOcrEngine.recognize(service, bitmap) { ocrResult ->
                             ScreenOcrMemory.record(capturedPackage, capturedSignature, ocrResult)
-                            callback(ScreenTextFusion.merge(accessibilityText, ocrResult.text))
+                            val baseText = ScreenTextFusion.merge(accessibilityText, ocrResult.text)
+                            if (detectorBitmap == null) {
+                                callback(baseText)
+                                return@recognize
+                            }
+
+                            ScreenOnnxUiDetector.detectAsync(service, detectorBitmap) { detection ->
+                                if (!detectorBitmap.isRecycled) detectorBitmap.recycle()
+                                if (!detection.available || detection.candidates.isEmpty()) {
+                                    callback(baseText)
+                                    return@detectAsync
+                                }
+
+                                val geometry = ScreenImageGeometry(
+                                    imageWidth = ocrResult.imageWidth,
+                                    imageHeight = ocrResult.imageHeight,
+                                    displayWidth = snapshot.screenWidth,
+                                    displayHeight = snapshot.screenHeight
+                                )
+                                val regions = ScreenPerceptionFusion.fuse(
+                                    snapshot = snapshot,
+                                    ocr = ocrResult,
+                                    visualCandidates = detection.candidates,
+                                    geometry = geometry
+                                )
+                                val visualNotes = regions.asSequence()
+                                    .filter { ScreenPerceptionSource.VISUAL_MODEL in it.evidence }
+                                    .filter { it.role != ScreenVisualRole.UNKNOWN && it.caption.isNotBlank() }
+                                    .map { region ->
+                                        val verification = if (region.safeForAccessibilityAction) {
+                                            "مطابق لعنصر تفاعلي في Accessibility"
+                                        } else {
+                                            "اقتراح بصري غير مخوّل بالنقر"
+                                        }
+                                        "${region.role}: ${region.caption}؛ $verification"
+                                    }
+                                    .distinct()
+                                    .take(5)
+                                    .toList()
+                                if (visualNotes.isEmpty()) {
+                                    callback(baseText)
+                                } else {
+                                    callback(
+                                        baseText + "\nمؤشرات بصرية إضافية:\n" +
+                                            visualNotes.joinToString("\n")
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -75,6 +133,17 @@ internal class AccessibilityScreenReader(
                 accessibilityText +
                     "\nتعذر بدء التقاط الشاشة: ${error.message ?: "خطأ غير معروف"}"
             )
+        }
+    }
+
+    private fun readableSnapshot(snapshot: ScreenSemanticSnapshot): String {
+        if (snapshot.packageName.isBlank() && snapshot.elements.isEmpty()) {
+            return "لا أستطيع قراءة الشاشة الحالية. تأكد من تفعيل خدمة إمكانية الوصول."
+        }
+        return if (snapshot.elements.isEmpty()) {
+            "لم أجد عناصر مرئية يمكن قراءتها في الشاشة الحالية."
+        } else {
+            snapshot.toReadableText()
         }
     }
 }
