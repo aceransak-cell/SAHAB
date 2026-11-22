@@ -12,6 +12,18 @@
       "image_rights": "review_required",
       "annotation_rights": "approved_for_training",
       "attribution": "ScreenParse: Moving Beyond Sparse Grounding with Complete Screen Parsing Supervision; cite arXiv:2602.14276 and retain CC-BY-4.0 attribution."
+    },
+    {
+      "source_id": "rico_semantics",
+      "name": "RICO Semantics",
+      "source_url": "https://github.com/google-research-datasets/rico_semantics",
+      "revision": "main - replace with immutable Git commit before acquisition",
+      "license_id": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_evidence": "Official README declares CC-BY-SA-4.0 and reports human annotations for Icon Shape, Icon Semantics and Label Association. Underlying RICO screenshots have separate terms.",
+      "image_rights": "review_required",
+      "annotation_rights": "review_required",
+      "attribution": "Sunkara et al., Towards Better Semantic Understanding of Mobile Interfaces, arXiv:2210.02663; retain CC-BY-SA-4.0 attribution and review share-alike obligations."
     }
   ]
 }
