@@ -51,7 +51,9 @@ object ScreenMlKitLatinOcrEngine {
                     OcrWord(
                         text = element.text,
                         bounds = OcrBounds(bounds.left, bounds.top, bounds.right, bounds.bottom),
-                        confidence = (element.confidence ?: 0f).coerceIn(0f, 100f)
+                        confidence = (element.confidence ?: 0f).let { score ->
+                            if (score in 0f..1f) score * 100f else score
+                        }.coerceIn(0f, 100f)
                     )
                 }
                 .take(OcrResult.MAX_WORDS)
