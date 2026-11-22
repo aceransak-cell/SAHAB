@@ -4,7 +4,59 @@ package com.sahab.assistant
 object SahabTaskPlanner {
     private val chatAliases = listOf("chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي", "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي", "شات", "الشات", "يا سمسم", "ياسمسم")
 
+    /**
+     * Plans a complete spoken goal. Existing specialized patterns get first
+     * refusal; otherwise explicit clause boundaries are decomposed atomically.
+     * A compound plan is returned only when every clause is understood.
+     */
     fun plan(raw: String): SahabTaskPlan? {
+        val wholeGoal = planAtomic(raw)
+        if (wholeGoal != null) return wholeGoal
+
+        val clauses = splitExplicitGoalClauses(raw)
+        if (clauses.size < 2) return null
+
+        val clausePlans = clauses.map { clause -> planAtomic(clause) ?: return null }
+        val actions = clausePlans.flatMap { it.actions }
+        if (actions.isEmpty()) return null
+
+        val steps = mutableListOf<SahabTaskStep>()
+        var previousStepId: String? = null
+        clausePlans.forEachIndexed { clauseIndex, clausePlan ->
+            clausePlan.actions.forEachIndexed { actionIndex, action ->
+                val stepId = "goal-${clauseIndex + 1}-step-${actionIndex + 1}"
+                val dependencies = if (actionIndex > 0) {
+                    setOf("goal-${clauseIndex + 1}-step-$actionIndex")
+                } else {
+                    previousStepId?.let(::setOf) ?: emptySet()
+                }
+                steps += SahabTaskStep(stepId, action, dependencies)
+                previousStepId = stepId
+            }
+        }
+
+        val description = clausePlans.joinToString(" ثم ") { it.description }
+        val graph = SahabTaskGraph(steps)
+        if (!graph.validate(actions).isValid) return null
+        return SahabTaskPlan(description, actions, graph)
+    }
+
+    /**
+     * Split only on explicit temporal/sequence language. The conjunction "و"
+     * is deliberately not a separator because it commonly occurs inside names
+     * and verbatim user payloads.
+     */
+    private fun splitExplicitGoalClauses(raw: String): List<String> {
+        val separator = Regex(
+            "\\s*(?:،?\\s*(?:ثم|وبعدها|وبعد ذلك|بعد ذلك)\\s*|\\s*;\\s*)",
+            RegexOption.IGNORE_CASE
+        )
+        return raw.split(separator)
+            .map { it.trim().trim(',', '،', ';', ' ') }
+            .filter { it.isNotBlank() }
+    }
+
+    private fun planAtomic(raw: String): SahabTaskPlan? {
         val text = normalize(raw)
         if (text.isBlank()) return null
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "افتح الرئيسية", "افتح التطبيقات", "التطبيقات المفتوحة",
