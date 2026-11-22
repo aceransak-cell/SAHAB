@@ -257,7 +257,7 @@ internal object ScreenOnnxUiClassifier {
 
     private fun classifyCrop(sessionState: SessionState, crop: Bitmap): Float? {
         val input = bitmapToNchw(crop)
-        OnnxTensor.createTensor(
+        return OnnxTensor.createTensor(
             environment,
             FloatBuffer.wrap(input),
             longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())
