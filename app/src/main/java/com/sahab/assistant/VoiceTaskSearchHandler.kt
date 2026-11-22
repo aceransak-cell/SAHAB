@@ -37,6 +37,11 @@ internal class VoiceTaskSearchHandler(
     ) {
         val matches = AppCatalog.findMatches(context, action.spokenName)
         val installed = matches.singleOrNull()
+        val alreadyForeground = installed?.let {
+            !ForegroundAppLaunchPolicy.shouldLaunch(
+                SahabAccessibilityService.isPackageForeground(it.packageName)
+            )
+        } == true
         val opened = if (installed == null) {
             null
         } else if (ForegroundAppLaunchPolicy.shouldLaunch(
@@ -54,7 +59,13 @@ internal class VoiceTaskSearchHandler(
         } else if (opened == null) {
             finish("وجدت ${installed.label} لكنه تعذر تشغيله. لم أستخدم المتصفح.", null)
         } else {
-            saveStatus("أرسلت طلب فتح ${opened.label}. أتحقق من ظهور التطبيق...")
+            saveStatus(
+                if (alreadyForeground) {
+                    "تطبيق ${opened.label} مفتوح بالفعل في المقدمة. أبدأ البحث دون إعادة تشغيله..."
+                } else {
+                    "أرسلت طلب فتح ${opened.label}. أتحقق من ظهور التطبيق..."
+                }
+            )
             fun retrySearch(attempt: Int, searchFieldOpened: Boolean = false) {
                 if (!isCurrentTask(generation)) return
                 val modalState = SahabAccessibilityService.currentModalState()
