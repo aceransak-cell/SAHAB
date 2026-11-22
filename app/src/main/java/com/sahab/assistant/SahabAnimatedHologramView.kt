@@ -10,7 +10,6 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -42,7 +41,6 @@ internal abstract class SahabAnimatedHologramView(context: Context) : View(conte
     private var frameQueued = false
 
     init {
-        setLayerType(View.LAYER_TYPE_HARDWARE, null)
         contentDescription = "Sahab animated holographic visualizer"
     }
 
@@ -73,6 +71,15 @@ internal abstract class SahabAnimatedHologramView(context: Context) : View(conte
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
+        if (visibility == VISIBLE && isShown) scheduleFrame()
+        else {
+            frameQueued = false
+            removeCallbacks(frameRunnable)
+        }
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
         if (visibility == VISIBLE && isShown) scheduleFrame()
         else {
             frameQueued = false
