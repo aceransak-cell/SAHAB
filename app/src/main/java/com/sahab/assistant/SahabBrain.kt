@@ -165,7 +165,7 @@ object SahabBrain {
     ): SahabGoalFrame {
         val plannedActions = plan?.orderedActionsOrNull() ?: plan?.actions.orEmpty()
         val operations = plannedActions.map(::operationForAction).distinct()
-            ?.takeIf { it.isNotEmpty() }
+            .takeIf { it.isNotEmpty() }
             ?: if (command == SahabCommand.ReadAndSummarizeCurrentArticle) {
                 listOf(SahabGoalOperation.READ, SahabGoalOperation.SUMMARIZE)
             } else {
