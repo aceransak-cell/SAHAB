@@ -107,6 +107,42 @@ internal class AccessibilityInteractionController(
         return service.dispatchGesture(gesture, null, null)
     }
 
+
+    /**
+     * Executes only when exactly one fresh clickable accessibility node has the
+     * exact bounds returned by visual grounding. Visual coordinates alone never tap.
+     */
+    fun clickByBounds(expected: ScreenElementBounds): Boolean {
+        if (!expected.isValid) return false
+        val root = service.rootInActiveWindow ?: return false
+        val matches = ArrayList<AccessibilityNodeInfo>(2)
+
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 40 || matches.size > 1 || !node.isVisibleToUser ||
+                !node.isEnabled || node.isPassword
+            ) return
+
+            if (node.isClickable) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                if (bounds.left == expected.left && bounds.top == expected.top &&
+                    bounds.right == expected.right && bounds.bottom == expected.bottom
+                ) {
+                    matches.add(node)
+                }
+            }
+
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child, depth + 1)
+            }
+        }
+
+        collect(root, 0)
+        return matches.size == 1 &&
+            matches.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
     fun clickByViewId(viewId: String): Boolean {
         val root = service.rootInActiveWindow ?: return false
         val requestedId = viewId.trim().removePrefix("@id/").removePrefix("id/")
