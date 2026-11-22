@@ -14,12 +14,12 @@ internal class VoiceTaskStepRunner(
     private val taskState: TaskExecutionState
 ) {
     fun prepare(
-        plan: SahabTaskPlan,
+        action: SahabTaskAction,
         index: Int,
+        totalSteps: Int,
         guardedActionSteps: MutableSet<Int>,
         finish: (String, Boolean?) -> Unit
     ): Boolean {
-        val action = plan.actions[index]
         if (action !is SahabTaskAction.SendMessage && guardedActionSteps.add(index)) {
             val packageName = SahabAccessibilityService.currentPackage().orEmpty()
             val actionKey = when (action) {
@@ -41,7 +41,7 @@ internal class VoiceTaskStepRunner(
         val checkpointSaved = TaskCheckpointStore.update(
             context,
             index + 1,
-            plan.actions.size,
+            totalSteps,
             SahabAccessibilityService.currentPackage()
         )
         if (!checkpointSaved) {
