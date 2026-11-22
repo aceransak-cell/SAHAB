@@ -111,6 +111,23 @@ internal data class ScreenSemanticSnapshot(
         }
 
         val interactive = actionableElements
+        val composerFields = elements.filter { isPossibleMessageComposer(it) }
+        if (composerFields.isNotEmpty()) {
+            output.add("تحليل منطقة الكتابة:")
+            composerFields.take(3).forEach { field ->
+                output.add(
+                    "حقل كتابة محتمل للرسالة: ${field.bestLabel().ifBlank { "حقل نص سفلي" }}؛ " +
+                        "الموضع ${field.bounds.left},${field.bounds.top} إلى " +
+                        "${field.bounds.right},${field.bounds.bottom}"
+                )
+                nearbyComposerActions(field).take(5).forEach { action ->
+                    output.add(
+                        "عنصر مجاور لحقل الرسالة: ${action.bestLabel().ifBlank { symbolMeaning(action) ?: action.role }}؛ " +
+                            "الدلالة المحتملة: ${inferFunction(action)}"
+                    )
+                }
+            }
+        }
         if (interactive.isNotEmpty()) {
             output.add("العناصر التي يمكن التفاعل معها:")
             interactive.take(maxElements).forEachIndexed { index, element ->
@@ -131,8 +148,12 @@ internal data class ScreenSemanticSnapshot(
                     "الموضع غير متاح"
                 }
                 val actionsText = element.actions.take(6).joinToString("، ")
+                val semantic = inferFunction(element)
+                val symbol = symbolMeaning(element)
                 output.add(
                     "${index + 1}. ${element.role}: $label؛ $windowText$geometry" +
+                        (if (semantic.isNotBlank()) "؛ الفهم الدلالي: $semantic" else "") +
+                        (if (symbol != null) "؛ وصف الرمز: $symbol" else "") +
                         (if (state.isNotBlank()) "؛ $state" else "") +
                         (if (actionsText.isNotBlank()) "؛ الإجراءات: $actionsText" else "")
                 )
@@ -165,6 +186,122 @@ internal data class ScreenSemanticSnapshot(
         if (truncated) output.add("تنبيه: تم بلوغ حد أمان جمع العناصر؛ قد توجد عناصر إضافية.")
         return output.joinToString("\n")
     }
+
+    /**
+     * Interprets controls from Android accessibility semantics, resource IDs,
+     * Unicode symbol names, and relative geometry. Descriptions are not
+     * authorization to act: execution must resolve a fresh unique node.
+     */
+    private fun inferFunction(element: ScreenElementSnapshot): String {
+        val raw = listOf(element.label, element.hint, element.stateDescription,
+            element.resourceId, element.className).joinToString(" ").lowercase()
+        if (element.password) return "حقل محمي؛ لا تقرأ محتواه"
+        if (element.editable) {
+            return when {
+                containsAny(raw, "search", "query", "بحث", "ابحث", "поиск") -> "حقل بحث"
+                containsAny(raw, "message", "chat_input", "composer", "رسالة", "اكتب", "сообщение") ->
+                    "حقل كتابة رسالة"
+                isPossibleMessageComposer(element) ->
+                    "حقل نص سفلي؛ مرشح لحقل كتابة رسالة بحسب العناصر المجاورة"
+                else -> "حقل إدخال نص"
+            }
+        }
+        if (containsAny(raw, "send", "message_send", "send_message", "ارسال", "إرسال",
+                "بعث", "отправить")) return "زر إرسال مرجح من الاسم أو الوصف"
+        if (containsAny(raw, "attach", "attachment", "paperclip", "ملف مرفق",
+                "إرفاق", "مرفق", "скрепка")) return "زر إرفاق ملف أو وسائط"
+        if (containsAny(raw, "emoji", "emoticon", "sticker", "ملصق", "رمز تعبيري",
+                "смайл")) return "زر فتح الرموز التعبيرية أو الملصقات"
+        if (containsAny(raw, "menu", "more_vert", "more_horiz", "overflow",
+                "القائمة", "المزيد", "меню")) return "زر قائمة أو خيارات إضافية"
+        if (containsAny(raw, "back", "navigate_up", "arrow_back", "رجوع", "عودة",
+                "السابق", "назад")) return "زر رجوع أو انتقال للشاشة السابقة"
+        if (containsAny(raw, "search", "بحث", "ابحث", "поиск")) return "زر أو عنصر بحث"
+        if (element.clickable && nearbyComposerField(element) != null &&
+            symbolMeaning(element)?.contains("سهم") == true) {
+            return "مرشح زر إرسال؛ سهم مجاور لحقل الرسالة في صف الكتابة"
+        }
+        if (element.clickable && isTopBar(element) &&
+            symbolMeaning(element)?.contains("سهم") == true) {
+            return "مرشح زر تنقل علوي؛ لا يُحسم أنه رجوع من شكل السهم وحده"
+        }
+        return symbolMeaning(element) ?: when {
+            element.scrollable -> "منطقة قابلة للتمرير"
+            element.checkable -> "عنصر اختيار أو تبديل"
+            element.clickable -> "عنصر قابل للنقر؛ الوظيفة غير محسومة"
+            else -> ""
+        }
+    }
+
+    private fun isPossibleMessageComposer(element: ScreenElementSnapshot): Boolean {
+        if (!element.editable || element.password || !element.visible) return false
+        val raw = listOf(element.label, element.hint, element.resourceId).joinToString(" ").lowercase()
+        if (containsAny(raw, "message", "composer", "chat_input", "رسالة", "сообщение")) return true
+        return element.bounds.isValid &&
+            element.bounds.bottom > screenHeight * 0.58f &&
+            nearbyComposerActions(element).isNotEmpty()
+    }
+
+    private fun nearbyComposerField(element: ScreenElementSnapshot): ScreenElementSnapshot? =
+        elements.asSequence()
+            .filter { it !== element && it.editable && !it.password && it.visible && it.bounds.isValid }
+            .filter { field ->
+                val verticalDistance = kotlin.math.abs(field.bounds.centerY() - element.bounds.centerY())
+                val allowed = maxOf(field.bounds.height, element.bounds.height, 1) * 2
+                verticalDistance <= allowed &&
+                    kotlin.math.abs(field.bounds.centerX() - element.bounds.centerX()) <= screenWidth * 0.45f &&
+                    field.bounds.bottom > screenHeight * 0.5f
+            }
+            .firstOrNull()
+
+    private fun nearbyComposerActions(field: ScreenElementSnapshot): List<ScreenElementSnapshot> =
+        elements.asSequence()
+            .filter { it !== field && it.visible && it.enabled && it.clickable && !it.editable && it.bounds.isValid }
+            .filter { action ->
+                val verticalDistance = kotlin.math.abs(action.bounds.centerY() - field.bounds.centerY())
+                verticalDistance <= maxOf(field.bounds.height, action.bounds.height, 1) * 1.5f &&
+                    kotlin.math.abs(action.bounds.centerX() - field.bounds.centerX()) <= screenWidth * 0.45f &&
+                    action.bounds.bottom > screenHeight * 0.5f
+            }
+            .sortedBy { kotlin.math.abs(it.bounds.centerX() - field.bounds.centerX()) }
+            .toList()
+
+    private fun isTopBar(element: ScreenElementSnapshot): Boolean =
+        element.bounds.isValid && element.bounds.top < screenHeight * 0.22f
+
+    private fun containsAny(value: String, vararg terms: String): Boolean =
+        terms.any { value.contains(it) }
+
+    private fun symbolMeaning(element: ScreenElementSnapshot): String? {
+        val text = listOf(element.label, element.hint, element.stateDescription,
+            element.resourceId).joinToString(" ")
+        var index = 0
+        while (index < text.length) {
+            val codePoint = text.codePointAt(index)
+            val name = runCatching { Character.getName(codePoint) }.getOrNull().orEmpty()
+            if (name.contains("ARROW")) {
+                val direction = when {
+                    name.contains("LEFT") && name.contains("RIGHT") -> "يمين ويسار"
+                    name.contains("UP") && name.contains("DOWN") -> "أعلى وأسفل"
+                    name.contains("NORTH") && name.contains("EAST") -> "شمال شرقي"
+                    name.contains("NORTH") && name.contains("WEST") -> "شمال غربي"
+                    name.contains("SOUTH") && name.contains("EAST") -> "جنوب شرقي"
+                    name.contains("SOUTH") && name.contains("WEST") -> "جنوب غربي"
+                    name.contains("LEFT") -> "اليسار"
+                    name.contains("RIGHT") -> "اليمين"
+                    name.contains("UP") -> "الأعلى"
+                    name.contains("DOWN") -> "الأسفل"
+                    else -> "اتجاه مركب"
+                }
+                return "سهم Unicode باتجاه $direction (${String(Character.toChars(codePoint))})"
+            }
+            index += Character.charCount(codePoint)
+        }
+        return null
+    }
+
+    private fun ScreenElementBounds.centerX(): Float = (left + right) / 2f
+    private fun ScreenElementBounds.centerY(): Float = (top + bottom) / 2f
 
     private fun ScreenElementSnapshot.bestLabel(): String =
         listOf(label, hint, stateDescription)
