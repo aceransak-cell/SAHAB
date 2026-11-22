@@ -103,7 +103,7 @@ internal class VoiceCommandExecutor(
             }
             SahabCommand.OpenChatGPTAndTermux -> openChatGPTAndTermux()
             is SahabCommand.MediaControl -> {
-                val ok = SahabAccessibilityService.controlMedia(command.action)
+                val accepted = SahabAccessibilityService.controlMedia(command.action)
                 val label = when (command.action) {
                     SahabCommand.MediaAction.PLAY -> "استئناف التشغيل"
                     SahabCommand.MediaAction.PAUSE -> "إيقاف التشغيل مؤقتاً"
@@ -112,7 +112,22 @@ internal class VoiceCommandExecutor(
                     SahabCommand.MediaAction.MUTE -> "كتم الصوت"
                     SahabCommand.MediaAction.UNMUTE -> "إلغاء كتم الصوت"
                 }
-                saveStatus(if (ok) "نفذت: $label" else "لم أجد زر التحكم المناسب في التطبيق الحالي.")
+                val verification = VoiceTaskActionVerifier.classify(
+                    actionAccepted = accepted,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = if (accepted) "MEDIA_CONTROL_STATE_UNCONFIRMED" else "MEDIA_CONTROL_NOT_ACCEPTED"
+                )
+                SahabDiagnostics.record(context, "MEDIA_CONTROL", verification.isVerifiedSuccess)
+                saveStatus(
+                    when (verification.outcome) {
+                        ActionOutcome.VERIFIED_FAILURE -> "لم أجد زر التحكم المناسب في التطبيق الحالي؛ لم أتمكن من تنفيذ $label."
+                        ActionOutcome.AMBIGUOUS -> "ضغطت زر $label، لكن التطبيق لم يقدم دليلاً يؤكد تغير حالة التشغيل."
+                        ActionOutcome.VERIFIED_SUCCESS -> "تأكد تنفيذ $label."
+                        ActionOutcome.NOT_APPLICABLE -> "تعذر تحديد نتيجة أمر التحكم بالوسائط."
+                    }
+                )
             }
             is SahabCommand.PlayMusic -> {
                 val opened = launchMusicSearch(command)
@@ -258,7 +273,12 @@ internal class VoiceCommandExecutor(
         val target = (maximum * normalized / 100f).toInt().coerceIn(0, maximum)
         try {
             audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, target, android.media.AudioManager.FLAG_SHOW_UI)
-            saveStatus("ضبطت مستوى صوت الوسائط إلى ${normalized}٪.")
+            val actual = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+            val actualPercent = (actual * 100f / maximum).toInt()
+            saveStatus(
+                if (actual == target) "تحققت من ضبط مستوى صوت الوسائط إلى نحو ${actualPercent}٪."
+                else "طلبت ضبط الصوت إلى ${normalized}٪، لكن المستوى الفعلي المقروء هو نحو ${actualPercent}٪."
+            )
         } catch (_: SecurityException) {
             saveStatus("منع Android تغيير مستوى صوت الوسائط. استخدم أزرار الصوت في الهاتف.")
         }
@@ -266,10 +286,18 @@ internal class VoiceCommandExecutor(
 
     private fun adjustMediaVolume(delta: Int) {
         val audioManager = context.getSystemService(android.media.AudioManager::class.java)
+        val before = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
         val direction = if (delta >= 0) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER
         try {
             audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, direction, android.media.AudioManager.FLAG_SHOW_UI)
-            saveStatus(if (delta >= 0) "رفعت صوت الوسائط." else "خفضت صوت الوسائط.")
+            val after = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+            saveStatus(
+                when {
+                    after > before -> "تحققت من رفع مستوى صوت الوسائط."
+                    after < before -> "تحققت من خفض مستوى صوت الوسائط."
+                    else -> "أرسلت طلب تعديل الصوت، لكن المستوى المقروء لم يتغير."
+                }
+            )
         } catch (_: SecurityException) {
             saveStatus("منع Android تعديل مستوى صوت الوسائط.")
         }
