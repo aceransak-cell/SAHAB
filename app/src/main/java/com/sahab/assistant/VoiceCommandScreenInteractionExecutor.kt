@@ -55,7 +55,7 @@ internal class VoiceCommandScreenInteractionExecutor(
                 }
             }
             is SahabCommand.Tap -> {
-                saveStatus("أبحث عن العنصر المطلوب وأتحقق من نتيجة الضغط...")
+                saveStatus("أبحث عن العنصر المطلوب وأتحقق من نتيجة الضغط؛ إذا تعذر التعرف عليه، قد أحتاج إلى تنزيل نموذج الرؤية المحلي (نحو 303 ميغابايت) عند أول استخدام.")
                 SahabAccessibilityService.clickScreenElementVerified(command.target) { accepted, changed ->
                     val verification = verifyScreenAction("ELEMENT_TAP", accepted, changed)
                     SahabDiagnostics.record(context, "ELEMENT_TAP", verification.isVerifiedSuccess)
