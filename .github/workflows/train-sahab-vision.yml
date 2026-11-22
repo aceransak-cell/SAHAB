@@ -1,0 +1,101 @@
+name: Train SAHAB 300-Class Vision Model
+
+on:
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: "Training epochs"
+        required: true
+        default: "60"
+        type: string
+      batch_size:
+        description: "GPU batch size"
+        required: true
+        default: "8"
+        type: string
+      dataset_root:
+        description: "Dataset directory already present on the self-hosted GPU runner"
+        required: true
+        default: "/mnt/sahab-vision-data"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    name: Train and calibrate detector on GPU
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 1440
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify CUDA GPU and dataset mount
+        shell: bash
+        env:
+          DATASET_ROOT: ${{ inputs.dataset_root }}
+        run: |
+          set -euo pipefail
+          nvidia-smi
+          test -d "$DATASET_ROOT/train/images"
+          test -f "$DATASET_ROOT/train/annotations.json"
+          test -d "$DATASET_ROOT/val/images"
+          test -f "$DATASET_ROOT/val/annotations.json"
+          echo "GPU and dataset paths are available."
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install pinned CUDA training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
+          python -m pip install pillow==11.0.0 numpy==2.1.3
+
+      - name: Generate canonical 300-class label map
+        run: |
+          python tools/vision/build_class_map.py --output tools/vision/class_map.json
+
+      - name: Validate labels, image files, app-level split and class coverage
+        env:
+          DATASET_ROOT: ${{ inputs.dataset_root }}
+        run: |
+          python tools/vision/validate_dataset.py \
+            --train-images "$DATASET_ROOT/train/images" \
+            --train-json "$DATASET_ROOT/train/annotations.json" \
+            --val-images "$DATASET_ROOT/val/images" \
+            --val-json "$DATASET_ROOT/val/annotations.json" \
+            --class-map tools/vision/class_map.json \
+            --min-train 50 --min-val 10 \
+            --report dataset-validation.json
+
+      - name: Train 300-class detector and fit confidence calibration
+        env:
+          DATASET_ROOT: ${{ inputs.dataset_root }}
+        run: |
+          python tools/vision/train_detector.py \
+            --train-images "$DATASET_ROOT/train/images" \
+            --train-json "$DATASET_ROOT/train/annotations.json" \
+            --val-images "$DATASET_ROOT/val/images" \
+            --val-json "$DATASET_ROOT/val/annotations.json" \
+            --class-map tools/vision/class_map.json \
+            --epochs ${{ inputs.epochs }} \
+            --batch-size ${{ inputs.batch_size }} \
+            --output artifacts/sahab-vision
+
+      - name: Upload model and per-class evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: sahab-vision-300-${{ github.run_number }}
+          path: |
+            artifacts/sahab-vision/best_checkpoint.pt
+            artifacts/sahab-vision/validation_report.json
+            artifacts/sahab-vision/training_history.json
+            dataset-validation.json
+            tools/vision/class_map.json
+          if-no-files-found: error
+          retention-days: 30
