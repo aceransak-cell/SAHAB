@@ -535,7 +535,8 @@ class SahabBrainTest {
         )
         assertTrue(
             analysis.goal.requirements.all {
-                it.requiredEvidence == SahabRequiredEvidence.SEARCH_RESULTS_VISIBLE
+                it.requiredEvidence == SahabRequiredEvidence.SEARCH_RESULTS_VISIBLE &&
+                    it.preconditions == setOf(SahabRequiredEvidence.APP_IN_FOREGROUND)
             }
         )
         assertEquals(
@@ -557,6 +558,10 @@ class SahabBrainTest {
         assertEquals(
             setOf(requirements[1].stepId),
             requirements[2].dependsOn
+        )
+        assertEquals(
+            setOf(SahabRequiredEvidence.TEXT_VISIBLE_IN_FIELD),
+            requirements[2].preconditions
         )
         assertEquals(
             SahabRequiredEvidence.MESSAGE_VISIBLE_AFTER_SEND,
