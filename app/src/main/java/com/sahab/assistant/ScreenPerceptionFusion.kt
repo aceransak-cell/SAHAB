@@ -33,7 +33,7 @@ internal object ScreenPerceptionFusion {
             it.failureMessage == null && it.imageWidth > 0 && it.imageHeight > 0
         }
         val ocrLines = ocrImage?.let { source ->
-            OcrLineGrouper.group(source).mapNotNull { line ->
+            OcrLineGrouper.group(source.words).mapNotNull { line ->
                 if (line.confidence < MIN_OCR_CONFIDENCE) return@mapNotNull null
                 val normalized = NormalizedScreenRect(
                     line.bounds.left.toFloat() / source.imageWidth,
