@@ -37,7 +37,13 @@ internal data class ScreenElementSnapshot(
     val actionable: Boolean
         get() = visible && enabled &&
             (clickable || longClickable || focusable || editable || scrollable ||
-                checkable || actions.isNotEmpty())
+                checkable || actions.any {
+                    it in setOf(
+                        "نقر", "ضغط مطوّل", "تمرير للأمام", "تمرير للخلف",
+                        "تمرير لأعلى", "تمرير لأسفل", "تمرير لليسار", "تمرير لليمين",
+                        "إدخال نص", "توسيع", "طي", "إغلاق"
+                    )
+                })
 
     val hasLabel: Boolean
         get() = label.isNotBlank() || hint.isNotBlank() || stateDescription.isNotBlank()
