@@ -474,4 +474,95 @@ class SahabBrainTest {
         )
     }
 
+
+    @Test
+    fun expandsSearchAcrossMultipleKnownAppsIntoSeparateActions() {
+        val plan = SahabTaskPlanner.plan(
+            "ابحث عن الذكاء الاصطناعي في تيليجرام ويوتيوب"
+        )!!
+
+        assertEquals(
+            listOf(
+                SahabTaskAction.SearchInApp("تيليجرام", "الذكاء الاصطناعي"),
+                SahabTaskAction.SearchInApp("يوتيوب", "الذكاء الاصطناعي")
+            ),
+            plan.orderedActionsOrNull()
+        )
+        assertTrue(plan.graph.validate(plan.actions).isValid)
+    }
+
+    @Test
+    fun supportsMultiSourceSearchWithSourcesBeforeQuery() {
+        val plan = SahabTaskPlanner.plan(
+            "ابحث في تيليجرام ويوتيوب عن الذكاء الاصطناعي"
+        )!!
+
+        assertEquals(
+            listOf(
+                SahabTaskAction.SearchInApp("تيليجرام", "الذكاء الاصطناعي"),
+                SahabTaskAction.SearchInApp("يوتيوب", "الذكاء الاصطناعي")
+            ),
+            plan.actions
+        )
+    }
+
+    @Test
+    fun refusesToGuessUnknownSourceInMultiSourceSearch() {
+        assertEquals(
+            null,
+            SahabTaskPlanner.plan("ابحث عن الذكاء الاصطناعي في تيليجرام وتطبيق غير معروف")
+        )
+    }
+
+    @Test
+    fun goalFrameRetainsEachSourceAndItsRequiredSearchEvidence() {
+        val analysis = SahabBrain.interpret(
+            "ابحث عن الذكاء الاصطناعي في تيليجرام ويوتيوب"
+        )
+
+        assertTrue(analysis.goal.isComplete)
+        assertEquals(
+            listOf(SahabGoalOperation.SEARCH, SahabGoalOperation.SEARCH),
+            analysis.goal.operations
+        )
+        assertEquals(
+            listOf("تيليجرام", "يوتيوب"),
+            analysis.goal.requirements.map { it.target }
+        )
+        assertEquals(
+            listOf("الذكاء الاصطناعي", "الذكاء الاصطناعي"),
+            analysis.goal.requirements.map { it.input }
+        )
+        assertTrue(
+            analysis.goal.requirements.all {
+                it.requiredEvidence == SahabRequiredEvidence.SEARCH_RESULTS_VISIBLE
+            }
+        )
+        assertEquals(
+            SahabRequiredEvidence.SEARCH_RESULTS_VISIBLE,
+            analysis.goal.finalRequiredEvidence
+        )
+    }
+
+    @Test
+    fun goalRequirementsPreserveDependenciesAndIrreversibleFinalOutcome() {
+        val analysis = SahabBrain.interpret(
+            "افتح شات جي بي تي واكتب له عن الذكاء الاصطناعي ثم ارسل"
+        )
+
+        val requirements = analysis.goal.requirements
+        assertEquals(3, requirements.size)
+        assertEquals(SahabRequiredEvidence.APP_IN_FOREGROUND, requirements[0].requiredEvidence)
+        assertEquals(SahabRequiredEvidence.TEXT_VISIBLE_IN_FIELD, requirements[1].requiredEvidence)
+        assertEquals(
+            setOf(requirements[1].stepId),
+            requirements[2].dependsOn
+        )
+        assertEquals(
+            SahabRequiredEvidence.MESSAGE_VISIBLE_AFTER_SEND,
+            analysis.goal.finalRequiredEvidence
+        )
+        assertEquals(SahabGoalRisk.NON_IDEMPOTENT, analysis.goal.risk)
+    }
+
 }
