@@ -138,7 +138,7 @@ internal class VoiceCommandExecutor(
                     SahabCommand.MusicProvider.AUTO -> "تطبيق الموسيقى المتاح"
                 }
                 saveStatus(
-                    if (opened) "فتحت البحث عن ${command.query} في $provider. اختر النتيجة لبدء التشغيل."
+                    if (opened) "أرسلت طلب فتح البحث عن ${command.query} في $provider. اختر النتيجة لبدء التشغيل."
                     else "لم أتمكن من فتح تطبيق موسيقى يدعم البحث عن ${command.query}."
                 )
             }
