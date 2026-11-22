@@ -191,17 +191,18 @@ internal object ScreenOnnxUiDetector {
             var session: OrtSession? = null
             try {
                 options.setIntraOpNumThreads(2)
-                session = environment.createSession(model.absolutePath, options)
+                val createdSession = environment.createSession(model.absolutePath, options)
+                session = createdSession
 
-                val input = session.inputInfo.entries.singleOrNull()
+                val input = createdSession.inputInfo.entries.singleOrNull()
                     ?: error("يجب أن يحتوي النموذج على مدخل واحد")
                 val inputShape = (input.value.info as? TensorInfo)?.shape
                     ?: error("مدخل النموذج ليس Tensor")
                 require(inputShape.contentEquals(longArrayOf(1L, 3L, INPUT_SIZE.toLong(), INPUT_SIZE.toLong())))
 
                 val expectedOutputs = setOf("boxes_xyxy", "scores", "class_ids", "class_logits")
-                require(session.outputNames == expectedOutputs)
-                val outputShapes = session.outputInfo.mapValues { (_, node) ->
+                require(createdSession.outputNames == expectedOutputs)
+                val outputShapes = createdSession.outputInfo.mapValues { (_, node) ->
                     (node.info as? TensorInfo)?.shape ?: error("مخرج غير Tensor")
                 }
                 require(outputShapes["boxes_xyxy"]?.contentEquals(longArrayOf(MAX_REGIONS.toLong(), 4L)) == true)
@@ -212,7 +213,7 @@ internal object ScreenOnnxUiDetector {
                 ) == true)
 
                 val outputNames = expectedOutputs.associateWith { it }
-                cachedSession = session
+                cachedSession = createdSession
                 cachedSessionOptions = options
                 cachedModelPath = model.absolutePath
                 cachedModelModified = model.lastModified()
@@ -220,7 +221,7 @@ internal object ScreenOnnxUiDetector {
                 cachedOutputNames = outputNames
                 cachedLabels = config.labels
                 cachedTemperature = config.classTemperature
-                SessionState(session, input.key, outputNames)
+                SessionState(createdSession, input.key, outputNames)
             } catch (error: Exception) {
                 session?.close()
                 options.close()
