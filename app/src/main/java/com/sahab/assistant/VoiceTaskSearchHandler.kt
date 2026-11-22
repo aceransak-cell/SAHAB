@@ -19,11 +19,12 @@ internal class VoiceTaskSearchHandler(
         query: String,
         generation: Long,
         retryBudget: Int,
+        onVerifiedSuccess: (String) -> Unit,
         finish: (String, Boolean?) -> Unit
     ) {
         SahabDiagnostics.record(context, "CURRENT_APP_SEARCH")
         searchCurrentApp(query, generation, retryBudget) { message, verified ->
-            finish(message, verified)
+            if (verified) onVerifiedSuccess(message) else finish(message, false)
         }
     }
 
@@ -31,6 +32,7 @@ internal class VoiceTaskSearchHandler(
         action: SahabTaskAction.SearchInApp,
         generation: Long,
         retryBudget: Int,
+        onVerifiedSuccess: (String) -> Unit,
         finish: (String, Boolean?) -> Unit
     ) {
         val matches = AppCatalog.findMatches(context, action.spokenName)
@@ -95,19 +97,21 @@ internal class VoiceTaskSearchHandler(
                                 else -> "SEARCH_RESULTS_NOT_CONFIRMED"
                             }
                         )
-                        finish(
-                            when (verification.outcome) {
-                                ActionOutcome.VERIFIED_FAILURE -> "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث."
-                                ActionOutcome.VERIFIED_SUCCESS -> "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
-                                ActionOutcome.AMBIGUOUS -> "أرسلت البحث داخل ${opened.label}، لكن لم أتحقق من ظهور نتائج قابلة للقراءة."
-                                ActionOutcome.NOT_APPLICABLE -> "تعذر تحديد نتيجة البحث."
-                            },
-                            when (verification.outcome) {
-                                ActionOutcome.VERIFIED_SUCCESS -> true
-                                ActionOutcome.VERIFIED_FAILURE -> false
-                                ActionOutcome.AMBIGUOUS, ActionOutcome.NOT_APPLICABLE -> null
-                            }
-                        )
+                        val resultMessage = when (verification.outcome) {
+                            ActionOutcome.VERIFIED_FAILURE ->
+                                "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث."
+                            ActionOutcome.VERIFIED_SUCCESS ->
+                                "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
+                            ActionOutcome.AMBIGUOUS ->
+                                "أرسلت البحث داخل ${opened.label}، لكن لم أتحقق من ظهور نتائج قابلة للقراءة."
+                            ActionOutcome.NOT_APPLICABLE -> "تعذر تحديد نتيجة البحث."
+                        }
+                        when (verification.outcome) {
+                            ActionOutcome.VERIFIED_SUCCESS -> onVerifiedSuccess(resultMessage)
+                            ActionOutcome.VERIFIED_FAILURE -> finish(resultMessage, false)
+                            ActionOutcome.AMBIGUOUS, ActionOutcome.NOT_APPLICABLE ->
+                                finish(resultMessage, null)
+                        }
                     }, 450L)
                 }
                 val searchOpened = searchFieldOpened || SahabAccessibilityService.clickAnyScreenElement(
