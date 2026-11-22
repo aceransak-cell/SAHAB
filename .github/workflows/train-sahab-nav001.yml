@@ -77,6 +77,7 @@ jobs:
           python tools/vision/export_nav001_onnx.py \
             --checkpoint artifacts/nav001/best_checkpoint.pt \
             --dataset-root "$DATASET_ROOT" \
+            --sources-json "$DATASET_ROOT/dataset_sources.json" \
             --output-dir artifacts/nav001
 
       - name: Upload NAV_001 training and model artifacts
