@@ -35,7 +35,7 @@ internal object ScreenOnnxUiDetector {
     private const val MODEL_DIRECTORY = "nav_001"
     private const val MODEL_FILE = "nav_001_yolo_int8.onnx"
     private const val METADATA_FILE = "nav_001_yolo_int8.metadata.json"
-    private const val MAX_MODEL_BYTES = 5L * 1024L * 1024L
+    private const val MAX_MODEL_BYTES = 5_000_000L
     private const val MAX_METADATA_BYTES = 64 * 1024
     private const val INPUT_SIZE = 640
     private const val MIN_SCORE = 0.18f
