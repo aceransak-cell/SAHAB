@@ -51,7 +51,7 @@ class SahabVoiceService : Service() {
         // Remove legacy persisted screen labels from releases that cached
         // interactive text for cross-session target matching.
         getSharedPreferences("app_learning_memory", MODE_PRIVATE).edit().clear().apply()
-        TaskCheckpointStore.consumeInterrupted(this)?.let { interrupted ->
+        TaskCheckpointStore.readInterrupted(this)?.let { interrupted ->
             interruptedTaskNotice = "انقطعت مهمة سابقة عند الخطوة ${interrupted.step} من ${interrupted.totalSteps}. لم أعد تنفيذ أي خطوة تلقائياً؛ أعد طلب المهمة من البداية بعد مراجعة التطبيق المفتوح."
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_STATUS, interruptedTaskNotice).apply()
         }
@@ -89,8 +89,16 @@ class SahabVoiceService : Service() {
             saveStatus("سحاب يستمع في الخلفية")
             startRecognition()
             interruptedTaskNotice?.let { notice ->
-                handler.postDelayed({ if (active) saveStatus(notice) }, 1400L)
-                interruptedTaskNotice = null
+                handler.postDelayed({
+                    if (active) {
+                        saveStatus(notice)
+                        // Acknowledge only after the recovery notice has been
+                        // delivered. If startup fails or the process dies first,
+                        // the durable marker remains available for the next start.
+                        TaskCheckpointStore.clear(this)
+                        interruptedTaskNotice = null
+                    }
+                }, 1400L)
             }
         } catch (error: SecurityException) {
             Log.e(TAG, "Android denied microphone foreground-service startup", error)
