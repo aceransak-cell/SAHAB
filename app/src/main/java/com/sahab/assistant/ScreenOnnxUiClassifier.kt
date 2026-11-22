@@ -355,6 +355,7 @@ internal object ScreenOnnxUiClassifier {
                 val session = environment.createSession(model.absolutePath, options)
                 createdSession = session
                 val input = session.inputInfo.entries.singleOrNull() ?: error("input")
+                require(input.key == "candidate_rgb")
                 val inputShape = (input.value.info as? TensorInfo)?.shape ?: error("input tensor")
                 require(inputShape.size == 4)
                 require(inputShape[0] == -1L || inputShape[0] == 1L)
@@ -362,6 +363,7 @@ internal object ScreenOnnxUiClassifier {
                     inputShape[3] == INPUT_SIZE.toLong())
 
                 val output = session.outputInfo.entries.singleOrNull() ?: error("output")
+                require(output.key == "class_logits")
                 val outputShape = (output.value.info as? TensorInfo)?.shape ?: error("output tensor")
                 require(outputShape.size == 2)
                 require(outputShape[0] == -1L || outputShape[0] == 1L)
@@ -390,12 +392,14 @@ internal object ScreenOnnxUiClassifier {
             val created = environment.createSession(model.absolutePath, options)
             session = created
             val input = created.inputInfo.entries.singleOrNull() ?: error("input")
+            require(input.key == "candidate_rgb")
             val inputShape = (input.value.info as? TensorInfo)?.shape ?: error("input tensor")
             require(inputShape.size == 4)
             require(inputShape[0] == -1L || inputShape[0] == 1L)
             require(inputShape[1] == 3L && inputShape[2] == INPUT_SIZE.toLong() &&
                 inputShape[3] == INPUT_SIZE.toLong())
             val output = created.outputInfo.entries.singleOrNull() ?: error("output")
+            require(output.key == "class_logits")
             val outputShape = (output.value.info as? TensorInfo)?.shape ?: error("output tensor")
             require(outputShape.size == 2 && (outputShape[0] == -1L || outputShape[0] == 1L))
             require(outputShape[1] == 2L)
