@@ -46,7 +46,7 @@ internal class VoiceTaskStepRunner(
         )
         if (!checkpointSaved) {
             SahabDiagnostics.record(context, "TASK_CHECKPOINT_UPDATE_FAILED")
-            finish("تعذر حفظ تقدم المهمة بأمان؛ أوقفت تنفيذ الخطوة التالية.")
+            finish("تعذر حفظ تقدم المهمة بأمان؛ أوقفت تنفيذ الخطوة التالية.", null)
             return false
         }
         taskState.checkpoint(index + 1)
