@@ -61,6 +61,31 @@ enum class SahabGoalConstraint {
     CLARIFICATION_REQUIRED
 }
 
+enum class SahabRequiredEvidence {
+    APP_IN_FOREGROUND,
+    SEARCH_RESULTS_VISIBLE,
+    TEXT_VISIBLE_IN_FIELD,
+    MESSAGE_VISIBLE_AFTER_SEND,
+    SCREEN_CHANGED,
+    EXTERNAL_PAGE_VISIBLE,
+    NONE
+}
+
+/**
+ * Per-step contract derived only from an action the executor already supports.
+ * Dependencies refer to task-graph step IDs; evidence names the postcondition
+ * required before the task may advance.
+ */
+data class SahabGoalRequirement(
+    val stepId: String,
+    val operation: SahabGoalOperation,
+    val target: String? = null,
+    val input: String? = null,
+    val dependsOn: Set<String> = emptySet(),
+    val requiredEvidence: SahabRequiredEvidence = SahabRequiredEvidence.NONE,
+    val risk: SahabGoalRisk = SahabGoalRisk.UNKNOWN
+)
+
 /**
  * Ephemeral, typed description of the outcome requested by the user.
  *
@@ -77,6 +102,8 @@ data class SahabGoalFrame(
     val preservesVerbatimPayload: Boolean = false,
     val constraints: Set<SahabGoalConstraint> = emptySet(),
     val risk: SahabGoalRisk = SahabGoalRisk.UNKNOWN,
+    val requirements: List<SahabGoalRequirement> = emptyList(),
+    val finalRequiredEvidence: SahabRequiredEvidence = SahabRequiredEvidence.NONE,
     val isComplete: Boolean = false
 ) {
     val primaryOperation: SahabGoalOperation
@@ -163,7 +190,10 @@ object SahabBrain {
         domain: SahabIntentDomain,
         requiresClarification: Boolean
     ): SahabGoalFrame {
-        val plannedActions = plan?.orderedActionsOrNull() ?: plan?.actions.orEmpty()
+        val graphValidation = plan?.graph?.validate(plan.actions)
+        val orderedSteps = graphValidation?.orderedSteps.orEmpty()
+        val plannedActions = orderedSteps.map { it.action }
+        val requirements = orderedSteps.map(::requirementForStep)
         val operations = plannedActions.map(::operationForAction).distinct()
             .takeIf { it.isNotEmpty() }
             ?: if (command == SahabCommand.ReadAndSummarizeCurrentArticle) {
@@ -204,13 +234,9 @@ object SahabBrain {
             else -> null
         }
 
-        val needsFreshContext = plan?.let {
-            plannedActions.any { action ->
-                action is SahabTaskAction.SearchCurrentApp ||
-                    action is SahabTaskAction.SearchInApp ||
-                    action is SahabTaskAction.ClickScreenElement
-            }
-        } ?: (command is SahabCommand.Tap ||
+        val needsFreshContext = if (plan != null) {
+            requirements.any { it.risk == SahabGoalRisk.CONTEXT_DEPENDENT }
+        } else (command is SahabCommand.Tap ||
             command is SahabCommand.TapOrdinal ||
             command == SahabCommand.TapReference ||
             command is SahabCommand.Scroll ||
@@ -218,9 +244,9 @@ object SahabBrain {
             command == SahabCommand.ReadResults ||
             command == SahabCommand.ReadAndSummarizeCurrentArticle)
 
-        val nonIdempotent = plan?.let {
-            plannedActions.any { action -> action == SahabTaskAction.SendMessage }
-        } ?: isNonIdempotent(command)
+        val nonIdempotent = if (plan != null) {
+            requirements.any { it.risk == SahabGoalRisk.NON_IDEMPOTENT }
+        } else isNonIdempotent(command)
 
         val risk = when {
             nonIdempotent -> SahabGoalRisk.NON_IDEMPOTENT
@@ -229,9 +255,9 @@ object SahabBrain {
             else -> SahabGoalRisk.REVERSIBLE
         }
 
-        val preservesVerbatimPayload = plan?.let {
-            plannedActions.any { action -> action is SahabTaskAction.TypeText }
-        } ?: (command is SahabCommand.TypeText)
+        val preservesVerbatimPayload = if (plan != null) {
+            requirements.any { it.operation == SahabGoalOperation.ENTER_TEXT }
+        } else command is SahabCommand.TypeText
         val constraints = buildSet {
             if (needsFreshContext) add(SahabGoalConstraint.REQUIRE_FRESH_CONTEXT)
             if (preservesVerbatimPayload) add(SahabGoalConstraint.PRESERVE_VERBATIM_PAYLOAD)
@@ -248,9 +274,62 @@ object SahabBrain {
             preservesVerbatimPayload = preservesVerbatimPayload,
             constraints = constraints,
             risk = risk,
+            requirements = requirements,
+            finalRequiredEvidence = requirements.lastOrNull()?.requiredEvidence
+                ?: SahabRequiredEvidence.NONE,
             isComplete = !requiresClarification &&
                 domain != SahabIntentDomain.UNKNOWN &&
-                operations.none { it == SahabGoalOperation.UNKNOWN }
+                operations.none { it == SahabGoalOperation.UNKNOWN } &&
+                (plan == null || (
+                    graphValidation?.isValid == true &&
+                        requirements.size == plan.actions.size
+                    ))
+        )
+    }
+
+    private fun requirementForStep(step: SahabTaskStep): SahabGoalRequirement {
+        val action = step.action
+        val target = when (action) {
+            SahabTaskAction.OpenChatGPT -> "ChatGPT"
+            is SahabTaskAction.OpenInstalledApp -> action.spokenName
+            is SahabTaskAction.SearchInApp -> action.spokenName
+            is SahabTaskAction.ClickScreenElement -> action.target
+            is SahabTaskAction.OpenUrl -> action.label
+            else -> null
+        }
+        val input = when (action) {
+            is SahabTaskAction.TypeText -> action.text
+            is SahabTaskAction.SearchInApp -> action.query
+            is SahabTaskAction.SearchCurrentApp -> action.query
+            is SahabTaskAction.OpenUrl -> action.url
+            else -> null
+        }
+        val evidence = when (action) {
+            SahabTaskAction.OpenChatGPT, is SahabTaskAction.OpenInstalledApp ->
+                SahabRequiredEvidence.APP_IN_FOREGROUND
+            is SahabTaskAction.SearchInApp, is SahabTaskAction.SearchCurrentApp ->
+                SahabRequiredEvidence.SEARCH_RESULTS_VISIBLE
+            is SahabTaskAction.TypeText -> SahabRequiredEvidence.TEXT_VISIBLE_IN_FIELD
+            SahabTaskAction.SendMessage -> SahabRequiredEvidence.MESSAGE_VISIBLE_AFTER_SEND
+            is SahabTaskAction.ClickScreenElement -> SahabRequiredEvidence.SCREEN_CHANGED
+            is SahabTaskAction.OpenUrl -> SahabRequiredEvidence.EXTERNAL_PAGE_VISIBLE
+        }
+        val risk = when (action) {
+            SahabTaskAction.SendMessage -> SahabGoalRisk.NON_IDEMPOTENT
+            is SahabTaskAction.SearchInApp,
+            is SahabTaskAction.SearchCurrentApp,
+            is SahabTaskAction.TypeText,
+            is SahabTaskAction.ClickScreenElement -> SahabGoalRisk.CONTEXT_DEPENDENT
+            else -> SahabGoalRisk.REVERSIBLE
+        }
+        return SahabGoalRequirement(
+            stepId = step.id,
+            operation = operationForAction(action),
+            target = target,
+            input = input,
+            dependsOn = step.dependencies,
+            requiredEvidence = evidence,
+            risk = risk
         )
     }
 
