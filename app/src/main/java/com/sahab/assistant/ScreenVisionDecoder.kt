@@ -111,6 +111,7 @@ internal object ScreenVisionDecoder {
             .lowercase().replace('_', ' ').replace('-', ' ')
         return when {
             "button" in normalized || "utility" in normalized -> ScreenVisualRole.BUTTON
+            "icon" in normalized || normalized == "app" -> ScreenVisualRole.ICON
             "checkbox" in normalized -> ScreenVisualRole.CHECKBOX
             "switch" in normalized || "toggle" in normalized -> ScreenVisualRole.SWITCH
             "radio" in normalized -> ScreenVisualRole.RADIO
