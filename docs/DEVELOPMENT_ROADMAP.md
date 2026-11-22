@@ -1,3 +1,51 @@
+# SAHAB Core — Mandatory Engineering Requirements
+
+These requirements are part of the repository's implementation contract, not optional feature ideas. They apply to all future architecture, implementation, review, and release work. Existing source presence does not count as completion: every requirement needs a traced call path, tests, and the applicable build/device evidence.
+
+## Product and architecture objective
+
+Evolve SAHAB from a phrase-driven voice command executor into a reliable, privacy-preserving assistant that understands user intent, plans multi-step work, perceives the live Android UI, acts through approved capabilities, verifies real outcomes, and improves only from trustworthy evidence. Do not rebuild the project from scratch or add parallel owners for existing responsibilities.
+
+## Mandatory capability requirements
+
+- [ ] **R1 — Semantic intent and planning:** understand natural Arabic and multilingual paraphrases, corrections, references, incomplete requests, and compound goals; produce typed, bounded plans. A language model, if evaluated, may propose structured plans only and must never directly invoke Android actions.
+- [ ] **R2 — Multimodal screen perception:** combine live Accessibility structure, OCR text/bounds/confidence, and on-device visual analysis of controls, icons, geometry, colors, and layout. Never select or click a target from color, shape, or fixed coordinates alone; require unique live target evidence and safe interaction semantics.
+- [ ] **R3 — Unified action verification:** define consistent preconditions, action result, postconditions, evidence provenance/freshness, outcome classification (verified success, verified failure, ambiguous, or not applicable), and safe recovery for every action type. An accepted Android API call is not proof of the user's intended outcome.
+- [ ] **R4 — Evidence-based skill profiles:** learn reusable app/action patterns only from explicitly verified outcomes; scope knowledge by package, app/version and screen context where available; expire stale observations; support user review/reset; never persist private message text, transcripts, screenshots, or OCR content as learning data.
+- [ ] **R5 — Application adapters:** provide capability-focused adapters for supported apps while retaining one central planner and shared perception/execution/verification policies. Adapters must use live evidence, handle app/version variation, and fail closed on ambiguity.
+- [ ] **R6 — Automated regression and device testing:** maintain unit, integration, and Android UI/instrumented coverage for success, failure, ambiguity, app/theme/version variation, cancellation, process interruption, network loss, and duplicate-action prevention. Source compilation alone is not release readiness.
+- [ ] **R7 — Arabic and multilingual speech understanding:** evaluate dialects, noise, long utterances, correction/continuation/cancellation semantics, and provider variation with representative tests. Preserve explicit microphone lifecycle, privacy, bounded retry, battery, and Android background-service constraints; do not fake always-on listening by restarting session-based SpeechRecognizer indefinitely.
+- [ ] **R8 — Task-scoped contextual memory:** preserve the minimum short-lived context needed to resolve references and continue a live task; invalidate it on app/screen changes or expiry. Do not resume unknown in-flight or non-idempotent actions after process death, and do not persist private task payloads without a separately reviewed privacy design.
+- [ ] **R9 — Privacy-safe observability:** trace task, step, target, action, evidence, timing, and outcome with structured reason codes while excluding transcripts, message bodies, contact data, screenshots, and raw screen text. Diagnostics must be bounded, local, reviewable, and clearable.
+- [ ] **R10 — Risk-aware safety policy:** classify actions by consequence; require explicit intent or confirmation where appropriate; treat app/web content as untrusted data rather than user instructions; prevent prompt injection, destructive actions, unsafe terminal commands, and duplicate irreversible effects.
+
+## Required SAHAB Core responsibility boundaries
+
+The architecture must keep these responsibilities explicit and connected without creating duplicate classes or unnecessary files:
+
+1. Intent Engine — user-goal interpretation and confidence/clarification.
+2. Planning Engine — typed task plans, dependencies, and bounded execution.
+3. Context Engine — current app, screen, task state, and freshness.
+4. Perception Engine — Accessibility, OCR, and visual UI evidence.
+5. Execution Engine — approved Android/app actions only.
+6. Verification Engine — action contracts, evidence, and outcome classification.
+7. Learning Engine — privacy-minimized, evidence-backed skill improvement.
+8. Safety Engine — permissions, risk classification, confirmation, and fail-closed rules.
+
+## Delivery order and acceptance gates
+
+1. **Foundation and reliability:** resolve source/CI failures; trace current execution paths; unify action verification; expand central-brain and integration tests.
+2. **Intent and perception:** evaluate semantic intent planning and implement multimodal UI perception with ambiguity handling.
+3. **Learning and adapters:** evolve skill memory and add deeper app workflows only where real-device evidence supports them.
+4. **Reliability and safety:** add instrumented/device tests, privacy-safe diagnostics, lifecycle/battery measurements, and risk-policy coverage.
+5. **User experience:** improve task progress, explanations, speech feedback, and the holographic interface only after core behavior is reliable.
+
+## Non-negotiable acceptance rule
+
+No capability is complete because a class, checkbox, or prototype exists. Before marking an item complete, identify its owner and callers, prove it is reachable in the real task path, add positive and negative/ambiguous tests, pass the relevant compile/test/lint workflow, and complete device validation whenever Android/provider/app behavior is involved. Preserve working behavior, make one focused file change per commit, and report limitations honestly.
+
+---
+
 # SAHAB Intelligence Roadmap
 
 **Current source baseline:** 0.43.10 (versionCode 57), branch main.
