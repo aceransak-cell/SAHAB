@@ -34,6 +34,7 @@ sealed class SahabCommand {
     data class Drag(val source: String, val destination: String) : SahabCommand()
     data object DismissKeyboard : SahabCommand()
     data object CopySelection : SahabCommand()
+    data object CopyChatGptCodeBlock : SahabCommand()
     data object PasteIntoField : SahabCommand()
     data object SelectAllText : SahabCommand()
     data object DeletePreviousWord : SahabCommand()
