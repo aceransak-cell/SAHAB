@@ -5,6 +5,15 @@ import android.content.Intent
 import android.os.Handler
 
 /**
+ * Avoids redundant launcher requests when the requested app is already active.
+ * Background tasks are intentionally not treated as foreground: UI interaction
+ * requires bringing that existing task to the front.
+ */
+internal object ForegroundAppLaunchPolicy {
+    fun shouldLaunch(isTargetForeground: Boolean): Boolean = !isTargetForeground
+}
+
+/**
  * Executes commands that launch apps or hand off to external app workflows.
  */
 internal class VoiceAppNavigationCommandExecutor(
@@ -60,17 +69,25 @@ internal class VoiceAppNavigationCommandExecutor(
                 saveStatus("أنهيت وضع تصوير الأسئلة.")
             }
             SahabCommand.OpenChatGPT -> {
-                val accepted = SahabAccessibilityService.launchApp("com.openai.chatgpt")
-                if (accepted) {
-                    verifyForegroundLaunch(
-                        action = "OPEN_CHATGPT",
-                        expectedPackage = "com.openai.chatgpt",
-                        successMessage = "ظهر تطبيق ChatGPT في المقدمة.",
-                        ambiguousMessage = "أرسلت طلب فتح ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. افتحه يدوياً قبل متابعة الأوامر."
+                val packageName = "com.openai.chatgpt"
+                if (!ForegroundAppLaunchPolicy.shouldLaunch(
+                        SahabAccessibilityService.isPackageForeground(packageName)
                     )
+                ) {
+                    saveStatus("تطبيق ChatGPT مفتوح بالفعل في المقدمة؛ لن أعيد فتحه.")
                 } else {
-                    SahabDiagnostics.record(context, "OPEN_CHATGPT", false)
-                    saveStatus("تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
+                    val accepted = SahabAccessibilityService.launchApp(packageName)
+                    if (accepted) {
+                        verifyForegroundLaunch(
+                            action = "OPEN_CHATGPT",
+                            expectedPackage = packageName,
+                            successMessage = "ظهر تطبيق ChatGPT في المقدمة.",
+                            ambiguousMessage = "أرسلت طلب فتح ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. افتحه يدوياً قبل متابعة الأوامر."
+                        )
+                    } else {
+                        SahabDiagnostics.record(context, "OPEN_CHATGPT", false)
+                        saveStatus("تعذر فتح ChatGPT من الخلفية؛ افتحه يدوياً ثم تابع الأوامر.")
+                    }
                 }
             }
             SahabCommand.ReturnToPreviousApp -> returnToPreviousApp()
