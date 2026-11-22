@@ -59,7 +59,7 @@ internal object ScreenOnnxUiDetector {
         val metadataFile = File(directory, METADATA_FILE)
         if (!model.isFile || !metadataFile.isFile ||
             model.length() !in 1L..MAX_MODEL_BYTES ||
-            metadataFile.length() !in 1L..MAX_METADATA_BYTES
+            metadataFile.length() !in 1L..MAX_METADATA_BYTES.toLong()
         ) return false
         val config = runCatching {
             parseMetadata(JSONObject(metadataFile.readText(Charsets.UTF_8)))
