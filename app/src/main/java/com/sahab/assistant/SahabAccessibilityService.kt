@@ -184,13 +184,18 @@ class SahabAccessibilityService : AccessibilityService() {
         if (start < 0) return false
         val endStart = value.indexOf(endText, start + startText.length, ignoreCase = true)
         if (endStart < 0) return false
-        return field.performAction(
+        val expectedEnd = endStart + endText.length
+        val accepted = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_SELECTION,
             Bundle().apply {
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, endStart + endText.length)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, expectedEnd)
             }
         )
+        if (!accepted) return false
+        val refreshed = rootInActiveWindow?.let { AccessibilityNodeQueries.findFocusedEditable(it, 0) }
+            ?: return false
+        return refreshed.textSelectionStart == start && refreshed.textSelectionEnd == expectedEnd
     }
 
     fun selectAllInFocusedField(): Boolean {
@@ -198,13 +203,17 @@ class SahabAccessibilityService : AccessibilityService() {
         val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
         val length = field.text?.length ?: return false
         if (length <= 0) return false
-        return field.performAction(
+        val accepted = field.performAction(
             AccessibilityNodeInfo.ACTION_SET_SELECTION,
             Bundle().apply {
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, length)
             }
         )
+        if (!accepted) return false
+        val refreshed = rootInActiveWindow?.let { AccessibilityNodeQueries.findFocusedEditable(it, 0) }
+            ?: return false
+        return refreshed.textSelectionStart == 0 && refreshed.textSelectionEnd == length
     }
 
     /**
