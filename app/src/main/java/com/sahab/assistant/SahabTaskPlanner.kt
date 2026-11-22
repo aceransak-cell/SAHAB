@@ -10,15 +10,17 @@ object SahabTaskPlanner {
      * A compound plan is returned only when every clause is understood.
      */
     fun plan(raw: String): SahabTaskPlan? {
-        val clauses = splitExplicitGoalClauses(raw)
+        val clauses = splitGoalClauses(raw)
         if (clauses.size < 2) return planAtomic(raw)
 
-        val clausePlans = clauses.map { clause -> planAtomic(clause) ?: return@map null }
+        val clausePlans = clauses.map { clause -> planAtomic(clause) }
         if (clausePlans.any { it == null }) {
-            // Preserve the established write-then-send grammar, whose first
-            // clause is intentionally a payload rather than a standalone task.
+            // Preserve established grammars whose payload is not a standalone
+            // command, without allowing a broad app-launch match to swallow a goal.
             val establishedCompound = planAtomic(raw)
             return establishedCompound?.takeIf { plan ->
+                val writesToChat = plan.actions.contains(SahabTaskAction.OpenChatGPT) &&
+                    plan.actions.any { it is SahabTaskAction.TypeText }
                 val establishedWriteAndSend =
                     plan.actions.any { it is SahabTaskAction.TypeText } &&
                         SahabTaskAction.SendMessage in plan.actions
@@ -26,32 +28,89 @@ object SahabTaskPlanner {
                     .let { it as? SahabTaskAction.OpenUrl }
                     ?.url
                     ?.startsWith("https://www.google.com/search?q=") == true
-                establishedWriteAndSend || singleWebSearch
+                writesToChat || establishedWriteAndSend || singleWebSearch
             }
         }
-        val actions = clausePlans.filterNotNull().flatMap { it.actions }
+
+        val completePlans = clausePlans.filterNotNull()
+        val actions = completePlans.flatMap { it.actions }
         if (actions.isEmpty()) return null
 
-        val steps = mutableListOf<SahabTaskStep>()
-        var previousStepId: String? = null
-        clausePlans.filterNotNull().forEachIndexed { clauseIndex, clausePlan ->
-            clausePlan.actions.forEachIndexed { actionIndex, action ->
-                val stepId = "goal-${clauseIndex + 1}-step-${actionIndex + 1}"
-                val dependencies = if (actionIndex > 0) {
-                    setOf("goal-${clauseIndex + 1}-step-$actionIndex")
-                } else {
-                    previousStepId?.let(::setOf) ?: emptySet()
-                }
-                steps += SahabTaskStep(stepId, action, dependencies)
-                previousStepId = stepId
-            }
-        }
-
-        val description = clausePlans.filterNotNull().joinToString(" ثم ") { it.description }
-        val graph = SahabTaskGraph(steps)
+        val hasExplicitSequence = containsExplicitSequence(raw)
+        val graph = buildDependencyGraph(actions, preserveSpokenOrder = hasExplicitSequence)
         if (!graph.validate(actions).isValid) return null
+
+        val description = completePlans.joinToString(
+            if (hasExplicitSequence) " ثم " else "، "
+        ) { it.description }
         return SahabTaskPlan(description, actions, graph)
     }
+
+    /**
+     * Explicit temporal markers preserve the spoken order. A bare conjunction
+     * splits only when it introduces another recognizable action verb, avoiding
+     * accidental edits to names and verbatim text payloads.
+     */
+    private fun splitGoalClauses(raw: String): List<String> {
+        val separator = Regex(
+            "\\s*(?:،?\\s*(?:ثم|وبعدها|وبعد ذلك|بعد ذلك)\\s*|" +
+                "\\s+و(?=(?:افتح|شغل|ابحث|دور|فتش|اكتب|ارسل|ابعث|انتقل|اقرأ|لخص)\\s)|\\s*;\\s*)",
+            RegexOption.IGNORE_CASE
+        )
+        return raw.split(separator)
+            .map { it.trim().trim(',', '،', ';', ' ') }
+            .filter { it.isNotBlank() }
+    }
+
+    private fun containsExplicitSequence(raw: String): Boolean =
+        Regex("(?:\\bثم\\b|وبعدها|وبعد ذلك|بعد ذلك|;)").containsMatchIn(raw)
+
+    /**
+     * Infer only dependencies guaranteed by the action semantics. This is not
+     * permission to invent missing actions or execute independent UI operations
+     * concurrently.
+     */
+    private fun buildDependencyGraph(
+        actions: List<SahabTaskAction>,
+        preserveSpokenOrder: Boolean
+    ): SahabTaskGraph {
+        val steps = actions.mapIndexed { index, action ->
+            val id = "goal-step-${index + 1}"
+            val dependencies = linkedSetOf<String>()
+
+            if (preserveSpokenOrder && index > 0) {
+                dependencies += "goal-step-$index"
+            } else if (!preserveSpokenOrder) {
+                when (action) {
+                    is SahabTaskAction.TypeText -> {
+                        if (action.chatComposerOnly) {
+                            actions.indices.firstOrNull { candidate ->
+                                actions[candidate] == SahabTaskAction.OpenChatGPT
+                            }?.let { dependencies += "goal-step-${it + 1}" }
+                        }
+                    }
+                    SahabTaskAction.SendMessage -> {
+                        actions.indices.lastOrNull { candidate ->
+                            candidate < index && actions[candidate] is SahabTaskAction.TypeText
+                        }?.let { dependencies += "goal-step-${it + 1}" }
+                    }
+                    is SahabTaskAction.SearchInApp -> {
+                        actions.indices.firstOrNull { candidate ->
+                            val prerequisite = actions[candidate] as? SahabTaskAction.OpenInstalledApp
+                            candidate != index && prerequisite != null &&
+                                AppCatalog.normalize(prerequisite.spokenName) ==
+                                AppCatalog.normalize(action.spokenName)
+                        }?.let { dependencies += "goal-step-${it + 1}" }
+                    }
+                    else -> Unit
+                }
+            }
+
+            SahabTaskStep(id, action, dependencies)
+        }
+        return SahabTaskGraph(steps)
+    }
+
 
     /**
      * Split only on explicit temporal/sequence language. The conjunction "و"
