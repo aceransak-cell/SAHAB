@@ -37,10 +37,12 @@ def load_model(checkpoint_path: Path):
 
 def preprocess(path: Path) -> np.ndarray:
     with Image.open(path) as source:
-        image = ImageOps.fit(
+        image = ImageOps.pad(
             source.convert("RGB"),
             (IMAGE_SIZE, IMAGE_SIZE),
             method=Image.Resampling.LANCZOS,
+            color=(16, 16, 16),
+            centering=(0.5, 0.5),
         )
     array = np.asarray(image, dtype=np.float32) / 255.0
     return np.transpose(array, (2, 0, 1))[None, ...].astype(np.float32)
