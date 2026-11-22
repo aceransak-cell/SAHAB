@@ -109,6 +109,14 @@ internal class VoiceTaskPlanExecutor(
                         action.query,
                         generation,
                         adaptiveRetryBudget,
+                        { message ->
+                            if (index + 1 < orderedActions.size) {
+                                saveStatus("$message أتابع المصدر أو الخطوة التالية...")
+                                runStep(index + 1)
+                            } else {
+                                finish(message, true)
+                            }
+                        },
                         ::finish
                     )
                 }
@@ -117,6 +125,14 @@ internal class VoiceTaskPlanExecutor(
                         action,
                         generation,
                         adaptiveRetryBudget,
+                        { message ->
+                            if (index + 1 < orderedActions.size) {
+                                saveStatus("$message أتابع المصدر أو الخطوة التالية...")
+                                runStep(index + 1)
+                            } else {
+                                finish(message, true)
+                            }
+                        },
                         ::finish
                     )
                 }
