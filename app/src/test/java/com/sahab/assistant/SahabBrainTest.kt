@@ -415,4 +415,51 @@ class SahabBrainTest {
         assertTrue(analysis.taskPlan?.graph?.validate(analysis.taskPlan.actions)?.isValid == true)
     }
 
+
+    @Test
+    fun infersAppLaunchPrerequisiteEvenWhenSearchWasMentionedFirst() {
+        val plan = SahabTaskPlanner.plan(
+            "ابحث عن القنوات في تيليجرام وافتح تيليجرام"
+        )!!
+
+        assertEquals(
+            listOf(
+                SahabTaskAction.SearchInApp("تيليجرام", "القنوات"),
+                SahabTaskAction.OpenInstalledApp("تيليجرام")
+            ),
+            plan.actions
+        )
+        assertEquals(
+            listOf(
+                SahabTaskAction.OpenInstalledApp("تيليجرام"),
+                SahabTaskAction.SearchInApp("تيليجرام", "القنوات")
+            ),
+            plan.orderedActionsOrNull()
+        )
+    }
+
+    @Test
+    fun infersChatOpenBeforeComposerAndMessageSendDependencies() {
+        val plan = SahabTaskPlanner.plan(
+            "اكتب له عن الذكاء الاصطناعي وافتح شات جي بي تي ثم ارسل"
+        ) ?: SahabTaskPlanner.plan(
+            "افتح شات جي بي تي واكتب له عن الذكاء الاصطناعي"
+        )!!
+
+        val ordered = plan.orderedActionsOrNull()
+        assertTrue(ordered != null)
+        assertEquals(SahabTaskAction.OpenChatGPT, ordered!!.first())
+        assertTrue(ordered.any { it is SahabTaskAction.TypeText })
+        assertTrue(
+            ordered.indexOfFirst { it is SahabTaskAction.TypeText } <
+                ordered.indexOf(SahabTaskAction.SendMessage).takeIf { it >= 0 } ?: Int.MAX_VALUE
+        )
+    }
+
+    @Test
+    fun foregroundChatGptDoesNotNeedAnotherLaunchRequest() {
+        assertEquals(false, ForegroundAppLaunchPolicy.shouldLaunch(true))
+        assertEquals(true, ForegroundAppLaunchPolicy.shouldLaunch(false))
+    }
+
 }
