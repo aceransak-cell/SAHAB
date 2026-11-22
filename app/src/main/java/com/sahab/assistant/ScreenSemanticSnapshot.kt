@@ -37,7 +37,7 @@ internal data class ScreenElementSnapshot(
 ) {
     val actionable: Boolean
         get() = visible && enabled &&
-            (clickable || longClickable || focusable || editable || scrollable ||
+            (clickable || longClickable || editable || scrollable ||
                 checkable || actions.any {
                     it in setOf(
                         "نقر", "ضغط مطوّل", "تمرير للأمام", "تمرير للخلف",
