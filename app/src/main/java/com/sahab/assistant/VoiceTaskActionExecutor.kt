@@ -68,6 +68,7 @@ internal class VoiceTaskActionExecutor(
                     val opened = AppCatalog.launch(context, action.spokenName)
                     if (opened == null) finish("وجدت ${installed.label} لكنه لم يفتح. لم أفتح المتصفح.")
                     else handler.postDelayed({
+                        if (!isCurrentTask(generation)) return@postDelayed
                         val foreground = SahabAccessibilityService.isPackageForeground(installed.packageName)
                         val verification = VoiceTaskActionVerifier.classify(
                             actionAccepted = true,
