@@ -269,29 +269,6 @@ object SahabTaskPlanner {
         ))
 
         val explicitWebsite = text.startsWith("افتح موقع ") || text.startsWith("افتح الموقع ")
-        val open = Regex("^(?:افتح|فتح|شغل|ودني|وديني|خذني|دخلني|ادخل|روح|روحلي|اذهب|انتقل|open|launch|start|go to)(?:\\s+(?:الى|الي|على|علي|لي))?\\s+(.+)$").find(text)
-        val targetText = open?.groupValues?.get(1)?.trim()
-        if (!targetText.isNullOrBlank()) {
-            // System navigation phrases (home, back, previous app) share the same verbs
-            // as app launching; leave them to VoiceCommandParser instead of treating
-            // the destination as an installed-app name.
-            val systemNavigation = VoiceCommandParser.parse(raw)
-            if (systemNavigation is SahabCommand.Navigate ||
-                systemNavigation == SahabCommand.ReturnToPreviousApp) return null
-            if (explicitWebsite) {
-                val site = targetText.removePrefix("موقع ").removePrefix("الموقع ").trim()
-                val known = TaskDestinationResolver.knownWebsite(site)
-                if (known != null) return SahabTaskPlan("فتح موقع $site", listOf(SahabTaskAction.OpenUrl(known, site)))
-                val direct = TaskDestinationResolver.normalizeWebsite(site)
-                if (direct != null) return SahabTaskPlan("فتح موقع $site", listOf(SahabTaskAction.OpenUrl(direct, site)))
-                return SahabTaskPlan("البحث عن الموقع $site", listOf(SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + TaskDestinationResolver.encodeQueryComponent(site), "نتائج الموقع")))
-            }
-            val directWebsite = TaskDestinationResolver.normalizeDeepLink(targetText)
-            if (directWebsite != null) return SahabTaskPlan("فتح الرابط $targetText", listOf(SahabTaskAction.OpenUrl(directWebsite, targetText)))
-            val appName = targetText.removePrefix("تطبيق ").removePrefix("التطبيق ").removePrefix("برنامج ").removePrefix("the ").removeSuffix(" app").trim()
-            return SahabTaskPlan("البحث عن التطبيق المثبت: $appName", listOf(SahabTaskAction.OpenInstalledApp(appName)))
-        }
-
         // Only create a send plan when the user explicitly requested sending.
         // Separate the send instruction first, then parse the text payload so field
         // targeting phrases never leak into the literal text being typed.
@@ -323,6 +300,30 @@ object SahabTaskPlanner {
                 )
             }
         }
+
+        val open = Regex("^(?:افتح|فتح|شغل|ودني|وديني|خذني|دخلني|ادخل|روح|روحلي|اذهب|انتقل|open|launch|start|go to)(?:\\s+(?:الى|الي|على|علي|لي))?\\s+(.+)$").find(text)
+        val targetText = open?.groupValues?.get(1)?.trim()
+        if (!targetText.isNullOrBlank()) {
+            // System navigation phrases (home, back, previous app) share the same verbs
+            // as app launching; leave them to VoiceCommandParser instead of treating
+            // the destination as an installed-app name.
+            val systemNavigation = VoiceCommandParser.parse(raw)
+            if (systemNavigation is SahabCommand.Navigate ||
+                systemNavigation == SahabCommand.ReturnToPreviousApp) return null
+            if (explicitWebsite) {
+                val site = targetText.removePrefix("موقع ").removePrefix("الموقع ").trim()
+                val known = TaskDestinationResolver.knownWebsite(site)
+                if (known != null) return SahabTaskPlan("فتح موقع $site", listOf(SahabTaskAction.OpenUrl(known, site)))
+                val direct = TaskDestinationResolver.normalizeWebsite(site)
+                if (direct != null) return SahabTaskPlan("فتح موقع $site", listOf(SahabTaskAction.OpenUrl(direct, site)))
+                return SahabTaskPlan("البحث عن الموقع $site", listOf(SahabTaskAction.OpenUrl("https://www.google.com/search?q=" + TaskDestinationResolver.encodeQueryComponent(site), "نتائج الموقع")))
+            }
+            val directWebsite = TaskDestinationResolver.normalizeDeepLink(targetText)
+            if (directWebsite != null) return SahabTaskPlan("فتح الرابط $targetText", listOf(SahabTaskAction.OpenUrl(directWebsite, targetText)))
+            val appName = targetText.removePrefix("تطبيق ").removePrefix("التطبيق ").removePrefix("برنامج ").removePrefix("the ").removeSuffix(" app").trim()
+            return SahabTaskPlan("البحث عن التطبيق المثبت: $appName", listOf(SahabTaskAction.OpenInstalledApp(appName)))
+        }
+
         return null
     }
 
