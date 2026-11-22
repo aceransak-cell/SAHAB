@@ -68,6 +68,7 @@ enum class SahabRequiredEvidence {
     MESSAGE_VISIBLE_AFTER_SEND,
     SCREEN_CHANGED,
     EXTERNAL_PAGE_VISIBLE,
+    FRESH_SCREEN_CONTEXT,
     NONE
 }
 
@@ -82,6 +83,7 @@ data class SahabGoalRequirement(
     val target: String? = null,
     val input: String? = null,
     val dependsOn: Set<String> = emptySet(),
+    val preconditions: Set<SahabRequiredEvidence> = emptySet(),
     val requiredEvidence: SahabRequiredEvidence = SahabRequiredEvidence.NONE,
     val risk: SahabGoalRisk = SahabGoalRisk.UNKNOWN
 )
@@ -324,6 +326,18 @@ object SahabBrain {
             is SahabTaskAction.ClickScreenElement -> SahabRequiredEvidence.SCREEN_CHANGED
             is SahabTaskAction.OpenUrl -> SahabRequiredEvidence.EXTERNAL_PAGE_VISIBLE
         }
+        val preconditions = when (action) {
+            is SahabTaskAction.SearchInApp ->
+                setOf(SahabRequiredEvidence.APP_IN_FOREGROUND)
+            is SahabTaskAction.SearchCurrentApp, is SahabTaskAction.ClickScreenElement ->
+                setOf(SahabRequiredEvidence.FRESH_SCREEN_CONTEXT)
+            is SahabTaskAction.TypeText -> if (action.chatComposerOnly) {
+                setOf(SahabRequiredEvidence.APP_IN_FOREGROUND)
+            } else emptySet()
+            SahabTaskAction.SendMessage ->
+                setOf(SahabRequiredEvidence.TEXT_VISIBLE_IN_FIELD)
+            else -> emptySet()
+        }
         val risk = when (action) {
             SahabTaskAction.SendMessage -> SahabGoalRisk.NON_IDEMPOTENT
             is SahabTaskAction.SearchInApp,
@@ -338,6 +352,7 @@ object SahabBrain {
             target = target,
             input = input,
             dependsOn = step.dependencies,
+            preconditions = preconditions,
             requiredEvidence = evidence,
             risk = risk
         )
