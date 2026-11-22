@@ -266,7 +266,7 @@ object VoiceCommandParser {
             return SahabCommand.Scroll(if (up) SahabCommand.Direction.UP else SahabCommand.Direction.DOWN,
                 amount.coerceIn(1, 10), fraction)
         }
-        if (listOf("معادلة", "قانون", "اشرح", "ما هي", "ماهي", "احسب", "سرعة الضوء", "التصبن", "التصوبن").any(text::contains)) {
+        if (listOf("معادلة", "قانون", "اشرح", "ما هي", "ماهي", "احسب", "سرعة الضوء", "التصبن", "التصوبن", "الحروف", "الحرف", "الابجدية", "الهجاء", "تعلم الحروف", "علمني الحروف").any(text::contains)) {
             return SahabCommand.AcademicQuestion(raw.trim())
         }
 
