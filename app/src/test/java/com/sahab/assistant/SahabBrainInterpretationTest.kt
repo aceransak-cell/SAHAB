@@ -65,6 +65,17 @@ class SahabBrainInterpretationTest {
     }
 
     @Test
+    fun classifiesRecentlyAddedClipboardAndMultiAppCommands() {
+        val copyCode = SahabBrain.interpret("انسخ الكود من شات جي بي تي")
+        assertEquals(SahabCommand.CopyChatGptCodeBlock, copyCode.command)
+        assertEquals(SahabIntentDomain.TEXT_EDITING, copyCode.domain)
+
+        val openBoth = SahabBrain.interpret("افتح شات جي بي تي وترمكس")
+        assertEquals(SahabCommand.OpenChatGPTAndTermux, openBoth.command)
+        assertEquals(SahabIntentDomain.APP_LAUNCH, openBoth.domain)
+    }
+
+    @Test
     fun contextExpiresAndDoesNotCrossApps() {
         val analysis = SahabBrain.interpret("اقرأ النتائج")
         DialogueContextMemory.clear()
