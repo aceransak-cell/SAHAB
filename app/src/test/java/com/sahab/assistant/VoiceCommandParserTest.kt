@@ -122,6 +122,26 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun recognizesDedicatedChatGptTermuxCodeBlockCopyWithoutChangingImageCopy() {
+        listOf(
+            "انسخ أمر ترمكس",
+            "انسخ كود ترمكس",
+            "انسخ أمر تيرمكس",
+            "انسخ الكود من شات جي بي تي",
+            "انسخ كود الشات",
+            "copy termux command"
+        ).forEach { phrase ->
+            assertEquals(
+                "phrase: $phrase",
+                SahabCommand.CopyChatGptCodeBlock,
+                VoiceCommandParser.parse(phrase)
+            )
+        }
+        assertEquals(SahabCommand.CopySelection, VoiceCommandParser.parse("انسخ النص"))
+        assertEquals(SahabCommand.ImportQuestionImage, VoiceCommandParser.parse("انسخ نص الصورة"))
+    }
+
+    @Test
     fun keepsImageImportDistinctFromClipboardCopy() {
         assertEquals(SahabCommand.ImportQuestionImage, VoiceCommandParser.parse("اختر صورة"))
         assertEquals(SahabCommand.ImportQuestionImage, VoiceCommandParser.parse("انسخ نص الصورة"))
