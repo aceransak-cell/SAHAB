@@ -61,7 +61,7 @@ internal class AccessibilityScreenReader(
                             service.resources.displayMetrics
                         )
 
-                        val detectorBitmap = if (
+                        val classifierBitmap = if (
                             needsBackVisualEvidence && ScreenOnnxUiClassifier.isModelInstalled(service)
                         ) {
                             runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
@@ -72,14 +72,14 @@ internal class AccessibilityScreenReader(
                             val baseText = ScreenTextFusion.merge(accessibilityText, ocrResult.text)
                             val ocrAlreadyNamesBack = listOf("back", "رجوع", "عودة", "назад")
                                 .any { token -> ocrResult.text.contains(token, ignoreCase = true) }
-                            if (detectorBitmap == null || ocrAlreadyNamesBack) {
-                                detectorBitmap?.let { if (!it.isRecycled) it.recycle() }
+                            if (classifierBitmap == null || ocrAlreadyNamesBack) {
+                                classifierBitmap?.let { if (!it.isRecycled) it.recycle() }
                                 callback(baseText)
                                 return@recognize
                             }
 
-                            ScreenOnnxUiClassifier.classifyAsync(service, detectorBitmap, snapshot) { classification ->
-                                if (!detectorBitmap.isRecycled) detectorBitmap.recycle()
+                            ScreenOnnxUiClassifier.classifyAsync(service, classifierBitmap, snapshot) { classification ->
+                                if (!classifierBitmap.isRecycled) classifierBitmap.recycle()
                                 if (!classification.available || classification.candidates.isEmpty()) {
                                     callback(baseText)
                                     return@classifyAsync
