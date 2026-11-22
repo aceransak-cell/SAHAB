@@ -60,7 +60,7 @@ object AcademicMathEngine {
      */
     private fun normalizeArabicNumberWords(source: String): String {
         val units = mapOf(
-            "صفر" to 0L, "واحد" to 1L, "واحدة" to 1L, "احد" to 1L, "احدى" to 1L,
+            "صفر" to 0L, "واحد" to 1L, "واحدة" to 1L, "احد" to 1L, "احدة" to 1L, "احدى" to 1L,
             "اثنان" to 2L, "اثنين" to 2L, "اثنتان" to 2L, "اثنتين" to 2L, "ثنين" to 2L,
             "ثلاث" to 3L, "ثلاثة" to 3L, "اربع" to 4L, "اربعة" to 4L,
             "خمس" to 5L, "خمسة" to 5L, "ست" to 6L, "ستة" to 6L,
