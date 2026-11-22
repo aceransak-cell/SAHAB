@@ -2,6 +2,11 @@ package com.sahab.assistant
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -205,23 +210,42 @@ internal object ScreenOnnxUiClassifier {
         source: Bitmap,
         snapshot: ScreenSemanticSnapshot,
         element: ScreenElementSnapshot
-    ): Bitmap? = runCatching {
+    ): Bitmap? {
+        if (source.isRecycled) return null
         val scaleX = source.width.toFloat() / snapshot.screenWidth
         val scaleY = source.height.toFloat() / snapshot.screenHeight
-        val centerX = ((element.bounds.left + element.bounds.right) / 2f * scaleX)
-        val centerY = ((element.bounds.top + element.bounds.bottom) / 2f * scaleY)
-        val width = element.bounds.width * scaleX
-        val height = element.bounds.height * scaleY
-        val side = (max(width, height) * 1.25f)
-            .roundToInt()
-            .coerceIn(1, min(source.width, source.height))
-        val left = (centerX - side / 2f).roundToInt().coerceIn(0, source.width - side)
-        val top = (centerY - side / 2f).roundToInt().coerceIn(0, source.height - side)
-        val square = Bitmap.createBitmap(source, left, top, side, side)
-        val scaled = Bitmap.createScaledBitmap(square, INPUT_SIZE, INPUT_SIZE, true)
-        if (scaled !== square && !square.isRecycled) square.recycle()
-        scaled
-    }.getOrNull()
+        val paddingX = max(2f, element.bounds.width * scaleX * 0.15f)
+        val paddingY = max(2f, element.bounds.height * scaleY * 0.15f)
+        val left = ((element.bounds.left * scaleX) - paddingX).toInt().coerceIn(0, source.width - 1)
+        val top = ((element.bounds.top * scaleY) - paddingY).toInt().coerceIn(0, source.height - 1)
+        val right = ((element.bounds.right * scaleX) + paddingX).roundToInt().coerceIn(left + 1, source.width)
+        val bottom = ((element.bounds.bottom * scaleY) + paddingY).roundToInt().coerceIn(top + 1, source.height)
+        val sourceRect = Rect(left, top, right, bottom)
+        val cropWidth = sourceRect.width()
+        val cropHeight = sourceRect.height()
+        if (cropWidth <= 0 || cropHeight <= 0) return null
+
+        val scale = min(INPUT_SIZE.toFloat() / cropWidth, INPUT_SIZE.toFloat() / cropHeight)
+        val destinationWidth = (cropWidth * scale).roundToInt().coerceIn(1, INPUT_SIZE)
+        val destinationHeight = (cropHeight * scale).roundToInt().coerceIn(1, INPUT_SIZE)
+        val destinationLeft = (INPUT_SIZE - destinationWidth) / 2
+        val destinationTop = (INPUT_SIZE - destinationHeight) / 2
+        val destinationRect = RectF(
+            destinationLeft.toFloat(),
+            destinationTop.toFloat(),
+            (destinationLeft + destinationWidth).toFloat(),
+            (destinationTop + destinationHeight).toFloat()
+        )
+
+        return runCatching {
+            Bitmap.createBitmap(INPUT_SIZE, INPUT_SIZE, Bitmap.Config.ARGB_8888).also { output ->
+                val canvas = Canvas(output)
+                canvas.drawColor(Color.rgb(16, 16, 16))
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                canvas.drawBitmap(source, sourceRect, destinationRect, paint)
+            }
+        }.getOrNull()
+    }
 
     private fun classifyCrop(sessionState: SessionState, crop: Bitmap): Float? {
         val input = bitmapToNchw(crop)
