@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -71,6 +72,10 @@ def main():
     parser.add_argument("--manifest", type=Path, default=None)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/nav001"))
     parser.add_argument("--calibration-samples", type=int, default=256)
+    parser.add_argument("--sources-json", type=Path, required=True)
+    parser.add_argument("--validation-report", type=Path, default=None)
+    parser.add_argument("--p95-latency-ms", type=float, default=None)
+    parser.add_argument("--peak-ram-mb", type=float, default=None)
     args = parser.parse_args()
 
     import onnx
@@ -124,6 +129,62 @@ def main():
     if int8_outputs[0].shape != (1, 2):
         raise SystemExit(f"Unexpected INT8 output shape: {int8_outputs[0].shape}")
 
+    if int8_path.stat().st_size > 5_000_000:
+        raise SystemExit(
+            f"INT8 model exceeds the 5 MB pilot budget: {int8_path.stat().st_size} bytes"
+        )
+
+    validation_path = args.validation_report or args.output_dir / "validation_report.json"
+    if not validation_path.is_file():
+        raise SystemExit("A qualified validation_report.json from train_nav001_classifier.py is required")
+    validation_report = json.loads(validation_path.read_text(encoding="utf-8"))
+    release_gate = validation_report.get("release_gate", {})
+    test_metrics = validation_report.get("test_metrics", {})
+    threshold_report = validation_report.get("validation_threshold_selection", {})
+    if not release_gate.get("qualified", False):
+        raise SystemExit("NAV_001 held-out test did not pass its precision/recall release gate")
+    precision = float(test_metrics.get("precision", 0.0))
+    recall = float(test_metrics.get("recall", 0.0))
+    threshold = float(threshold_report.get("threshold", -1.0))
+    if precision < 0.95 or recall < 0.85 or not 0.05 <= threshold <= 0.99:
+        raise SystemExit("Validation report does not meet NAV_001 release thresholds")
+    if args.p95_latency_ms is not None and args.p95_latency_ms > 150:
+        raise SystemExit("Measured Android p95 latency exceeds 150 ms")
+    if args.peak_ram_mb is not None and args.peak_ram_mb > 64:
+        raise SystemExit("Measured Android peak RAM exceeds 64 MB")
+
+    sources_payload = json.loads(args.sources_json.read_text(encoding="utf-8"))
+    registry = {
+        item["source_id"]: item for item in sources_payload.get("sources", [])
+    }
+    source_ids = sorted({item["source_id"] for item in manifest.get("samples", [])})
+    if not source_ids:
+        raise SystemExit("Training manifest contains no source provenance")
+    approved_sources = []
+    for source_id in source_ids:
+        source = registry.get(source_id)
+        if not source:
+            raise SystemExit(f"Unknown dataset source in manifest: {source_id}")
+        if (
+            source.get("image_rights") != "approved_for_training"
+            or source.get("annotation_rights") != "approved_for_training"
+            or source.get("license_id") != "CC0-1.0"
+            or not str(source.get("source_url", "")).startswith("https://")
+        ):
+            raise SystemExit(f"Source is not approved CC0 training material: {source_id}")
+        approved_sources.append({
+            "source_id": source_id,
+            "source_url": source["source_url"],
+            "license_id": source["license_id"],
+        })
+
+    manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    sources_sha = hashlib.sha256(args.sources_json.read_bytes()).hexdigest()
+    dataset_provenance_sha = hashlib.sha256(
+        f"{manifest_sha}:{sources_sha}".encode("ascii")
+    ).hexdigest()
+    model_sha = hashlib.sha256(int8_path.read_bytes()).hexdigest()
+
     metadata = {
         "class_id": "NAV_001",
         "labels": ["not_back", "back"],
@@ -131,13 +192,30 @@ def main():
         "input": [1, 3, IMAGE_SIZE, IMAGE_SIZE],
         "input_color": "RGB",
         "input_range": [0.0, 1.0],
-        "preprocessing": "PIL RGB; aspect-preserving ImageOps.fit to 224x224 with Lanczos; NCHW float32",
+        "preprocessing": "PIL RGB; ImageOps.pad to 224x224 with Lanczos and RGB(16,16,16) padding; NCHW float32",
         "outputs": {"class_logits": ["not_back", "back"]},
+        "model_sha256": model_sha,
+        "model_size_bytes": int8_path.stat().st_size,
+        "dataset_provenance_sha256": dataset_provenance_sha,
+        "license_id": "CC0-1.0",
+        "sources": approved_sources,
+        "validation": {
+            "qualified": True,
+            "precision": precision,
+            "recall": recall,
+            "threshold": threshold,
+            "p95_latency_ms": args.p95_latency_ms,
+            "peak_ram_mb": args.peak_ram_mb,
+            "test_positive_support": int(test_metrics.get("positive_support", 0)),
+            "test_negative_support": int(test_metrics.get("negative_support", 0)),
+        },
         "fp32_bytes": fp32_path.stat().st_size,
         "int8_bytes": int8_path.stat().st_size,
         "calibration_samples": len(calibration_paths),
         "runtime_smoke_test": "passed",
-        "device_latency_and_ram": "not measured; Android device benchmark required",
+        "device_benchmark_required": (
+            args.p95_latency_ms is None or args.peak_ram_mb is None
+        ),
     }
     (args.output_dir / "model_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
