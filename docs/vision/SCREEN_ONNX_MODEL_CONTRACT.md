@@ -1,69 +1,75 @@
-# SAHAB compact on-device screen detector
+# SAHAB compact NAV_001 candidate classifier
 
 ## Runtime status
 
-The Android ONNX adapter is a lazy, optional one-class pilot for `NAV_001` (Back / رجوع). It is not a 300-class detector and does not bundle model weights in the APK. The repository currently contains no trained NAV_001 ONNX artifact, so detection remains inactive until a model passes the admission gates and is installed.
+The Android ONNX adapter is a lazy, optional binary candidate-crop classifier for `NAV_001` (Back / رجوع), using the repository's MobileNetV3-Small INT8 training/export pipeline. It is not a full-screen object detector. Accessibility supplies candidate element bounds; the model classifies only small, visible, actionable top-bar crops. A visual classification never creates a tap coordinate by itself.
 
-The 300-class Faster R-CNN MobileNetV3 pipeline remains a research/training baseline. It is not accepted by this Android runtime and must not be shipped as a screen model.
+No trained INT8 model artifact is currently included in the repository, so the optional classifier remains inactive until a qualified model is exported and installed.
+
+The 300-class Faster R-CNN MobileNetV3 pipeline remains a research/training baseline. It is not accepted by this Android runtime.
 
 ## Runtime files
 
 The installer stores the model in app-private storage:
 
-- `filesDir/models/nav_001/nav_001_yolo_int8.onnx`
-- `filesDir/models/nav_001/nav_001_yolo_int8.metadata.json`
+- `filesDir/models/nav_001/sahab_nav001_int8.onnx`
+- `filesDir/models/nav_001/model_metadata.json`
 
-Use `ScreenOnnxUiDetector.installModelFromUris` with the model and metadata selected through Android's document picker. Installation is staged, checksum-verified, graph-validated, and atomically swapped. If the swap fails, the previous model directory is restored.
+Use `ScreenOnnxUiClassifier.installModelFromUris` with the model and metadata selected through Android's document picker. Installation is staged, SHA-256 verified, graph validated, and atomically swapped. If the swap fails, the previous working model directory is restored.
 
-The model is loaded only when visual inference is requested. The runtime keeps one ONNX session and serializes inference on one worker. No model is downloaded automatically because no approved model URL/artifact is available yet.
+The model is loaded only when visual classification is needed. The runtime keeps one ONNX session and serializes inference on one worker. No model is downloaded automatically because no approved hosted artifact is available yet.
 
 ## Required model signature
 
-- Architecture identifier: `yolov8n-int8`.
-- Exactly one semantic class: `NAV_001`.
-- Model file maximum: 5 MB.
-- Input: float32 NCHW RGB tensor, shape `[1, 3, 640, 640]`.
-- Input range: `[0, 1]`.
-- Preprocessing: aspect-preserving 640×640 letterbox with reversible source-coordinate mapping.
-- Output format: YOLOv8 single-class tensor `[1,5,N]` or `[1,N,5]`.
-- Per candidate: center-x, center-y, width, height, class score; coordinates are model-input pixels and score is in `[0,1]`.
+- Architecture: `torchvision-mobilenet-v3-small`.
+- Classes: `not_back`, `back`; semantic class ID: `NAV_001`.
+- Model file maximum: 5,000,000 bytes.
+- Input: float32 NCHW RGB tensor, shape `[1,3,224,224]`.
+- Input range: `[0,1]`.
+- Preprocessing: RGB conversion, center crop to square, resize to 224×224, NCHW float32.
+- Input name: `candidate_rgb`.
+- Output name: `class_logits`, shape `[batch,2]`.
 
-The runtime rejects generic COCO weights, multi-class models, objectness-based YOLOv5 output, incompatible input/output shapes, missing provenance, and unverified hashes.
+The classifier scores candidate crops supplied by Accessibility. It does not search the whole screen or invent candidate boxes. It only considers small, actionable elements in the upper-left/top-bar region, and the action path must still revalidate any match against the live Accessibility tree and screen fingerprint.
 
 ## Required metadata
 
-The JSON must include:
+The exporter must include:
 
-- `architecture`: `yolov8n-int8`
+- `architecture`: `torchvision-mobilenet-v3-small`
 - `class_id`: `NAV_001`
-- `output_format`: `yolov8-single-class`
-- `input_shape`: `[1,3,640,640]`
+- `labels`: `["not_back","back"]`
+- `input`: `[1,3,224,224]`
 - `input_color`: `RGB`
 - `input_range`: `[0.0,1.0]`
-- `model_sha256`: 64-character SHA-256 hex digest
-- `source_url`, `license_id`, and `dataset_provenance_sha256`
+- `outputs.class_logits`
+- `model_sha256` and `dataset_provenance_sha256`
+- approved `sources` with source ID, source URL, and license
+- `validation.qualified` = true
 - `validation.precision` >= 0.95
 - `validation.recall` >= 0.85
+- `validation.threshold` selected on validation data
 - `validation.p95_latency_ms` <= 150
 - `validation.peak_ram_mb` <= 64
+- `model_size_bytes` <= 5,000,000
 
-The runtime validates these fields before accepting the model. The values must come from real held-out evaluation and representative Android-device measurements, never estimates.
+Device latency and peak RAM must be measured on a representative Android device. Missing measurements intentionally prevent installation; do not substitute estimates.
 
 ## Release budgets
 
 - NAV_001 pilot artifact: <= 5 MB.
-- Cumulative optional visual-model cache: target <= 20 MiB.
-- Additional peak RAM during inference: <= 64 MiB.
-- p95 inference latency: <= 150 ms on a representative mid-range Android device.
+- Cumulative optional visual-model cache: target <= 20 MB.
+- Additional peak RAM during inference: <= 64 MB.
+- p95 inference latency: <= 150 ms.
 
 If these limits cannot be met without unacceptable precision loss, do not ship the model or relax the limits silently.
 
 ## Training and data policy
 
-Positive NAV_001 samples must depict an unambiguous back/return arrow. The CC0 Tiny Buttons Pack is approved only for generic button-appearance examples or correctly reviewed hard negatives; it is not a Back-arrow dataset and must not be relabelled as positive NAV_001 data. Preserve arrow direction and include forward/next, close, menu, and decorative-arrow hard negatives.
+The binary classifier is trained on human-reviewed candidate crops split by application/template family into train, validation, and test. Preserve arrow direction; do not use flips or rotations that change semantics. The CC0 Tiny Buttons source is suitable only for generic button examples or reviewed hard negatives. Arrow sprites must be individually reviewed before they are labelled as Back.
 
-Record source, license, source revision, archive SHA-256, acquisition date, transformation, annotation rationale and human review for every sample. Keep screenshots, datasets and checkpoints outside the Android repository and APK.
+The test split is evaluated once after threshold selection on validation. Only a model meeting the held-out precision/recall gate may be exported for release consideration. Keep screenshots, datasets, checkpoints and model artifacts outside the Android source tree and APK.
 
 ## Safety and privacy
 
-The model produces perception evidence only. A visual box never authorizes a tap. The action path must still revalidate the target against the live Accessibility tree, active-window identity and current screen fingerprint, then verify the post-action result. Missing, malformed, oversized, uncalibrated or incompatible model files fail closed.
+The classifier produces perception evidence only. It cannot tap, swipe, or authorize a gesture. A candidate must still match a live actionable Accessibility node in the same active window and unchanged screen state. Missing, malformed, oversized, unqualified or incompatible model files fail closed.
