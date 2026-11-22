@@ -28,33 +28,48 @@ internal class VoiceTaskActionExecutor(
 
         when (action) {
             SahabTaskAction.OpenChatGPT -> {
-                val matches = AppCatalog.findMatches(context, "شات جي بي تي")
-                val installed = matches.singleOrNull()
-                val opened = if (installed == null) null else AppCatalog.launch(context, "شات جي بي تي")
-                if (installed == null && matches.size > 1) {
-                    finish("وجدت أكثر من نسخة من ChatGPT. اختر النسخة المطلوبة من زر التطبيقات المثبتة ثم أعد الأمر.")
-                } else if (opened != null) {
-                    saveStatus("أرسلت طلب فتح ChatGPT. أتحقق من ظهوره...")
-                    handler.postDelayed({
-                        if (!isCurrentTask(generation)) return@postDelayed
-                        val foreground = SahabAccessibilityService.isPackageForeground(opened.packageName)
-                        val verification = VoiceTaskActionVerifier.classify(
-                            actionAccepted = true,
-                            postconditionVerified = if (foreground) true else null,
-                            evidenceFresh = true,
-                            evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                            reasonCode = if (foreground) "CHATGPT_FOREGROUND" else "CHATGPT_FOREGROUND_NOT_CONFIRMED"
-                        )
-                        SahabDiagnostics.record(context, "CHATGPT_LAUNCH", verification.isVerifiedSuccess)
-                        if (verification.isVerifiedSuccess) {
-                            saveStatus("ظهر تطبيق ChatGPT. أنتظر خانة الرسالة...")
-                            runStep(index + 1)
-                        } else {
-                            finish("تم العثور على ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. لم أكتب أو أرسل شيئاً.", false)
+                val chatGptPackage = "com.openai.chatgpt"
+                if (!ForegroundAppLaunchPolicy.shouldLaunch(
+                        SahabAccessibilityService.isPackageForeground(chatGptPackage)
+                    )
+                ) {
+                    saveStatus("تطبيق ChatGPT مفتوح بالفعل في المقدمة؛ سأتابع دون إعادة تشغيله.")
+                    if (index + 1 < totalSteps) {
+                        handler.post {
+                            if (isCurrentTask(generation)) runStep(index + 1)
                         }
-                    }, 1300L)
+                    } else {
+                        finish("تطبيق ChatGPT مفتوح بالفعل في المقدمة.", true)
+                    }
                 } else {
-                    finish("لم أجد تطبيق ChatGPT مثبتاً أو تعذر تشغيله. لم أفتح المتصفح تلقائياً.")
+                    val matches = AppCatalog.findMatches(context, "شات جي بي تي")
+                    val installed = matches.singleOrNull()
+                    val opened = if (installed == null) null else AppCatalog.launch(context, "شات جي بي تي")
+                    if (installed == null && matches.size > 1) {
+                        finish("وجدت أكثر من نسخة من ChatGPT. اختر النسخة المطلوبة من زر التطبيقات المثبتة ثم أعد الأمر.")
+                    } else if (opened != null) {
+                        saveStatus("أرسلت طلب فتح ChatGPT. أتحقق من ظهوره...")
+                        handler.postDelayed({
+                            if (!isCurrentTask(generation)) return@postDelayed
+                            val foreground = SahabAccessibilityService.isPackageForeground(opened.packageName)
+                            val verification = VoiceTaskActionVerifier.classify(
+                                actionAccepted = true,
+                                postconditionVerified = if (foreground) true else null,
+                                evidenceFresh = true,
+                                evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
+                                reasonCode = if (foreground) "CHATGPT_FOREGROUND" else "CHATGPT_FOREGROUND_NOT_CONFIRMED"
+                            )
+                            SahabDiagnostics.record(context, "CHATGPT_LAUNCH", verification.isVerifiedSuccess)
+                            if (verification.isVerifiedSuccess) {
+                                saveStatus("ظهر تطبيق ChatGPT. أنتظر خانة الرسالة...")
+                                runStep(index + 1)
+                            } else {
+                                finish("تم العثور على ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. لم أكتب أو أرسل شيئاً.", false)
+                            }
+                        }, 1300L)
+                    } else {
+                        finish("لم أجد تطبيق ChatGPT مثبتاً أو تعذر تشغيله. لم أفتح المتصفح تلقائياً.")
+                    }
                 }
             }
             is SahabTaskAction.OpenInstalledApp -> {
