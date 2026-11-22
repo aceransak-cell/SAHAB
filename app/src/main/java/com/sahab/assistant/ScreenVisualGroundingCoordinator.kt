@@ -6,6 +6,7 @@ import android.view.Display
 import androidx.core.content.ContextCompat
 import java.io.Closeable
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /**
@@ -188,8 +189,15 @@ internal class ScreenVisualGroundingCoordinator(
 
     override fun close() {
         worker.shutdownNow()
-        model?.close()
-        model = null
+        Thread({
+            try {
+                worker.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
+                model?.close()
+                model = null
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }, "Sahab-Visual-Cleanup").apply { isDaemon = true }.start()
     }
 }
 
