@@ -156,16 +156,17 @@ internal class VoiceTextEditingCommandExecutor(
                 )
             }
             is SahabCommand.TypeText -> {
-                val verified = if (isDictationMode()) {
+                val dictation = isDictationMode()
+                val verified = if (dictation) {
                     SahabAccessibilityService.appendText(command.text)
                 } else {
                     SahabAccessibilityService.typeFocusedFieldVerified(command.text).first
                 }
                 reportVerified(
-                    action = if (isDictationMode()) "DICTATION_APPEND" else "TYPE_TEXT",
+                    action = if (dictation) "DICTATION_APPEND" else "TYPE_TEXT",
                     verified = verified,
                     source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = if (isDictationMode()) {
+                    successMessage = if (dictation) {
                         "أضفت النص إلى الحقل وتحققت من النتيجة."
                     } else {
                         "أدخلت النص في الحقل وتحققت من مطابقته."
