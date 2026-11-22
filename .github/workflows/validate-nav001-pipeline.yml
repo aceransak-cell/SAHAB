@@ -1,0 +1,46 @@
+name: Validate NAV_001 Training Pipeline
+
+on:
+  push:
+    paths:
+      - "tools/vision/train_nav001_classifier.py"
+      - "tools/vision/export_nav001_onnx.py"
+      - "tools/vision/audit_dataset_provenance.py"
+      - "tools/vision/test_dataset_provenance.py"
+      - ".github/workflows/validate-nav001-pipeline.yml"
+  pull_request:
+    paths:
+      - "tools/vision/train_nav001_classifier.py"
+      - "tools/vision/export_nav001_onnx.py"
+      - "tools/vision/audit_dataset_provenance.py"
+      - "tools/vision/test_dataset_provenance.py"
+      - ".github/workflows/validate-nav001-pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile all NAV_001 and provenance Python modules
+        run: |
+          python -m py_compile \
+            tools/vision/train_nav001_classifier.py \
+            tools/vision/export_nav001_onnx.py \
+            tools/vision/audit_dataset_provenance.py \
+            tools/vision/test_dataset_provenance.py
+
+      - name: Run provenance regression tests
+        run: |
+          cd tools/vision
+          python -m unittest -v test_dataset_provenance.py
