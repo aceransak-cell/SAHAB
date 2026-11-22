@@ -5,8 +5,8 @@ object SahabTaskPlanner {
     private val chatAliases = listOf("chatgpt", "chat gpt", "شات جي بي تي", "شات جيبتي", "شات جيب تي", "جي بي تي", "جيبتي", "جيبيتي", "شات", "الشات", "يا سمسم", "ياسمسم")
 
     /**
-     * Plans a complete spoken goal. Existing specialized patterns get first
-     * refusal; otherwise explicit clause boundaries are decomposed atomically.
+     * Decomposes explicit sequential clauses before trying broad atomic
+     * patterns, preventing a launch matcher from swallowing the remaining goal.
      * A compound plan is returned only when every clause is understood.
      */
     fun plan(raw: String): SahabTaskPlan? {
