@@ -54,6 +54,13 @@ enum class SahabGoalRisk {
     UNKNOWN
 }
 
+enum class SahabGoalConstraint {
+    REQUIRE_FRESH_CONTEXT,
+    PRESERVE_VERBATIM_PAYLOAD,
+    NO_AUTOMATIC_REPLAY,
+    CLARIFICATION_REQUIRED
+}
+
 /**
  * Ephemeral, typed description of the outcome requested by the user.
  *
@@ -68,6 +75,7 @@ data class SahabGoalFrame(
     val requestedOutcome: String? = null,
     val requiresFreshContext: Boolean = false,
     val preservesVerbatimPayload: Boolean = false,
+    val constraints: Set<SahabGoalConstraint> = emptySet(),
     val risk: SahabGoalRisk = SahabGoalRisk.UNKNOWN,
     val isComplete: Boolean = false
 ) {
@@ -218,15 +226,24 @@ object SahabBrain {
             else -> SahabGoalRisk.REVERSIBLE
         }
 
+        val preservesVerbatimPayload = plan?.actions?.any {
+            it is SahabTaskAction.TypeText
+        } ?: (command is SahabCommand.TypeText)
+        val constraints = buildSet {
+            if (needsFreshContext) add(SahabGoalConstraint.REQUIRE_FRESH_CONTEXT)
+            if (preservesVerbatimPayload) add(SahabGoalConstraint.PRESERVE_VERBATIM_PAYLOAD)
+            if (risk == SahabGoalRisk.NON_IDEMPOTENT) add(SahabGoalConstraint.NO_AUTOMATIC_REPLAY)
+            if (requiresClarification) add(SahabGoalConstraint.CLARIFICATION_REQUIRED)
+        }
+
         return SahabGoalFrame(
             operations = operations,
             target = target,
             payload = payload,
             requestedOutcome = plan?.description ?: domain.name,
             requiresFreshContext = needsFreshContext,
-            preservesVerbatimPayload = plan?.actions?.any {
-                it is SahabTaskAction.TypeText
-            } ?: (command is SahabCommand.TypeText),
+            preservesVerbatimPayload = preservesVerbatimPayload,
+            constraints = constraints,
             risk = risk,
             isComplete = !requiresClarification &&
                 domain != SahabIntentDomain.UNKNOWN &&
