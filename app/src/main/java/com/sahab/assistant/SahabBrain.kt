@@ -158,7 +158,12 @@ object SahabBrain {
         // Keep compound planning ahead of single-command parsing. The original
         // transcript is retained independently for exact payload extraction.
         val plan = SahabTaskPlanner.plan(raw)
-        val command = VoiceCommandParser.parse(raw)
+        val unresolvedMultiSource = SahabTaskPlanner.isUnresolvedMultiSourceSearch(raw)
+        val command = if (unresolvedMultiSource) {
+            SahabCommand.Unknown
+        } else {
+            VoiceCommandParser.parse(raw)
+        }
         val domain = when {
             plan != null -> domainForPlan(plan)
             else -> domainForCommand(command)
@@ -169,7 +174,8 @@ object SahabBrain {
             known -> 0.88f
             else -> 0f
         }
-        val clarification = !known && looksLikeIncompleteAction(normalized)
+        val clarification = unresolvedMultiSource ||
+            (!known && looksLikeIncompleteAction(normalized))
         return SahabIntentAnalysis(
             originalTranscript = raw,
             normalizedTranscript = normalized,
@@ -178,7 +184,11 @@ object SahabBrain {
             taskPlan = plan,
             confidence = confidence,
             requiresClarification = clarification,
-            clarificationReason = if (clarification) "MISSING_TARGET_OR_ARGUMENT" else null,
+            clarificationReason = when {
+                unresolvedMultiSource -> "UNRESOLVED_SEARCH_SOURCE"
+                clarification -> "MISSING_TARGET_OR_ARGUMENT"
+                else -> null
+            },
             goal = buildGoalFrame(command, plan, domain, clarification)
         )
     }
