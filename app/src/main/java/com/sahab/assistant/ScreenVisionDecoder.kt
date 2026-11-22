@@ -131,11 +131,13 @@ internal object ScreenVisionDecoder {
             "text" in normalized || "heading" in normalized || "link" in normalized ->
                 ScreenVisualRole.TEXT
             catalogClass?.category == "navigation" -> ScreenVisualRole.NAVIGATION
-            catalogClass?.category in setOf(
-                "communication", "media", "content_actions", "system_device",
-                "browser_web", "commerce_payments", "productivity_files",
-                "maps_travel", "accessibility_feedback"
-            ) -> ScreenVisualRole.ICON
+            catalogClass?.category?.let { category ->
+                category in setOf(
+                    "communication", "media", "content_actions", "system_device",
+                    "browser_web", "commerce_payments", "productivity_files",
+                    "maps_travel", "accessibility_feedback"
+                )
+            } == true -> ScreenVisualRole.ICON
             catalogClass?.category == "input_forms" -> ScreenVisualRole.INPUT
             else -> ScreenVisualRole.UNKNOWN
         }
