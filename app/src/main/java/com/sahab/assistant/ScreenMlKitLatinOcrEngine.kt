@@ -10,7 +10,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 /**
  * Optional Latin-script OCR backend.
  *
- * ML Kit's bundled Latin recognizer is not an Arabic or Cyrillic recognizer.
+ * ML Kit's Google Play services Latin recognizer is not an Arabic or Cyrillic recognizer.
  * Keep ArabicOcrEngine/CameraOcrEngine as the multilingual fallback and source
  * of Arabic/Russian text. The supplied Bitmap remains owned by the caller.
  */
