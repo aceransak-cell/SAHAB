@@ -13,7 +13,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 class SahabAccessibilityService : AccessibilityService() {
     private val scrollHandler = Handler(Looper.getMainLooper())
-    @Volatile private var visualGroundingCoordinator: ScreenVisualGroundingCoordinator? = null
     private val scrollController by lazy(LazyThreadSafetyMode.NONE) {
         AccessibilityScrollController(this, scrollHandler) { instance === this }
     }
@@ -39,8 +38,6 @@ class SahabAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         scrollHandler.removeCallbacksAndMessages(null)
-        visualGroundingCoordinator?.close()
-        visualGroundingCoordinator = null
         TextEditHistory.clear()
         ScreenOcrMemory.clear()
         if (instance === this) instance = null
@@ -65,17 +62,6 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun readCurrentScreenWithOcr(callback: (String) -> Unit) {
         screenReader.readWithOcr(callback)
-    }
-
-    internal fun locateVisualTarget(
-        targetDescription: String,
-        callback: (ScreenVisualGroundingOutcome) -> Unit
-    ) {
-        val coordinator = visualGroundingCoordinator ?: synchronized(this) {
-            visualGroundingCoordinator ?: ScreenVisualGroundingCoordinator(this)
-                .also { visualGroundingCoordinator = it }
-        }
-        coordinator.locate(targetDescription, callback)
     }
 
     fun performNavigation(action: SahabCommand.Navigation): Boolean = when (action) {
@@ -151,25 +137,9 @@ class SahabAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Visual grounding is a fallback only. It must map back to one unique,
-        // currently clickable accessibility node before any click is dispatched.
-        val visualQuery = ScreenVisualClassCatalog.visualQueryForTarget(target)
-        locateVisualTarget(visualQuery) { result ->
-            val bounds = result.matchedElementBounds
-            if (!result.safeToTap || bounds == null ||
-                screenFingerprint() != before ||
-                rootInActiveWindow?.packageName?.toString().orEmpty() != packageName
-            ) {
-                callback(false, false)
-                return@locateVisualTarget
-            }
-
-            if (!interactionController.clickByBounds(bounds)) {
-                callback(false, false)
-                return@locateVisualTarget
-            }
-            completeVerifiedTap(before, packageName, target, callback)
-        }
+        // No heavyweight visual-grounding model is retained. If Accessibility
+        // cannot identify the requested target, fail safely instead of guessing.
+        callback(false, false)
     }
 
     private fun completeVerifiedTap(
@@ -450,17 +420,6 @@ class SahabAccessibilityService : AccessibilityService() {
             val service = instance
             if (service == null) callback("خدمة إمكانية الوصول غير مفعلة.")
             else service.readCurrentScreenWithOcr(callback)
-        }
-        internal fun locateScreenElementVisually(
-            targetDescription: String,
-            callback: (ScreenVisualGroundingOutcome) -> Unit
-        ) {
-            val service = instance
-            if (service == null) {
-                callback(ScreenVisualGroundingOutcome.failure("خدمة إمكانية الوصول غير مفعلة."))
-            } else {
-                service.locateVisualTarget(targetDescription, callback)
-            }
         }
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
         fun clickViewById(viewId: String): Boolean = instance?.clickByViewId(viewId) ?: false
