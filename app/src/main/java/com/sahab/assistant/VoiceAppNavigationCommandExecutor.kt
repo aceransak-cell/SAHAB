@@ -26,7 +26,11 @@ internal class VoiceAppNavigationCommandExecutor(
                         action = "QUESTION_CAPTURE_LAUNCH",
                         expectedPackage = context.packageName,
                         successMessage = "وضع تصوير الأسئلة نشط. التقط الصفحة، وسأرسل النص إلى ChatGPT. قل السؤال التالي لتصوير صفحة أخرى، أو إنهاء وضع الأسئلة للخروج.",
-                        ambiguousMessage = "أرسلت طلب فتح وضع تصوير الأسئلة، لكن لم أتحقق من ظهور شاشة سحاب. لم أبدأ أي إجراء آخر."
+                        ambiguousMessage = "أرسلت طلب فتح وضع تصوير الأسئلة، لكن لم أتحقق من ظهور شاشة سحاب. لم أبدأ أي إجراء آخر.",
+                        onUnverified = {
+                            context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE).edit()
+                                .putBoolean(SahabVoiceService.KEY_QUESTION_CAPTURE_MODE, false).apply()
+                        }
                     )
                 } else {
                     context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE).edit()
@@ -89,7 +93,8 @@ internal class VoiceAppNavigationCommandExecutor(
         action: String,
         expectedPackage: String,
         successMessage: String,
-        ambiguousMessage: String
+        ambiguousMessage: String,
+        onUnverified: () -> Unit = {}
     ) {
         saveStatus("أرسلت طلب فتح الشاشة المطلوبة. أتحقق من ظهورها...")
         handler.postDelayed({
@@ -102,6 +107,7 @@ internal class VoiceAppNavigationCommandExecutor(
                 reasonCode = if (foreground) "${action}_FOREGROUND" else "${action}_FOREGROUND_NOT_CONFIRMED"
             )
             SahabDiagnostics.record(context, action, verification.isVerifiedSuccess)
+            if (!verification.isVerifiedSuccess) onUnverified()
             saveStatus(if (verification.isVerifiedSuccess) successMessage else ambiguousMessage)
         }, 1000L)
     }
