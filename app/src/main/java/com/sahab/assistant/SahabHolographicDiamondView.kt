@@ -13,7 +13,6 @@ internal class SahabHolographicDiamondView(context: Context) : SahabAnimatedHolo
     private val champagne = 0xFFB9B39A.toInt()
     private val glacial = 0xFF8EC7C9.toInt()
     private val platinum = 0xFFB7C7CA.toInt()
-    private val navy = 0xFF1A3A4B.toInt()
 
     override fun drawDesign(canvas: Canvas, cx: Float, cy: Float, radius: Float, phase: Float, energy: Float) {
         val floatOffset = sin(phase * 0.72f) * radius * 0.035f
