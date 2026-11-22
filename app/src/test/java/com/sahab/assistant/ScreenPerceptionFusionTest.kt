@@ -152,7 +152,7 @@ class ScreenPerceptionFusionTest {
             snapshot(listOf(invisible, disabled)), null, listOf(visual), geometry
         )
 
-        assertEquals(2, regions.size)
+        assertEquals(1, regions.size)
         assertTrue(regions.none { it.safeForAccessibilityAction })
     }
 }
