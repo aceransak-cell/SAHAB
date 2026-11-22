@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "source_id": "screenparse_v2",
+      "name": "ScreenParse v2",
+      "source_url": "https://huggingface.co/datasets/docling-project/screenparse",
+      "revision": "main - replace with immutable Hugging Face commit before acquisition",
+      "license_id": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "rights_evidence": "The dataset card declares CC-BY-4.0. Third-party webpage screenshot/content rights and attribution obligations still require review.",
+      "image_rights": "review_required",
+      "annotation_rights": "approved_for_training",
+      "attribution": "ScreenParse: Moving Beyond Sparse Grounding with Complete Screen Parsing Supervision; cite arXiv:2602.14276 and retain CC-BY-4.0 attribution."
+    }
+  ]
+}
