@@ -399,4 +399,20 @@ class SahabBrainTest {
         assertTrue(action.url.startsWith("https://www.google.com/search?q="))
     }
 
+
+    @Test
+    fun brainPublishesDecomposedGoalOperationsAndDependencyGraph() {
+        val analysis = SahabBrain.interpret(
+            "افتح يوتيوب ثم ابحث عن القنوات في تيليجرام"
+        )
+
+        assertEquals(
+            listOf(SahabGoalOperation.OPEN_APPLICATION, SahabGoalOperation.SEARCH),
+            analysis.goal.operations
+        )
+        assertEquals("يوتيوب", analysis.goal.target)
+        assertEquals("القنوات", analysis.goal.payload)
+        assertTrue(analysis.taskPlan?.graph?.validate(analysis.taskPlan.actions)?.isValid == true)
+    }
+
 }
