@@ -36,6 +36,18 @@
       "image_rights": "approved_for_training",
       "annotation_rights": "approved_for_training",
       "attribution": "Screaming Brain Studios - Tiny Buttons Pack (CC0-1.0). Credit is not required; retain this provenance record."
+    },
+    {
+      "source_id": "opengameart_cc0_arrows_2026",
+      "name": "CC0 Arrows - knekko (OpenGameArt)",
+      "source_url": "https://opengameart.org/content/cc0-arrows",
+      "revision": "OpenGameArt submission dated 2026-01-17; pin downloaded file SHA-256 and acquisition date in the dataset manifest",
+      "license_id": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "rights_evidence": "The creator explicitly dedicates the arrow sprite sheets to the public domain under CC0; the source page lists two PNG sprite sheets. Each sprite must be visually reviewed and manually annotated; arrow direction alone does not establish Back semantics.",
+      "image_rights": "approved_for_training",
+      "annotation_rights": "approved_for_training",
+      "attribution": "knekko, CC0 Arrows (OpenGameArt, 2026-01-17), CC0-1.0. Attribution is not required; retain this provenance record."
     }
   ]
 }
