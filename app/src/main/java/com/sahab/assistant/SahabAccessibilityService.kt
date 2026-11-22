@@ -155,8 +155,7 @@ class SahabAccessibilityService : AccessibilityService() {
         // currently clickable accessibility node before any click is dispatched.
         locateVisualTarget(target) { result ->
             val bounds = result.matchedElementBounds
-            if (!result.success || result.staleScreen ||
-                !result.actionableAccessibilityMatch || bounds == null ||
+            if (!result.safeToTap || bounds == null ||
                 screenFingerprint() != before ||
                 rootInActiveWindow?.packageName?.toString().orEmpty() != packageName
             ) {
