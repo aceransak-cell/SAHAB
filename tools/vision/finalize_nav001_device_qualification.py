@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 from audit_dataset_provenance import sha256_file
@@ -38,17 +39,13 @@ def main():
     precision = float(validation.get("precision", -1))
     recall = float(validation.get("recall", -1))
     threshold = float(validation.get("threshold", -1))
-    if not all(value == value and abs(value) != float("inf") for value in (
+    if not all(math.isfinite(value) for value in (
         precision, recall, threshold, args.p95_latency_ms, args.peak_ram_mb
     )):
         raise SystemExit("All recorded metrics must be finite numbers")
 
-    device_pass = (
-        args.p95_latency_ms >= 0
-        and args.p95_latency_ms <= 150.0
-        and args.peak_ram_mb >= 0
-        and args.peak_ram_mb <= 64.0
-    )
+    latency_pass = 0 <= args.p95_latency_ms <= 150.0
+    ram_pass = 0 <= args.peak_ram_mb <= 64.0
     accuracy_pass = precision >= 0.95 and recall >= 0.85 and 0.05 <= threshold <= 0.99
     size_pass = 0 < model_size <= MAX_MODEL_BYTES
 
@@ -56,12 +53,12 @@ def main():
         "p95_latency_ms": args.p95_latency_ms,
         "peak_ram_mb": args.peak_ram_mb,
         "device_benchmark_status": "measured_on_android_device",
-        "qualified": bool(device_pass and accuracy_pass and size_pass),
+        "qualified": bool(latency_pass and ram_pass and accuracy_pass and size_pass),
         "qualification_checks": {
             "test_precision_at_least_0_95": precision >= 0.95,
             "test_recall_at_least_0_85": recall >= 0.85,
-            "p95_latency_at_most_150_ms": device_pass and args.p95_latency_ms <= 150.0,
-            "peak_ram_at_most_64_mb": device_pass and args.peak_ram_mb <= 64.0,
+            "p95_latency_at_most_150_ms": latency_pass,
+            "peak_ram_at_most_64_mb": ram_pass,
             "int8_model_at_most_5mb": size_pass,
         },
     })
