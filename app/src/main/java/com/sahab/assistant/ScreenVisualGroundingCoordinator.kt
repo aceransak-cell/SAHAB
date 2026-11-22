@@ -61,6 +61,10 @@ internal class ScreenVisualGroundingCoordinator(
                         screenshot: android.accessibilityservice.AccessibilityService.ScreenshotResult
                     ) {
                         val hardwareBuffer = screenshot.hardwareBuffer
+                        if (closed.get()) {
+                            hardwareBuffer.close()
+                            return
+                        }
                         val bitmap = try {
                             Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
                                 ?.copy(Bitmap.Config.ARGB_8888, true)
@@ -69,7 +73,9 @@ internal class ScreenVisualGroundingCoordinator(
                         }
 
                         if (bitmap == null) {
-                            callback(ScreenVisualGroundingOutcome.failure("تعذر تجهيز صورة الشاشة"))
+                            if (!closed.get()) {
+                                callback(ScreenVisualGroundingOutcome.failure("تعذر تجهيز صورة الشاشة"))
+                            }
                             return
                         }
 
@@ -91,29 +97,35 @@ internal class ScreenVisualGroundingCoordinator(
                             }
                         } catch (error: Exception) {
                             bitmap.recycle()
-                            callback(
-                                ScreenVisualGroundingOutcome.failure(
-                                    error.message ?: "تعذر تشغيل محرك الرؤية"
+                            if (!closed.get()) {
+                                callback(
+                                    ScreenVisualGroundingOutcome.failure(
+                                        error.message ?: "تعذر تشغيل محرك الرؤية"
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
 
                     override fun onFailure(errorCode: Int) {
-                        callback(
-                            ScreenVisualGroundingOutcome.failure(
-                                "تعذر التقاط الشاشة للتحليل البصري (رمز $errorCode)"
+                        if (!closed.get()) {
+                            callback(
+                                ScreenVisualGroundingOutcome.failure(
+                                    "تعذر التقاط الشاشة للتحليل البصري (رمز $errorCode)"
+                                )
                             )
-                        )
+                        }
                     }
                 }
             )
         } catch (error: Exception) {
-            callback(
-                ScreenVisualGroundingOutcome.failure(
-                    error.message ?: "تعذر بدء التقاط الشاشة"
+            if (!closed.get()) {
+                callback(
+                    ScreenVisualGroundingOutcome.failure(
+                        error.message ?: "تعذر بدء التقاط الشاشة"
+                    )
                 )
-            )
+            }
         }
     }
 
