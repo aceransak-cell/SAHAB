@@ -49,13 +49,15 @@ def load_class_map(path: Path) -> dict[int, str]:
 
 
 class CocoGuiDataset(Dataset):
-    def __init__(self, image_root: Path, annotation_file: Path, training: bool):
+    def __init__(self, image_root: Path, annotation_file: Path, training: bool, class_map: dict[int, str]):
         self.image_root = image_root
         self.training = training
         payload = json.loads(annotation_file.read_text(encoding="utf-8"))
         categories = {int(item["id"]): str(item["name"]) for item in payload["categories"]}
         if set(categories) != set(range(1, NUM_CLASSES + 1)):
             raise ValueError(f"{annotation_file}: categories must contain IDs 1..300 exactly")
+        if any(categories[class_id] != class_map[class_id] for class_id in class_map):
+            raise ValueError(f"{annotation_file}: category names differ from canonical Sahab class map")
         self.images = {int(item["id"]): item for item in payload["images"]}
         self.annotations: dict[int, list[dict[str, Any]]] = defaultdict(list)
         for annotation in payload["annotations"]:
@@ -296,8 +298,8 @@ def main():
             "CPU is reserved for data validation and inference checks."
         )
 
-    train_data = CocoGuiDataset(args.train_images, args.train_json, training=True)
-    val_data = CocoGuiDataset(args.val_images, args.val_json, training=False)
+    train_data = CocoGuiDataset(args.train_images, args.train_json, training=True, class_map=class_map)
+    val_data = CocoGuiDataset(args.val_images, args.val_json, training=False, class_map=class_map)
     train_loader = DataLoader(
         train_data, batch_size=args.batch_size, shuffle=True,
         num_workers=args.workers, pin_memory=True, collate_fn=collate,
