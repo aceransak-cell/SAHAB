@@ -36,7 +36,7 @@ internal class VoiceContactController(
             )
             if (opened) PendingContactMemory.clear()
             onStatus(
-                if (opened) "جهزت شاشة الاتصال للرقم المختار. راجع الرقم وأكد الاتصال."
+                if (opened) "أرسلت طلب فتح شاشة الاتصال للرقم المختار. راجع الرقم وأكد الاتصال بنفسك."
                 else "تعذر فتح شاشة الاتصال للرقم المختار."
             )
             return
@@ -71,7 +71,7 @@ internal class VoiceContactController(
                 val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.phone)))
                 val opened = SahabAccessibilityService.launchIntent(intent)
                 if (opened) {
-                    onStatus("جهزت شاشة الاتصال. راجع الرقم وأكد الاتصال.")
+                    onStatus("أرسلت طلب فتح شاشة الاتصال. راجع الرقم وأكد الاتصال بنفسك.")
                 } else {
                     context.getSharedPreferences(SahabVoiceService.PREFS, Context.MODE_PRIVATE)
                         .edit().putString(SahabVoiceService.KEY_PENDING_CONTACT, name).apply()
