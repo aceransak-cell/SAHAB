@@ -97,3 +97,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - True continuation after process death remains intentionally unsupported: storing task text would violate the privacy contract, while replaying an unknown in-flight action could duplicate an irreversible effect.
 - Remaining platform-dependent and physical-device validation items are listed in `DEVELOPMENT_ROADMAP.md`.
 - Do not mark release-ready until the user-run build/tests and the Android 16 / OxygenOS device matrix pass.
+
+
+## Universal Interaction Engine 2.0 — 2026-11-24
+
+- Architecture approved and recorded in [`docs/UNIVERSAL_INTERACTION_ENGINE.md`](UNIVERSAL_INTERACTION_ENGINE.md).
+- **Current phase: A — source audit in progress.** This is not yet an implementation-complete or device-verified feature.
+- Confirmed current owners for interpretation/planning, Accessibility editing, clipboard, action verification, and skill outcome learning. Reuse these owners; do not add parallel services or duplicate implementations.
+- Initial gaps: no registered SAHAB `InputMethodService`; the direct focused-field `ACTION_SET_TEXT` path needs caller-level/postcondition audit; skill counters are SharedPreferences-backed rather than SQLite; no dedicated Drive two-way sync was found in the inspected main tree.
+- Architecture and delivery phases A–H, typed action vocabulary, transaction lifecycle, route policy, privacy constraints, and device acceptance criteria are documented in the new design contract.
+- Main-only workflow preserved. No feature branch or pull request created.
+- No application source code changed in this checkpoint. No Gradle build, tests, lint, GitHub Actions, APK install, or physical-device test was run.
+- **Next checkpoint:** finish Phase A call-path/target/focus/verification audit and publish a file-by-file implementation plan before changing runtime code.
