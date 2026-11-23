@@ -131,3 +131,12 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Added ranked P0/P1/P2 risks and an explicit test-gap map to `docs/UNIVERSAL_INTERACTION_ENGINE.md`.
 - Phase A remains **In progress**: final review still needed for service facade methods, lifecycle/window generation signals, and task retry/cancellation behavior.
 - No runtime source changed; no build, test, lint, Actions, APK install, or device test was run.
+
+
+### Phase A — retry and lifecycle review (2026-11-24)
+
+- Confirmed planned-task typing dispatches through the raw Accessibility `ACTION_SET_TEXT` Boolean, then performs a delayed exact-text/same-package verification before advancing.
+- Confirmed retries are limited to an initial false dispatch result and governed by the retry policy; an accepted-but-unverified write stops the task and does not trigger another write or send.
+- Recorded the remaining generation-token gap: the Accessibility service captures screen context from events but does not expose a monotonically increasing interaction/window generation token for binding target discovery, mutation, and verification.
+- Recorded the separate message-composer targeting path and the need to preserve old facade callers while introducing richer typed results.
+- Phase A remains **In progress** until the composer target logic, remaining direct edit facade methods, and generation/cancellation boundary are fully checked. No source code changed and no build/test/device verification was run.
