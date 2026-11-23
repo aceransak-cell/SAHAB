@@ -16,7 +16,9 @@ internal class VoiceTaskLifecycleManager(
     data class Session(
         val generation: Long,
         val learningSkillId: String,
-        val adaptiveRetryBudget: Int
+        val adaptiveRetryBudget: Int,
+        val learningPackage: String,
+        val startingScreenFingerprint: String
     )
 
     fun begin(plan: SahabTaskPlan): Session? {
@@ -34,6 +36,9 @@ internal class VoiceTaskLifecycleManager(
         }
         val generation = nextTaskGeneration()
         val learningSkillId = SkillMemory.skillId(plan.actions)
+        val learningPackage = SahabAccessibilityService.currentPackage().orEmpty()
+        val startingScreenFingerprint =
+            ScreenContextMemory.currentSignature(context).orEmpty()
         val now = System.currentTimeMillis()
         val priorOutcome = SkillMemory.outcomes(context)
             .firstOrNull { it.skillId == learningSkillId }
@@ -44,7 +49,13 @@ internal class VoiceTaskLifecycleManager(
         )
         SahabDiagnostics.record(context, "TASK_STARTED")
         saveStatus("فهمت المهمة. أنفذ خطواتها الآن.")
-        return Session(generation, learningSkillId, adaptiveRetryBudget)
+        return Session(
+            generation,
+            learningSkillId,
+            adaptiveRetryBudget,
+            learningPackage,
+            startingScreenFingerprint
+        )
     }
 
     fun finish(session: Session, message: String, succeeded: Boolean? = null) {
@@ -59,6 +70,28 @@ internal class VoiceTaskLifecycleManager(
         // not evidence that the underlying skill itself failed.
         if (succeeded != null) {
             SkillMemory.recordOutcome(context, session.learningSkillId, succeeded)
+
+            // A recipe is app-scoped only when the task began and ended in the
+            // same foreground package and a structural (text-free) fingerprint
+            // was available before execution. Cross-app tasks remain in the
+            // existing aggregate skill memory until step-level evidence exists.
+            val finalPackage = SahabAccessibilityService.currentPackage().orEmpty()
+            if (
+                session.learningPackage.isNotBlank() &&
+                session.learningPackage == finalPackage &&
+                session.startingScreenFingerprint.isNotBlank()
+            ) {
+                val stored = NavigationKnowledgeStore.recordOutcome(
+                    context = context,
+                    packageName = session.learningPackage,
+                    skillId = session.learningSkillId,
+                    screenFingerprint = session.startingScreenFingerprint,
+                    succeeded = succeeded
+                )
+                if (stored) {
+                    SahabDiagnostics.record(context, "NAVIGATION_RECIPE_OUTCOME_STORED", succeeded)
+                }
+            }
         }
         SahabDiagnostics.record(context, "TASK_FINISHED", succeeded)
         saveStatus(
