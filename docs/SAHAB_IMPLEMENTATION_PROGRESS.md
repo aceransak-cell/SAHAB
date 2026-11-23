@@ -109,3 +109,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Main-only workflow preserved. No feature branch or pull request created.
 - No application source code changed in this checkpoint. No Gradle build, tests, lint, GitHub Actions, APK install, or physical-device test was run.
 - **Next checkpoint:** finish Phase A call-path/target/focus/verification audit and publish a file-by-file implementation plan before changing runtime code.
+
+
+### Phase A — call-path audit update (2026-11-24)
+
+- Traced planned-task text entry: `VoiceInputRouter` → `SahabBrain` → `SahabTaskPlan` → `VoiceTaskPlanExecutor` / `VoiceTaskStepRunner` → `VoiceTaskTextInputHandler` → Accessibility service facade → `AccessibilityTextEditingController`.
+- Confirmed that planned-task typing waits for a fresh focused-field read and checks exact text plus foreground package before advancing. Sending remains a separate action with a duplicate-send guard and no automatic retry.
+- Traced dictation append to the existing verified text-edit helper. Existing direct edit operations remain outside the planned-task action vocabulary and need their parser/executor map completed.
+- New audit risks recorded in the architecture document: current task verification does not bind the pre/post observations to a stable field identity or screen generation; the shared focused-editable query does not itself enforce visibility/enabled state; some callers add those checks while others do not; clipboard and direct edit paths need the same target/session audit.
+- These are documented risks, not yet patched. No runtime source changes, builds, tests, lint, Actions, APK installation, or device tests were performed.
+- Phase A remains **In progress** pending the complete direct-command/edit caller map, screen/focus generation design, and test-by-test gap analysis.
