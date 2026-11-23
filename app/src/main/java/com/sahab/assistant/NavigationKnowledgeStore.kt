@@ -99,18 +99,20 @@ internal object NavigationKnowledgeStore {
     /**
      * Records only a verified task result when the foreground app and starting
      * structural screen fingerprint are still attributable to the same app.
-     * Returns false when evidence is missing or persistence fails.
+     * The steps contain action categories only, never user-entered payloads.
      */
     @Synchronized
     fun recordOutcome(
         context: Context,
         packageName: String,
         skillId: String,
+        steps: List<String>,
         screenFingerprint: String,
         succeeded: Boolean
     ): Boolean {
         if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return false
         if (!skillId.matches(Regex("^[a-z_]{1,64}$"))) return false
+        if (steps.isEmpty() || steps.any { !it.matches(Regex("^[a-z_]{1,32}$")) }) return false
         if (!screenFingerprint.matches(Regex("^[a-f0-9]{64}$"))) return false
 
         return try {
@@ -145,19 +147,19 @@ internal object NavigationKnowledgeStore {
                     if (succeeded) successes = (successes + 1).coerceAtMost(Int.MAX_VALUE)
                     else failures = (failures + 1).coerceAtMost(Int.MAX_VALUE)
 
-                    val now = System.currentTimeMillis()
-                    val updatedAt = java.time.Instant.ofEpochMilli(now).toString()
+                    val updatedAt = java.time.Instant.ofEpochMilli(System.currentTimeMillis()).toString()
                     val status = NavigationRecipePolicy.status(successes, failures)
                     val evidence = JSONObject()
                         .put("source", "SAHAB_TASK_ACTION_VERIFIER")
                         .put("outcome", if (succeeded) "verified_success" else "verified_failure")
                         .put("payload_persisted", false)
                         .toString()
+                    val stepsJson = JSONArray().apply { steps.forEach { put(it) } }.toString()
                     val values = ContentValues().apply {
                         put("package", packageName)
                         put("goal", skillId)
                         put("screen_fingerprint", screenFingerprint)
-                        put("steps_json", JSONArray().put(skillId).toString())
+                        put("steps_json", stepsJson)
                         put("evidence_json", evidence)
                         put("confidence", SkillLearningPolicy.confidence(successes, failures))
                         put("status", status)
