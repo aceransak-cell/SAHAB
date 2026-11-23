@@ -97,36 +97,40 @@ object SkillMemory {
 
     fun summary(context: Context): String {
         val records = outcomes(context)
-        if (records.isEmpty()) return "لا توجد نتائج مهام مسجلة بعد."
+        val learnedSummary = if (records.isEmpty()) {
+            "لا توجد نتائج مهام مسجلة بعد."
+        } else {
+            val now = System.currentTimeMillis()
+            buildString {
+                append("مهارات مرصودة: ").append(records.size).append("\n\n")
 
-        val now = System.currentTimeMillis()
-        return buildString {
-            append("مهارات مرصودة: ").append(records.size).append("\n\n")
+                records.take(20).forEach { item ->
+                    val fresh = SkillLearningPolicy.isEvidenceFresh(item.updatedAt, now)
+                    val confidence = (
+                        SkillLearningPolicy.confidence(item.successes, item.failures) * 100
+                        ).toInt()
+                    val trust = when {
+                        !fresh -> "الأدلة قديمة؛ لا تعتمد عليها"
+                        SkillLearningPolicy.isReliable(
+                            item.successes, item.failures, item.updatedAt, now
+                        ) -> "موثوقة بعد تكرار النجاح"
+                        else -> "تحتاج إلى ملاحظات إضافية"
+                    }
 
-            records.take(20).forEach { item ->
-                val fresh = SkillLearningPolicy.isEvidenceFresh(item.updatedAt, now)
-                val confidence = (
-                    SkillLearningPolicy.confidence(item.successes, item.failures) * 100
-                    ).toInt()
-                val trust = when {
-                    !fresh -> "الأدلة قديمة؛ لا تعتمد عليها"
-                    SkillLearningPolicy.isReliable(
-                        item.successes, item.failures, item.updatedAt, now
-                    ) -> "موثوقة بعد تكرار النجاح"
-                    else -> "تحتاج إلى ملاحظات إضافية"
+                    append(item.skillId.replace('_', ' '))
+                        .append("\nنجاح: ").append(item.successes)
+                        .append(" · تعثر: ").append(item.failures)
+                        .append(if (fresh) " · مؤشر الثقة: $confidence%" else "")
+                        .append("\n").append(trust).append("\n\n")
                 }
 
-                append(item.skillId.replace('_', ' '))
-                    .append("\nنجاح: ").append(item.successes)
-                    .append(" · تعثر: ").append(item.failures)
-                    .append(if (fresh) " · مؤشر الثقة: $confidence%" else "")
-                    .append("\n").append(trust).append("\n\n")
+                append(
+                    "إحصاءات محلية فقط؛ لا تحفظ الكلام أو الرسائل أو الشاشة أو الصور أو بيانات الاتصال."
+                )
             }
-
-            append(
-                "إحصاءات محلية فقط؛ لا تحفظ الكلام أو الرسائل أو الشاشة أو الصور أو بيانات الاتصال."
-            )
         }
+
+        return learnedSummary + "\n\n" + NavigationKnowledgeStore.summary(context)
     }
 
     fun clear(context: Context) {
