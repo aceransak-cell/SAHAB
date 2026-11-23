@@ -194,3 +194,37 @@ The Accessibility service exposes focused-field operations for deleting, clearin
 5. Clipboard paste verifies expected resulting text, but the same target identity/focus generation and clipboard lifecycle questions remain open.
 6. Current task planning models `TypeText` and `SendMessage` as distinct actions, but do not yet model the full proposed edit/search/selection/structured-input vocabulary as first-class typed actions.
 7. These are audit findings and risks, not yet patched defects. Do not change runtime code until the full caller map and regression tests are ready.
+
+
+### Direct command and edit call-path map (2026-11-24)
+
+- Explicit voice command path: `VoiceInputRouter` → `SahabBrain.interpret` / `VoiceCommandParser` → `VoiceTextEditingCommandParser` → typed `SahabCommand` → `VoiceCommandExecutor` → `VoiceTextEditingCommandExecutor` → `SahabAccessibilityService` facade → editing/clipboard controller.
+- The parser already recognizes distinct commands for select-all, delete-previous-word, delete-selection, delete-all, newline, undo, replace-unique-text, select-range, copy, paste, and type. These are not yet a single versioned Universal Action Protocol; they are legacy typed commands with a dedicated executor.
+- `VoiceTextEditingCommandExecutor.reportVerified` correctly keeps a false result from legacy Boolean APIs **ambiguous** because the Boolean does not identify whether precondition, dispatch, or postcondition failed. However, the diagnostic action/reason currently records only a generic verified/unconfirmed outcome; richer bounded reason codes are needed.
+- Explicit `SendMessage` is dispatched separately in `VoiceCommandExecutor`; it reads the focused field, applies a duplicate-send guard, clicks once, then checks screen signature and visible text. It does not automatically resend when verification is missing.
+- Search entry has a separate `AccessibilityInteractionController.typeIntoSearchField` path. It ranks visible editable candidates by search-like labels/focus and rejects ties, but currently performs focus/click and `ACTION_SET_TEXT` without verifying the resulting text or binding pre/post observations to the same target.
+- Search submission is separate from search text entry: it attempts the focused editor's IME-enter action and then a visible Search/Go label fallback. Its result is currently an accepted-action Boolean, not proof that results changed.
+- Clipboard paste computes an expected result from the selected range and current text. It verifies after `ACTION_PASTE`; it uses `ACTION_SET_TEXT` only if Android explicitly rejects paste, and does not issue a second mutation after an accepted-but-unverified paste. Stable target identity and clipboard restore/expiry policy remain open audit items.
+- The focused-field query is shared by multiple operations but returns the first focused editable node in depth-first order. It excludes password nodes, but does not universally enforce visibility, enabled state, uniqueness, or stable window/field identity. Callers must not treat this query alone as sufficient target authorization.
+- The legacy `typeIntoFocusedField` method sends the raw value with `ACTION_SET_TEXT` and returns only the platform Boolean; the separate `typeIntoFocusedFieldVerified` method strips emoji, checks enabled/visible, and compares a subsequent focused-field read. Callers must be consolidated carefully so behavior changes are intentional and covered.
+- The planned task path's type operation and the direct command path therefore have different verification and retry behavior. The Universal Action Protocol must unify policy/outcomes without collapsing their distinct user intents or changing current behavior accidentally.
+
+### Phase A implementation risks ranked for remediation
+
+**P0 — correctness / wrong-target protection**
+1. No stable target identity or window/screen generation is carried across discovery → mutation → verification.
+2. Focused editable lookup is first-match rather than a uniqueness-checked target resolver; common caller checks are inconsistent.
+3. Search field entry changes focus and writes but does not verify the postcondition or confirm the same field remained targeted.
+4. The task type path retries after a failed Boolean result; the underlying write helper must distinguish definitely rejected from accepted-but-unverified before retrying to avoid duplicate/partial text.
+
+**P1 — behavior / observability**
+5. Direct command, planned-task, dictation, search, and clipboard routes expose different result semantics and diagnostic detail.
+6. Search submission currently verifies action acceptance rather than changed results.
+7. Legacy Boolean facades blur target-not-found, unsupported-action, action-rejected, and postcondition-unavailable cases.
+8. Clipboard handling needs explicit lifecycle/privacy policy and a stable target/session check.
+
+**P2 — platform and extensibility**
+9. No registered IME or InputConnection lifecycle path exists in the inspected manifest/source baseline.
+10. Current learning counters are not a structured capability/strategy evidence store and have no Drive two-way sync.
+
+No finding above is permission to patch broadly. The remediation plan must preserve all existing voice/navigation paths and isolate changes behind compatibility adapters with regression tests.
