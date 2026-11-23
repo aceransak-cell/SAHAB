@@ -246,3 +246,13 @@ A repository path lookup for some anticipated executor/interaction test filename
 The source-level call-path map now covers the main user-facing paths discovered in the tree: planned task typing/send, dictation append, direct text-edit commands, clipboard copy/paste, search-field entry/submission, and the shared Accessibility service/controller facade. Existing parser and pure-policy tests were mapped to their current coverage.
 
 Phase A is still open for a final targeted audit of the exact service facade methods, lifecycle/event generation signals, and the full retry/cancellation behavior around task typing. This remaining work is required before declaring the audit complete or changing runtime behavior.
+
+
+### Task retry, cancellation, and service facade review
+
+- The task typing facade `SahabAccessibilityService.typeText` delegates to `AccessibilityTextEditingController.typeIntoFocusedField`, which returns the raw `ACTION_SET_TEXT` accepted Boolean. The task handler then waits 300 ms and verifies exact focused text plus same package before advancing.
+- Task retry occurs only when the initial Boolean is false, with a retry budget and a 700 ms delay. An accepted action with a mismatching/unavailable postcondition does **not** retry; the task stops and does not send. This is safer than retrying after every verification failure, but the Boolean still cannot explain why dispatch failed.
+- The delayed typing retry callback itself calls `runStep(index)`; generation/current-task protection is expected in the executor path and must be verified at that call boundary. The post-write verification callback explicitly checks `isCurrentTask(generation)`.
+- The message-composer-specific path delegates to `AccessibilityTextEditingController.typeIntoMessageField`; its full targeting logic remains a separate target-selection path and must be normalized under the same capability/identity policy.
+- The Accessibility service currently records package focus and screen context from Accessibility events, clears some screen/edit caches on package change, and clears transient state on service destruction. It does not yet expose a monotonically increasing interaction/window generation token that can be carried through an input transaction.
+- The service facade exposes both raw Boolean and verified-pair text entry methods. Consolidation must preserve compatibility for existing callers while routing new orchestration through a richer result type.
