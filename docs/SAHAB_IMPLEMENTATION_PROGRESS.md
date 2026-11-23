@@ -150,3 +150,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Updated `docs/UNIVERSAL_INTERACTION_ENGINE.md` with completed Phase A checklist, final findings, risk boundaries, and a minimal B1 → C1/C2 → E1/E2 → F1 → D1 → G1 implementation sequence.
 - **Phase A source audit: complete. Phase B implementation: not yet started.**
 - No application source code changed. No build, tests, lint, Actions, APK installation, or device test was run.
+
+
+### Phase B1 — universal interaction contract foundation (2026-11-24)
+
+- Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` with typed action vocabulary, input route, field sensitivity, immutable target bounds/snapshot, field capabilities, and privacy-minimized result metadata.
+- Target identity comparison is strict across package, window, view ID, class, bounds, and generation. A generation mismatch invalidates the target even if other identifiers are reused.
+- Capability gating requires editable, focused, visible, enabled, NORMAL-sensitivity fields and explicit support for the requested field action. SEND/SUBMIT/NAVIGATE cannot be executed through the field-write capability gate.
+- Added `app/src/test/java/com/sahab/assistant/UniversalInteractionContractTest.kt` covering target identity/generation, invalid snapshots, normal write eligibility, and fail-closed sensitivity/focus/visibility/send cases.
+- Legacy `SahabCommand` and `SahabTaskAction` remain unchanged; no caller migration or Android service behavior change in this step.
+- GitHub file reads confirmed both new files are present on `main`. Source commits: `86ce43bf0441103039b6d38bcc86d875824a749d`; test commit: `f333376fe01366099b6a0cff8a912fd5b0e868e4`.
+- Tests are authored but **not executed**. No Gradle build, lint, Actions, APK installation, or device test was run.
+- **Next:** add pure compatibility mapping tests between existing task/command types and the new action vocabulary, then implement target-generation capture and unique field resolution before wiring any mutation path.
