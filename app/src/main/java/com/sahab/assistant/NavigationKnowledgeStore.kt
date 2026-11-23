@@ -111,6 +111,7 @@ internal object NavigationKnowledgeStore {
         succeeded: Boolean
     ): Boolean {
         if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return false
+        if (packageName == context.applicationContext.packageName) return false
         if (!skillId.matches(Regex("^[a-z_]{1,64}$"))) return false
         if (steps.isEmpty() || steps.any { !it.matches(Regex("^[a-z_]{1,32}$")) }) return false
         if (!screenFingerprint.matches(Regex("^[a-f0-9]{64}$"))) return false
