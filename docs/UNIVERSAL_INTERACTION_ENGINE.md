@@ -167,3 +167,30 @@ Acceptance rules:
 - Confirmed the existing implementation foundations and the initial gaps listed in Section 3.
 - No application source code changed in this initial audit checkpoint. No build, tests, lint, Actions, APK installation, or device test was run.
 - Next: complete the Phase A call-path and field-capability audit, then define the smallest source changes before implementing Phase B/C. Preserve the current speech/navigation pipeline.
+
+
+### Initial call-path trace (continued)
+
+Observed planned-task text path:
+
+`VoiceInputRouter.handle` → `SahabBrain.interpret` → `SahabTaskPlan` → `VoiceTaskPlanExecutor` → `VoiceTaskStepRunner.prepare` → `VoiceTaskTextInputHandler.executeTypeText` → `SahabAccessibilityService.typeText` → `AccessibilityTextEditingController.typeIntoFocusedField`.
+
+The task handler then waits 300 ms, reads the currently focused field, and checks exact text plus foreground package before advancing. Send is a separate `SahabTaskAction.SendMessage` step; it checks the in-memory typed text/package, uses a duplicate-send guard, and never automatically retries after the send action. This preserves the important write/send separation for this task path.
+
+Observed dictation path:
+
+`VoiceInputRouter.handle` → dictation policy → `SahabAccessibilityService.appendText` → `AccessibilityTextEditingController.appendToFocusedField` → `applyVerifiedTextEdit`. The append helper computes the expected text and uses the shared verified-edit helper.
+
+Observed direct edit path:
+
+The Accessibility service exposes focused-field operations for deleting, clearing, newline insertion, unique phrase replacement, selection, and undo. These are separate from the planned-task `TypeText` action model and need a complete parser/executor/caller map before consolidation.
+
+### Additional risks found during the call-path trace
+
+1. The planned-task typing verification binds the post-write observation to the same foreground package and exact focused text, but does not retain/compare a stable field identity or screen/window generation. A focus change to another field in the same app could make the observation insufficiently specific.
+2. `AccessibilityNodeQueries.findFocusedEditable` currently selects the first focused editable node found by depth-first traversal and excludes password nodes, but does not itself require `isVisibleToUser` and `isEnabled`. Some callers add these checks; others rely on the query result directly.
+3. `typeIntoFocusedFieldVerified` does check enabled/visible and compares the post-action focused text, but it also does not bind the pre- and post-action observations to a stable field identity.
+4. The shared edit helper verifies exact resulting text, but its target checks should be reviewed for visibility/enabled state, focus stability, and stale-node behavior before it is used as the universal mutation primitive.
+5. Clipboard paste verifies expected resulting text, but the same target identity/focus generation and clipboard lifecycle questions remain open.
+6. Current task planning models `TypeText` and `SendMessage` as distinct actions, but do not yet model the full proposed edit/search/selection/structured-input vocabulary as first-class typed actions.
+7. These are audit findings and risks, not yet patched defects. Do not change runtime code until the full caller map and regression tests are ready.
