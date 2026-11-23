@@ -16,6 +16,7 @@ internal class VoiceTaskLifecycleManager(
     data class Session(
         val generation: Long,
         val learningSkillId: String,
+        val learningSteps: List<String>,
         val adaptiveRetryBudget: Int,
         val learningPackage: String,
         val startingScreenFingerprint: String
@@ -36,6 +37,7 @@ internal class VoiceTaskLifecycleManager(
         }
         val generation = nextTaskGeneration()
         val learningSkillId = SkillMemory.skillId(plan.actions)
+        val learningSteps = plan.actions.mapNotNull(::learningStepId)
         val learningPackage = SahabAccessibilityService.currentPackage().orEmpty()
         val startingScreenFingerprint =
             ScreenContextMemory.currentSignature(context).orEmpty()
@@ -52,6 +54,7 @@ internal class VoiceTaskLifecycleManager(
         return Session(
             generation,
             learningSkillId,
+            learningSteps,
             adaptiveRetryBudget,
             learningPackage,
             startingScreenFingerprint
@@ -79,12 +82,14 @@ internal class VoiceTaskLifecycleManager(
             if (
                 session.learningPackage.isNotBlank() &&
                 session.learningPackage == finalPackage &&
-                session.startingScreenFingerprint.isNotBlank()
+                session.startingScreenFingerprint.isNotBlank() &&
+                session.learningSteps.isNotEmpty()
             ) {
                 val stored = NavigationKnowledgeStore.recordOutcome(
                     context = context,
                     packageName = session.learningPackage,
                     skillId = session.learningSkillId,
+                    steps = session.learningSteps,
                     screenFingerprint = session.startingScreenFingerprint,
                     succeeded = succeeded
                 )
@@ -98,5 +103,16 @@ internal class VoiceTaskLifecycleManager(
             if (checkpointCleared) message
             else "$message تعذر مسح سجل الانقطاع؛ قد يظهر تنبيه استعادة عند التشغيل التالي، دون إعادة تنفيذ تلقائية."
         )
+    }
+
+    private fun learningStepId(action: SahabTaskAction): String? = when (action) {
+        SahabTaskAction.OpenChatGPT,
+        is SahabTaskAction.OpenInstalledApp -> "open_app"
+        is SahabTaskAction.TypeText -> "type_text"
+        SahabTaskAction.SendMessage -> "send_message"
+        is SahabTaskAction.ClickScreenElement -> "tap_ui_element"
+        is SahabTaskAction.SearchInApp,
+        is SahabTaskAction.SearchCurrentApp -> "search_content"
+        is SahabTaskAction.OpenUrl -> "open_resource"
     }
 }
