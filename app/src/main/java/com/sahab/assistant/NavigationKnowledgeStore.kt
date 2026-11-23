@@ -222,8 +222,14 @@ internal object NavigationKnowledgeStore {
 
         val target = File(directory, DATABASE_NAME)
         if (target.isFile && isValidDatabase(target)) return target
-        if (target.exists() && !target.delete()) {
-            throw IllegalStateException("Cannot replace invalid navigation seed")
+        if (target.exists()) {
+            val recoveryCopy = File(
+                directory,
+                "$DATABASE_NAME.corrupt-${System.currentTimeMillis()}"
+            )
+            if (!target.renameTo(recoveryCopy)) {
+                throw IllegalStateException("Cannot preserve invalid navigation database")
+            }
         }
 
         val encoded = context.assets.open(ASSET_NAME).bufferedReader(Charsets.US_ASCII).use {
