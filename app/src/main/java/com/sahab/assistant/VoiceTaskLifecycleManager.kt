@@ -113,6 +113,6 @@ internal class VoiceTaskLifecycleManager(
         is SahabTaskAction.ClickScreenElement -> "tap_ui_element"
         is SahabTaskAction.SearchInApp,
         is SahabTaskAction.SearchCurrentApp -> "search_content"
-        is SahabTaskAction.OpenUrl -> "open_resource"
+        is SahabTaskAction.OpenUrl -> null
     }
 }
