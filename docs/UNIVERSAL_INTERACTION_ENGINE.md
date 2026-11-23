@@ -228,3 +228,21 @@ The Accessibility service exposes focused-field operations for deleting, clearin
 10. Current learning counters are not a structured capability/strategy evidence store and have no Drive two-way sync.
 
 No finding above is permission to patch broadly. The remediation plan must preserve all existing voice/navigation paths and isolate changes behind compatibility adapters with regression tests.
+
+
+### Existing test coverage map (source inspection only; tests not executed)
+
+| Existing test source | Coverage visible in source | Important gaps for this initiative |
+|---|---|---|
+| `VoiceCommandParserTest` | Explicit send remains distinct; range selection; copy/paste/select-all; type-text parsing; Arabic normalization and emoji handling | No unified typed action contract, task sequencing for replace/append/insert/search/structured input, or ambiguity policy matrix for every new action. |
+| `TextEditingPolicyTest` | Pure text transformations, Arabic word deletion, selection range validation, insertion, unique replacement, append spacing, short-lived undo rules | No Android target identity/focus/session lifecycle tests; no route selection or stale target tests. |
+| `VoiceTaskActionVerifierTest` | Verified success/failure/ambiguous classification, exact typed text/package checks, send evidence, search-result count helper | No proof that every real mutation caller uses the verifier; no stable target/window identity binding. |
+| `SkillLearningPolicyTest` | Smoothed confidence, retry budget, repeated success requirement, stale evidence, overflow/future timestamp handling | No structured field capability learning, route-specific evidence, privacy migration, SQLite, or Drive sync tests. |
+
+A repository path lookup for some anticipated executor/interaction test filenames returned 404; those test files are not assumed to exist. The existing unit-test sources above were inspected, but no test suite was run.
+
+### Phase A audit disposition
+
+The source-level call-path map now covers the main user-facing paths discovered in the tree: planned task typing/send, dictation append, direct text-edit commands, clipboard copy/paste, search-field entry/submission, and the shared Accessibility service/controller facade. Existing parser and pure-policy tests were mapped to their current coverage.
+
+Phase A is still open for a final targeted audit of the exact service facade methods, lifecycle/event generation signals, and the full retry/cancellation behavior around task typing. This remaining work is required before declaring the audit complete or changing runtime behavior.
