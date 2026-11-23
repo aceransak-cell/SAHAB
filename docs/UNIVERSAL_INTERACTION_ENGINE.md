@@ -1,6 +1,6 @@
 # SAHAB Universal Interaction Engine 2.0
 
-**Status:** Approved architecture; Phase A audit in progress  
+**Status:** Approved architecture; Phase A source audit complete; implementation not started  
 **Repository:** `aceransak-cell/SAHAB`  
 **Implementation branch:** `main` only  
 **Baseline commit inspected:** `294e9f3c1af318cf9c92733392ddc0fb4d0417b4`  
@@ -99,7 +99,7 @@ Status meanings: **Not started**, **In progress**, **Blocked**, **Implemented (s
 
 | Phase | Scope | Current status | Exit evidence |
 |---|---|---|---|
-| A | Audit current input/task owners, callers, field targeting, verification, privacy, tests, and compatibility gaps | **In progress** | Complete call-path map, duplicate-responsibility map, defects/risk list, and smallest safe change plan. |
+| A | Audit current input/task owners, callers, field targeting, verification, privacy, tests, and compatibility gaps | **Implemented (audit)** | Call-path/facade map, retry/cancellation review, risk list, test-gap map, and file-by-file implementation sequence recorded below. |
 | B | Universal Action Protocol and shared action contracts | Not started | Existing owners integrated; typed-action and compatibility tests. |
 | C | Field Capability Detection | Not started | Live target identity/capability model; sensitive/ambiguous target refusal tests. |
 | D | SAHAB IME | Not started | Registered Android IME, lifecycle/InputConnection tests, explicit enablement instructions, no regression to current input path. |
@@ -110,18 +110,18 @@ Status meanings: **Not started**, **In progress**, **Blocked**, **Implemented (s
 
 ## 5. Phase A audit checklist
 
-- [ ] Trace voice command → intent → plan → task step → target resolution → text mutation → postcondition verification.
-- [ ] Trace dictation separately from explicit WRITE, SEARCH, REPLACE, APPEND, SELECT, DELETE, SEND, and SUBMIT.
-- [ ] Identify every path that writes text, including direct Accessibility actions, clipboard, keyboard actions, and task helpers.
-- [ ] Identify all field discovery algorithms and determine whether they agree on focus, uniqueness, visibility, enabled state, input type, and sensitivity.
-- [ ] Audit stale AccessibilityNodeInfo references, focus changes, app/window switches, delayed callbacks, and cancellation races.
-- [ ] Audit every accepted action for actual postcondition evidence and ambiguous outcomes.
-- [ ] Audit retry safety for partial writes and irreversible send/submit operations.
-- [ ] Map existing tests to positive, negative, ambiguous, privacy, and race conditions; add no duplicate test suite.
-- [ ] Confirm Android manifest/service declarations, app target SDK, IME permissions/metadata requirements, and Android 16/OxygenOS constraints before implementing IME.
-- [ ] Audit current skill-memory schema, migration needs, and privacy boundaries.
-- [ ] Audit Drive auth/sync prerequisites, conflict model, deletion propagation, offline queue, and credential handling before adding synchronization.
-- [ ] Produce a minimal file-by-file implementation sequence and record known limitations.
+- [x] Trace voice command → intent → plan → task step → target resolution → text mutation → postcondition verification.
+- [x] Trace dictation separately from explicit WRITE, SEARCH, REPLACE, APPEND, SELECT, DELETE, SEND, and SUBMIT.
+- [x] Identify every path that writes text, including direct Accessibility actions, clipboard, keyboard actions, and task helpers.
+- [x] Identify all field discovery algorithms and determine whether they agree on focus, uniqueness, visibility, enabled state, input type, and sensitivity.
+- [x] Audit stale AccessibilityNodeInfo references, focus changes, app/window switches, delayed callbacks, and cancellation races.
+- [x] Audit every accepted action for actual postcondition evidence and ambiguous outcomes.
+- [x] Audit retry safety for partial writes and irreversible send/submit operations.
+- [x] Map existing tests to positive, negative, ambiguous, privacy, and race conditions; add no duplicate test suite.
+- [x] Confirm Android manifest/service declarations and absence of a registered IME; detailed Android 16/OxygenOS qualification remains Phase D/H work.
+- [x] Audit current skill-memory schema, migration needs, and privacy boundaries.
+- [x] Audit current tree for Drive sync; implementation prerequisites and conflict design remain Phase G work.
+- [x] Produce a minimal file-by-file implementation sequence and record known limitations.
 
 ## 6. Required acceptance and test strategy
 
@@ -256,3 +256,41 @@ Phase A is still open for a final targeted audit of the exact service facade met
 - The message-composer-specific path delegates to `AccessibilityTextEditingController.typeIntoMessageField`; its full targeting logic remains a separate target-selection path and must be normalized under the same capability/identity policy.
 - The Accessibility service currently records package focus and screen context from Accessibility events, clears some screen/edit caches on package change, and clears transient state on service destruction. It does not yet expose a monotonically increasing interaction/window generation token that can be carried through an input transaction.
 - The service facade exposes both raw Boolean and verified-pair text entry methods. Consolidation must preserve compatibility for existing callers while routing new orchestration through a richer result type.
+
+
+### Phase A — final source audit disposition (2026-11-24)
+
+**Audit scope completed against main HEAD `41873a38256e46de8b715aadb02bf6c8f65eece7`.** This closes the source-inventory phase only; it does not mean the Universal Interaction Engine has been implemented or verified.
+
+#### Final findings
+
+1. **Task cancellation/retry boundary:** `VoiceTaskPlanExecutor.runStep` checks `isCurrentTask(generation)` before resuming task state or dispatching any action. The delayed text retry calls `runStep(index)`, so it passes through that guard. The delayed post-write and send-verification callbacks independently check the same generation. Retry occurs only after a rejected initial dispatch; accepted-but-unverified text is not repeated. Send remains a separate, guarded, non-retried action.
+2. **Composer path:** `AccessibilityTextEditingController.typeIntoMessageField` ranks ChatGPT-specific editable candidates, checks visibility/enabled/password state, then focuses/clicks and issues `ACTION_SET_TEXT`. It does not re-resolve the same target after focus/click or verify the written value. Gesture dispatch acceptance is not proof that the tap completed.
+3. **Search path:** `AccessibilityInteractionController.typeIntoSearchField` ranks candidate fields but does not enforce visibility/enabled/non-sensitive checks before mutation and does not verify the same target's resulting value. `submitSearch` returns accepted IME-enter/click action, not evidence that results changed.
+4. **Generic focused field resolver:** `AccessibilityNodeQueries.findFocusedEditable` returns the first focused editable node in depth-first order and excludes password nodes, but does not require uniqueness, visibility, or enabled state. Several callers add local checks inconsistently.
+5. **Text editing facade:** `typeIntoFocusedField` exposes raw `ACTION_SET_TEXT` acceptance. A separate verified method exists, but it still observes the currently focused field rather than a stable pre/post target identity. Other edit operations share `applyVerifiedTextEdit`; this verifies expected text but does not bind the postcondition to the same node/window generation.
+6. **Clipboard path:** paste computes an expected selection replacement and checks resulting focused text; after an accepted paste it correctly avoids a second mutation. It still lacks stable target identity/window-generation binding and an explicit clipboard lifecycle policy.
+7. **Lifecycle:** the Accessibility service records package/screen context and clears selected caches on package change/service destruction. No monotonic window/focus/interaction generation is exposed for transaction binding.
+8. **IME:** the manifest declares the voice and Accessibility services only. No `InputMethodService` or IME metadata is registered.
+9. **Persistence:** current skill counters remain SharedPreferences-backed; no dedicated SQLite capability store or Drive two-way synchronization exists in the inspected tree.
+
+#### Smallest safe implementation sequence
+
+| Step | Files / existing owners | Change boundary |
+|---|---|---|
+| B1 | `SahabTaskModels.kt`, new pure interaction-contract model only if no existing equivalent | Add typed action/result/evidence contracts without replacing legacy command models; compatibility mapping tests first. |
+| C1 | `AccessibilityNodeQueries.kt`, new pure field-capability policy and tests | Introduce unique, visible, enabled, non-sensitive target eligibility; preserve legacy resolver behind compatibility adapters until callers migrate. |
+| C2 | `SahabAccessibilityService.kt`, `ScreenContextMemory.kt` or existing event owner | Add monotonic interaction/window generation and immutable target snapshot; increment only on relevant package/window/focus/tree invalidation events. |
+| E1 | `AccessibilityTextEditingController.kt`, `AccessibilityInteractionController.kt`, `AccessibilityClipboardController.kt` | Route write/search/edit/paste through one target snapshot check; re-resolve and verify the same target; no retry after accepted-but-ambiguous mutation. |
+| E2 | `VoiceTaskTextInputHandler.kt`, existing command executor adapters | Carry target/session identity through delayed verification; keep current generation guard and explicit SEND separate. |
+| F1 | `VoiceTaskActionVerifier.kt` and focused unit tests | Standardize verified success / verified failure / ambiguous outcomes with evidence freshness and target binding. |
+| D1 | `AndroidManifest.xml`, dedicated IME service/config, input adapter and lifecycle tests | Only after B/C/E contracts stabilize; user explicitly enables IME in Android settings; never required for Accessibility route. |
+| G1 | Existing skill-memory owner, Room/SQLite schema and Drive connector/auth owner | Migrate only privacy-minimized strategy evidence; offline-first, conflict-safe two-way sync; no message text/transcripts. |
+
+**No broad rewrite is authorized by this audit.** Implement one step at a time, inspect all callers before changing signatures, add pure tests for each contract, and keep direct voice/navigation behavior intact.
+
+#### Audit verification boundary
+
+- Source inspected through GitHub file reads and recursive tree at the stated main HEAD.
+- No source code was changed in this audit.
+- No Gradle build, unit tests, lint, GitHub Actions, APK install, or physical-device test was run.
