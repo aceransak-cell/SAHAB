@@ -119,3 +119,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - New audit risks recorded in the architecture document: current task verification does not bind the pre/post observations to a stable field identity or screen generation; the shared focused-editable query does not itself enforce visibility/enabled state; some callers add those checks while others do not; clipboard and direct edit paths need the same target/session audit.
 - These are documented risks, not yet patched. No runtime source changes, builds, tests, lint, Actions, APK installation, or device tests were performed.
 - Phase A remains **In progress** pending the complete direct-command/edit caller map, screen/focus generation design, and test-by-test gap analysis.
+
+
+### Phase A — direct commands, search, and test-coverage audit (2026-11-24)
+
+- Mapped explicit command path: `VoiceInputRouter` → `SahabBrain` / `VoiceCommandParser` → `VoiceTextEditingCommandParser` → `SahabCommand` → `VoiceCommandExecutor` → `VoiceTextEditingCommandExecutor` → Accessibility service/controller.
+- Confirmed existing distinct command support for select-all, delete, newline, undo, unique replace, range selection, copy, paste, and type. These legacy command types must be adapted, not duplicated.
+- Mapped the separate search-field entry/submission path and recorded that search entry does not verify the resulting text or bind verification to the same field; search submission currently has acceptance evidence rather than confirmed result-change evidence.
+- Confirmed direct send is separate from writing, guarded against rapid duplicate sends, and is not automatically retried after an unconfirmed outcome.
+- Mapped existing test coverage in `VoiceCommandParserTest`, `TextEditingPolicyTest`, `VoiceTaskActionVerifierTest`, and `SkillLearningPolicyTest`. No tests were executed.
+- Added ranked P0/P1/P2 risks and an explicit test-gap map to `docs/UNIVERSAL_INTERACTION_ENGINE.md`.
+- Phase A remains **In progress**: final review still needed for service facade methods, lifecycle/window generation signals, and task retry/cancellation behavior.
+- No runtime source changed; no build, test, lint, Actions, APK install, or device test was run.
