@@ -1,11 +1,15 @@
 package com.sahab.assistant
 
+import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 
 internal data class NavigationKnowledgeStats(
@@ -34,13 +38,26 @@ internal object NavigationKnowledgeSummary {
     }
 }
 
+/** Pure promotion policy for app-specific recipes. */
+internal object NavigationRecipePolicy {
+    fun recipeId(packageName: String, skillId: String, screenFingerprint: String): String {
+        val input = "$packageName|$skillId|$screenFingerprint"
+        return MessageDigest.getInstance("SHA-256")
+            .digest(input.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    fun status(successes: Int, failures: Int): String =
+        if (SkillLearningPolicy.isReliable(successes, failures)) "verified" else "candidate"
+}
+
 /**
- * Read-only access to the shipped navigation seed.
+ * Reads the shipped navigation seed and stores only verified, privacy-minimized
+ * outcomes for app-specific task recipes.
  *
- * The seed is copied from assets into app-private files on demand. Runtime
- * learning remains owned by SkillMemory until app-specific, evidence-backed
- * recipe persistence is introduced; this class never stores transcripts,
- * message bodies, screenshots, or raw accessibility text.
+ * The seed is copied from assets into app-private files on demand. No command
+ * transcript, message body, screenshot, contact data, or raw accessibility
+ * text is written to this database.
  */
 internal object NavigationKnowledgeStore {
     private const val ASSET_NAME = "sahab_navigation_memory.sqlite.gz.b64"
@@ -63,7 +80,12 @@ internal object NavigationKnowledgeStore {
                     actionSkillTemplates = count(database, "action_skills"),
                     observedScreens = count(database, "ui_observations"),
                     learnedRecipes = count(database, "learned_recipes"),
-                    verifiedRecipes = countWhere(database, "learned_recipes", "status = ?", arrayOf("verified"))
+                    verifiedRecipes = countWhere(
+                        database,
+                        "learned_recipes",
+                        "status = ?",
+                        arrayOf("verified")
+                    )
                 )
             } finally {
                 database.close()
@@ -72,6 +94,122 @@ internal object NavigationKnowledgeStore {
         } catch (_: Exception) {
             "تعذر فتح قاعدة معرفة التنقل الأولية. لم أغيّر ذاكرة التعلم الحالية."
         }
+    }
+
+    /**
+     * Records only a verified task result when the foreground app and starting
+     * structural screen fingerprint are still attributable to the same app.
+     * Returns false when evidence is missing or persistence fails.
+     */
+    @Synchronized
+    fun recordOutcome(
+        context: Context,
+        packageName: String,
+        skillId: String,
+        screenFingerprint: String,
+        succeeded: Boolean
+    ): Boolean {
+        if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return false
+        if (!skillId.matches(Regex("^[a-z_]{1,64}$"))) return false
+        if (!screenFingerprint.matches(Regex("^[a-f0-9]{64}$"))) return false
+
+        return try {
+            val databaseFile = ensureDatabase(context.applicationContext)
+            val database = SQLiteDatabase.openDatabase(
+                databaseFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READWRITE
+            )
+            try {
+                database.beginTransaction()
+                try {
+                    ensurePackageRecord(database, packageName)
+
+                    val recipeId = NavigationRecipePolicy.recipeId(
+                        packageName,
+                        skillId,
+                        screenFingerprint
+                    )
+                    var successes = 0
+                    var failures = 0
+                    database.rawQuery(
+                        "SELECT success_count, failure_count FROM learned_recipes WHERE recipe_id = ?",
+                        arrayOf(recipeId)
+                    ).use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            successes = cursor.getInt(0).coerceAtLeast(0)
+                            failures = cursor.getInt(1).coerceAtLeast(0)
+                        }
+                    }
+
+                    if (succeeded) successes = (successes + 1).coerceAtMost(Int.MAX_VALUE)
+                    else failures = (failures + 1).coerceAtMost(Int.MAX_VALUE)
+
+                    val now = System.currentTimeMillis()
+                    val updatedAt = java.time.Instant.ofEpochMilli(now).toString()
+                    val status = NavigationRecipePolicy.status(successes, failures)
+                    val evidence = JSONObject()
+                        .put("source", "SAHAB_TASK_ACTION_VERIFIER")
+                        .put("outcome", if (succeeded) "verified_success" else "verified_failure")
+                        .put("payload_persisted", false)
+                        .toString()
+                    val values = ContentValues().apply {
+                        put("package", packageName)
+                        put("goal", skillId)
+                        put("screen_fingerprint", screenFingerprint)
+                        put("steps_json", JSONArray().put(skillId).toString())
+                        put("evidence_json", evidence)
+                        put("confidence", SkillLearningPolicy.confidence(successes, failures))
+                        put("status", status)
+                        put("success_count", successes)
+                        put("failure_count", failures)
+                        put("updated_at", updatedAt)
+                    }
+
+                    val existing = database.rawQuery(
+                        "SELECT 1 FROM learned_recipes WHERE recipe_id = ?",
+                        arrayOf(recipeId)
+                    ).use { it.moveToFirst() }
+                    if (existing) {
+                        database.update(
+                            "learned_recipes",
+                            values,
+                            "recipe_id = ?",
+                            arrayOf(recipeId)
+                        )
+                    } else {
+                        values.put("recipe_id", recipeId)
+                        database.insertOrThrow("learned_recipes", null, values)
+                    }
+
+                    database.setTransactionSuccessful()
+                    true
+                } finally {
+                    database.endTransaction()
+                }
+            } finally {
+                database.close()
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun ensurePackageRecord(database: SQLiteDatabase, packageName: String) {
+        val values = ContentValues().apply {
+            put("package", packageName)
+            put("inventory_order", 100000)
+            put("launch_strategy", "resolve_ACTION_MAIN_CATEGORY_LAUNCHER_at_runtime")
+            put("deep_links_json", "[]")
+            put("verification_status", "observed_at_runtime")
+            put("source", "SAHAB_verified_task_observation")
+        }
+        database.insertWithOnConflict(
+            "app_catalog",
+            null,
+            values,
+            SQLiteDatabase.CONFLICT_IGNORE
+        )
     }
 
     private fun ensureDatabase(context: Context): File {
