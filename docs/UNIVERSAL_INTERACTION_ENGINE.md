@@ -1,6 +1,6 @@
 # SAHAB Universal Interaction Engine 2.0
 
-**Status:** Approved architecture; Phase A source audit complete; implementation not started  
+**Status:** Approved architecture; Phase A source audit complete; Phase B contract foundation in progress  
 **Repository:** `aceransak-cell/SAHAB`  
 **Implementation branch:** `main` only  
 **Baseline commit inspected:** `294e9f3c1af318cf9c92733392ddc0fb4d0417b4`  
@@ -100,7 +100,7 @@ Status meanings: **Not started**, **In progress**, **Blocked**, **Implemented (s
 | Phase | Scope | Current status | Exit evidence |
 |---|---|---|---|
 | A | Audit current input/task owners, callers, field targeting, verification, privacy, tests, and compatibility gaps | **Implemented (audit)** | Call-path/facade map, retry/cancellation review, risk list, test-gap map, and file-by-file implementation sequence recorded below. |
-| B | Universal Action Protocol and shared action contracts | Not started | Existing owners integrated; typed-action and compatibility tests. |
+| B | Universal Action Protocol and shared action contracts | **In progress** | Pure action/target/capability/result contracts added; compatibility mapping into legacy commands remains. |
 | C | Field Capability Detection | Not started | Live target identity/capability model; sensitive/ambiguous target refusal tests. |
 | D | SAHAB IME | Not started | Registered Android IME, lifecycle/InputConnection tests, explicit enablement instructions, no regression to current input path. |
 | E | Input Orchestration and Session Manager | Not started | One mutation owner per target/session; route negotiation and stale-focus/concurrency tests. |
@@ -294,3 +294,17 @@ Phase A is still open for a final targeted audit of the exact service facade met
 - Source inspected through GitHub file reads and recursive tree at the stated main HEAD.
 - No source code was changed in this audit.
 - No Gradle build, unit tests, lint, GitHub Actions, APK install, or physical-device test was run.
+
+
+### Phase B1 — pure interaction contract foundation (2026-11-24)
+
+Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` without replacing `SahabCommand`, `SahabTaskAction`, or their current callers.
+
+- Added the universal action vocabulary: WRITE, SEARCH, REPLACE, APPEND, INSERT, SELECT, DELETE, FORMAT, SEND, SUBMIT, STRUCTURED_INPUT, NAVIGATE.
+- Added route and field-sensitivity enums. Unknown sensitivity fails closed.
+- Added immutable bounds and a target snapshot carrying package, window, view ID/class, bounds, and generation. Identity equality requires every component to match; a stale generation cannot be treated as the same target.
+- Added live field-capability gating requiring editable + focused + visible + enabled + NORMAL sensitivity + explicit support for the requested non-irreversible field action.
+- Added result metadata reusing the existing verified/failure/ambiguous outcome and evidence-source vocabulary. The result carries no user text or field content.
+- Added `UniversalInteractionContractTest.kt` for target identity, generation changes, invalid targets, normal write eligibility, and fail-closed sensitivity/visibility/focus/send checks.
+- These contracts are not yet wired into Android service callers. The generation field is a contract requirement; the service has not yet implemented its generation counter.
+- No Gradle build or unit tests were run. No lint, Actions, APK install, or device test was run.
