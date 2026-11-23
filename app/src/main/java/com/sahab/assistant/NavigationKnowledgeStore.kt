@@ -260,9 +260,9 @@ internal object NavigationKnowledgeStore {
                 database.rawQuery("PRAGMA integrity_check", null).use { cursor ->
                     cursor.moveToFirst() && cursor.getString(0) == "ok"
                 } &&
-                    count(database, "app_catalog") == 145 &&
-                    count(database, "voice_intents") == 15 &&
-                    count(database, "action_skills") == 7
+                    count(database, "app_catalog") >= 145 &&
+                    count(database, "voice_intents") >= 15 &&
+                    count(database, "action_skills") >= 7
             } finally {
                 database.close()
             }
