@@ -1,0 +1,169 @@
+# SAHAB Universal Interaction Engine 2.0
+
+**Status:** Approved architecture; Phase A audit in progress  
+**Repository:** `aceransak-cell/SAHAB`  
+**Implementation branch:** `main` only  
+**Baseline commit inspected:** `294e9f3c1af318cf9c92733392ddc0fb4d0417b4`  
+**Application baseline in Gradle:** `0.43.10` / versionCode `57`  
+**Package:** `com.sahab.assistant`  
+**Target qualification device:** OnePlus 13, Android 16
+
+This document is the implementation contract and progress ledger for the Universal Interaction Engine. It supplements the existing engineering guardrails, privacy contract, source audit, roadmap, and manual test matrix. It does not replace them.
+
+## 1. Approved product and architecture decisions
+
+1. Build a unified interaction engine, not a voice-only keyboard and not a collection of per-app typing patches.
+2. Use the integrated voice + Accessibility + input-method architecture, with a standalone SAHAB IME as an independent fallback/alternative input route.
+3. The IME must not need to remain visibly open for the voice/Accessibility interaction path to operate. Android focus and InputConnection lifecycle constraints still apply.
+4. Use capability-based field detection and runtime evidence, not application-name assumptions, to select an input route.
+5. Keep typing, editing, search, selection, delete, form fill, send, and submit as distinct typed task actions.
+6. Never infer permission to send or submit from permission to type. Irreversible actions require explicit user intent and their own verification.
+7. Use a single session/orchestration owner so two input engines cannot mutate the same target concurrently.
+8. Verify postconditions. An accepted Android API call is not by itself proof that the requested text appeared.
+9. Learn locally first. Keep the local store operational offline; synchronize compatible knowledge changes with Drive in both directions when connected.
+10. Do not persist passwords, OTPs, protected-field values, message bodies, transcripts, screenshots, or raw screen text as learning or diagnostics.
+11. Preserve the current speech, navigation, OCR, Accessibility, and task-execution paths. Extend existing owners and avoid parallel services or duplicate classes.
+12. All changes go directly to `main`. Builds, tests, lint, APK installation, and GitHub Actions remain manual; do not trigger them automatically.
+
+## 2. Target architecture
+
+The ten logical responsibilities are boundaries, not a requirement to create ten new classes or files. Each responsibility must be assigned to an existing owner where possible.
+
+| Responsibility | Contract |
+|---|---|
+| Intelligence / intent | Convert speech or text into a typed goal; retain original payload separately from normalized matching text; ask when ambiguity is material. |
+| Context and perception | Resolve foreground package, active window, focused target, field metadata, Accessibility evidence, and optional OCR evidence with freshness and privacy boundaries. |
+| Task planner | Produce ordered, typed, bounded actions with dependencies and explicit confirmation requirements. |
+| Field capability engine | Describe what the current target supports: editability, focus, text actions, selection, multiline, input type, sensitivity, and evidence availability. |
+| Input orchestrator | Negotiate eligible input routes from current capabilities and policy; select one route for the current operation. |
+| Input adapters | Existing Accessibility editing/clipboard paths and a future Android `InputMethodService` adapter. ADB is for authorized diagnostics/tests, not a general production typing path. |
+| Session and transaction manager | Serialize mutations, bind them to a target/session identity, prevent stale callbacks and duplicate writes, and release ownership deterministically. |
+| Verification and recovery | Classify verified success, verified failure, or ambiguous outcome; recover only after re-reading current state and checking whether the effect already occurred. |
+| Learning and knowledge | Store privacy-minimized capability/strategy outcomes with evidence counts, freshness, confidence, schema version, and provenance. |
+| Safety and observability | Enforce permissions, sensitivity, confirmation and bounded privacy-safe reason codes; never log user content. |
+
+### 2.1 Input route policy
+
+- **Accessibility `ACTION_SET_TEXT`:** use only when the target is unique, visible, enabled, editable, non-sensitive, and supports the action. Verify the actual focused/target value afterward.
+- **SAHAB IME / `InputConnection`:** use only while Android has established a valid input session for the intended focused editor. Respect connection invalidation, selection/composition, editor input type, and lifecycle callbacks.
+- **Clipboard:** explicit, policy-gated fallback only. Preserve/restore clipboard where appropriate and never paste into a target whose identity or focus has changed.
+- **ADB/Input:** authorized development diagnostics and reproducible test support only. Do not treat shell input as a universal end-user fallback.
+- **Protected or unsupported fields:** fail closed and request user intervention; never bypass password, OTP, secure, or app-protected field behavior.
+
+The route selector must use live field capability and session evidence. It must not rely on a fixed global preference such as “always Accessibility first” when that route is unsupported.
+
+### 2.2 Typed action vocabulary
+
+At minimum: `WRITE`, `SEARCH`, `REPLACE`, `APPEND`, `INSERT`, `SELECT`, `DELETE`, `FORMAT`, `SEND`, `SUBMIT`, `STRUCTURED_INPUT`, and `NAVIGATE`.
+
+Each action carries a task/session identifier, target identity, payload reference (not a persisted copy), preconditions, risk/confirmation policy, timeout/retry budget, and verification policy. The send/submit actions must not be implicit side effects of write/search.
+
+### 2.3 Transaction lifecycle
+
+`PREPARE → RESOLVE_TARGET → VALIDATE → ACQUIRE_SESSION → EXECUTE_ONCE → VERIFY → COMMIT_OR_MARK_AMBIGUOUS → RELEASE`
+
+If execution was accepted but verification is inconclusive, do not blindly execute the same mutation again. Re-read the target and determine whether the requested effect already exists. Recovery is bounded and idempotency-aware.
+
+## 3. Initial source inventory on main
+
+The following owners already exist and must be reused rather than duplicated:
+
+| Existing source owner | Observed responsibility | Initial disposition |
+|---|---|---|
+| `SahabBrain`, `SahabCommand`, `SahabTaskModels`, `SahabTaskPlanner` | Typed interpretation and task/action planning | Trace end-to-end call path; extend existing models/planner. |
+| `VoiceInputRouter`, `VoiceTaskPlanExecutor`, `VoiceTaskStepRunner`, `VoiceTaskTextInputHandler` | Speech-to-task routing and task text entry | Trace payload, focus, cancellation, retry, and send separation. |
+| `SahabAccessibilityService` | Existing Android Accessibility interaction service | Preserve as the sole Accessibility service; do not add a parallel service. |
+| `AccessibilityNodeQueries`, `AccessibilityWindowStateReader`, `ScreenContextMemory` | Node discovery and screen context | Candidate foundation for live field/context evidence. |
+| `AccessibilityTextEditingController`, `TextEditingPolicy`, `TextEditHistory` | Text mutation, edit operations, short-lived undo | Reuse and close verification/target-binding gaps. |
+| `AccessibilityClipboardController` | Guarded clipboard copy/paste | Reuse; review clipboard lifecycle and focus races. |
+| `VoiceTaskActionVerifier` | Shared verified/failure/ambiguous outcomes | Extend to text/edit/search/form actions consistently. |
+| `SkillMemory`, `SkillLearningPolicy` | Local aggregate outcomes and confidence/retry policy | Migration candidate; current persistence is SharedPreferences, not SQLite. |
+| `SahabDiagnostics`, `SAHAB_PRIVACY_AND_LEARNING.md` | Bounded privacy-filtered diagnostics and privacy rules | Preserve and extend only with non-content reason codes. |
+
+### Confirmed initial gaps / cautions
+
+- The current `AndroidManifest.xml` declares `SahabVoiceService` and `SahabAccessibilityService`, but no `InputMethodService` component or IME service metadata. A standalone SAHAB IME is therefore not registered in the inspected main baseline.
+- `AccessibilityTextEditingController.typeIntoFocusedField` currently returns the result of `ACTION_SET_TEXT`; unlike its verified edit helper, this method does not itself re-read the target and prove the postcondition. Its callers and task-level verification must be traced before changing it.
+- Other edit operations already contain useful protections: password exclusion, length bounds, exact/unique replacement, package/field-bound short-lived undo, and post-edit value comparison.
+- Clipboard paste already computes an expected result from the current selection and verifies the resulting field text; it must still be audited for target/session races and clipboard restoration policy.
+- `VoiceTaskActionVerifier` already distinguishes verified success, verified failure, and ambiguous outcomes. This is a foundation, not proof that every write/edit path uses it.
+- `SkillMemory` currently stores aggregate skill counters in SharedPreferences. It is not yet the proposed SQLite knowledge database and does not provide Drive synchronization.
+- No dedicated Drive synchronization implementation or registered IME was found in the inspected main source tree.
+- Existing tests include `TextEditingPolicyTest`, `VoiceTaskActionVerifierTest`, task-planner tests, and learning-policy tests. Their current pass/fail status is unknown because tests were not run.
+
+This is an initial repository inventory, not a completed end-to-end audit. Callers, task lifecycle interactions, and all mutation paths remain to be traced in Phase A.
+
+## 4. Delivery phases and status
+
+Status meanings: **Not started**, **In progress**, **Blocked**, **Implemented (source)**, **Verified (tests)**, **Device qualified**. A source implementation is never device-qualified merely because it compiles.
+
+| Phase | Scope | Current status | Exit evidence |
+|---|---|---|---|
+| A | Audit current input/task owners, callers, field targeting, verification, privacy, tests, and compatibility gaps | **In progress** | Complete call-path map, duplicate-responsibility map, defects/risk list, and smallest safe change plan. |
+| B | Universal Action Protocol and shared action contracts | Not started | Existing owners integrated; typed-action and compatibility tests. |
+| C | Field Capability Detection | Not started | Live target identity/capability model; sensitive/ambiguous target refusal tests. |
+| D | SAHAB IME | Not started | Registered Android IME, lifecycle/InputConnection tests, explicit enablement instructions, no regression to current input path. |
+| E | Input Orchestration and Session Manager | Not started | One mutation owner per target/session; route negotiation and stale-focus/concurrency tests. |
+| F | Transaction, Verification, and Recovery | Not started | Verified/failed/ambiguous outcomes, no duplicate mutation on uncertain result, bounded recovery tests. |
+| G | SQLite Learning Database and Drive sync | Not started | Versioned local schema, migration, privacy tests, offline operation, two-way conflict-safe sync. |
+| H | Compatibility and device qualification | Not started | Reproducible app/field matrix and documented OnePlus 13 / Android 16 evidence. |
+
+## 5. Phase A audit checklist
+
+- [ ] Trace voice command → intent → plan → task step → target resolution → text mutation → postcondition verification.
+- [ ] Trace dictation separately from explicit WRITE, SEARCH, REPLACE, APPEND, SELECT, DELETE, SEND, and SUBMIT.
+- [ ] Identify every path that writes text, including direct Accessibility actions, clipboard, keyboard actions, and task helpers.
+- [ ] Identify all field discovery algorithms and determine whether they agree on focus, uniqueness, visibility, enabled state, input type, and sensitivity.
+- [ ] Audit stale AccessibilityNodeInfo references, focus changes, app/window switches, delayed callbacks, and cancellation races.
+- [ ] Audit every accepted action for actual postcondition evidence and ambiguous outcomes.
+- [ ] Audit retry safety for partial writes and irreversible send/submit operations.
+- [ ] Map existing tests to positive, negative, ambiguous, privacy, and race conditions; add no duplicate test suite.
+- [ ] Confirm Android manifest/service declarations, app target SDK, IME permissions/metadata requirements, and Android 16/OxygenOS constraints before implementing IME.
+- [ ] Audit current skill-memory schema, migration needs, and privacy boundaries.
+- [ ] Audit Drive auth/sync prerequisites, conflict model, deletion propagation, offline queue, and credential handling before adding synchronization.
+- [ ] Produce a minimal file-by-file implementation sequence and record known limitations.
+
+## 6. Required acceptance and test strategy
+
+The target device qualification is OnePlus 13 on Android 16. Tests must cover at least:
+
+- Five messaging apps, three browsers/search apps, three notes apps, and three form apps.
+- Eight field categories: ordinary text, search, message composer, multiline, phone, email, password, and protected/non-editable.
+- Arabic and English, mixed direction text, punctuation, emoji, long input, selection/replacement, append/insert, and partial insertion.
+- Focus loss/restoration, app switch, screen change, keyboard show/hide, process/service lifecycle, and concurrent request attempts.
+- Rejected actions, stale evidence, inaccessible text, partial success, uncertain send/submit state, and recovery without duplicate content.
+- Offline local learning, schema migration, interrupted sync, two-device conflict, deletion/tombstone propagation, and Drive unavailable/error cases.
+
+Acceptance rules:
+
+1. Every declared successful write/edit must have fresh evidence appropriate to that action.
+2. A write command never sends or submits.
+3. No text is entered into a different or ambiguous field.
+4. No password/OTP/protected-field contents are learned or logged.
+5. Uncertain mutation results are re-observed before any retry.
+6. No concurrent engines mutate one target at once.
+7. Learning requires repeated, fresh, verified evidence; one success is insufficient.
+8. Device-dependent behavior remains unqualified until actually exercised on the target device.
+9. Report actual test counts and outcomes; do not use aspirational targets as test results.
+
+## 7. Repository workflow and verification boundary
+
+- Work directly on `main` only, as required by `AGENTS.md` and the user's standing instruction.
+- Inspect current files before every edit; preserve unrelated changes and avoid speculative files.
+- Do not create feature/fix branches or routine pull requests.
+- Do not merge unrelated outstanding pull requests as part of this initiative.
+- Do not run Gradle, tests, lint, APK installation, or GitHub Actions automatically. The user controls build/test execution.
+- After each focused change, update this progress ledger with the exact files, commit, verification performed, and remaining risks.
+- Never describe a planned component as implemented or a source-level check as a successful build/device test.
+
+## 8. Current session log
+
+### 2026-11-24 — architecture approved; Phase A opened
+
+- Confirmed repository: `aceransak-cell/SAHAB`, private repository, default branch `main`; connected GitHub permissions report push/admin access and main is not protected at inspection time.
+- Inspected main HEAD: `294e9f3c1af318cf9c92733392ddc0fb4d0417b4`.
+- Read `AGENTS.md` and `docs/ENGINEERING_GUARDRAILS.md`; this initiative follows direct-main-only and manual-build/test rules.
+- Enumerated the recursive main tree and inspected the manifest, Gradle configuration, current text-editing/clipboard/query owners, shared action verifier, skill memory/policy, implementation progress, and source audit.
+- Confirmed the existing implementation foundations and the initial gaps listed in Section 3.
+- No application source code changed in this initial audit checkpoint. No build, tests, lint, Actions, APK installation, or device test was run.
+- Next: complete the Phase A call-path and field-capability audit, then define the smallest source changes before implementing Phase B/C. Preserve the current speech/navigation pipeline.
