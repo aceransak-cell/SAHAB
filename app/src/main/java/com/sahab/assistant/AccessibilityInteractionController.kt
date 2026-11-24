@@ -18,7 +18,7 @@ internal class AccessibilityInteractionController(
     private val screenFingerprint: () -> String
 ) {
     fun clickOrdinal(index: Int): Boolean {
-        val root = service.rootInActiveWindow ?: return false
+        val root = service.currentApplicationRoot() ?: return false
         val selected = AccessibilityOrdinalTargetResolver.resolve(
             root,
             index,
@@ -35,7 +35,7 @@ internal class AccessibilityInteractionController(
     }
 
     fun submitSearch(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
+        val root = service.currentApplicationRoot() ?: return false
         val field = findFocusedEditable(root, 0)
         if (field != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) return true
@@ -61,7 +61,7 @@ internal class AccessibilityInteractionController(
         if (cleanValue.isBlank() || cleanValue.length > 10_000) {
             return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "INVALID_SEARCH_TEXT")
         }
-        val rootBefore = service.rootInActiveWindow
+        val rootBefore = service.currentApplicationRoot()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         AccessibilityNodeQueries.collectEditableCandidates(rootBefore, candidates, 0)
@@ -101,7 +101,7 @@ internal class AccessibilityInteractionController(
             return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "SEARCH_FOCUS_REJECTED")
         }
 
-        val focusedRoot = service.rootInActiveWindow
+        val focusedRoot = service.currentApplicationRoot()
             ?: return result(ActionOutcome.AMBIGUOUS, null, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_FOCUS")
         if (focusedRoot.packageName?.toString() != rootBefore.packageName?.toString()) {
             return result(ActionOutcome.AMBIGUOUS, null, ActionEvidenceSource.NONE, "PACKAGE_CHANGED_AFTER_FOCUS")
@@ -146,7 +146,7 @@ internal class AccessibilityInteractionController(
                 result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INTERACTION_SESSION_BUSY")
             }
         ) {
-            val rootCurrent = service.rootInActiveWindow
+            val rootCurrent = service.currentApplicationRoot()
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_WINDOW_LOST_BEFORE_WRITE")
             val currentCandidates = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootCurrent, currentCandidates, 0)
@@ -173,7 +173,7 @@ internal class AccessibilityInteractionController(
             if (!accepted) {
                 return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_SET_TEXT_REJECTED")
             }
-            val rootAfter = service.rootInActiveWindow
+            val rootAfter = service.currentApplicationRoot()
                 ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_SEARCH_WRITE")
             val afterCandidates = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootAfter, afterCandidates, 0)
@@ -198,7 +198,7 @@ internal class AccessibilityInteractionController(
         typeIntoSearchFieldTransaction(value).isVerifiedSuccess
 
     fun dragBetweenLabels(source: String, destination: String): Boolean {
-        val root = service.rootInActiveWindow ?: return false
+        val root = service.currentApplicationRoot() ?: return false
         val start = resolveUniqueScreenTarget(root, normalizeLabel(source))?.bounds ?: return false
         val end = resolveUniqueScreenTarget(root, normalizeLabel(destination))?.bounds ?: return false
         if (start == end || start.contains(end.exactCenterX().toInt(), end.exactCenterY().toInt())) return false
@@ -213,7 +213,7 @@ internal class AccessibilityInteractionController(
     }
 
     fun longPressByLabel(target: String): Boolean {
-        val root = service.rootInActiveWindow ?: return false
+        val root = service.currentApplicationRoot() ?: return false
         val selected = resolveUniqueScreenTarget(root, normalizeLabel(target)) ?: return false
         if (selected.node.isClickable &&
             selected.node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return true
@@ -233,7 +233,7 @@ internal class AccessibilityInteractionController(
      */
     fun clickByBounds(expected: ScreenElementBounds): Boolean {
         if (!expected.isValid) return false
-        val root = service.rootInActiveWindow ?: return false
+        val root = service.currentApplicationRoot() ?: return false
         val matches = ArrayList<AccessibilityNodeInfo>(2)
 
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
@@ -263,7 +263,7 @@ internal class AccessibilityInteractionController(
     }
 
     fun clickByViewId(viewId: String): Boolean {
-        val root = service.rootInActiveWindow ?: return false
+        val root = service.currentApplicationRoot() ?: return false
         val requestedId = viewId.trim().removePrefix("@id/").removePrefix("id/")
         if (requestedId.isBlank()) return false
         val qualifiedId = if (requestedId.contains(":id/")) {
@@ -292,7 +292,7 @@ internal class AccessibilityInteractionController(
     }
 
     fun clickByLabel(target: String): Boolean {
-        val root = service.rootInActiveWindow ?: return false
+        val root = service.currentApplicationRoot() ?: return false
         val accessibilityResult = clickUniqueMatchingNode(root, normalizeLabel(target))
         if (accessibilityResult != null) return accessibilityResult
         return clickOcrMappedTarget(root, target)
