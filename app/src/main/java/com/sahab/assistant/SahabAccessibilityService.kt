@@ -567,8 +567,11 @@ class SahabAccessibilityService : AccessibilityService() {
             instance?.typeIntoMessageFieldTransaction(value)
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
-        fun appendTextTransaction(value: String): UniversalInteractionResult? =
-            instance?.appendToFocusedFieldTransaction(value)
+        fun appendTextTransaction(
+            value: String,
+            expectedTarget: InteractionTargetSnapshot? = null
+        ): UniversalInteractionResult? =
+            instance?.appendToFocusedFieldTransaction(value, expectedTarget)
         fun readFocusedFieldText(): String? = instance?.readFocusedFieldText()
         fun typeFocusedFieldVerified(value: String): Pair<Boolean, String?> =
             instance?.typeIntoFocusedFieldVerified(value) ?: (false to null)
