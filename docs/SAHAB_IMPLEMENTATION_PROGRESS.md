@@ -479,3 +479,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - ChatGPT code-copy now captures the previous clipboard value only after acquiring the lease, avoiding false success caused by a clipboard change that occurred while waiting. After the click is accepted, it also requires the ChatGPT window and generation to remain current before interpreting clipboard change as evidence. Accepted click with window loss is AMBIGUOUS and is never retried.
 - Added pure policy coverage for unchanged field text, selection, and clipboard snapshot. Clipboard payload remains transient and is not logged or placed in result metadata.
 - Source-level verification only. No build, tests, lint, Actions, APK installation, or device validation was run.
+
+
+### E26 — undo restores the original selection, not merely the text — 2026-11-24
+
+- Extended the process-memory-only undo entry to retain the exact UTF-16 selection start/end that existed before the edit. No field content or selection is persisted beyond the existing short-lived in-memory undo record.
+- Undo now requires a valid original selection snapshot. If Android did not expose valid offsets at the time of the original edit, undo fails closed rather than silently placing the caret at the end or guessing.
+- Generalized the edit transaction's postcondition to verify an exact selection range as well as exact text. Normal edits continue to request a collapsed cursor at their planned offset; undo requests the saved pre-edit range.
+- Undo's selection is applied only after the restored text is accepted and the same target/generation remains valid; exact text, same target, and exact original selection must all be observed before the history entry is consumed.
+- Added pure tests for valid/invalid saved selection ranges and exact undo selection postconditions.
+- Formatting remains unsupported: this phase does not add bold/italic/underline/strikethrough commands because Android Accessibility does not expose a portable, verifiable formatting contract across arbitrary apps. The engine must not report formatting success without app-specific evidence.
+- No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
