@@ -22,6 +22,26 @@ internal object AccessibilityNodeQueries {
             if (current.isEditable) {
                 val autofillHints = current.autofillHints.orEmpty()
                     .map { it.lowercase() }
+                // These labels are inspected only in memory to classify the
+                // field. They are never copied into a snapshot, log, or memory.
+                val semanticHints = listOfNotNull(
+                    current.hintText?.toString(),
+                    current.contentDescription?.toString(),
+                    current.viewIdResourceName
+                ).joinToString(" ").lowercase()
+                val otpSemanticHint = listOf(
+                    "otp",
+                    "one-time-code",
+                    "one_time_code",
+                    "verification",
+                    "passcode",
+                    "security code",
+                    "رمز التحقق",
+                    "رمز تحقق",
+                    "رمز لمرة واحدة",
+                    "كود التحقق",
+                    "رمز الدخول"
+                ).any(semanticHints::contains)
                 val sensitivity = when {
                     current.isPassword -> InteractionFieldSensitivity.PASSWORD
                     autofillHints.any { hint ->
@@ -29,7 +49,7 @@ internal object AccessibilityNodeQueries {
                             hint.contains("one-time-code") ||
                             hint.contains("one_time_code") ||
                             hint.contains("verification")
-                    } -> InteractionFieldSensitivity.ONE_TIME_CODE
+                    } || otpSemanticHint -> InteractionFieldSensitivity.ONE_TIME_CODE
                     else -> InteractionFieldSensitivity.NORMAL
                 }
                 candidates += InteractionFieldCandidate(
