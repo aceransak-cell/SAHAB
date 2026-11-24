@@ -500,3 +500,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Added parser tests for all four styles and mapper tests for FORMAT routing. Tests were authored but not run.
 - This is intent recognition and safe refusal only; it does not implement rich-text formatting or change editor content.
 - No build, tests, lint, GitHub Actions, APK installation, or device validation was run.
+
+
+### E28 — formatting capability audit and app-specific safety gate — 2026-11-24
+
+- Re-read the current command model, FORMAT mapper, voice editing executor, Accessibility node queries, app interaction profiles, existing parser tests, and the interaction-engine design on `main`.
+- Confirmed that `FormatText` is parsed as explicit formatting intent and mapped to the universal FORMAT action, while `VoiceTextEditingCommandExecutor` deliberately performs no mutation and reports the capability as unavailable. This fail-closed behavior is retained.
+- The inspected generic Accessibility path exposes text editing and selection actions, but no portable operation or attributable formatting-state postcondition for BOLD, ITALIC, UNDERLINE, or STRIKETHROUGH. App label vocabularies alone are not evidence that a formatting control exists or that applying a style succeeded.
+- No app-specific formatting adapter with a verified before/after style-state signal was found in the inspected owners. Therefore this phase adds no guessed toolbar clicks, coordinate actions, markup insertion, or optimistic success result.
+- Defined the minimum admission contract for any future app-specific implementation: one supported package/version profile; exactly one visible, enabled, identifiable formatting control bound to the same editor target and generation; a known selected-text range or explicit typing-style scope; a fresh pre-action style state; one dispatch under the shared mutation lease; and a fresh post-action observation proving the requested style on the same target/range. Missing or conflicting evidence must remain unsupported/ambiguous and must never trigger blind retry.
+- Formatting remains separate from text insertion, clipboard operations, and message submission. No content, selected text, or screen text is added to diagnostics or learning.
+- Documentation-only audit; no Kotlin source changes, build, unit tests, lint, GitHub Actions, APK installation, or device validation were performed.
