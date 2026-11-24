@@ -798,7 +798,10 @@ internal class AccessibilityTextEditingController(
     fun appendToFocusedField(value: String): Boolean =
         appendToFocusedFieldTransaction(value).isVerifiedSuccess
 
-    fun appendToFocusedFieldTransaction(value: String): UniversalInteractionResult {
+    fun appendToFocusedFieldTransaction(
+        value: String,
+        expectedTarget: InteractionTargetSnapshot? = null
+    ): UniversalInteractionResult {
         val cleanValue = VoiceCommandParser.removeEmoji(value)
         if (cleanValue.isBlank()) {
             return editFailure(UniversalInteractionAction.APPEND, null, "EMPTY_APPEND_PAYLOAD")
@@ -807,6 +810,15 @@ internal class AccessibilityTextEditingController(
             ?: return editFailure(UniversalInteractionAction.APPEND, null, "NO_ACTIVE_WINDOW")
         val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
             ?: return editFailure(UniversalInteractionAction.APPEND, null, "NO_UNIQUE_SAFE_TARGET")
+        val currentTarget = snapshotFor(field, root)
+            ?: return editFailure(UniversalInteractionAction.APPEND, null, "TARGET_NOT_IDENTIFIABLE")
+        if (expectedTarget != null && !expectedTarget.identifiesSameTarget(currentTarget)) {
+            return editFailure(
+                UniversalInteractionAction.APPEND,
+                currentTarget,
+                "RECOGNITION_START_TARGET_CHANGED"
+            )
+        }
         val current = field.text?.toString().orEmpty()
         val combined = TextEditingPolicy.append(current, cleanValue)
             ?: return editFailure(UniversalInteractionAction.APPEND, snapshotFor(field, root), "APPEND_REJECTED_BY_POLICY")
