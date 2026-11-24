@@ -11,5 +11,6 @@ internal data class ArticleSummary(
     val conclusion: String,
     val createdAtMillis: Long,
     val sourceWordCount: Int,
-    val readingComplete: Boolean
+    val readingComplete: Boolean,
+    val summaryText: String = ""
 )
