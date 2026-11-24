@@ -32,6 +32,30 @@ internal class VoiceTextEditingCommandExecutor(
         saveStatus(if (result.isVerifiedSuccess) successMessage else "لم أتمكن من تأكيد النتيجة: $failureMessage")
     }
 
+    private fun reportTransaction(
+        action: String,
+        result: UniversalInteractionResult?,
+        successMessage: String,
+        failureMessage: String,
+        ambiguousMessage: String
+    ) {
+        if (result == null) {
+            SahabDiagnostics.record(context, action, false)
+            saveStatus("خدمة إمكانية الوصول غير متاحة؛ لم أنفذ العملية.")
+            return
+        }
+        SahabDiagnostics.record(context, action, result.isVerifiedSuccess)
+        saveStatus(
+            when (result.outcome) {
+                ActionOutcome.VERIFIED_SUCCESS -> successMessage
+                ActionOutcome.VERIFIED_FAILURE -> failureMessage
+                ActionOutcome.AMBIGUOUS ->
+                    "$ambiguousMessage لن أكرر العملية تلقائياً؛ راجع الحقل قبل أي محاولة أخرى."
+                ActionOutcome.NOT_APPLICABLE -> "تعذر تحديد نتيجة العملية."
+            }
+        )
+    }
+
     private fun reportKeyboardDismiss(accepted: Boolean) {
         val result = VoiceTaskActionVerifier.classify(
             actionAccepted = accepted,
@@ -96,75 +120,75 @@ internal class VoiceTextEditingCommandExecutor(
                 }
             }
             SahabCommand.SelectAllText -> {
-                reportVerified(
-                    action = "SELECT_ALL",
-                    verified = SahabAccessibilityService.selectAllInFocusedField(),
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = "حددت النص كاملاً وتحققت من حدود التحديد.",
-                    failureMessage = "لم أتمكن من التحقق من تحديد النص كاملاً."
+                reportTransaction(
+                    "SELECT_ALL",
+                    SahabAccessibilityService.selectAllInFocusedFieldTransaction(),
+                    "حددت النص كاملاً وتحققت من حدود التحديد.",
+                    "لم أتمكن من تحديد النص كاملاً قبل قبول العملية.",
+                    "قُبل طلب التحديد لكن تعذر التحقق من حدوده."
                 )
             }
             is SahabCommand.SelectTextRange -> {
-                reportVerified(
-                    action = "SELECT_TEXT_RANGE",
-                    verified = SahabAccessibilityService.selectTextRange(command.startText, command.endText),
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = "حددت المقطع المطلوب وتحققت من حدود التحديد.",
-                    failureMessage = "لم أتمكن من التحقق من تحديد المقطع المطلوب."
+                reportTransaction(
+                    "SELECT_TEXT_RANGE",
+                    SahabAccessibilityService.selectTextRangeTransaction(command.startText, command.endText),
+                    "حددت المقطع المطلوب وتحققت من حدود التحديد.",
+                    "لم أتمكن من تحديد المقطع قبل قبول العملية.",
+                    "قُبل طلب التحديد لكن تعذر التحقق من حدوده."
                 )
             }
             SahabCommand.DeletePreviousWord -> {
-                reportVerified(
-                    action = "DELETE_PREVIOUS_WORD",
-                    verified = SahabAccessibilityService.deletePreviousWord(),
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = "حذفت الكلمة السابقة وتحققت من النص الناتج.",
-                    failureMessage = "لم أتمكن من حذف الكلمة السابقة والتحقق من النتيجة."
+                reportTransaction(
+                    "DELETE_PREVIOUS_WORD",
+                    SahabAccessibilityService.deletePreviousWordTransaction(),
+                    "حذفت الكلمة السابقة وتحققت من النص وموضع المؤشر.",
+                    "لم أتمكن من حذف الكلمة السابقة قبل قبول العملية.",
+                    "قُبل الحذف لكن تعذر التحقق من النص أو المؤشر."
                 )
             }
             SahabCommand.DeleteSelection -> {
-                reportVerified(
-                    action = "DELETE_SELECTION",
-                    verified = SahabAccessibilityService.deleteSelection(),
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = "حذفت النص المحدد وتحققت من النتيجة.",
-                    failureMessage = "لم أجد تحديداً صالحاً للحذف أو تعذر التحقق من النتيجة."
+                reportTransaction(
+                    "DELETE_SELECTION",
+                    SahabAccessibilityService.deleteSelectionTransaction(),
+                    "حذفت النص المحدد وتحققت من النص وموضع المؤشر.",
+                    "لم أجد تحديداً صالحاً للحذف قبل قبول العملية.",
+                    "قُبل الحذف لكن تعذر التحقق من النص أو المؤشر."
                 )
             }
             SahabCommand.DeleteAllText -> {
-                reportVerified(
-                    action = "DELETE_ALL_TEXT",
-                    verified = SahabAccessibilityService.deleteAllText(),
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = "أفرغت حقل الكتابة وتحققت من خلوه.",
-                    failureMessage = "لم أتمكن من إفراغ الحقل والتحقق من النتيجة."
+                reportTransaction(
+                    "DELETE_ALL_TEXT",
+                    SahabAccessibilityService.deleteAllTextTransaction(),
+                    "أفرغت حقل الكتابة وتحققت من خلوه وموضع المؤشر.",
+                    "لم أتمكن من إفراغ الحقل قبل قبول العملية.",
+                    "قُبل التفريغ لكن تعذر التحقق من الحقل أو المؤشر."
                 )
             }
             SahabCommand.InsertNewLine -> {
-                reportVerified(
-                    action = "INSERT_NEW_LINE",
-                    verified = SahabAccessibilityService.insertNewLine(),
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = "أضفت سطراً جديداً وتحققت من النص الناتج.",
-                    failureMessage = "الحقل لا يدعم سطراً جديداً أو تعذر التحقق من التعديل."
+                reportTransaction(
+                    "INSERT_NEW_LINE",
+                    SahabAccessibilityService.insertNewLineTransaction(),
+                    "أضفت سطراً جديداً وتحققت من النص وموضع المؤشر.",
+                    "الحقل لا يدعم سطراً جديداً أو لم تُقبل العملية.",
+                    "قُبل إدراج السطر لكن تعذر التحقق من النص أو المؤشر."
                 )
             }
             is SahabCommand.ReplaceText -> {
-                reportVerified(
-                    action = "REPLACE_TEXT",
-                    verified = SahabAccessibilityService.replaceText(command.oldText, command.newText),
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = "استبدلت النص بعد العثور على تطابق واحد والتحقق من النتيجة.",
-                    failureMessage = "لم أجد تطابقاً واحداً واضحاً أو تعذر التحقق؛ لم أستبدل نصاً بديلاً."
+                reportTransaction(
+                    "REPLACE_TEXT",
+                    SahabAccessibilityService.replaceTextTransaction(command.oldText, command.newText),
+                    "استبدلت النص بعد العثور على تطابق واحد وتحققت من النص وموضع المؤشر.",
+                    "لم أجد تطابقاً واحداً واضحاً قبل قبول العملية.",
+                    "قُبل الاستبدال لكن تعذر التحقق من النص أو المؤشر."
                 )
             }
             SahabCommand.UndoTextEdit -> {
-                reportVerified(
-                    action = "UNDO_TEXT_EDIT",
-                    verified = SahabAccessibilityService.undoTextEdit(),
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = "تراجعت عن آخر تعديل وتحققت من استعادة النص السابق.",
-                    failureMessage = "لا يوجد تعديل حديث صالح للتراجع أو تعذر التحقق من الاستعادة."
+                reportTransaction(
+                    "UNDO_TEXT_EDIT",
+                    SahabAccessibilityService.undoTextEditTransaction(),
+                    "تراجعت عن آخر تعديل وتحققت من النص وموضع المؤشر.",
+                    "لا يوجد تعديل حديث صالح للتراجع قبل قبول العملية.",
+                    "قُبل التراجع لكن تعذر التحقق من استعادة النص أو المؤشر."
                 )
             }
             is SahabCommand.TypeText -> {
