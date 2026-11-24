@@ -208,3 +208,38 @@ class UniversalInteractionContractTest {
             )
         )
     }
+
+
+class DictationTargetPolicyTest {
+    private fun snapshot(
+        packageName: String = "example.app",
+        windowId: Int? = 7,
+        viewId: String? = "example.app:id/message",
+        generation: Long = 12L
+    ) = InteractionTargetSnapshot(
+        packageName = packageName,
+        windowId = windowId,
+        viewIdResourceName = viewId,
+        className = "android.widget.EditText",
+        bounds = InteractionBounds(10, 20, 300, 80),
+        generation = generation
+    )
+
+    @Test
+    fun acceptsOnlyTheExactRecognitionStartTarget() {
+        val start = snapshot()
+        assertTrue(DictationTargetPolicy.matchesRecognitionTarget(start, snapshot()))
+        assertFalse(DictationTargetPolicy.matchesRecognitionTarget(start, snapshot(packageName = "other.app")))
+        assertFalse(DictationTargetPolicy.matchesRecognitionTarget(start, snapshot(windowId = 8)))
+        assertFalse(DictationTargetPolicy.matchesRecognitionTarget(start, snapshot(viewId = "example.app:id/other")))
+        assertFalse(DictationTargetPolicy.matchesRecognitionTarget(start, snapshot(generation = 13L)))
+    }
+
+    @Test
+    fun missingOrUnidentifiableStartTargetFailsClosed() {
+        assertFalse(DictationTargetPolicy.matchesRecognitionTarget(null, snapshot()))
+        assertFalse(DictationTargetPolicy.matchesRecognitionTarget(snapshot(), null))
+        val invalid = snapshot(generation = -1L)
+        assertFalse(DictationTargetPolicy.matchesRecognitionTarget(invalid, snapshot(generation = -1L)))
+    }
+}
