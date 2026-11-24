@@ -92,11 +92,18 @@ internal class AccessibilityTextEditingController(
             if (!targetBefore.identifiesSameTarget(targetAfter)) {
                 return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_IDENTITY_CHANGED_AFTER_ACCEPT")
             }
-            if (fieldAfter.text?.toString() == value) {
-                result(ActionOutcome.VERIFIED_SUCCESS, targetBefore, ActionEvidenceSource.FOCUSED_TEXT, "TEXT_MATCHED_ON_SAME_TARGET")
-            } else {
-                result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.FOCUSED_TEXT, "TEXT_MISMATCH_ON_SAME_TARGET")
-            }
+            val textVerified = fieldAfter.text?.toString() == value
+            val outcome = AcceptedMutationPostconditionPolicy.outcome(
+                sameTarget = true,
+                postconditionVerified = textVerified
+            )
+            result(
+                outcome,
+                targetBefore,
+                ActionEvidenceSource.FOCUSED_TEXT,
+                if (textVerified) "TEXT_MATCHED_ON_SAME_TARGET"
+                else "TEXT_POSTCONDITION_MISMATCH_AFTER_ACCEPT"
+            )
         }
     }
 
@@ -195,11 +202,19 @@ internal class AccessibilityTextEditingController(
             if (!targetBefore.identifiesSameTarget(targetAfter)) {
                 return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_CHANGED_AFTER_SELECT")
             }
-            if (fieldAfter.textSelectionStart == start && fieldAfter.textSelectionEnd == end) {
-                result(ActionOutcome.VERIFIED_SUCCESS, targetBefore, ActionEvidenceSource.FOCUSED_TEXT, "${reason}_VERIFIED")
-            } else {
-                result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.FOCUSED_TEXT, "${reason}_MISMATCH")
-            }
+            val selectionVerified =
+                fieldAfter.textSelectionStart == start && fieldAfter.textSelectionEnd == end
+            val outcome = AcceptedMutationPostconditionPolicy.outcome(
+                sameTarget = true,
+                postconditionVerified = selectionVerified
+            )
+            result(
+                outcome,
+                targetBefore,
+                ActionEvidenceSource.FOCUSED_TEXT,
+                if (selectionVerified) "${reason}_VERIFIED"
+                else "${reason}_POSTCONDITION_MISMATCH_AFTER_ACCEPT"
+            )
         }
     }
 
