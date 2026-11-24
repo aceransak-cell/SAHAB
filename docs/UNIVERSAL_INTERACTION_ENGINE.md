@@ -546,3 +546,10 @@ The dedicated code-copy control is a typed CLIPBOARD transaction, not a generic 
 ### Clipboard pre-dispatch consistency
 
 A paste transaction snapshots the focused editor text/selection and clipboard payload before entering the shared lease, then re-reads all three under the lease immediately before ACTION_PASTE. It must prove exact equality of field text, selection endpoints, and clipboard payload as well as target identity and generation. Any difference is a pre-mutation failure and the paste action is not dispatched. For the dedicated ChatGPT code-copy click, the previous clipboard snapshot is taken only after lease acquisition; after an accepted click the ChatGPT window and interaction generation must still be current before a clipboard change can be treated as evidence. Loss of that window after acceptance is ambiguous, not a retry condition.
+
+
+### Undo selection restoration and formatting boundary
+
+Undo history remains a single short-lived process-memory entry. Each successful edit now records the exact pre-edit UTF-16 selection range alongside the before/after text and field identity. Undo is allowed only when that saved range is valid for the restored text. It restores that range through one ACTION_SET_SELECTION and verifies exact text plus exact selection on the same target before consuming history. Unknown or invalid historical offsets fail closed; the engine does not guess a cursor position.
+
+Generic rich-text formatting is still explicitly unsupported. A formatting command may be added only when the target app exposes an identifiable formatting control/state and SAHAB can verify the resulting format on the same target. An accepted click alone is not proof of formatting.
