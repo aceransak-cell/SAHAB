@@ -58,35 +58,78 @@ internal class SahabSystemAccessCoordinator(
         if (!Settings.System.canWrite(activity) &&
             !prefs.getBoolean("brightness_settings_opened", false)
         ) {
-            prefs.edit().putBoolean("brightness_settings_opened", true).apply()
-            openSettingsSafe(
-                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                    data = Uri.parse("package:${activity.packageName}")
-                },
-                "إعدادات تعديل إعدادات النظام"
-            )
+            if (openSettingsSafe(
+                    Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                        data = Uri.parse("package:${activity.packageName}")
+                    },
+                    "إعدادات تعديل إعدادات النظام"
+                )
+            ) {
+                prefs.edit().putBoolean("brightness_settings_opened", true).apply()
+            }
             return
         }
         if (!isAccessibilityEnabled() &&
             !prefs.getBoolean("accessibility_settings_opened", false)
         ) {
-            prefs.edit().putBoolean("accessibility_settings_opened", true).apply()
-            openSettingsSafe(
+            if (openSettingsSafe(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                    "إعدادات إمكانية الوصول"
+                )
+            ) {
+                prefs.edit().putBoolean("accessibility_settings_opened", true).apply()
+                onStatus(
+                    "ابحث عن «سحاب لقراءة الشاشة والتحكم» وفعّله. " +
+                        "إذا منع Android التفعيل، افتح معلومات التطبيق واسمح بإعدادات الوصول المحمية أولاً."
+                )
+            }
+        }
+    }
+
+    fun openAccessibilitySettings() {
+        if (isAccessibilityEnabled()) {
+            onStatus("خدمة سحاب لقراءة الشاشة والتحكم مفعّلة بالفعل.")
+            return
+        }
+        if (openSettingsSafe(
                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
                 "إعدادات إمكانية الوصول"
+            )
+        ) {
+            onStatus(
+                "فعّل «سحاب لقراءة الشاشة والتحكم». " +
+                    "إذا ظهر أن الإعداد محظور، ارجع وافتح معلومات تطبيق سحاب ثم اسمح بإعدادات الوصول المحمية."
             )
         }
     }
 
-    fun openSettingsSafe(intent: Intent, label: String) {
-        try {
+    fun openRestrictedSettingsHelp() {
+        val opened = openSettingsSafe(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${activity.packageName}")
+            },
+            "معلومات تطبيق سحاب"
+        )
+        if (opened) {
+            onStatus(
+                "في معلومات التطبيق، افتح قائمة ⋮ واختر «السماح بالإعدادات المحمية» إن ظهر الخيار، " +
+                    "ثم ارجع وافتح إعدادات إمكانية الوصول وفعّل خدمة سحاب."
+            )
+        }
+    }
+
+    fun openSettingsSafe(intent: Intent, label: String): Boolean {
+        return try {
             if (intent.resolveActivity(activity.packageManager) == null) {
                 onStatus("تعذر فتح $label على هذا الجهاز.")
-                return
+                false
+            } else {
+                activity.startActivity(intent)
+                true
             }
-            activity.startActivity(intent)
         } catch (error: Exception) {
             onStatus("تعذر فتح $label: ${error.message ?: "خطأ غير معروف"}")
+            false
         }
     }
 }
