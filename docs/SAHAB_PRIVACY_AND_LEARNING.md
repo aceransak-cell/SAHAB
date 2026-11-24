@@ -48,3 +48,11 @@ These are source-level privacy and learning controls. They have not been verifie
 - Screen OCR recognizes Arabic and English together using local Tesseract models.
 - Missing language models are downloaded to app-private storage only when OCR is invoked; subsequent recognition runs locally. This first-use model download requires internet access.
 - Captured screenshots and recognized text are not uploaded. The short-lived OCR result cache remains memory-only and screen-scoped.
+
+## App- and screen-scoped learning freshness
+
+- App-specific recipe timestamps are accepted only when they parse as ISO-8601, are not in the future, and are no older than 90 days.
+- Stale, malformed, or future-dated recipe counters are reset when a new verified outcome is recorded. A stale recipe cannot remain marked verified or supply an adaptive retry budget.
+- When an exact external-app package, action-shape skill ID, and structural starting-screen fingerprint are available, retry adaptation uses only that matching recipe. Missing/stale evidence starts with the neutral bounded budget rather than borrowing another app's aggregate success rate.
+- The aggregate action-shape counters remain a fallback only when app/screen context is unavailable. Recipe identities are hashes of package + action-shape ID + structural screen fingerprint; no field values or screen text are included.
+- Dictation recognition binds one route and one target at recognition start. A changed app, window, editor, generation, or input route discards the transcript. The Accessibility append transaction receives and checks the original target again before mutation.
