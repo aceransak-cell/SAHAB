@@ -404,4 +404,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - The existing global interaction lease, unique safe focused-field resolution, target/generation revalidation, and explicit-rejection-only fallback remain in place. Clipboard payload is not logged or persisted by this transaction.
 - Added pure tests for exact text/cursor success, text mismatch, cursor mismatch, unavailable selection, and overflow. Tests are added but unexecuted.
 - No build, tests, lint, Actions, APK installation, or device validation was run.
-- **Next:** inspect paste callers to ensure AMBIGUOUS is terminal everywhere; then add target-bound select/replace/delete transactions.
+- **Next:** complete the typed-result migration for direct delete/replace/undo operations, then audit their cursor/selection postconditions.
+
+
+### Phase E19 — accepted Accessibility mutation ambiguity — 2026-11-24
+
+- Re-audited the existing selection and direct text-edit paths before adding anything. Select-all and anchored range selection already use a unique focused safe editor, the shared lease, target/generation revalidation, and same-target selection-offset verification. Delete, clear, newline, unique replacement, append, and undo already share the target-bound one-shot text-edit helper; no parallel controller or duplicate transaction class was added.
+- Corrected the outcome contract for accepted generic writes and accepted selection actions: if Android accepts the dispatch but the exact text/selection postcondition does not match, the result is now AMBIGUOUS rather than VERIFIED_FAILURE. Target loss/change after acceptance was already AMBIGUOUS and remains so.
+- Added the pure AcceptedMutationPostconditionPolicy and deterministic tests. It returns VERIFIED_SUCCESS only when both target identity and the expected postcondition are verified; every other accepted-dispatch case is AMBIGUOUS.
+- Existing direct delete/replace/undo compatibility APIs still return Boolean. Their executor deliberately maps false to an unconfirmed/ambiguous result and does not retry, but they do not yet expose full typed reason codes to callers. This is the next migration boundary.
+- No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
