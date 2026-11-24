@@ -188,3 +188,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - No existing mutation caller has yet been switched to the new resolver/snapshot. This avoids changing dispatch semantics before same-target verification and retry handling are migrated together.
 - Tests authored but not executed. No Gradle build, lint, Actions, APK installation, or device test was run.
 - **Next:** migrate one verified write path to capture a pre-action target snapshot, perform one action, re-resolve exactly one target, require identical snapshot/generation and exact postcondition, and return AMBIGUOUS without retry when acceptance cannot be verified.
+
+
+### Phase E1 — first target-bound Accessibility write transaction (2026-11-24)
+
+- Added `typeIntoFocusedFieldTransaction` to `AccessibilityTextEditingController` and exposed it as an opt-in service API `SahabAccessibilityService.typeTextTransaction`.
+- The new path resolves one safe focused editor, captures its immutable target identity/generation, checks generation freshness, performs exactly one `ACTION_SET_TEXT`, re-resolves the field, and verifies the exact text only when the full target snapshot is unchanged.
+- Accepted writes with missing/replaced/stale targets return AMBIGUOUS. No second mutation or automatic retry is issued. Same-target exact mismatch returns VERIFIED_FAILURE; same-target exact match returns VERIFIED_SUCCESS.
+- The result carries only action/outcome/route/target/evidence/reason metadata and never returns the user's text.
+- Existing Boolean/Pair APIs and task execution remain unchanged pending caller-by-caller migration and retry policy updates.
+- Commits: controller transaction `666ae1c0b0adcd695f6c226902f39cd2a919be89`; service exposure `2a3fd17eac1fcd449134ce8b89a8a387d9a2c17d`; controller owner type correction `c15c0ca71cbf56000a6f2dc9d64e27dc2d760ba6`.
+- Tests authored earlier for resolver and generation but not executed. No Gradle build, lint, Actions, APK installation, or device test was run.
+- **Next:** inspect all callers of the verified-write API, then migrate exactly one task/dictation path while preserving cancellation generation checks and ensuring AMBIGUOUS never triggers retry. After that, apply the same target/session contract to search and clipboard.
