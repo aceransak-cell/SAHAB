@@ -193,6 +193,9 @@ object SahabTaskPlanner {
     private fun planAtomic(raw: String): SahabTaskPlan? {
         val text = normalize(raw)
         if (text.isBlank()) return null
+        // Explicit Google web searches are handled by the grounded search engine,
+        // not converted into a browser-opening URL action.
+        if (GoogleSearchCommandParser.parse(raw) != null) return null
         if (listOf("الشاشة الرئيسية", "الصفحة الرئيسية", "افتح الرئيسية", "افتح التطبيقات", "التطبيقات المفتوحة",
                 "التطبيقات الأخيرة", "التطبيقات الاخيرة", "التطبيقات الحديثة").any(text::contains)) return null
         if (Regex("^(?:افتح|اختار|اختر|اضغط|انقر)(?:\\s+(?:على|علي))?\\s+(?:(?:ال)?(?:نتيجة|عنصر|خيار)\\s+)?(?:ال)?(?:اول|اولى|اولي|ثاني|ثانية|ثانيه|ثالث|ثالثة|ثالثه|رابع|رابعة|رابعه)(?:\\s+(?:نتيجة|عنصر|خيار))?$").matches(text)) return null
