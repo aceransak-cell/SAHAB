@@ -42,6 +42,8 @@ sealed class SahabCommand {
     data object DeleteAllText : SahabCommand()
     data object InsertNewLine : SahabCommand()
     data object UndoTextEdit : SahabCommand()
+    data class FormatText(val style: TextFormatStyle) : SahabCommand()
+    enum class TextFormatStyle { BOLD, ITALIC, UNDERLINE, STRIKETHROUGH }
     data class ReplaceText(val oldText: String, val newText: String) : SahabCommand()
     data class SelectTextRange(val startText: String, val endText: String) : SahabCommand()
     data class TapOrdinal(val index: Int) : SahabCommand()
