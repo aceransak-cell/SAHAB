@@ -445,3 +445,4 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - ChatGPT code-block copy remains a separate explicit-control workflow; this phase does not broaden its scope.
 - No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
 - **Next:** inspect formatting commands and remaining copy/selection callers; unsupported formatting must fail clearly rather than infer success from an accepted click/action.
+- Audited SahabCommand and VoiceTextEditingCommandExecutor: there are currently no explicit bold/italic/underline/strikethrough formatting commands or verified formatting transactions. Formatting is therefore not claimed as supported; future support must add an explicit command, capability check, and observable postcondition before reporting success.
