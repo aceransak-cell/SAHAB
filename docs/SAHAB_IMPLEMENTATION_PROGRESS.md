@@ -200,3 +200,11 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Commits: controller transaction `666ae1c0b0adcd695f6c226902f39cd2a919be89`; service exposure `2a3fd17eac1fcd449134ce8b89a8a387d9a2c17d`; controller owner type correction `c15c0ca71cbf56000a6f2dc9d64e27dc2d760ba6`.
 - Tests authored earlier for resolver and generation but not executed. No Gradle build, lint, Actions, APK installation, or device test was run.
 - **Next:** inspect all callers of the verified-write API, then migrate exactly one task/dictation path while preserving cancellation generation checks and ensuring AMBIGUOUS never triggers retry. After that, apply the same target/session contract to search and clipboard.
+
+
+### Target identity refinement (2026-11-24)
+
+- Refined `identifiesSameTarget`: stable resource view IDs now remain the primary node identity across geometry changes caused by editor expansion; package, window, class, and generation must still match.
+- Bounds remain a strict fallback identity only when both snapshots have no stable view ID.
+- Updated contract tests for stable-ID resize tolerance and geometry-only fallback matching.
+- Commits: contract `5251ac3eab3e729d909b24e821b4733a794bf7ce`; test `cc38f49f7cffc0fa6dd98b2b77b2aa18c1e08cb4`.
