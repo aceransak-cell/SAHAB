@@ -48,7 +48,7 @@ No capability is complete because a class, checkbox, or prototype exists. Before
 
 # SAHAB Intelligence Roadmap
 
-**Current source baseline:** 0.43.10 (versionCode 57), branch main.
+**Current source baseline:** 0.43.11 (versionCode 58), branch main.
 
 This roadmap is the persistent implementation contract for the full seven-stage SAHAB upgrade. Keep existing working behavior unless a change is required to fix a documented defect. A checked source item does not imply a successful build or device validation.
 
@@ -139,6 +139,9 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Add conservative modal and Android permission-prompt detection; automation pauses and leaves all permission/dialog choices to the user.
 
 ## Stage 3 — App adapters and browsing
+
+- [ ] Complete the grounded Google Search flow: explicit voice request, background API call, citation validation, notification delivery and full source viewer. Source integration is present; API-key setup and device validation remain open.
+- [ ] Complete article extraction and Gemini summarization end-to-end across public pages, lazy-loaded pages, redirects, short pages and extraction failures. Source integration is present; API-key setup and device validation remain open.
 
 - [x] Generic app launch and generic app-search task skeleton.
 - [x] YouTube in-app search path.
