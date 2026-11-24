@@ -273,7 +273,10 @@ class SahabAccessibilityService : AccessibilityService() {
         AccessibilityClipboardController(this).copyFocusedTextTransaction()
 
     fun copyChatGptCodeBlock(): Boolean =
-        AccessibilityClipboardController(this).copyChatGptCodeBlock()
+        copyChatGptCodeBlockTransaction().isVerifiedSuccess
+
+    fun copyChatGptCodeBlockTransaction(): UniversalInteractionResult =
+        AccessibilityClipboardController(this).copyChatGptCodeBlockTransaction()
 
     fun pasteIntoFocusedField(): Boolean =
         pasteIntoFocusedFieldTransaction().isVerifiedSuccess
@@ -522,7 +525,10 @@ class SahabAccessibilityService : AccessibilityService() {
         fun copyFocusedText(): Boolean = instance?.copyFocusedText() ?: false
         fun copyFocusedTextTransaction(): UniversalInteractionResult? =
             instance?.copyFocusedTextTransaction()
-        fun copyChatGptCodeBlock(): Boolean = instance?.copyChatGptCodeBlock() ?: false
+        fun copyChatGptCodeBlock(): Boolean =
+            instance?.copyChatGptCodeBlockTransaction()?.isVerifiedSuccess ?: false
+        fun copyChatGptCodeBlockTransaction(): UniversalInteractionResult? =
+            instance?.copyChatGptCodeBlockTransaction()
         fun pasteIntoFocusedField(): Boolean =
             instance?.pasteIntoFocusedFieldTransaction()?.isVerifiedSuccess ?: false
         fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult? =
