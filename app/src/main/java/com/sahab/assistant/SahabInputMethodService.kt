@@ -21,6 +21,7 @@ import android.widget.TextView
  */
 class SahabInputMethodService : InputMethodService() {
     private var inputSessionActive = false
+    private var dictationTarget: InteractionTargetSnapshot? = null
     private var statusView: TextView? = null
 
     private data class EditorState(
@@ -38,6 +39,7 @@ class SahabInputMethodService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        if (dictationTarget != null) stopDictation()
         inputSessionActive = true
         statusView?.text = if (inputSessionActive) {
             "سحاب جاهز للإملاء"
@@ -48,6 +50,7 @@ class SahabInputMethodService : InputMethodService() {
 
     override fun onFinishInput() {
         inputSessionActive = false
+        dictationTarget = null
         statusView?.text = "انتهى حقل الإدخال"
         super.onFinishInput()
     }
@@ -69,18 +72,18 @@ class SahabInputMethodService : InputMethodService() {
         val dictateButton = Button(this).apply {
             text = "ابدأ الإملاء الصوتي"
             setOnClickListener {
-                val intent = Intent(this@SahabInputMethodService, SahabVoiceService::class.java)
-                    .setAction(SahabVoiceService.ACTION_START_DICTATION)
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        startForegroundService(intent)
-                    } else {
-                        startService(intent)
-                    }
-                    statusView?.text = "بدأ سحاب الإملاء؛ تحدث الآن"
-                } catch (_: Exception) {
-                    statusView?.text = "تعذر بدء الإملاء؛ افتح سحاب وابدأه من الواجهة"
+                if (startDictationForCurrentEditor()) {
+                    statusView?.text = "بدأ سحاب الإملاء لهذا الحقل؛ تحدث الآن"
+                } else {
+                    statusView?.text = "تعذر تثبيت جلسة آمنة لهذا الحقل؛ لم يبدأ الإملاء"
                 }
+            }
+        }
+        val stopDictationButton = Button(this).apply {
+            text = "إيقاف الإملاء"
+            setOnClickListener {
+                stopDictation()
+                statusView?.text = "أوقفت الإملاء لهذا الحقل"
             }
         }
         panel.addView(
@@ -97,7 +100,45 @@ class SahabInputMethodService : InputMethodService() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         )
+        panel.addView(
+            stopDictationButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
         return panel
+    }
+
+    private fun startDictationForCurrentEditor(): Boolean {
+        val editor = readEditorState() ?: return false
+        if (!InputMethodRoutePolicy.canCommitText(editor.descriptor, 1)) return false
+        dictationTarget = editor.snapshot
+        return try {
+            val intent = Intent(this, SahabVoiceService::class.java)
+                .setAction(SahabVoiceService.ACTION_START_DICTATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            true
+        } catch (_: Exception) {
+            dictationTarget = null
+            false
+        }
+    }
+
+    private fun stopDictation() {
+        dictationTarget = null
+        try {
+            startService(
+                Intent(this, SahabVoiceService::class.java)
+                    .setAction(SahabVoiceService.ACTION_STOP_DICTATION)
+            )
+        } catch (_: Exception) {
+            // Clearing the local target is the important safety boundary.
+        }
     }
 
     private fun readEditorState(): EditorState? {
@@ -153,6 +194,11 @@ class SahabInputMethodService : InputMethodService() {
         }
         val before = readEditorState()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, "NO_ACTIVE_INPUT_EDITOR")
+        val sessionTarget = dictationTarget
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, before.snapshot, "NO_BOUND_DICTATION_SESSION")
+        if (!sessionTarget.identifiesSameTarget(before.snapshot)) {
+            return result(ActionOutcome.VERIFIED_FAILURE, before.snapshot, "DICTATION_TARGET_CHANGED")
+        }
         if (!InputMethodRoutePolicy.canCommitText(before.descriptor, value.length)) {
             return result(ActionOutcome.VERIFIED_FAILURE, before.snapshot, "INPUT_METHOD_POLICY_REJECTED")
         }
@@ -218,6 +264,7 @@ class SahabInputMethodService : InputMethodService() {
 
     override fun onDestroy() {
         inputSessionActive = false
+        dictationTarget = null
         if (instance === this) instance = null
         super.onDestroy()
     }
