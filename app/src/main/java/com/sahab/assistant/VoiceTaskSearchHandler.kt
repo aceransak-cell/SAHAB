@@ -129,34 +129,30 @@ internal class VoiceTaskSearchHandler(
                         if (!isCurrentTask(generation)) return@postDelayed
                         val submitted = SahabAccessibilityService.submitSearch()
                         SahabDiagnostics.record(context, "IN_APP_SEARCH", submitted)
-                        val visibleResults = if (submitted) SahabAccessibilityService.readInteractiveResults() else emptyList()
-                        val resultsVerified = VoiceTaskActionVerifier.searchResultsVerified(submitted, visibleResults.size)
-                        val verification = VoiceTaskActionVerifier.classify(
-                            actionAccepted = submitted,
-                            postconditionVerified = if (resultsVerified) true else null,
-                            evidenceFresh = submitted,
-                            evidenceSource = ActionEvidenceSource.SEARCH_RESULTS,
-                            reasonCode = when {
-                                !submitted -> "SEARCH_SUBMISSION_REJECTED"
-                                resultsVerified -> "SEARCH_RESULTS_VISIBLE"
-                                else -> "SEARCH_RESULTS_NOT_CONFIRMED"
-                            }
-                        )
-                        val resultMessage = when (verification.outcome) {
-                            ActionOutcome.VERIFIED_FAILURE ->
-                                "كتبت عبارة البحث داخل ${opened.label}، لكن لم أتمكن من تنفيذ البحث. راجع الحقل واضغط بحث."
-                            ActionOutcome.VERIFIED_SUCCESS ->
+                        if (!submitted) {
+                            finish("كتبت عبارة البحث داخل ${opened.label}، لكن لم أتمكن من تنفيذ البحث. لم أكرر الإرسال.", false)
+                            return@postDelayed
+                        }
+                        saveStatus("نفذت البحث داخل ${opened.label}. أنتظر تحديث النتائج للتحقق منها...")
+                        handler.postDelayed({
+                            if (!isCurrentTask(generation)) return@postDelayed
+                            val visibleResults = SahabAccessibilityService.readInteractiveResults()
+                            val resultsVerified = VoiceTaskActionVerifier.searchResultsVerified(true, visibleResults.size)
+                            val verification = VoiceTaskActionVerifier.classify(
+                                actionAccepted = true,
+                                postconditionVerified = if (resultsVerified) true else null,
+                                evidenceFresh = true,
+                                evidenceSource = ActionEvidenceSource.SEARCH_RESULTS,
+                                reasonCode = if (resultsVerified) "SEARCH_RESULTS_VISIBLE" else "SEARCH_RESULTS_NOT_CONFIRMED"
+                            )
+                            val resultMessage = if (verification.isVerifiedSuccess) {
                                 "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
-                            ActionOutcome.AMBIGUOUS ->
-                                "أرسلت البحث داخل ${opened.label}، لكن لم أتحقق من ظهور نتائج قابلة للقراءة."
-                            ActionOutcome.NOT_APPLICABLE -> "تعذر تحديد نتيجة البحث."
-                        }
-                        when (verification.outcome) {
-                            ActionOutcome.VERIFIED_SUCCESS -> onVerifiedSuccess(resultMessage)
-                            ActionOutcome.VERIFIED_FAILURE -> finish(resultMessage, false)
-                            ActionOutcome.AMBIGUOUS, ActionOutcome.NOT_APPLICABLE ->
-                                finish(resultMessage, null)
-                        }
+                            } else {
+                                "نفذت البحث داخل ${opened.label}، لكن لم أتحقق من ظهور نتائج قابلة للقراءة. لن أكرر البحث تلقائياً."
+                            }
+                            if (verification.isVerifiedSuccess) onVerifiedSuccess(resultMessage)
+                            else finish(resultMessage, null)
+                        }, 700L)
                     }, 450L)
                 }
                 val searchOpened = searchFieldOpened || SahabAccessibilityService.clickAnyScreenElement(
