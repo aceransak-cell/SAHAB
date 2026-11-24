@@ -196,6 +196,7 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [x] Mask password and sensitive verification-code fields before local OCR.
 - [x] Map high-confidence OCR text lines to live clickable Accessibility containers, with coordinate scaling, uniqueness checks, and sensitive-region redaction.
 - [ ] Add icon and visual-layout classification; OCR alone is not visual understanding.
+- [ ] Evaluate the optional OPPO AIUnit vision adapter only after its supported detector names, public SDK contract, third-party authorization requirements, and actual device inference are verified. Current research confirms image/frame transport and OCR-related constants, but does not identify an externally callable visual-perception model; see [OPPO AIUnit vision investigation](OPLUS_AIUNIT_VISION_INVESTIGATION.md).
 
 ## Stage 7 — Safety, reliability, and verification
 
