@@ -492,3 +492,12 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Clipboard paste success now requires exact full-field text plus a collapsed selection at the expected post-insert cursor. Missing selection evidence is not treated as success.
 - Once ACTION_PASTE or the explicit-rejection fallback ACTION_SET_TEXT is accepted, a failed postcondition returns AMBIGUOUS. Callers must not retry another mutation after that outcome.
 - Clipboard data remains transient and is not included in result metadata or logs.
+
+
+### Accepted Accessibility mutation outcomes — 2026-11-24
+
+- The existence of a same-target observation is not sufficient to label an accepted mutation as a verified failure when the requested postcondition is absent or mismatched. The operation may have produced a different or partial effect.
+- For accepted generic WRITE and SELECT dispatches, VERIFIED_SUCCESS now requires the same target plus the exact expected text or selection offsets. Any accepted dispatch without that proof is AMBIGUOUS.
+- Pre-dispatch rejection or stale-target detection remains a definite failure because no mutation was accepted. Loss/change of target after acceptance remains AMBIGUOUS.
+- The pure AcceptedMutationPostconditionPolicy centralizes this rule and is covered by deterministic success and ambiguity tests.
+- Direct delete/replace/append/newline/undo still use the existing shared target-bound helper and compatibility Boolean surface. The executor treats a false result as unconfirmed and does not retry; migrating those paths to typed transaction results with explicit postcondition reason codes remains outstanding.
