@@ -384,3 +384,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - This closes the identified late-result path where speech captured during dictation could otherwise arrive after the user stopped dictation and be interpreted as a normal command.
 - No build, tests, lint, GitHub Actions, APK installation, or physical-device test was run.
 - **Next:** inspect the Accessibility-only dictation route for equivalent session-at-start binding; then run the documented Android 16 device validation when explicitly requested.
+
+
+### Phase E17 — recognition-start target binding for Accessibility and IME (2026-11-24)
+
+- Each speech-recognition cycle that begins in dictation mode now captures a content-free focused-editor target snapshot before starting the recognizer. The IME target is preferred when SAHAB IME owns the active editor; otherwise the Accessibility focused-editor snapshot is used.
+- Before a final transcript is routed, the service re-resolves the current target and requires exact target identity (package, window, view identity/bounds, class, and generation) against the recognition-start snapshot.
+- Missing start targets and changed/missing current targets fail closed: the dictation mode is ended and the transcript is discarded before VoiceInputRouter can invoke either InputConnection or Accessibility mutation.
+- Added a pure DictationTargetPolicy and tests for same target, changed package/window/view/generation, and missing/unidentifiable snapshots. Tests were added but not executed.
+- This is a pre-routing guard; the existing Accessibility text transaction still performs its own target-bound revalidation immediately before and after mutation. It does not authorize sending or submitting.
+- No build, tests, lint, GitHub Actions, APK installation, or device validation was run.
+- **Next:** inspect whether recognition watchdog/error/restart transitions can preserve stale dictation context; then continue with target-bound clipboard paste and editing operations.
