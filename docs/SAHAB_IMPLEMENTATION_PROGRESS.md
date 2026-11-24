@@ -374,3 +374,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - This is a conservative IME-bound session guard. The Accessibility fallback path used when SAHAB IME is not active remains governed by its existing focused-field transaction and still needs equivalent session-at-start binding before it can provide the same stale-result protection.
 - No Gradle build, tests, lint, GitHub Actions, APK installation, or physical-device test was run.
 - **Next:** add a pure, deterministic session-binding policy test and audit recognition-result callbacks for late results after ACTION_STOP_DICTATION; then validate on Android 16 before claiming runtime reliability.
+
+
+### Phase E16 — stale recognition-result invalidation (2026-11-24)
+
+- Added a monotonic dictation-mode generation to SahabVoiceService. Each active-mode transition advances the generation; service stop/destruction also invalidates the current mode.
+- Each recognition cycle captures the mode generation at start. A final result is discarded if dictation/command mode changed while that recognition cycle was in flight, rather than being reinterpreted under the newer mode.
+- Routed the IME stop action, VoiceInputRouter mode changes, task executor mode changes, and full service shutdown through the same state setter so invalidation is consistent.
+- This closes the identified late-result path where speech captured during dictation could otherwise arrive after the user stopped dictation and be interpreted as a normal command.
+- No build, tests, lint, GitHub Actions, APK installation, or physical-device test was run.
+- **Next:** inspect the Accessibility-only dictation route for equivalent session-at-start binding; then run the documented Android 16 device validation when explicitly requested.
