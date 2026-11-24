@@ -387,3 +387,13 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 
 - Search submission is followed by a bounded 700 ms wait before reading interactive results, with task-generation ownership checked again at the callback boundary.
 - A rejected submit is reported immediately and is never automatically repeated. An accepted submit with no readable results remains AMBIGUOUS, not success.
+
+
+### Clipboard paste transaction — 2026-11-24
+
+- Replaced the legacy paste decision with a typed INSERT transaction on the CLIPBOARD route. It requires one unique focused, visible, enabled, non-sensitive editable target and captures its content-free target/window/generation snapshot before mutation.
+- Computes the expected postcondition from the current selection range and clipboard payload in memory. Clipboard text is not included in result metadata, diagnostics, learning, or progress documentation.
+- Dispatches ACTION_PASTE once. If Android accepts it, the transaction only verifies the exact expected text on the same target; missing or changed target yields AMBIGUOUS and never triggers a fallback mutation.
+- ACTION_SET_TEXT fallback is allowed only after an explicit ACTION_PASTE rejection, and only after re-resolving the same target and confirming the generation is unchanged. The fallback itself is dispatched once and verified against the same target.
+- The command executor now consumes the typed outcome and distinguishes definite failure from accepted-but-unverifiable ambiguity. No automatic retry is introduced.
+- Existing copy and ChatGPT code-block copy behavior is unchanged. Clipboard contents are neither cleared nor overwritten by the paste transaction.
