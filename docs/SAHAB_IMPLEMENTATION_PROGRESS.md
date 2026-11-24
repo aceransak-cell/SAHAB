@@ -1,3 +1,16 @@
+## P1 — Google Search grounding and article summarization (2026-11-25)
+
+- Added an explicit Arabic/English Google web-search command routed through SahabBrain and the existing voice command executor. Explicit Google requests no longer become browser-opening URL tasks.
+- Added Gemini Interactions API integration using Google's Google Search tool. A web-search result is accepted only when the response includes usable HTTPS URL citations; otherwise SAHAB reports that grounding could not be verified.
+- Added Android Keystore AES-GCM storage for a user-supplied Gemini API key and an in-app settings screen. No key or credential is committed to the repository.
+- Added a background result notification and a full summary/source viewer so the foreground app is not replaced by a browser.
+- Article extraction now scrolls by viewport increments to trigger lazy-loaded content and uses a larger bounded reading window. Article summarization now calls Gemini using the extracted body, stores the generated summary text, and renders it in the summary screen/notification. The original article body is still not persisted.
+- Added parser and central-brain routing regression tests. Tests have not been run.
+- External architecture sources and the P0–P7 acceptance contract are recorded in docs/SAHAB_EXTERNAL_RESEARCH_AND_PHASE_EXECUTION.md.
+- Required setup: the user must create a Gemini API key in Google AI Studio and enter it through SAHAB Settings → إعداد البحث الذكي في Google. Search and AI summarization cannot call Google's API until this is configured. Notification permission/channel and network access are also required.
+- Google Custom Search JSON API was not selected because Google has closed it to new customers and set a January 1, 2027 transition deadline for existing customers. The implementation uses Google's supported Gemini Search grounding interface instead.
+- This is source-level integration only. No Gradle build, unit tests, lint, GitHub Actions, APK installation, API request, or OnePlus 13 validation was run. P1 remains open.
+
 ## P0 — Accessibility screen-read path correction (2026-11-25)
 
 - Corrected screen snapshot selection to inspect Android application windows rather than whichever window is currently topmost. The system IME and accessibility/system overlays are excluded, preventing the keyboard from being mistaken for the app screen while it is open.
