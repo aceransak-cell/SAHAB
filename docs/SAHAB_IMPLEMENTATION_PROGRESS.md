@@ -339,3 +339,10 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Limitation retained: an unlabelled OTP field with ordinary inputType and no semantic/accessibility metadata cannot be reliably distinguished from ordinary input using Android editor metadata alone.
 - No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device test was run.
 - **Next:** complete a source-level compile-risk review of the new IME APIs and lifecycle, then add a settings shortcut and manual device test instructions; actual IME use remains unverified until the app is built, installed, and explicitly enabled by the user.
+
+
+### Phase E12 — cross-window editor ambiguity guard (2026-11-24)
+
+- Tightened the package-bound editor resolver used by IME transactions: it now gathers candidates across matching application windows and accepts exactly one safe focused editor overall.
+- Multiple matching focused editors across windows return no target instead of selecting the first candidate.
+- No build, tests, lint, Actions, APK installation, or device test was run.
