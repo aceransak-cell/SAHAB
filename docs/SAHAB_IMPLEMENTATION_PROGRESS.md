@@ -62,8 +62,8 @@
 - No Gradle build, unit tests, lint, APK installation or physical-device verification has been run for this post-0.43.10 work.
 
 
-**Current source version:** 0.43.10  
-**versionCode:** 57  
+**Current source version:** 0.43.11
+**versionCode:** 58  
 **Branch:** `main`  
 **Package:** `com.sahab.assistant`
 
