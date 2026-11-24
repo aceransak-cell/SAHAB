@@ -542,9 +542,16 @@ internal class AccessibilityTextEditingController(
             val textVerified = fieldVerified.text?.toString() == expected
             val cursorVerified = fieldVerified.textSelectionStart == expectedCursor &&
                 fieldVerified.textSelectionEnd == expectedCursor
+            val postconditionVerified = TextEditPostconditionPolicy.isVerified(
+                expectedText = expected,
+                observedText = fieldVerified.text?.toString(),
+                expectedCursor = expectedCursor.toLong(),
+                observedSelectionStart = fieldVerified.textSelectionStart,
+                observedSelectionEnd = fieldVerified.textSelectionEnd
+            )
             val outcome = AcceptedMutationPostconditionPolicy.outcome(
                 sameTarget = true,
-                postconditionVerified = textVerified && cursorVerified
+                postconditionVerified = postconditionVerified
             )
             if (outcome == ActionOutcome.VERIFIED_SUCCESS && recordUndo) {
                 TextEditHistory.record(packageName, identity, before, expected)
