@@ -141,7 +141,7 @@ internal class AccessibilityScreenReader(
 
     private fun readableSnapshot(snapshot: ScreenSemanticSnapshot): String {
         if (snapshot.packageName.isBlank() && snapshot.elements.isEmpty()) {
-            return "لا أستطيع قراءة الشاشة الحالية. تأكد من تفعيل خدمة إمكانية الوصول."
+            return "خدمة إمكانية الوصول متصلة، لكن Android لم يوفّر نافذة تطبيق قابلة للقراءة الآن. افتح التطبيق المطلوب، وأغلق لوحة المفاتيح أو نافذة النظام إن كانت ظاهرة، ثم أعد القراءة."
         }
         return if (snapshot.elements.isEmpty()) {
             "لم أجد عناصر مرئية يمكن قراءتها في الشاشة الحالية."
