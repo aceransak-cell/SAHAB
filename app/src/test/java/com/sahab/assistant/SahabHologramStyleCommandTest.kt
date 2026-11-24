@@ -19,7 +19,12 @@ class SahabHologramStyleCommandTest {
     }
     @Test fun cyclesOnlyOnExplicitRequests() {
         assertEquals(1,SahabHologramStyleCommand.direction("التصميم التالي"))
+        assertEquals(1,SahabHologramStyleCommand.direction("غير الستايل"))
+        assertEquals(1,SahabHologramStyleCommand.direction("غير الواجهة"))
+        assertEquals(1,SahabHologramStyleCommand.direction("غير التصميم"))
         assertEquals(-1,SahabHologramStyleCommand.direction("التصميم السابق"))
+        assertEquals(-1,SahabHologramStyleCommand.direction("الستايل السابق"))
+        assertNull(SahabHologramStyleCommand.direction("غير الستايل إلى الشبكة الكمية"))
         assertNull(SahabHologramStyleCommand.direction("افتح يوتيوب"))
     }
     @Test fun ignoresIncidentalMentions() {
