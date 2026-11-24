@@ -443,3 +443,16 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - InteractionSessionCoordinator now exposes acquireInputMethodLease(), which applies the policy and acquires the same global lease with INPUT_METHOD route ownership. A future InputMethodService must revalidate the same target/generation after acquisition, mutate once, verify via fresh InputConnection evidence, and release in finally.
 - This is policy/contract groundwork only. No InputMethodService, keyboard UI, manifest service declaration, IME settings flow, or InputConnection mutation has been added or enabled.
 - Unit tests were added for admission, protected/stale rejection, and route lease ownership; they have not been executed.
+
+
+### Voice-first InputMethodService adapter — 2026-11-24
+
+- Added the optional SahabInputMethodService and registered it with Android's protected BIND_INPUT_METHOD permission and Arabic subtype metadata.
+- The IME view is intentionally voice-first rather than a second speech engine: its user action starts the existing SahabVoiceService in explicit dictation mode. No new recognizer, microphone owner, or speech SDK was introduced.
+- The dictation router uses the IME's InputConnection transaction only while the SAHAB IME has an active editor session. If the IME is not active, the existing Accessibility append path remains available. If an IME transaction starts and then fails or becomes ambiguous, the router does not duplicate the text through Accessibility.
+- The IME transaction requires EditorInfo package/input type/field ID, a matching focused Accessibility target snapshot, current selection offsets, NORMAL sensitivity, and a live InputConnection. It acquires the shared INPUT_METHOD lease, revalidates the editor/target/selection, calls commitText once, and verifies the inserted text immediately before the cursor plus the expected collapsed selection on the same target.
+- Accepted-but-unverifiable commits return AMBIGUOUS. There is no retry, ACTION_SET_TEXT fallback, clipboard fallback, or implicit send.
+- The Accessibility service can now resolve a focused editor in an application window by package while the IME window is displayed; this avoids assuming rootInActiveWindow always refers to the application window.
+- The IME does not persist EditorInfo, selection, surrounding text, dictated text, or clipboard contents. The current transaction keeps text only in the call stack for immediate verification.
+- The IME is visible in Android's available input-method settings, but the user must explicitly enable/select it. The app does not silently switch the system's default keyboard.
+- Source and manifest wiring were reviewed, but no build, tests, lint, device validation, or keyboard-selection flow was run. InputConnection postconditions remain device/app dependent and require real-device validation.
