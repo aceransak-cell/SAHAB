@@ -446,3 +446,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
 - **Next:** inspect formatting commands and remaining copy/selection callers; unsupported formatting must fail clearly rather than infer success from an accepted click/action.
 - Audited SahabCommand and VoiceTextEditingCommandExecutor: there are currently no explicit bold/italic/underline/strikethrough formatting commands or verified formatting transactions. Formatting is therefore not claimed as supported; future support must add an explicit command, capability check, and observable postcondition before reporting success.
+
+### Phase E23 — typed clipboard copy transaction (2026-11-24)
+
+- Migrated ordinary focused-field copy from a Boolean-only result to `copyFocusedTextTransaction(): UniversalInteractionResult`; compatibility Boolean wrappers remain for existing callers.
+- The transaction requires one unique safe focused editor, captures the content-free target identity plus transient text/selection, acquires the shared CLIPBOARD lease, and revalidates target, generation, text, and selection before touching the clipboard.
+- Clipboard update is a one-shot operation. Exact clipboard readback is required for VERIFIED_SUCCESS. If the write was attempted but an exception or readback mismatch prevents confirmation, the result is AMBIGUOUS; the voice executor does not retry automatically.
+- VoiceTextEditingCommandExecutor now consumes the typed result and reports distinct precondition-failure versus ambiguous outcomes. No field content is added to diagnostics or persistent state.
+- Hardened ClipboardCopyPolicy: only the explicit `(-1, -1)` no-selection sentinel or a valid in-bounds selection/caret is accepted. Partially missing, reversed, or out-of-bounds selection metadata is rejected instead of silently widening the copy to the entire field.
+- Added tests for collapsed-caret full-field copy and malformed selection metadata. Tests were authored but not run.
+- No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
+- **Next:** audit the dedicated ChatGPT code-block copy path for target binding and lease participation, then check all clipboard callers for consistent typed outcomes.
