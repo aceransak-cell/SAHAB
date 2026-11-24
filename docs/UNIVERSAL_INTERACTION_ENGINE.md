@@ -596,6 +596,6 @@ The final recognition callback re-resolves only the captured route and requires 
 
 ### E37–E38 — fresh app/screen-scoped learning
 
-App-specific navigation recipe evidence is valid for at most 90 days and only when its ISO timestamp is parseable and not in the future. A stale or malformed record is reset on the next verified outcome. Promotion to verified and adaptive retry lookup both require fresh evidence.
+App-specific navigation recipe evidence is valid for at most 90 days and only when its ISO timestamp is parseable and not in the future. A stale or malformed record is reset on the next verified outcome. Promotion, the displayed verified-recipe count, and adaptive retry lookup all require fresh evidence.
 
 When a task starts with a valid external-app package and structural screen fingerprint, its adaptive retry budget is looked up using the exact package + action-shape skill ID + screen fingerprint recipe identity. If no fresh matching recipe exists, the engine uses a neutral budget of two; it does not borrow aggregate statistics from another application. Aggregate skill memory remains a fallback only when a reliable app/screen context is unavailable. These learning records contain action categories and counters only, never dictated text, message bodies, raw screen content, or screenshots.
