@@ -281,103 +281,211 @@ internal class AccessibilityTextEditingController(
     fun typeIntoFocusedField(value: String): Boolean =
         typeIntoFocusedFieldTransaction(value).isVerifiedSuccess
 
-    fun deletePreviousWordInFocusedField(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
-        val before = field.text?.toString().orEmpty()
-        val cursor = field.textSelectionEnd.takeIf { it in 0..before.length } ?: before.length
-        val expected = TextEditingPolicy.deletePreviousWord(before, cursor) ?: return false
-        return applyVerifiedTextEdit(field, before, expected)
-    }
+    fun deletePreviousWordInFocusedField(): Boolean =
+        deletePreviousWordTransaction().isVerifiedSuccess
 
-    fun deleteSelectionInFocusedField(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
+    fun deletePreviousWordTransaction(): UniversalInteractionResult {
+        val root = service.rootInActiveWindow
+            ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_ACTIVE_WINDOW")
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+            ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_UNIQUE_SAFE_TARGET")
         val before = field.text?.toString().orEmpty()
-        val expected = TextEditingPolicy.deleteSelection(
-            before, field.textSelectionStart, field.textSelectionEnd
-        ) ?: return false
-        return applyVerifiedTextEdit(field, before, expected)
-    }
-
-    fun clearFocusedField(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
-        val before = field.text?.toString().orEmpty()
-        if (before.isEmpty()) return false
-        return applyVerifiedTextEdit(field, before, "")
-    }
-
-    fun insertNewLineInFocusedField(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
-        if (!field.isMultiLine) return false
-        val before = field.text?.toString().orEmpty()
-        val expected = TextEditingPolicy.insertAtSelection(
-            before, "\n", field.textSelectionStart, field.textSelectionEnd
+        val selection = readSelection(field, before.length)
+            ?: return editFailure(UniversalInteractionAction.DELETE, null, "SELECTION_UNAVAILABLE")
+        if (selection.first != selection.second) {
+            return editFailure(UniversalInteractionAction.DELETE, snapshotFor(field, root), "SELECTION_MUST_BE_COLLAPSED")
+        }
+        val cursor = selection.second
+        val expected = TextEditingPolicy.deletePreviousWord(before, cursor)
+            ?: return editFailure(UniversalInteractionAction.DELETE, snapshotFor(field, root), "NO_PREVIOUS_WORD")
+        val expectedCursor = cursor - (before.length - expected.length)
+        return applyVerifiedTextEditTransaction(
+            field, before, expected, expectedCursor, selection.first, selection.second,
+            UniversalInteractionAction.DELETE, "DELETE_PREVIOUS_WORD"
         )
-        if (expected == before) return false
-        return applyVerifiedTextEdit(field, before, expected)
     }
 
-    fun replaceTextInFocusedField(oldText: String, newText: String): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
+    fun deleteSelectionInFocusedField(): Boolean =
+        deleteSelectionTransaction().isVerifiedSuccess
+
+    fun deleteSelectionTransaction(): UniversalInteractionResult {
+        val root = service.rootInActiveWindow
+            ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_ACTIVE_WINDOW")
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+            ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_UNIQUE_SAFE_TARGET")
+        val before = field.text?.toString().orEmpty()
+        val selection = readSelection(field, before.length)
+            ?: return editFailure(UniversalInteractionAction.DELETE, snapshotFor(field, root), "SELECTION_UNAVAILABLE")
+        val expected = TextEditingPolicy.deleteSelection(before, selection.first, selection.second)
+            ?: return editFailure(UniversalInteractionAction.DELETE, snapshotFor(field, root), "NO_VALID_SELECTION")
+        return applyVerifiedTextEditTransaction(
+            field, before, expected, minOf(selection.first, selection.second),
+            selection.first, selection.second, UniversalInteractionAction.DELETE, "DELETE_SELECTION"
+        )
+    }
+
+    fun clearFocusedField(): Boolean =
+        clearFocusedFieldTransaction().isVerifiedSuccess
+
+    fun clearFocusedFieldTransaction(): UniversalInteractionResult {
+        val root = service.rootInActiveWindow
+            ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_ACTIVE_WINDOW")
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+            ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_UNIQUE_SAFE_TARGET")
+        val before = field.text?.toString().orEmpty()
+        if (before.isEmpty()) {
+            return editFailure(UniversalInteractionAction.DELETE, snapshotFor(field, root), "FIELD_ALREADY_EMPTY")
+        }
+        val selection = selectionSnapshot(field)
+        return applyVerifiedTextEditTransaction(
+            field, before, "", 0, selection.first, selection.second,
+            UniversalInteractionAction.DELETE, "DELETE_ALL"
+        )
+    }
+
+    fun insertNewLineInFocusedField(): Boolean =
+        insertNewLineTransaction().isVerifiedSuccess
+
+    fun insertNewLineTransaction(): UniversalInteractionResult {
+        val root = service.rootInActiveWindow
+            ?: return editFailure(UniversalInteractionAction.INSERT, null, "NO_ACTIVE_WINDOW")
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+            ?: return editFailure(UniversalInteractionAction.INSERT, null, "NO_UNIQUE_SAFE_TARGET")
+        if (!field.isMultiLine) {
+            return editFailure(UniversalInteractionAction.INSERT, snapshotFor(field, root), "FIELD_NOT_MULTILINE")
+        }
+        val before = field.text?.toString().orEmpty()
+        val selection = readSelection(field, before.length)
+            ?: return editFailure(UniversalInteractionAction.INSERT, snapshotFor(field, root), "SELECTION_UNAVAILABLE")
+        val insertionStart = minOf(selection.first, selection.second)
+        val expected = TextEditingPolicy.insertAtSelection(before, "\\n", selection.first, selection.second)
+        if (expected == before) {
+            return editFailure(UniversalInteractionAction.INSERT, snapshotFor(field, root), "NO_TEXT_CHANGE")
+        }
+        return applyVerifiedTextEditTransaction(
+            field, before, expected, insertionStart + 1, selection.first, selection.second,
+            UniversalInteractionAction.INSERT, "INSERT_NEW_LINE"
+        )
+    }
+
+    fun replaceTextInFocusedField(oldText: String, newText: String): Boolean =
+        replaceTextTransaction(oldText, newText).isVerifiedSuccess
+
+    fun replaceTextTransaction(oldText: String, newText: String): UniversalInteractionResult {
+        val root = service.rootInActiveWindow
+            ?: return editFailure(UniversalInteractionAction.REPLACE, null, "NO_ACTIVE_WINDOW")
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+            ?: return editFailure(UniversalInteractionAction.REPLACE, null, "NO_UNIQUE_SAFE_TARGET")
         val before = field.text?.toString().orEmpty()
         val cleanReplacement = VoiceCommandParser.removeEmoji(newText)
-        val expected = TextEditingPolicy.replaceUnique(before, oldText, cleanReplacement) ?: return false
-        return applyVerifiedTextEdit(field, before, expected)
+        val start = before.indexOf(oldText, ignoreCase = true)
+        val expected = TextEditingPolicy.replaceUnique(before, oldText, cleanReplacement)
+            ?: return editFailure(UniversalInteractionAction.REPLACE, snapshotFor(field, root), "REPLACEMENT_NOT_UNIQUE")
+        val selection = selectionSnapshot(field)
+        return applyVerifiedTextEditTransaction(
+            field, before, expected, start + cleanReplacement.length,
+            selection.first, selection.second, UniversalInteractionAction.REPLACE, "REPLACE_TEXT"
+        )
     }
 
-    fun undoLastTextEdit(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
+    fun undoLastTextEdit(): Boolean =
+        undoLastTextEditTransaction().isVerifiedSuccess
+
+    fun undoLastTextEditTransaction(): UniversalInteractionResult {
+        val root = service.rootInActiveWindow
+            ?: return editFailure(UniversalInteractionAction.UNDO, null, "NO_ACTIVE_WINDOW")
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+            ?: return editFailure(UniversalInteractionAction.UNDO, null, "NO_UNIQUE_SAFE_TARGET")
         val packageName = root.packageName?.toString().orEmpty()
         val identity = textFieldIdentity(field)
         val current = field.text?.toString().orEmpty()
-        val previous = TextEditHistory.undoValue(packageName, identity, current) ?: return false
-        val restored = applyVerifiedTextEdit(field, current, previous, recordUndo = false)
-        if (restored) TextEditHistory.consume()
-        return restored
+        val previous = TextEditHistory.undoValue(packageName, identity, current)
+            ?: return editFailure(UniversalInteractionAction.UNDO, snapshotFor(field, root), "NO_VALID_UNDO_ENTRY")
+        val selection = selectionSnapshot(field)
+        val result = applyVerifiedTextEditTransaction(
+            field, current, previous, previous.length, selection.first, selection.second,
+            UniversalInteractionAction.UNDO, "UNDO_TEXT_EDIT", recordUndo = false
+        )
+        if (result.isVerifiedSuccess) TextEditHistory.consume()
+        return result
+    }
+
+    private fun editFailure(
+        action: UniversalInteractionAction,
+        target: InteractionTargetSnapshot?,
+        reason: String
+    ) = UniversalInteractionResult(
+        action, ActionOutcome.VERIFIED_FAILURE, UniversalInputRoute.ACCESSIBILITY,
+        target, ActionEvidenceSource.NONE, reason
+    )
+
+    private fun selectionSnapshot(field: AccessibilityNodeInfo): Pair<Int, Int> =
+        field.textSelectionStart to field.textSelectionEnd
+
+    private fun readSelection(field: AccessibilityNodeInfo, textLength: Int): Pair<Int, Int>? {
+        val start = field.textSelectionStart
+        val end = field.textSelectionEnd
+        if (start !in 0..textLength || end !in 0..textLength) return null
+        return start to end
     }
 
     /**
-     * Shared one-shot edit transaction for delete/replace/append/newline/undo.
-     * The caller's original node is revalidated against one unique safe target
-     * before mutation; the exact postcondition must hold on that same target.
+     * All direct edits use one target-bound transaction. Android acceptance is
+     * never enough: exact text and a collapsed cursor at the planned UTF-16
+     * offset must be observed on the same target before success is reported.
      */
-    private fun applyVerifiedTextEdit(
+    private fun applyVerifiedTextEditTransaction(
         field: AccessibilityNodeInfo,
         before: String,
         expected: String,
+        expectedCursor: Int,
+        originalSelectionStart: Int,
+        originalSelectionEnd: Int,
+        action: UniversalInteractionAction,
+        reason: String,
         recordUndo: Boolean = true
-    ): Boolean {
-        if (field.isPassword || expected.length > 10_000 || expected == before) return false
-        val rootBefore = service.rootInActiveWindow ?: return false
-        val packageName = rootBefore.packageName?.toString().orEmpty()
-        if (packageName.isBlank()) return false
+    ): UniversalInteractionResult {
+        if (field.isPassword || expected.length > 10_000 || expected == before ||
+            expectedCursor !in 0..expected.length
+        ) return editFailure(action, null, "${reason}_INVALID_PLAN")
 
-        val currentField = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore) ?: return false
-        val targetBefore = snapshotFor(currentField, rootBefore) ?: return false
-        val suppliedTarget = snapshotFor(field, rootBefore) ?: return false
+        val rootBefore = service.rootInActiveWindow
+            ?: return editFailure(action, null, "${reason}_NO_ACTIVE_WINDOW")
+        val packageName = rootBefore.packageName?.toString().orEmpty()
+        if (packageName.isBlank()) return editFailure(action, null, "${reason}_PACKAGE_UNAVAILABLE")
+
+        val currentField = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
+            ?: return editFailure(action, null, "${reason}_NO_UNIQUE_TARGET")
+        val targetBefore = snapshotFor(currentField, rootBefore)
+            ?: return editFailure(action, null, "${reason}_TARGET_NOT_IDENTIFIABLE")
+        val suppliedTarget = snapshotFor(field, rootBefore)
+            ?: return editFailure(action, targetBefore, "${reason}_SUPPLIED_TARGET_INVALID")
         if (!targetBefore.identifiesSameTarget(suppliedTarget) ||
             targetBefore.generation != service.currentInteractionGeneration() ||
-            currentField.text?.toString().orEmpty() != before
-        ) return false
+            currentField.text?.toString().orEmpty() != before ||
+            currentField.textSelectionStart != originalSelectionStart ||
+            currentField.textSelectionEnd != originalSelectionEnd
+        ) return editFailure(action, targetBefore, "${reason}_STALE_PRECONDITION")
 
         return InteractionSessionCoordinator.withLease(
             targetBefore,
             UniversalInputRoute.ACCESSIBILITY,
-            onBusy = { false }
+            onBusy = {
+                editFailure(action, targetBefore, "${reason}_INTERACTION_SESSION_BUSY")
+            }
         ) {
-            val rootCurrent = service.rootInActiveWindow ?: return@withLease false
+            val rootCurrent = service.rootInActiveWindow
+                ?: return@withLease editFailure(action, targetBefore, "${reason}_WINDOW_LOST_BEFORE_DISPATCH")
             val fieldCurrent = AccessibilityNodeQueries.findUniqueFocusedEditable(rootCurrent)
-                ?: return@withLease false
-            val currentTarget = snapshotFor(fieldCurrent, rootCurrent) ?: return@withLease false
+                ?: return@withLease editFailure(action, targetBefore, "${reason}_TARGET_LOST_BEFORE_DISPATCH")
+            val currentTarget = snapshotFor(fieldCurrent, rootCurrent)
+                ?: return@withLease editFailure(action, targetBefore, "${reason}_TARGET_NOT_IDENTIFIABLE_BEFORE_DISPATCH")
             if (!targetBefore.identifiesSameTarget(currentTarget) ||
                 service.currentInteractionGeneration() != targetBefore.generation ||
-                fieldCurrent.text?.toString().orEmpty() != before
-            ) return@withLease false
+                fieldCurrent.text?.toString().orEmpty() != before ||
+                fieldCurrent.textSelectionStart != originalSelectionStart ||
+                fieldCurrent.textSelectionEnd != originalSelectionEnd
+            ) return@withLease editFailure(action, targetBefore, "${reason}_PRECONDITION_CHANGED")
 
             val identity = textFieldIdentity(fieldCurrent)
             val accepted = fieldCurrent.performAction(
@@ -386,19 +494,50 @@ internal class AccessibilityTextEditingController(
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, expected)
                 }
             )
-            if (!accepted) return@withLease false
-            val rootAfter = service.rootInActiveWindow ?: return@withLease false
-            val fieldAfter = AccessibilityNodeQueries.findUniqueFocusedEditable(rootAfter) ?: return@withLease false
-            val targetAfter = snapshotFor(fieldAfter, rootAfter) ?: return@withLease false
-            if (!targetBefore.identifiesSameTarget(targetAfter)) return@withLease false
+            if (!accepted) {
+                return@withLease editFailure(action, targetBefore, "${reason}_ACTION_REJECTED")
+            }
 
-            val verified = fieldAfter.text?.toString() == expected
-            if (verified && recordUndo) {
+            val rootAfter = service.rootInActiveWindow
+                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_WINDOW_UNAVAILABLE_AFTER_ACCEPT")
+            val fieldAfter = AccessibilityNodeQueries.findUniqueFocusedEditable(rootAfter)
+                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNAVAILABLE_AFTER_ACCEPT")
+            val targetAfter = snapshotFor(fieldAfter, rootAfter)
+                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNIDENTIFIABLE_AFTER_ACCEPT")
+            if (!targetBefore.identifiesSameTarget(targetAfter)) {
+                return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_CHANGED_AFTER_ACCEPT")
+            }
+
+            val textVerified = fieldAfter.text?.toString() == expected
+            val cursorVerified = fieldAfter.textSelectionStart == expectedCursor &&
+                fieldAfter.textSelectionEnd == expectedCursor
+            val outcome = AcceptedMutationPostconditionPolicy.outcome(
+                sameTarget = true,
+                postconditionVerified = textVerified && cursorVerified
+            )
+            if (outcome == ActionOutcome.VERIFIED_SUCCESS && recordUndo) {
                 TextEditHistory.record(packageName, identity, before, expected)
             }
-            verified
+            UniversalInteractionResult(
+                action, outcome, UniversalInputRoute.ACCESSIBILITY, targetBefore,
+                ActionEvidenceSource.FOCUSED_TEXT,
+                when {
+                    outcome == ActionOutcome.VERIFIED_SUCCESS -> "${reason}_TEXT_AND_CURSOR_VERIFIED"
+                    !textVerified -> "${reason}_TEXT_POSTCONDITION_MISMATCH_AFTER_ACCEPT"
+                    else -> "${reason}_CURSOR_POSTCONDITION_MISMATCH_AFTER_ACCEPT"
+                }
+            )
         }
     }
+
+    private fun editAmbiguous(
+        action: UniversalInteractionAction,
+        target: InteractionTargetSnapshot?,
+        reason: String
+    ) = UniversalInteractionResult(
+        action, ActionOutcome.AMBIGUOUS, UniversalInputRoute.ACCESSIBILITY,
+        target, ActionEvidenceSource.NONE, reason
+    )
 
     private fun textFieldIdentity(field: AccessibilityNodeInfo): String {
         val bounds = Rect()
