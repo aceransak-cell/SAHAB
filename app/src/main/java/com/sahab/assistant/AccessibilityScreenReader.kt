@@ -1,6 +1,5 @@
 package com.sahab.assistant
 
-import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.Display
@@ -11,7 +10,7 @@ import android.view.Display
  * semantic Back/Return target and a verified small model is installed.
  */
 internal class AccessibilityScreenReader(
-    private val service: AccessibilityService
+    private val service: SahabAccessibilityService
 ) {
 
     fun readCurrentScreen(): String = readableSnapshot(
@@ -27,7 +26,7 @@ internal class AccessibilityScreenReader(
         val snapshot = AccessibilityScreenSnapshotReader.capture(service)
         val accessibilityText = readableSnapshot(snapshot)
         val capturedPackage = snapshot.packageName
-        val capturedSignature = ScreenFingerprint.create((service as? SahabAccessibilityService)?.currentApplicationRoot())
+        val capturedSignature = ScreenFingerprint.create(service.currentApplicationRoot())
         val needsBackVisualEvidence = snapshot.elements.none { element ->
             listOf(element.label, element.hint, element.stateDescription, element.resourceId)
                 .any { value ->
