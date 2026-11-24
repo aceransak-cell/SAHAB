@@ -68,3 +68,15 @@ class TextEditHistoryTest {
         assertNull(TextEditingPolicy.append("12345", "67890", maxLength = 8))
     }
 }
+
+
+class TextEditHistorySelectionPolicyTest {
+    @Test
+    fun restoresOnlyValidOriginalSelectionRanges() {
+        assertEquals(true, TextEditHistoryPolicy.isSelectionRestorable("abcdef", 2, 4))
+        assertEquals(true, TextEditHistoryPolicy.isSelectionRestorable("abcdef", 3, 3))
+        assertEquals(false, TextEditHistoryPolicy.isSelectionRestorable("abcdef", -1, -1))
+        assertEquals(false, TextEditHistoryPolicy.isSelectionRestorable("abcdef", 4, 2))
+        assertEquals(false, TextEditHistoryPolicy.isSelectionRestorable("abcdef", 2, 7))
+    }
+}
