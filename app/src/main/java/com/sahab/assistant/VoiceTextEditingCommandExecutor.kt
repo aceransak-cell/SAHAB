@@ -182,6 +182,20 @@ internal class VoiceTextEditingCommandExecutor(
                     "قُبل الاستبدال لكن تعذر التحقق من النص أو المؤشر."
                 )
             }
+            is SahabCommand.FormatText -> {
+                val styleName = when (command.style) {
+                    SahabCommand.TextFormatStyle.BOLD -> "عريض"
+                    SahabCommand.TextFormatStyle.ITALIC -> "مائل"
+                    SahabCommand.TextFormatStyle.UNDERLINE -> "تحته خط"
+                    SahabCommand.TextFormatStyle.STRIKETHROUGH -> "يتوسطه خط"
+                }
+                SahabDiagnostics.record(context, "FORMAT_TEXT_${command.style.name}", false)
+                saveStatus(
+                    "فهمت طلب تنسيق النص ($styleName)، لكن لم أغير النص. " +
+                        "التنسيق غير متاح بعد لهذا التطبيق لأنني لا أملك دليلاً موثوقاً " +
+                        "على تطبيق النمط والتحقق منه."
+                )
+            }
             SahabCommand.UndoTextEdit -> {
                 reportTransaction(
                     "UNDO_TEXT_EDIT",
