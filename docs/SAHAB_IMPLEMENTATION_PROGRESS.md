@@ -622,3 +622,5 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - **Integration decision:** do not add an undocumented AIUnit/AICore binding or native-library loader. Preserve SAHAB's existing interaction/OCR/speech routes. Any future device-AI provider must be optional, use a documented public API, pass runtime capability checks, and retain a deterministic fallback.
 - Documentation only in this checkpoint. No Kotlin source, Gradle configuration, manifest permissions, or runtime behavior changed. No build, tests, lint, Actions, APK installation, service binding, or inference test was run.
 - **Next gate:** verify AIUnit service exported/permission metadata and establish a supported client contract before considering a runtime adapter.
+
+- Follow-up P0 source review aligned `currentApplicationRoot()` window ordering with the screen snapshot reader and focused-editor resolver: active application window first, then focused window, then layer. This avoids screen identity and interaction targeting choosing different application windows in multi-window states. Source-only change; no build/test/device validation was run.
