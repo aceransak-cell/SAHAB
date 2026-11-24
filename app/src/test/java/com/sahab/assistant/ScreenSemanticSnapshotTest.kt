@@ -8,6 +8,25 @@ import org.junit.Test
 class ScreenSemanticSnapshotTest {
 
     @Test
+    fun screenCaptureUsesApplicationWindowsNotImeOrSystemOverlays() {
+        assertTrue(
+            AccessibilityScreenSnapshotReader.isApplicationWindow(
+                android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+            )
+        )
+        assertFalse(
+            AccessibilityScreenSnapshotReader.isApplicationWindow(
+                android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            )
+        )
+        assertFalse(
+            AccessibilityScreenSnapshotReader.isApplicationWindow(
+                android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM
+            )
+        )
+    }
+
+    @Test
     fun keepsUnlabelledInteractiveControlsInTheScreenMap() {
         val iconButton = element(
             id = "n0.2",
