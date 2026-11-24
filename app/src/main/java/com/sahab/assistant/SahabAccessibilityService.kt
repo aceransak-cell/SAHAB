@@ -231,46 +231,20 @@ class SahabAccessibilityService : AccessibilityService() {
     fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult =
         AccessibilityClipboardController(this).pasteIntoFocusedFieldTransaction()
 
-    fun selectTextRangeInFocusedField(startText: String, endText: String): Boolean {
-        if (startText.isBlank() || endText.isBlank()) return false
-        val root = rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
-        val value = field.text?.toString().orEmpty()
-        val start = value.indexOf(startText, ignoreCase = true)
-        if (start < 0) return false
-        val endStart = value.indexOf(endText, start + startText.length, ignoreCase = true)
-        if (endStart < 0) return false
-        val expectedEnd = endStart + endText.length
-        val accepted = field.performAction(
-            AccessibilityNodeInfo.ACTION_SET_SELECTION,
-            Bundle().apply {
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, expectedEnd)
-            }
-        )
-        if (!accepted) return false
-        val refreshed = rootInActiveWindow?.let { AccessibilityNodeQueries.findFocusedEditable(it, 0) }
-            ?: return false
-        return refreshed.textSelectionStart == start && refreshed.textSelectionEnd == expectedEnd
-    }
+    fun selectTextRangeInFocusedField(startText: String, endText: String): Boolean =
+        selectTextRangeInFocusedFieldTransaction(startText, endText).isVerifiedSuccess
 
-    fun selectAllInFocusedField(): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
-        val length = field.text?.length ?: return false
-        if (length <= 0) return false
-        val accepted = field.performAction(
-            AccessibilityNodeInfo.ACTION_SET_SELECTION,
-            Bundle().apply {
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, length)
-            }
-        )
-        if (!accepted) return false
-        val refreshed = rootInActiveWindow?.let { AccessibilityNodeQueries.findFocusedEditable(it, 0) }
-            ?: return false
-        return refreshed.textSelectionStart == 0 && refreshed.textSelectionEnd == length
-    }
+    fun selectTextRangeInFocusedFieldTransaction(
+        startText: String,
+        endText: String
+    ): UniversalInteractionResult =
+        textEditingController.selectTextRangeTransaction(startText, endText)
+
+    fun selectAllInFocusedField(): Boolean =
+        selectAllInFocusedFieldTransaction().isVerifiedSuccess
+
+    fun selectAllInFocusedFieldTransaction(): UniversalInteractionResult =
+        textEditingController.selectAllTransaction()
 
     /**
      * Restored compatibility with the original SAHAB APK: resolve a resource view ID
@@ -484,8 +458,12 @@ class SahabAccessibilityService : AccessibilityService() {
         fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult? =
             instance?.pasteIntoFocusedFieldTransaction()
         fun selectAllInFocusedField(): Boolean = instance?.selectAllInFocusedField() ?: false
+        fun selectAllInFocusedFieldTransaction(): UniversalInteractionResult? =
+            instance?.selectAllInFocusedFieldTransaction()
         fun selectTextRange(startText: String, endText: String): Boolean =
             instance?.selectTextRangeInFocusedField(startText, endText) ?: false
+        fun selectTextRangeTransaction(startText: String, endText: String): UniversalInteractionResult? =
+            instance?.selectTextRangeInFocusedFieldTransaction(startText, endText)
         fun deletePreviousWord(): Boolean = instance?.deletePreviousWordInFocusedField() ?: false
         fun deleteSelection(): Boolean = instance?.deleteSelectionInFocusedField() ?: false
         fun deleteAllText(): Boolean = instance?.clearFocusedField() ?: false
