@@ -425,7 +425,7 @@ class SahabVoiceService : Service() {
     override fun onDestroy() {
         active = false
         recognitionLifecycle.stop()
-        dictationMode = false
+        setDictationModeState(false)
         taskGeneration++
         taskState.cancel()
         recognitionInProgress = false
