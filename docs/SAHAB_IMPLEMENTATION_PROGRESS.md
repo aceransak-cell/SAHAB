@@ -570,3 +570,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Learning continues to store only action categories, counters, timestamps, package identity and structural fingerprints; no transcript, field value, message body, screen text or screenshot is persisted.
 
 **Verification boundary:** source files and test cases were reviewed after the edits, but no Gradle build, unit tests, lint, GitHub Actions, APK installation, or device validation was run. Runtime behavior still requires the user's explicit test request on Android 16 and representative apps.
+
+
+### E39 — bounded diagnostics recovery and local-data boundary — 2026-11-24
+
+- Hardened the local diagnostics event envelope. Event identifiers are restricted to fixed uppercase reason codes; malformed stored entries, invalid timestamps, and non-Boolean outcomes are skipped instead of breaking the next write or display.
+- The rolling history remains capped at 100 events, and the requested display count is clamped to the same bound. A malformed top-level JSON value is treated as an empty diagnostics history; the next event can be recorded normally.
+- Added pure policy regression cases for event-code filtering, retention-window boundaries, display limits, and envelope validation.
+- Audited the repository tree and persistence owners for Drive/cloud synchronization. No sync adapter, upload worker, or cloud-conflict protocol exists. No remote sync was invented or enabled; current navigation learning, diagnostics, and preferences remain local app-private data.
+- The Android manifest keeps application backup disabled. This is not a cloud-sync feature and should not be described as one.
+
+**Verification boundary:** E39 source and test additions are committed, but the new tests were not executed and no build, lint, Actions run, APK installation, or device test was performed.
