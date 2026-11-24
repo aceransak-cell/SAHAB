@@ -26,7 +26,18 @@ class UniversalInteractionContractTest {
         assertFalse(original.identifiesSameTarget(target(generation = 5L)))
         assertFalse(original.identifiesSameTarget(target(windowId = 8)))
         assertFalse(original.identifiesSameTarget(target(viewId = "app:id/search")))
-        assertFalse(original.identifiesSameTarget(target(bounds = InteractionBounds(11, 20, 300, 90))))
+        assertTrue(original.identifiesSameTarget(target(bounds = InteractionBounds(11, 20, 300, 90))))
+    }
+
+
+    @Test
+    fun boundsAreFallbackIdentityOnlyWhenStableViewIdIsUnavailable() {
+        val withoutViewId = target(viewId = null)
+        assertFalse(
+            withoutViewId.identifiesSameTarget(
+                target(viewId = null, bounds = InteractionBounds(11, 20, 300, 90))
+            )
+        )
     }
 
     @Test
