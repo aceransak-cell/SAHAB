@@ -263,3 +263,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Migrated VoiceTextEditingCommandExecutor to consume typed outcomes and explain AMBIGUOUS separately; no automatic paste retry.
 - No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device test was run. Source was reviewed before edits; runtime verification remains pending.
 - **Next:** migrate direct editing operations (selection, deletion, replace, append, undo) from first-match Boolean helpers to the same unique-target/snapshot/one-shot/postcondition contract, then add a shared session lease to serialize concurrent input routes.
+
+
+### Phase E5 — target-bound direct text editing (2026-11-24)
+
+- Upgraded the shared text-edit mutation helper used by delete-previous-word, delete-selection, clear-field, newline insertion, unique replace, append, and undo.
+- Before mutation, the helper now re-resolves exactly one focused visible enabled non-sensitive editable target, confirms the caller's original node resolves to the same target, checks the unchanged pre-edit text and interaction generation, then dispatches one ACTION_SET_TEXT.
+- After acceptance, it re-resolves the unique target and requires the same package/window/view identity/class/generation plus exact expected text before reporting success or recording undo history.
+- Direct type-text compatibility methods now delegate to the target-bound write transaction rather than dispatching raw ACTION_SET_TEXT.
+- Legacy Boolean APIs remain for compatibility; no automatic retry was added. The focused-field read used by the compatibility Pair method occurs only after a verified transaction.
+- No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device test was run.
+- **Next:** migrate selection-only operations (select-all and range selection) to same-target verification of selection offsets, then introduce a shared interaction lease to serialize concurrent routes.
