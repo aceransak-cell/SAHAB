@@ -307,6 +307,9 @@ class SahabAccessibilityService : AccessibilityService() {
     fun typeIntoMessageField(value: String): Boolean =
         textEditingController.typeIntoMessageField(value)
 
+    fun typeIntoMessageFieldTransaction(value: String): UniversalInteractionResult =
+        textEditingController.typeIntoMessageFieldTransaction(value)
+
     fun screenContainsText(expected: String): Boolean =
         textEditingController.screenContainsText(expected)
 
