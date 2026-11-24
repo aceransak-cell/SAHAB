@@ -1,6 +1,7 @@
 package com.sahab.assistant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 class SkillLearningPolicyTest {
@@ -60,7 +61,6 @@ class SkillLearningPolicyTest {
         assertFalse(SkillLearningPolicy.isReliable(6, 0, 1_000L, now))
         assertTrue(SkillLearningPolicy.isReliable(6, 0, now - 1_000L, now))
     }
-}
 
     @Test
     fun appScopedRecipeCountersExpireStaleAndFutureEvidence() {
@@ -116,7 +116,7 @@ class SkillLearningPolicyTest {
         ).toString()
 
         assertEquals(3, NavigationRecipePolicy.retryBudget(8, 1, fresh, now))
-        assertEquals(null, NavigationRecipePolicy.retryBudget(8, 1, stale, now))
+        assertNull(NavigationRecipePolicy.retryBudget(8, 1, stale, now))
         assertEquals("verified", NavigationRecipePolicy.status(8, 1, fresh, now))
         assertEquals("candidate", NavigationRecipePolicy.status(8, 1, stale, now))
     }
@@ -130,3 +130,5 @@ class SkillLearningPolicyTest {
         assertFalse(base == NavigationRecipePolicy.recipeId("com.example.one", "search_app", fingerprintB))
         assertFalse(base == NavigationRecipePolicy.recipeId("com.example.one", "type_text", fingerprintA))
     }
+
+}
