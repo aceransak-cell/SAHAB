@@ -15,6 +15,8 @@ internal enum class UniversalInteractionAction {
     SELECT,
     DELETE,
     FORMAT,
+    COPY,
+    UNDO,
     SEND,
     SUBMIT,
     STRUCTURED_INPUT,
