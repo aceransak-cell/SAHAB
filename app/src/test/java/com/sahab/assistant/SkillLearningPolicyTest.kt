@@ -85,6 +85,26 @@ class SkillLearningPolicyTest {
         )
         assertEquals(0, reset.successes)
         assertEquals(1, reset.failures)
+
+        val futureReset = NavigationRecipePolicy.nextCounters(
+            successes = 40,
+            failures = 0,
+            updatedAt = futureTimestamp,
+            nowMillis = now,
+            succeeded = true
+        )
+        assertEquals(1, futureReset.successes)
+        assertEquals(0, futureReset.failures)
+
+        val malformedReset = NavigationRecipePolicy.nextCounters(
+            successes = 40,
+            failures = 0,
+            updatedAt = "invalid",
+            nowMillis = now,
+            succeeded = true
+        )
+        assertEquals(1, malformedReset.successes)
+        assertEquals(0, malformedReset.failures)
     }
 
     @Test
@@ -99,4 +119,14 @@ class SkillLearningPolicyTest {
         assertEquals(null, NavigationRecipePolicy.retryBudget(8, 1, stale, now))
         assertEquals("verified", NavigationRecipePolicy.status(8, 1, fresh, now))
         assertEquals("candidate", NavigationRecipePolicy.status(8, 1, stale, now))
+    }
+
+    @Test
+    fun appScopedRecipeIdentitySeparatesPackageAndStartingScreen() {
+        val fingerprintA = "a".repeat(64)
+        val fingerprintB = "b".repeat(64)
+        val base = NavigationRecipePolicy.recipeId("com.example.one", "search_app", fingerprintA)
+        assertFalse(base == NavigationRecipePolicy.recipeId("com.example.two", "search_app", fingerprintA))
+        assertFalse(base == NavigationRecipePolicy.recipeId("com.example.one", "search_app", fingerprintB))
+        assertFalse(base == NavigationRecipePolicy.recipeId("com.example.one", "type_text", fingerprintA))
     }
