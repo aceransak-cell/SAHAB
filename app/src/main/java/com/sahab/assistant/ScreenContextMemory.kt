@@ -25,7 +25,11 @@ object ScreenContextMemory {
                 root.packageName?.toString()?.takeIf { it.isNotBlank() }
                     ?: event.packageName?.toString().orEmpty()
             )
-            .putString("window_class", event.className?.toString().orEmpty())
+            .putString(
+                "window_class",
+                root.className?.toString()?.takeIf { it.isNotBlank() }
+                    ?: event.className?.toString().orEmpty()
+            )
             .putString("signature", signature)
             .putInt("interactive_count", structure.size)
             .putInt("event_type", event.eventType)
