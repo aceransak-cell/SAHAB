@@ -101,6 +101,7 @@ class MainActivity : Activity() {
             withBusyGuard = ::withBusyGuard,
             onAssistantRole = ::requestAssistantRole,
             onOpenSettings = ::openSettingsSafe,
+            onInputMethodSettings = ::openInputMethodSettings,
             onContacts = ::requestContactsIfNeeded,
             onShowApps = ::showInstalledApps,
             onShowLearning = ::showLearningMemory,
@@ -138,6 +139,13 @@ class MainActivity : Activity() {
 
     private fun openSettingsSafe(intent: Intent, label: String) {
         systemAccessCoordinator().openSettingsSafe(intent, label)
+    }
+
+    private fun openInputMethodSettings() {
+        openSettingsSafe(
+            Intent(Settings.ACTION_INPUT_METHOD_SETTINGS),
+            "إعدادات لوحات المفاتيح"
+        )
     }
 
     private fun startListeningFromAssist() {
