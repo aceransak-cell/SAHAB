@@ -71,13 +71,14 @@ class SahabAccessibilityService : AccessibilityService() {
             }
         }
 
-        for (root in candidateRoots) {
-            if (root.packageName?.toString() != expectedPackage) continue
-            val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: continue
-            if (field.packageName?.toString() != expectedPackage) continue
+        val matches = candidateRoots.mapNotNull { root ->
+            if (root.packageName?.toString() != expectedPackage) return@mapNotNull null
+            val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+                ?: return@mapNotNull null
+            if (field.packageName?.toString() != expectedPackage) return@mapNotNull null
             val bounds = Rect()
             field.getBoundsInScreen(bounds)
-            val snapshot = InteractionTargetSnapshot(
+            InteractionTargetSnapshot(
                 packageName = expectedPackage,
                 windowId = field.windowId,
                 viewIdResourceName = field.viewIdResourceName,
@@ -86,10 +87,11 @@ class SahabAccessibilityService : AccessibilityService() {
                     InteractionBounds(it.left, it.top, it.right, it.bottom)
                 },
                 generation = currentInteractionGeneration()
-            )
-            if (snapshot.isIdentifiable) return snapshot
+            ).takeIf { it.isIdentifiable }
         }
-        return null
+        // Multiple independently focused editors across app windows are
+        // ambiguous; never choose the first one merely because it is active.
+        return matches.singleOrNull()
     }
 
     /**
