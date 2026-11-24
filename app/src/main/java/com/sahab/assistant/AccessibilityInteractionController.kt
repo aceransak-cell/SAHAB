@@ -42,41 +42,140 @@ internal class AccessibilityInteractionController(
         return clickAnyLabel(listOf("بحث", "Search", "Go", "ابحث"))
     }
 
-    fun typeIntoSearchField(value: String): Boolean {
-        val cleanValue = VoiceCommandParser.removeEmoji(value)
-        if (cleanValue.isBlank()) return false
-        val root = service.rootInActiveWindow ?: return false
-        val candidates = mutableListOf<AccessibilityNodeInfo>()
-        AccessibilityNodeQueries.collectEditableCandidates(root, candidates, 0)
-        if (candidates.isEmpty()) return false
+    fun typeIntoSearchFieldTransaction(value: String): UniversalInteractionResult {
+        fun result(
+            outcome: ActionOutcome,
+            target: InteractionTargetSnapshot?,
+            evidence: ActionEvidenceSource,
+            reason: String
+        ) = UniversalInteractionResult(
+            action = UniversalInteractionAction.SEARCH,
+            outcome = outcome,
+            route = UniversalInputRoute.ACCESSIBILITY,
+            target = target,
+            evidenceSource = evidence,
+            reasonCode = reason
+        )
 
-        fun score(node: AccessibilityNodeInfo): Int {
-            val label = listOf(
-                node.hintText?.toString().orEmpty(),
-                node.contentDescription?.toString().orEmpty(),
-                node.viewIdResourceName.orEmpty(),
-                node.text?.toString().orEmpty()
-            ).joinToString(" ").lowercase()
-            return when {
-                listOf("search", "بحث", "ابحث", "query").any(label::contains) -> 10
+        val cleanValue = VoiceCommandParser.removeEmoji(value)
+        if (cleanValue.isBlank() || cleanValue.length > 10_000) {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "INVALID_SEARCH_TEXT")
+        }
+        val rootBefore = service.rootInActiveWindow
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        AccessibilityNodeQueries.collectEditableCandidates(rootBefore, candidates, 0)
+
+        fun label(node: AccessibilityNodeInfo): String = listOf(
+            node.hintText?.toString().orEmpty(),
+            node.contentDescription?.toString().orEmpty(),
+            node.viewIdResourceName.orEmpty(),
+            node.text?.toString().orEmpty()
+        ).joinToString(" ").lowercase()
+
+        val searchTerms = listOf("search", "بحث", "ابحث", "query", "find")
+        val ranked = candidates.filter { node ->
+            node.isEditable && node.isEnabled && node.isVisibleToUser && !node.isPassword
+        }.map { node ->
+            val text = label(node)
+            val score = when {
+                searchTerms.any(text::contains) -> 20
                 node.isFocused -> 8
                 else -> 0
             }
+            node to score
+        }.filter { it.second >= 20 }.sortedByDescending { it.second }
+
+        val selected = ranked.singleOrNull()?.first
+            ?: return result(
+                ActionOutcome.VERIFIED_FAILURE,
+                null,
+                ActionEvidenceSource.NONE,
+                if (ranked.isEmpty()) "SEARCH_FIELD_NOT_IDENTIFIED" else "SEARCH_FIELD_AMBIGUOUS"
+            )
+
+        val beforeFocus = service.currentInteractionGeneration()
+        val focusAccepted = selected.isFocused ||
+            selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        if (!focusAccepted) {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "SEARCH_FOCUS_REJECTED")
         }
 
-        val ranked = candidates.map { it to score(it) }.sortedByDescending { it.second }
-        val best = ranked.first()
-        val selected = when {
-            best.second > 0 && ranked.count { it.second == best.second } == 1 -> best.first
-            candidates.size == 1 -> candidates.first()
-            else -> return false
+        val focusedRoot = service.rootInActiveWindow
+            ?: return result(ActionOutcome.AMBIGUOUS, null, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_FOCUS")
+        if (focusedRoot.packageName?.toString() != rootBefore.packageName?.toString()) {
+            return result(ActionOutcome.AMBIGUOUS, null, ActionEvidenceSource.NONE, "PACKAGE_CHANGED_AFTER_FOCUS")
         }
-        selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        return selected.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
-        })
+        val focusedCandidates = mutableListOf<AccessibilityNodeInfo>()
+        AccessibilityNodeQueries.collectEditableCandidates(focusedRoot, focusedCandidates, 0)
+        val focusedMatches = focusedCandidates.filter { node ->
+            node.isEditable && node.isEnabled && node.isVisibleToUser &&
+                !node.isPassword && node.isFocused &&
+                searchTerms.any(label(node)::contains)
+        }
+        if (focusedMatches.size != 1) {
+            return result(ActionOutcome.AMBIGUOUS, null, ActionEvidenceSource.NONE, "SEARCH_TARGET_NOT_UNIQUE_AFTER_FOCUS")
+        }
+
+        fun snapshot(node: AccessibilityNodeInfo, root: AccessibilityNodeInfo): InteractionTargetSnapshot? {
+            val bounds = Rect().also(node::getBoundsInScreen)
+            val target = InteractionTargetSnapshot(
+                packageName = node.packageName?.toString()?.takeIf(String::isNotBlank)
+                    ?: root.packageName?.toString().orEmpty(),
+                windowId = node.windowId,
+                viewIdResourceName = node.viewIdResourceName,
+                className = node.className?.toString().orEmpty(),
+                bounds = bounds.takeIf { it.width() > 0 && it.height() > 0 }?.let {
+                    InteractionBounds(it.left, it.top, it.right, it.bottom)
+                },
+                generation = service.currentInteractionGeneration()
+            )
+            return target.takeIf { it.isIdentifiable }
+        }
+
+        val targetBefore = snapshot(focusedMatches.single(), focusedRoot)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "SEARCH_TARGET_NOT_IDENTIFIABLE")
+        if (targetBefore.generation < beforeFocus || targetBefore.generation != service.currentInteractionGeneration()) {
+            return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "STALE_SEARCH_TARGET")
+        }
+
+        val accepted = focusedMatches.single().performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
+            }
+        )
+        if (!accepted) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_SET_TEXT_REJECTED")
+        }
+
+        val rootAfter = service.rootInActiveWindow
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_SEARCH_WRITE")
+        val afterCandidates = mutableListOf<AccessibilityNodeInfo>()
+        AccessibilityNodeQueries.collectEditableCandidates(rootAfter, afterCandidates, 0)
+        val matchesAfter = afterCandidates.filter { node ->
+            node.isEditable && node.isEnabled && node.isVisibleToUser &&
+                !node.isPassword && node.isFocused && node.text?.toString() == cleanValue &&
+                searchTerms.any(label(node)::contains)
+        }
+        if (matchesAfter.size != 1) {
+            return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_POSTCONDITION_NOT_UNIQUE")
+        }
+        val targetAfter = snapshot(matchesAfter.single(), rootAfter)
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_UNAVAILABLE_AFTER_WRITE")
+        if (!targetBefore.identifiesSameTarget(targetAfter)) {
+            return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_CHANGED_AFTER_WRITE")
+        }
+        return result(
+            ActionOutcome.VERIFIED_SUCCESS,
+            targetBefore,
+            ActionEvidenceSource.FOCUSED_TEXT,
+            "SEARCH_TEXT_MATCHED_ON_SAME_TARGET"
+        )
     }
+
+    fun typeIntoSearchField(value: String): Boolean =
+        typeIntoSearchFieldTransaction(value).isVerifiedSuccess
 
     fun dragBetweenLabels(source: String, destination: String): Boolean {
         val root = service.rootInActiveWindow ?: return false
