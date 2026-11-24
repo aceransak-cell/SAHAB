@@ -284,3 +284,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Missing or changed post-action targets return AMBIGUOUS and do not trigger another selection attempt. Existing Boolean facades now delegate to the typed transactions.
 - No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device test was run.
 - **Next:** add shared interaction-session ownership so Accessibility, clipboard, and the future IME route cannot mutate one editor concurrently; then add tests for the pure session/lease policy.
+
+
+### Phase E7 — shared mutation session ownership (2026-11-24)
+
+- Added InteractionSessionCoordinator with a synchronized process-local single-owner lease keyed by a monotonic lease ID and content-free target snapshot/route metadata.
+- Integrated lease acquisition across focused-field typing, ChatGPT composer typing, in-app search entry, clipboard paste/fallback, direct text edits, and select-all/range selection. The lease covers dispatch and immediate same-target verification.
+- Every transaction revalidates target identity and generation after acquiring the lease and before mutation. A busy lease fails closed without dispatch. Lease release is guaranteed in finally and stale lease IDs cannot release a newer owner.
+- Added InteractionSessionCoordinatorTest for single-owner exclusivity, stale release protection, non-identifiable target rejection, busy-path non-execution, and exception-safe release.
+- The lease is process-local and currently global across editor targets. Future IME and other in-process adapters must use the same coordinator; cross-process coordination is not claimed.
+- Tests authored but not executed. No Gradle build, lint, GitHub Actions, APK installation, or physical-device test was run.
+- **Next:** perform a focused integration audit of all remaining raw ACTION_SET_TEXT / ACTION_PASTE / ACTION_SET_SELECTION call sites and migrate only the remaining editor mutations; then add adapter/IME contract wiring without registering or enabling an IME until its lifecycle implementation is complete.
