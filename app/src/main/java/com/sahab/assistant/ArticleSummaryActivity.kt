@@ -60,21 +60,26 @@ class ArticleSummaryActivity : Activity() {
         }, matchWrap())
         addDivider(content)
 
-        content.addView(text("أهم النقاط", 20f, true).apply {
-            setPadding(0, dp(16), 0, dp(8))
-        }, matchWrap())
-        summary.points.forEach { point ->
-            content.addView(text("•  $point", 18f, false).apply {
-                setPadding(0, dp(6), 0, dp(6))
-                gravity = Gravity.RIGHT
+        if (summary.summaryText.isNotBlank()) {
+            content.addView(text(summary.summaryText, 18f, false).apply {
+                setPadding(0, dp(14), 0, dp(10))
             }, matchWrap())
+        } else {
+            content.addView(text("أهم النقاط", 20f, true).apply {
+                setPadding(0, dp(16), 0, dp(8))
+            }, matchWrap())
+            summary.points.forEach { point ->
+                content.addView(text("•  $point", 18f, false).apply {
+                    setPadding(0, dp(6), 0, dp(6))
+                    gravity = Gravity.RIGHT
+                }, matchWrap())
+            }
+            addDivider(content)
+            content.addView(text("الخلاصة", 20f, true).apply {
+                setPadding(0, dp(16), 0, dp(8))
+            }, matchWrap())
+            content.addView(text(summary.conclusion, 18f, false), matchWrap())
         }
-
-        addDivider(content)
-        content.addView(text("الخلاصة", 20f, true).apply {
-            setPadding(0, dp(16), 0, dp(8))
-        }, matchWrap())
-        content.addView(text(summary.conclusion, 18f, false), matchWrap())
         addDivider(content)
 
         content.addView(text("المصدر", 16f, true).apply {
