@@ -80,6 +80,8 @@ object TextEditHistory {
         val fieldIdentity: String,
         val before: String,
         val after: String,
+        val beforeSelectionStart: Int,
+        val beforeSelectionEnd: Int,
         val updatedAtMillis: Long
     )
 
@@ -92,10 +94,15 @@ object TextEditHistory {
         fieldIdentity: String,
         before: String,
         after: String,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        beforeSelectionStart: Int = -1,
+        beforeSelectionEnd: Int = -1
     ) {
         if (packageName.isBlank() || fieldIdentity.isBlank() || before == after) return
-        latest = Entry(packageName, fieldIdentity, before, after, nowMillis)
+        latest = Entry(
+            packageName, fieldIdentity, before, after,
+            beforeSelectionStart, beforeSelectionEnd, nowMillis
+        )
     }
 
     @Synchronized
@@ -119,6 +126,26 @@ object TextEditHistory {
     }
 
     @Synchronized
+    fun undoEntry(
+        packageName: String,
+        fieldIdentity: String,
+        currentValue: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Entry? {
+        val entry = latest ?: return null
+        if (nowMillis < entry.updatedAtMillis ||
+            nowMillis - entry.updatedAtMillis > MAX_AGE_MILLIS ||
+            entry.packageName != packageName ||
+            entry.fieldIdentity != fieldIdentity ||
+            entry.after != currentValue
+        ) {
+            latest = null
+            return null
+        }
+        return entry
+    }
+
+    @Synchronized
     fun consume() {
         latest = null
     }
@@ -127,4 +154,11 @@ object TextEditHistory {
     fun clear() {
         latest = null
     }
+}
+
+
+/** Pure guard for restoring the exact pre-edit UTF-16 selection. */
+object TextEditHistoryPolicy {
+    fun isSelectionRestorable(text: String, start: Int, end: Int): Boolean =
+        start >= 0 && end >= start && end <= text.length
 }
