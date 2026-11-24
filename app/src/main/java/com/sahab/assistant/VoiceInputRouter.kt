@@ -20,6 +20,7 @@ internal class VoiceInputRouter(
         if (spoken.isBlank()) return
         val dictationWasActive = isDictationMode()
         val focusedFieldAvailable = !dictationWasActive ||
+            SahabInputMethodService.hasActiveEditor() ||
             SahabAccessibilityService.hasFocusedTextField()
         if (dictationWasActive && !focusedFieldAvailable) {
             setDictationMode(false)
