@@ -1,6 +1,8 @@
 package com.sahab.assistant
 
 import android.graphics.Bitmap
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
 import android.os.Build
 import android.view.Display
 
@@ -54,19 +56,31 @@ internal class AccessibilityScreenReader(
                             return
                         }
 
+                        val applicationRoot = service.currentApplicationRoot()
                         AccessibilitySensitiveRegionRedactor.redact(
                             bitmap,
-                            (service as? SahabAccessibilityService)?.currentApplicationRoot(),
+                            applicationRoot,
                             service.resources.displayMetrics
                         )
 
+                        // Keep the full-screen image for visual candidate classification,
+                        // but run OCR only on the application window bounds. This prevents
+                        // keyboard keys and unrelated system overlays from polluting text.
                         val classifierBitmap = if (
                             needsBackVisualEvidence && ScreenOnnxUiClassifier.isModelInstalled(service)
                         ) {
                             runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
                         } else null
+                        val ocrCapture = cropToApplicationWindow(
+                            bitmap,
+                            applicationRoot,
+                            snapshot.screenWidth,
+                            snapshot.screenHeight
+                        )
+                        if (ocrCapture.bitmap !== bitmap && !bitmap.isRecycled) bitmap.recycle()
 
-                        ScreenOcrEngine.recognize(service, bitmap) { ocrResult ->
+                        ScreenOcrEngine.recognize(service, ocrCapture.bitmap) { rawOcrResult ->
+                            val ocrResult = restoreScreenCoordinates(rawOcrResult, ocrCapture)
                             ScreenOcrMemory.record(capturedPackage, capturedSignature, ocrResult)
                             val baseText = ScreenTextFusion.merge(accessibilityText, ocrResult.text)
                             val ocrAlreadyNamesBack = listOf("back", "رجوع", "عودة", "назад")
@@ -136,6 +150,71 @@ internal class AccessibilityScreenReader(
                     "\nتعذر بدء التقاط الشاشة: ${error.message ?: "خطأ غير معروف"}"
             )
         }
+    }
+
+    private data class OcrBitmapCapture(
+        val bitmap: Bitmap,
+        val offsetX: Int,
+        val offsetY: Int,
+        val sourceWidth: Int,
+        val sourceHeight: Int
+    )
+
+    private fun cropToApplicationWindow(
+        source: Bitmap,
+        root: AccessibilityNodeInfo?,
+        screenWidth: Int,
+        screenHeight: Int
+    ): OcrBitmapCapture {
+        val full = OcrBitmapCapture(source, 0, 0, source.width, source.height)
+        if (root == null || screenWidth <= 0 || screenHeight <= 0 ||
+            source.width <= 0 || source.height <= 0
+        ) return full
+
+        val bounds = Rect()
+        runCatching { root.getBoundsInScreen(bounds) }.getOrElse { return full }
+        if (bounds.isEmpty) return full
+
+        val scaleX = source.width.toFloat() / screenWidth
+        val scaleY = source.height.toFloat() / screenHeight
+        val left = (bounds.left * scaleX).toInt().coerceIn(0, source.width)
+        val top = (bounds.top * scaleY).toInt().coerceIn(0, source.height)
+        val right = (bounds.right * scaleX).toInt().coerceIn(left, source.width)
+        val bottom = (bounds.bottom * scaleY).toInt().coerceIn(top, source.height)
+        if (right <= left || bottom <= top ||
+            (left == 0 && top == 0 && right == source.width && bottom == source.height)
+        ) return full
+
+        val cropped = runCatching {
+            Bitmap.createBitmap(source, left, top, right - left, bottom - top)
+        }.getOrNull() ?: return full
+        return OcrBitmapCapture(cropped, left, top, source.width, source.height)
+    }
+
+    private fun restoreScreenCoordinates(
+        result: OcrResult,
+        capture: OcrBitmapCapture
+    ): OcrResult {
+        if (capture.offsetX == 0 && capture.offsetY == 0 &&
+            result.imageWidth == capture.sourceWidth &&
+            result.imageHeight == capture.sourceHeight
+        ) return result
+
+        val words = result.words.map { word ->
+            word.copy(
+                bounds = OcrBounds(
+                    left = word.bounds.left + capture.offsetX,
+                    top = word.bounds.top + capture.offsetY,
+                    right = word.bounds.right + capture.offsetX,
+                    bottom = word.bounds.bottom + capture.offsetY
+                )
+            )
+        }
+        return result.copy(
+            words = words,
+            imageWidth = capture.sourceWidth,
+            imageHeight = capture.sourceHeight
+        )
     }
 
     private fun readableSnapshot(snapshot: ScreenSemanticSnapshot): String {
