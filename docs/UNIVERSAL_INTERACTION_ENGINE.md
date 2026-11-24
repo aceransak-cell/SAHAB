@@ -512,3 +512,11 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Accepted text mutation followed by target loss/change, cursor-action rejection, or any unverified/mismatched postcondition is AMBIGUOUS. Voice command execution reports typed outcomes and does not retry an ambiguous edit.
 - The cursor policy explicitly uses UTF-16 offsets to match Android Accessibility APIs and includes supplementary-character coverage. Undo restores the prior text and currently places the cursor at the end; the history record does not yet retain the previous selection range.
 - No build, tests, lint, Actions, APK installation, or device test was run. Accessibility implementations vary by app; cursor behavior must be verified on Android 16 and representative target apps before runtime reliability is claimed.
+
+### Single-route dictation ownership guard — 2026-11-24
+
+- VoiceInputRouter now chooses the dictation input route once per recognized transcript. If the SAHAB IME owns the active editor at routing time, only its InputConnection transaction may receive that transcript.
+- If the IME becomes unavailable or returns a non-success result, the router stops dictation and does not retry or fall through to Accessibility. Accessibility append is used only when the IME did not own the editor when the route was selected.
+- This closes the race where an IME session could disappear between the initial availability check and commit, after which a null IME result previously triggered an Accessibility append against whichever field was currently focused.
+- The change retains one-shot commit semantics, accepted-but-unverifiable ambiguity, recognition-start target binding, and the shared mutation lease. It does not send or submit the field.
+- No build, tests, lint, Actions, APK install, or device validation was run.
