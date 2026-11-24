@@ -275,6 +275,9 @@ class SahabInputMethodService : InputMethodService() {
 
         fun hasActiveEditor(): Boolean = instance?.inputSessionActive == true
 
+        fun currentDictationTargetSnapshot(): InteractionTargetSnapshot? =
+            instance?.takeIf { it.inputSessionActive }?.readEditorState()?.snapshot
+
         fun commitTextTransaction(value: String): UniversalInteractionResult? =
             instance?.takeIf { it.inputSessionActive }?.commitTextTransaction(value)
     }
