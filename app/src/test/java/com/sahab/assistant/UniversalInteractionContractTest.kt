@@ -334,7 +334,16 @@ class ClipboardCopyPolicyTest {
     @Test
     fun copyUsesOnlyFocusedFieldWhenNoValidSelectionExists() {
         assertEquals("hello world", ClipboardCopyPolicy.resolveText("hello world", -1, -1))
-        assertEquals("hello world", ClipboardCopyPolicy.resolveText("hello world", 8, 3))
+        assertEquals("hello world", ClipboardCopyPolicy.resolveText("hello world", 4, 4))
+    }
+
+
+    @Test
+    fun copyRejectsPartiallyMissingOrOutOfBoundsSelectionMetadata() {
+        assertNull(ClipboardCopyPolicy.resolveText("hello", -1, 2))
+        assertNull(ClipboardCopyPolicy.resolveText("hello", 2, -1))
+        assertNull(ClipboardCopyPolicy.resolveText("hello", 6, 6))
+        assertNull(ClipboardCopyPolicy.resolveText("hello", 4, 2))
     }
 
     @Test
