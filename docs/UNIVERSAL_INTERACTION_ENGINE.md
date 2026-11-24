@@ -528,3 +528,4 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Copy acquires the shared CLIPBOARD lease and revalidates target identity, generation, text, and selection immediately before updating the clipboard. VERIFIED success requires reading back the exact expected clipboard value.
 - ClipboardCopyPolicy provides deterministic range/size validation tests. Tests are authored but not executed.
 - This does not alter the separate ChatGPT code-block copy control flow and does not send, submit, or mutate editor text.
+- Formatting audit: the current command model/executor contains no explicit bold, italic, underline, or strikethrough operation. These are unsupported today; no generic click or accepted Accessibility action may be presented as successful formatting without an explicit capability contract and verifiable postcondition.
