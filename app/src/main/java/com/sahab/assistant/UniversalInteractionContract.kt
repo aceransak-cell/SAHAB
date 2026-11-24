@@ -164,10 +164,26 @@ internal object TextEditPostconditionPolicy {
     ): Boolean {
         if (expectedCursor < 0L || expectedCursor > expectedText.length.toLong()) return false
         val cursor = expectedCursor.toInt()
-        return observedText == expectedText &&
-            observedSelectionStart == cursor &&
-            observedSelectionEnd == cursor
+        return isSelectionVerified(
+            expectedText, observedText, cursor, cursor,
+            observedSelectionStart, observedSelectionEnd
+        )
     }
+
+    fun isSelectionVerified(
+        expectedText: String,
+        observedText: String?,
+        expectedSelectionStart: Int,
+        expectedSelectionEnd: Int,
+        observedSelectionStart: Int,
+        observedSelectionEnd: Int
+    ): Boolean =
+        expectedSelectionStart >= 0 &&
+            expectedSelectionEnd >= expectedSelectionStart &&
+            expectedSelectionEnd <= expectedText.length &&
+            observedText == expectedText &&
+            observedSelectionStart == expectedSelectionStart &&
+            observedSelectionEnd == expectedSelectionEnd
 }
 
 /**
