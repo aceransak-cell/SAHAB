@@ -417,3 +417,47 @@ class TextEditSelectionPostconditionPolicyTest {
         )
     }
 }
+
+
+class DictationRoutePolicyTest {
+    private fun target(
+        packageName: String = "com.example.app",
+        windowId: Int = 1,
+        viewId: String? = "com.example:id/editor",
+        generation: Long = 7L
+    ) = InteractionTargetSnapshot(
+        packageName = packageName,
+        windowId = windowId,
+        viewIdResourceName = viewId,
+        className = "android.widget.EditText",
+        bounds = InteractionBounds(0, 0, 100, 40),
+        generation = generation
+    )
+
+    @Test
+    fun prefersAnExplicitlyBoundImeTarget() {
+        val ime = target()
+        val accessibility = target(viewId = "com.example:id/other")
+        val binding = DictationRoutePolicy.bindAtRecognitionStart(ime, accessibility)
+        assertEquals(UniversalInputRoute.INPUT_METHOD, binding?.route)
+        assertTrue(DictationRoutePolicy.matchesCurrentTarget(binding, ime))
+        assertFalse(DictationRoutePolicy.matchesCurrentTarget(binding, accessibility))
+    }
+
+    @Test
+    fun usesAccessibilityOnlyWhenNoImeDictationTargetExists() {
+        val accessibility = target(viewId = "com.example:id/accessibility")
+        val binding = DictationRoutePolicy.bindAtRecognitionStart(null, accessibility)
+        assertEquals(UniversalInputRoute.ACCESSIBILITY, binding?.route)
+        assertTrue(DictationRoutePolicy.matchesCurrentTarget(binding, accessibility))
+    }
+
+    @Test
+    fun rejectsMissingOrChangedRecognitionTargetsWithoutRouteFallback() {
+        val binding = DictationRoutePolicy.bindAtRecognitionStart(target(), null)
+        assertFalse(DictationRoutePolicy.matchesCurrentTarget(binding, null))
+        assertFalse(DictationRoutePolicy.matchesCurrentTarget(binding, target(generation = 8L)))
+        assertFalse(DictationRoutePolicy.matchesCurrentTarget(null, target()))
+        assertNull(DictationRoutePolicy.bindAtRecognitionStart(null, null))
+    }
+}
