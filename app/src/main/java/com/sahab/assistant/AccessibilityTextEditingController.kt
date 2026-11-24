@@ -15,6 +15,111 @@ internal class AccessibilityTextEditingController(
     private val service: AccessibilityService
 ) {
 
+    /**
+     * One-shot write transaction bound to the same Accessibility target before
+     * and after mutation. Accepted-but-unverifiable writes are AMBIGUOUS and
+     * must never be retried automatically.
+     */
+    fun typeIntoFocusedFieldTransaction(value: String): UniversalInteractionResult {
+        fun result(
+            outcome: ActionOutcome,
+            target: InteractionTargetSnapshot?,
+            evidence: ActionEvidenceSource,
+            reason: String
+        ) = UniversalInteractionResult(
+            action = UniversalInteractionAction.WRITE,
+            outcome = outcome,
+            route = UniversalInputRoute.ACCESSIBILITY,
+            target = target,
+            evidenceSource = evidence,
+            reasonCode = reason
+        )
+
+        if (value.isEmpty() || value.length > 10_000) {
+            return result(
+                ActionOutcome.VERIFIED_FAILURE,
+                null,
+                ActionEvidenceSource.NONE,
+                "INVALID_TEXT_LENGTH"
+            )
+        }
+
+        val rootBefore = service.rootInActiveWindow
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
+        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
+        val targetBefore = snapshotFor(fieldBefore, rootBefore)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
+
+        if (targetBefore.generation != service.currentInteractionGeneration()) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "STALE_TARGET_BEFORE_WRITE")
+        }
+
+        val accepted = fieldBefore.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+            }
+        )
+        if (!accepted) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "ACTION_REJECTED")
+        }
+
+        val rootAfter = service.rootInActiveWindow
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_ACCEPT")
+        val fieldAfter = AccessibilityNodeQueries.findUniqueFocusedEditable(rootAfter)
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_UNAVAILABLE_AFTER_ACCEPT")
+        val targetAfter = snapshotFor(fieldAfter, rootAfter)
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_AFTER_ACCEPT")
+
+        if (!targetBefore.identifiesSameTarget(targetAfter)) {
+            return result(
+                ActionOutcome.AMBIGUOUS,
+                targetBefore,
+                ActionEvidenceSource.NONE,
+                "TARGET_IDENTITY_CHANGED_AFTER_ACCEPT"
+            )
+        }
+
+        val actualText = fieldAfter.text?.toString()
+        return if (actualText == value) {
+            result(
+                ActionOutcome.VERIFIED_SUCCESS,
+                targetBefore,
+                ActionEvidenceSource.FOCUSED_TEXT,
+                "TEXT_MATCHED_ON_SAME_TARGET"
+            )
+        } else {
+            result(
+                ActionOutcome.VERIFIED_FAILURE,
+                targetBefore,
+                ActionEvidenceSource.FOCUSED_TEXT,
+                "TEXT_MISMATCH_ON_SAME_TARGET"
+            )
+        }
+    }
+
+    private fun snapshotFor(
+        field: AccessibilityNodeInfo,
+        root: AccessibilityNodeInfo
+    ): InteractionTargetSnapshot? {
+        val bounds = Rect()
+        field.getBoundsInScreen(bounds)
+        val snapshot = InteractionTargetSnapshot(
+            packageName = field.packageName?.toString()
+                ?.takeIf { it.isNotBlank() }
+                ?: root.packageName?.toString().orEmpty(),
+            windowId = field.windowId,
+            viewIdResourceName = field.viewIdResourceName,
+            className = field.className?.toString().orEmpty(),
+            bounds = bounds.takeIf { it.width() > 0 && it.height() > 0 }?.let {
+                InteractionBounds(it.left, it.top, it.right, it.bottom)
+            },
+            generation = service.currentInteractionGeneration()
+        )
+        return snapshot.takeIf { it.isIdentifiable }
+    }
+
     fun typeIntoFocusedField(value: String): Boolean {
         val root = service.rootInActiveWindow ?: return false
         val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
