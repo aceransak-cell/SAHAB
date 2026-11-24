@@ -243,3 +243,11 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Commits: `31272b71d3f8b7a824c4f0be0b7cbbddda8551c1`, `200a92e3bfc351666f4e71640492042855203c8d`, `a0e37144559a2e5b23ebb473dd279a8c4acb9008`.
 - No build, unit tests, lint, Actions, APK installation, or device test was run.
 - **Next:** review search target identity behavior under focus-generation changes; then migrate clipboard paste and editing actions to target-bound transactions with no duplicate mutation on ambiguous outcomes.
+
+
+### Search verification freshness refinement (2026-11-24)
+
+- After verified query entry, the handler invokes the separate search-submit action once. A rejected submit stops immediately with no resend.
+- After accepted submit, the handler waits 700 ms, re-checks task generation, then reads visible interactive results. No readable results means AMBIGUOUS; it is not reported as verified success and no automatic resubmission occurs.
+- Commit: `eb24b9e2e72feff62299b62e016ce0e2f25e3e9d`.
+- No build, tests, lint, Actions, APK installation, or device test was run.
