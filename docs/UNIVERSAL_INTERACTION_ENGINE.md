@@ -575,3 +575,15 @@ A future adapter is admissible only when all of the following hold:
 7. Rejected preconditions cause no mutation. Accepted but unverified actions are AMBIGUOUS and are never blindly retried.
 
 No adapter currently satisfies this contract. BOLD, ITALIC, UNDERLINE, and STRIKETHROUGH remain recognized intents only. Formatting does not imply text insertion, clipboard mutation, or message submission.
+
+
+### E29–E34 — selection, edit, and undo safety
+
+- **E29:** No app-specific rich-text adapter with attributable style verification exists in the inspected owners, and no target app/version was selected for integration. Do not guess a toolbar control. The E28 adapter admission gate remains mandatory.
+- **E30:** Text-anchor range selection is accepted only when the start and end anchors each occur exactly once and in the requested order. Repeated anchors are ambiguous; no first-match fallback is permitted.
+- **E31:** Insertion at a selection now rejects invalid selection offsets. Invalid metadata is never reinterpreted as an append-at-end request. The newline controller fails before dispatch if the selection snapshot is invalid.
+- **E32:** Undo identity contains structural metadata only (window, resource view ID, class, bounds, generation). Hint and content-description strings are excluded because they may contain user-provided or sensitive content. A generation change invalidates the prior undo target.
+- **E33:** Pure tests cover unique ordered anchors, repeated/missing anchors, reversed ranges, and invalid insertion offsets. Tests are authored, not executed.
+- **E34:** Source review confirmed the changed policies are wired into their existing owners and no duplicate service/controller or alternate mutation route was introduced. No build/test/lint/device validation was run.
+
+Selection offsets remain Android UTF-16 indices. All edit operations continue to use the existing global interaction lease, same-target/generation revalidation, one-shot mutation, and exact postcondition checks. Accepted-but-unverified operations remain AMBIGUOUS and must not be retried automatically.
