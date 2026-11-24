@@ -406,3 +406,11 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - The direct type-text compatibility methods now delegate to the target-bound write transaction instead of issuing a raw ACTION_SET_TEXT.
 - Legacy Boolean signatures are retained for compatibility; their callers continue to fail closed and do not gain a retry path. Ambiguous failures remain unconfirmed rather than being reported as successful.
 - Selection-only operations (select-all and range selection) are a separate next migration because they use ACTION_SET_SELECTION and must verify selection offsets on the same target without mutating text.
+
+
+### Selection target transaction — 2026-11-24
+
+- Added typed SELECT transactions for select-all and anchored range selection.
+- Selection requires one unique focused, visible, enabled, non-sensitive editable target, validates the requested UTF-16 offsets, captures target identity/generation, performs ACTION_SET_SELECTION once, and verifies the exact selection offsets on the same target.
+- Accepted selection with a missing or changed target returns AMBIGUOUS; no second selection action is issued.
+- Existing Boolean service facades remain compatible but now delegate to the typed transaction.
