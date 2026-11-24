@@ -9,6 +9,49 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 internal object AccessibilityNodeQueries {
 
+    /**
+     * Returns a focused editor only when exactly one visible, enabled,
+     * non-sensitive editable exists in the active tree. The legacy first-match
+     * resolver remains available until individual callers are migrated.
+     */
+    fun findUniqueFocusedEditable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val candidates = mutableListOf<InteractionFieldCandidate<AccessibilityNodeInfo>>()
+
+        fun collect(current: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 30) return
+            if (current.isEditable) {
+                val autofillHints = current.autofillHints.orEmpty()
+                    .map { it.lowercase() }
+                val sensitivity = when {
+                    current.isPassword -> InteractionFieldSensitivity.PASSWORD
+                    autofillHints.any { hint ->
+                        hint.contains("otp") ||
+                            hint.contains("one-time-code") ||
+                            hint.contains("one_time_code") ||
+                            hint.contains("verification")
+                    } -> InteractionFieldSensitivity.ONE_TIME_CODE
+                    else -> InteractionFieldSensitivity.NORMAL
+                }
+                candidates += InteractionFieldCandidate(
+                    value = current,
+                    editable = current.isEditable,
+                    focused = current.isFocused,
+                    visible = current.isVisibleToUser,
+                    enabled = current.isEnabled,
+                    sensitivity = sensitivity
+                )
+            }
+
+            for (index in 0 until current.childCount) {
+                val child = current.getChild(index) ?: continue
+                collect(child, depth + 1)
+            }
+        }
+
+        collect(node, 0)
+        return InteractionFieldResolver.resolveUniqueFocusedEditable(candidates)
+    }
+
     fun findFocusedEditable(node: AccessibilityNodeInfo, depth: Int = 0): AccessibilityNodeInfo? {
         if (depth > 30 || node.isPassword) return null
         if (node.isEditable && node.isFocused) return node
