@@ -433,13 +433,10 @@ internal class AccessibilityTextEditingController(
             expectedSelectionEnd !in 0..expected.length
         ) return editFailure(action, null, "${reason}_INVALID_PLAN")
 
-        val rootBefore = service.rootInActiveWindow
-            ?: return editFailure(action, null, "${reason}_NO_ACTIVE_WINDOW")
+        val (rootBefore, currentField) = service.focusedEditableApplicationTarget()
+            ?: return editFailure(action, null, "${reason}_NO_UNIQUE_TARGET")
         val packageName = rootBefore.packageName?.toString().orEmpty()
         if (packageName.isBlank()) return editFailure(action, null, "${reason}_PACKAGE_UNAVAILABLE")
-
-        val currentField = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
-            ?: return editFailure(action, null, "${reason}_NO_UNIQUE_TARGET")
         val targetBefore = snapshotFor(currentField, rootBefore)
             ?: return editFailure(action, null, "${reason}_TARGET_NOT_IDENTIFIABLE")
         val suppliedTarget = snapshotFor(field, rootBefore)
@@ -606,8 +603,8 @@ internal class AccessibilityTextEditingController(
         if (value.isBlank() || value.length > 10_000) {
             return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "INVALID_TEXT_LENGTH")
         }
-        val rootBefore = service.rootInActiveWindow
-            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
+        val rootBefore = service.currentApplicationRoot()
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_APPLICATION_WINDOW")
         if (rootBefore.packageName?.toString() != "com.openai.chatgpt") {
             return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NOT_CHATGPT")
         }
@@ -678,7 +675,7 @@ internal class AccessibilityTextEditingController(
                 result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INTERACTION_SESSION_BUSY")
             }
         ) {
-            val rootCurrent = service.rootInActiveWindow
+            val rootCurrent = service.currentApplicationRoot()
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_WINDOW_LOST_BEFORE_WRITE")
             val candidatesCurrent = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootCurrent, candidatesCurrent, 0)
@@ -705,7 +702,7 @@ internal class AccessibilityTextEditingController(
             if (!accepted) {
                 return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_ACTION_REJECTED")
             }
-            val rootAfter = service.rootInActiveWindow
+            val rootAfter = service.currentApplicationRoot()
                 ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_WINDOW_UNAVAILABLE_AFTER_ACCEPT")
             val candidatesAfter = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootAfter, candidatesAfter, 0)
@@ -745,7 +742,7 @@ internal class AccessibilityTextEditingController(
 
     fun screenContainsText(expected: String): Boolean {
         if (expected.isBlank()) return false
-        val root = service.rootInActiveWindow ?: return false
+        val root = service.currentApplicationRoot() ?: return false
         val wanted = AccessibilityTargetResolver.normalizeLabel(expected)
         return containsVisibleText(root, wanted, 0)
     }
@@ -797,14 +794,11 @@ internal class AccessibilityTextEditingController(
         )
     }
 
-    fun hasFocusedTextField(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        return AccessibilityNodeQueries.findUniqueFocusedEditable(root) != null
-    }
+    fun hasFocusedTextField(): Boolean =
+        service.focusedEditableApplicationTarget() != null
 
     fun readFocusedFieldText(): String? {
-        val root = service.rootInActiveWindow ?: return null
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return null
+        val (_, field) = service.focusedEditableApplicationTarget() ?: return null
         if (field.isPassword || !field.isVisibleToUser) return null
         return field.text?.toString()
     }
