@@ -358,7 +358,7 @@ internal class AccessibilityTextEditingController(
         val selection = readSelection(field, before.length)
             ?: return editFailure(UniversalInteractionAction.INSERT, snapshotFor(field, root), "SELECTION_UNAVAILABLE")
         val insertionStart = minOf(selection.first, selection.second)
-        val expected = TextEditingPolicy.insertAtSelection(before, "\\n", selection.first, selection.second)
+        val expected = TextEditingPolicy.insertAtSelection(before, "\n", selection.first, selection.second)
         if (expected == before) {
             return editFailure(UniversalInteractionAction.INSERT, snapshotFor(field, root), "NO_TEXT_CHANGE")
         }
