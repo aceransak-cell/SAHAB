@@ -425,3 +425,11 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - The coordinator guarantees release in a finally block, including exceptional exits. Its pure policy has unit tests for exclusivity, stale release, invalid targets, busy behavior, and exception cleanup; tests are authored but not run.
 - The current policy serializes all editor mutations within the SAHAB process, not merely operations on the same target. This conservative global lease is intentional until measured contention justifies finer-grained locking.
 - Future IME and other in-process input adapters must acquire this same lease before mutating an editor.
+
+
+### Mutation call-site audit — 2026-11-24
+
+- Re-read the primary mutation owners and command entry points after the transaction migrations: AccessibilityTextEditingController, AccessibilityClipboardController, AccessibilityInteractionController, SahabAccessibilityService, VoiceTaskTextInputHandler, VoiceTaskSearchHandler, VoiceTextEditingCommandExecutor, VoiceCommandExecutor, and the task execution adapters.
+- The remaining raw ACTION_SET_TEXT, ACTION_PASTE, and ACTION_SET_SELECTION calls in the inspected editor owners are inside the target-bound transaction paths and are covered by the shared session lease. The clipboard fallback remains reachable only after explicit paste rejection.
+- Explicit message sending and search submission remain separate user-intent actions; they are not routed through the editor mutation lease or treated as typing.
+- This was a source-level call-site review only. It does not establish build correctness, provider behavior, or device-level reliability.
