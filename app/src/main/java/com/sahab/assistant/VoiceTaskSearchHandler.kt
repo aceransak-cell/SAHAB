@@ -87,19 +87,44 @@ internal class VoiceTaskSearchHandler(
                     }
                     return
                 }
-                fun typeAndSubmit(alreadyTyped: Boolean = false) {
+                fun typeAndSubmit() {
                     if (!isCurrentTask(generation)) return
-                    val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(action.query)
-                    if (!typed) {
-                        if (!VoiceTaskRetryPolicy.allowRetry(taskState, retryBudget)) {
-                            finish("بلغت المهمة حد إعادة المحاولة الآمن.", null)
-                            return
-                        }
-                        taskState.waiting()
-                        handler.postDelayed({ retrySearch(attempt + 1, searchFieldOpened = true) }, 500L)
+                    val transaction = SahabAccessibilityService.typeSearchTextTransaction(action.query)
+                    if (transaction == null) {
+                        finish("خدمة التفاعل غير متاحة؛ لم أنفذ البحث.", null)
                         return
                     }
-                    saveStatus("كتبت عبارة البحث داخل ${opened.label}. أبحث عن زر تنفيذ البحث...")
+                    if (!transaction.isVerifiedSuccess) {
+                        val retryableBeforeMutation = transaction.outcome == ActionOutcome.VERIFIED_FAILURE &&
+                            transaction.reasonCode in setOf(
+                                "SEARCH_FIELD_NOT_IDENTIFIED",
+                                "SEARCH_FOCUS_REJECTED",
+                                "NO_ACTIVE_WINDOW"
+                            )
+                        if (retryableBeforeMutation &&
+                            VoiceTaskRetryPolicy.allowRetry(taskState, retryBudget) &&
+                            attempt < 4
+                        ) {
+                            taskState.waiting()
+                            saveStatus("لم تظهر خانة بحث مؤكدة بعد؛ أنتظر ثم أعيد تحديدها دون كتابة.")
+                            handler.postDelayed({ retrySearch(attempt + 1, searchFieldOpened = true) }, 500L)
+                            return
+                        }
+                        val message = when (transaction.outcome) {
+                            ActionOutcome.AMBIGUOUS ->
+                                "تعذر تأكيد خانة البحث نفسها بعد محاولة الإدخال. أوقفت البحث دون إعادة الكتابة أو تنفيذ البحث."
+                            ActionOutcome.VERIFIED_FAILURE ->
+                                "لم أتمكن من تحديد خانة بحث آمنة (${transaction.reasonCode}). لم أكتب أو نفذ البحث."
+                            ActionOutcome.VERIFIED_SUCCESS ->
+                                "تم التحقق من عبارة البحث."
+                            ActionOutcome.NOT_APPLICABLE ->
+                                "تعذر تحديد نتيجة إدخال البحث."
+                        }
+                        finish(message, if (transaction.outcome == ActionOutcome.VERIFIED_FAILURE) false else null)
+                        return
+                    }
+
+                    saveStatus("تحققت من عبارة البحث داخل الحقل نفسه. أبحث الآن عن إجراء تنفيذ البحث...")
                     handler.postDelayed({
                         if (!isCurrentTask(generation)) return@postDelayed
                         val submitted = SahabAccessibilityService.submitSearch()
@@ -119,7 +144,7 @@ internal class VoiceTaskSearchHandler(
                         )
                         val resultMessage = when (verification.outcome) {
                             ActionOutcome.VERIFIED_FAILURE ->
-                                "كتبت عبارة البحث داخل ${opened.label}، لكن لم أجد زر تنفيذ البحث. راجع الحقل واضغط بحث."
+                                "كتبت عبارة البحث داخل ${opened.label}، لكن لم أتمكن من تنفيذ البحث. راجع الحقل واضغط بحث."
                             ActionOutcome.VERIFIED_SUCCESS ->
                                 "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
                             ActionOutcome.AMBIGUOUS ->
@@ -139,13 +164,8 @@ internal class VoiceTaskSearchHandler(
                 )
                 if (searchOpened) {
                     handler.postDelayed({ typeAndSubmit() }, 650L)
-                } else if (SahabAccessibilityService.typeSearchText(action.query)) {
-                    typeAndSubmit(true)
-                } else if (VoiceTaskRetryPolicy.allowRetry(taskState, retryBudget)) {
-                    taskState.waiting()
-                    handler.postDelayed({ retrySearch(attempt + 1) }, 650L)
                 } else {
-                    finish("بلغت المهمة حد إعادة المحاولة الآمن.", null)
+                    typeAndSubmit()
                 }
             }
             handler.postDelayed({
