@@ -27,7 +27,7 @@ class SahabAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val accessibilityEvent = event ?: return
-        val root = currentApplicationRoot() ?: rootInActiveWindow ?: return
+        val root = currentApplicationRoot() ?: return
         val packageName = root.packageName?.toString()
             ?.takeIf { it.isNotBlank() }
             ?: accessibilityEvent.packageName?.toString()?.takeIf { it.isNotBlank() }
@@ -56,7 +56,8 @@ class SahabAccessibilityService : AccessibilityService() {
      * keyboard and accessibility overlays even when one of them is active.
      */
     internal fun currentApplicationRoot(): AccessibilityNodeInfo? {
-        val availableWindows = runCatching { windows }.getOrNull() ?: return rootInActiveWindow
+        val availableWindows = runCatching { windows }.getOrNull()
+        if (availableWindows.isNullOrEmpty()) return rootInActiveWindow
         return availableWindows
             .asSequence()
             .filter {
@@ -78,7 +79,7 @@ class SahabAccessibilityService : AccessibilityService() {
      */
     internal fun focusedEditableApplicationTarget(): Pair<AccessibilityNodeInfo, AccessibilityNodeInfo>? {
         val availableWindows = runCatching { windows }.getOrNull()
-        if (availableWindows != null) {
+        if (!availableWindows.isNullOrEmpty()) {
             val candidates = availableWindows
                 .filter {
                     it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
