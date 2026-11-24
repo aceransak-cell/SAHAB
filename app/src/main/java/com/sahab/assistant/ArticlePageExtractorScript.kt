@@ -94,6 +94,10 @@ internal object ArticlePageExtractorScript {
               return visible && label.length > 20 &&
                 /subscribe|subscription|members only|sign in to continue|اشترك|للمشتركين|سجل الدخول/.test(label);
             });
+          const pageHeight = Math.max(
+            document.body ? document.body.scrollHeight : 0,
+            document.documentElement ? document.documentElement.scrollHeight : 0
+          );
           return {
             title: String(title).trim(),
             text: text,
@@ -104,10 +108,8 @@ internal object ArticlePageExtractorScript {
               ? chosen.node.querySelectorAll('p').length : 0,
             scrollY: window.scrollY || 0,
             viewportHeight: window.innerHeight || 0,
-            documentHeight: Math.max(document.body ? document.body.scrollHeight : 0,
-              document.documentElement ? document.documentElement.scrollHeight : 0),
-            atBottom: (window.scrollY + window.innerHeight) >=
-              (document.documentElement.scrollHeight - 16)
+            documentHeight: pageHeight,
+            atBottom: (window.scrollY + window.innerHeight) >= (pageHeight - 16)
           };
         })();
     """.trimIndent()
