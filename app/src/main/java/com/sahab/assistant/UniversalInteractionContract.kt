@@ -293,3 +293,20 @@ internal object ClipboardPastePolicy {
             observedSelectionStart.toLong() == expectedCursor &&
             observedSelectionEnd == observedSelectionStart
 }
+
+/** Resolves an explicit copy request to the focused editor's selection or full value. */
+internal object ClipboardCopyPolicy {
+    fun resolveText(
+        fieldText: String?,
+        selectionStart: Int,
+        selectionEnd: Int,
+        maxChars: Int = 100_000
+    ): String? {
+        val value = fieldText ?: return null
+        if (value.isBlank() || maxChars <= 0 || value.length > maxChars) return null
+        val selected = if (selectionStart >= 0 &&
+            selectionEnd > selectionStart && selectionEnd <= value.length
+        ) value.substring(selectionStart, selectionEnd) else value
+        return selected.takeIf { it.isNotBlank() && it.length <= maxChars }
+    }
+}
