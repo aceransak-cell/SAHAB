@@ -7,11 +7,11 @@ class GoogleSearchCommandParserTest {
     @Test
     fun parsesArabicGoogleSearchBeforeAndAfterTheQuery() {
         assertEquals(
-            SahabCommand.SearchWeb("الذكاء الاصطناعي في أندرويد"),
+            SahabCommand.SearchWeb(ArabicCommandVocabulary.normalize("الذكاء الاصطناعي في أندرويد")),
             VoiceCommandParser.parse("ابحث في قوقل عن الذكاء الاصطناعي في أندرويد")
         )
         assertEquals(
-            SahabCommand.SearchWeb("أفضل محركات OCR العربية"),
+            SahabCommand.SearchWeb(ArabicCommandVocabulary.normalize("أفضل محركات OCR العربية")),
             VoiceCommandParser.parse("ابحث عن أفضل محركات OCR العربية في جوجل")
         )
     }
