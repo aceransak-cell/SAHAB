@@ -222,3 +222,15 @@ internal object InputMethodRoutePolicy {
             afterSelectionEnd == afterSelectionStart
     }
 }
+
+
+/**
+ * Dictation may mutate only the editor that was focused when its recognition
+ * cycle began. A missing start target is never treated as a wildcard.
+ */
+internal object DictationTargetPolicy {
+    fun matchesRecognitionTarget(
+        expectedAtStart: InteractionTargetSnapshot?,
+        current: InteractionTargetSnapshot?
+    ): Boolean = expectedAtStart?.identifiesSameTarget(current) == true
+}
