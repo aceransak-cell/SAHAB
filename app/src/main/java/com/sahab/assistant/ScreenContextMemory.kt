@@ -20,7 +20,11 @@ object ScreenContextMemory {
             .digest(signatureInput.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("package", event.packageName?.toString().orEmpty())
+            .putString(
+                "package",
+                root.packageName?.toString()?.takeIf { it.isNotBlank() }
+                    ?: event.packageName?.toString().orEmpty()
+            )
             .putString("window_class", event.className?.toString().orEmpty())
             .putString("signature", signature)
             .putInt("interactive_count", structure.size)
