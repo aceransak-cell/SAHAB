@@ -511,3 +511,36 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Defined the minimum admission contract for any future app-specific implementation: one supported package/version profile; exactly one visible, enabled, identifiable formatting control bound to the same editor target and generation; a known selected-text range or explicit typing-style scope; a fresh pre-action style state; one dispatch under the shared mutation lease; and a fresh post-action observation proving the requested style on the same target/range. Missing or conflicting evidence must remain unsupported/ambiguous and must never trigger blind retry.
 - Formatting remains separate from text insertion, clipboard operations, and message submission. No content, selected text, or screen text is added to diagnostics or learning.
 - Documentation-only audit; no Kotlin source changes, build, unit tests, lint, GitHub Actions, APK installation, or device validation were performed.
+
+
+### E29–E34 — selection, edit, and undo safety hardening — 2026-11-24
+
+**E29 — app-specific formatting integration readiness**
+- Rechecked whether the current repository contains an app-specific rich-text formatting adapter with attributable style-state verification. None was present in the inspected execution owners.
+- No target application or editor version was specified for a first app-specific integration. A real integration cannot be safely selected by guessing. Formatting therefore remains recognized intent only and no generic toolbar click was introduced.
+- The minimum admission contract remains the E28 gate: known app/UI profile, one semantic control, same editor target/generation, known selection/scope, shared mutation lease, and fresh verified style-state postcondition.
+
+**E30 — unambiguous text-range selection**
+- Added a pure range resolver that requires both text anchors to exist in order and each anchor to be unique in the field.
+- The controller now rejects missing or repeated anchors instead of silently choosing the first plausible occurrence.
+- Selection remains bound to the unique focused safe editor and is revalidated under the shared lease before dispatch; the selected offsets are verified afterward.
+
+**E31 — invalid insertion-selection rejection**
+- Changed the pure insertion-at-selection policy to return no plan when selection offsets are invalid. It no longer silently converts invalid selection metadata into an append-at-end operation.
+- The newline command now reports a pre-dispatch failure for invalid selection metadata and does not mutate the field.
+- Valid forward and reverse selections retain the existing replacement behavior.
+
+**E32 — privacy-minimized undo identity**
+- Undo field identity now uses structural metadata only: window ID, resource view ID when present, class, bounds, and interaction generation.
+- Removed hint and content-description strings from the undo identity because applications may populate those attributes with user-provided or sensitive text.
+- Undo entries from an earlier focus/window generation cannot be applied to a later editor session, even if the package and visible field geometry are reused.
+
+**E33 — deterministic policy coverage**
+- Added unit cases for repeated/missing/reversed text anchors and invalid insertion selections, alongside existing valid/reversed selection and unique-replacement cases.
+- These tests were authored but not executed.
+
+**E34 — source-level integration review**
+- Re-read the changed policy, controller, test file, current command executor, mapper, and existing shared lease owner after edits.
+- Confirmed the insertion policy has one production caller and that caller rejects null before dispatch; the range resolver is used by the range-selection transaction; undo identity is created and checked with the current interaction generation.
+- No duplicate controller, new service, new external engine, or parallel mutation route was introduced.
+- No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run. Android editor implementations and range/selection behavior still require explicit runtime validation.
