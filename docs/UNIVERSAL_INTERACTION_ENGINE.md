@@ -501,3 +501,14 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Pre-dispatch rejection or stale-target detection remains a definite failure because no mutation was accepted. Loss/change of target after acceptance remains AMBIGUOUS.
 - The pure AcceptedMutationPostconditionPolicy centralizes this rule and is covered by deterministic success and ambiguity tests.
 - Direct delete/replace/append/newline/undo still use the existing shared target-bound helper and compatibility Boolean surface. The executor treats a false result as unconfirmed and does not retry; migrating those paths to typed transaction results with explicit postcondition reason codes remains outstanding.
+
+
+### Typed delete/replace/undo and cursor postconditions — 2026-11-24
+
+- Direct edit commands now expose typed UniversalInteractionResult transactions while retaining Boolean compatibility wrappers for existing internal callers.
+- Delete-previous-word and delete-selection require valid, current selection offsets. Newline insertion uses the selected range; replacement requires one unique text match; append and clear retain their explicit transformation rules.
+- Every edit binds to one unique focused NORMAL editor, captures its original text/selection, acquires the global interaction lease, and revalidates package/window/view identity, generation, text, and original selection immediately before the text mutation.
+- After ACTION_SET_TEXT is accepted, the controller verifies the exact full text, checks that the generation is still current, applies one explicit ACTION_SET_SELECTION to the planned UTF-16 cursor, and re-resolves the target. VERIFIED_SUCCESS requires exact text plus a collapsed cursor at that exact offset on the same target.
+- Accepted text mutation followed by target loss/change, cursor-action rejection, or any unverified/mismatched postcondition is AMBIGUOUS. Voice command execution reports typed outcomes and does not retry an ambiguous edit.
+- The cursor policy explicitly uses UTF-16 offsets to match Android Accessibility APIs and includes supplementary-character coverage. Undo restores the prior text and currently places the cursor at the end; the history record does not yet retain the previous selection range.
+- No build, tests, lint, Actions, APK installation, or device test was run. Accessibility implementations vary by app; cursor behavior must be verified on Android 16 and representative target apps before runtime reliability is claimed.
