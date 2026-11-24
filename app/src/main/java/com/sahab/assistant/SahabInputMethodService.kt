@@ -36,9 +36,9 @@ class SahabInputMethodService : InputMethodService() {
         instance = this
     }
 
-    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+    override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        inputSessionActive = attribute != null
+        inputSessionActive = true
         statusView?.text = if (inputSessionActive) {
             "سحاب جاهز للإملاء"
         } else {
