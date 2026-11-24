@@ -362,3 +362,13 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - The ChatGPT-specific composer path remains on its existing specialized resolver until it can expose the same pre/post target identity transaction. This is an explicit compatibility boundary, not a claim that it is migrated.
 - The generic legacy API remains available to other callers; this change migrates only planned task WRITE.
 - No build, tests, lint, Actions, APK install, or device test was run.
+
+
+### Phase E2 — ChatGPT composer transaction (2026-11-24)
+
+- Added `typeIntoMessageFieldTransaction` while retaining the existing ChatGPT-specific contextual labels and composer geometry ranking.
+- The transaction is fail-closed: it only considers enabled, visible, non-password, editable, currently focused candidates; it rejects missing or tied candidates instead of focusing/clicking an arbitrary field.
+- It snapshots the selected composer before the one-shot `ACTION_SET_TEXT`, then re-reads the Accessibility tree and requires exactly one focused editable field containing the requested value and the same target identity/generation.
+- Accepted-but-unverifiable writes return AMBIGUOUS; callers must not retry.
+- Planned task typing now routes both ordinary fields and ChatGPT composer fields through transaction APIs. The old Boolean/retry fallback was removed from this task path.
+- This is still Accessibility-only; it does not claim an InputMethodService/IME route has been implemented.
