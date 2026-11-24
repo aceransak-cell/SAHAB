@@ -381,3 +381,9 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - After requesting focus, it re-reads the active tree, requires one focused search candidate, snapshots its identity/generation, writes once, and verifies the exact query on the same target.
 - Planned in-app search now consumes the transaction result. Only pre-mutation discovery/focus failures are eligible for bounded waiting; AMBIGUOUS or post-dispatch failures stop without repeating the query.
 - Search submission remains a separate action and is attempted only after verified query entry. A successful submission is not itself treated as verified results; the existing visible-results evidence gate remains.
+
+
+### Search result freshness refinement (2026-11-24)
+
+- Search submission is followed by a bounded 700 ms wait before reading interactive results, with task-generation ownership checked again at the callback boundary.
+- A rejected submit is reported immediately and is never automatically repeated. An accepted submit with no readable results remains AMBIGUOUS, not success.
