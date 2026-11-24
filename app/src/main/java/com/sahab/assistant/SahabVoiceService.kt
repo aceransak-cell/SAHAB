@@ -129,6 +129,13 @@ class SahabVoiceService : Service() {
 
         val generation = ++recognizerGeneration
         val modeGeneration = dictationModeGeneration
+        val dictationWasActiveAtStart = dictationMode
+        val dictationTargetAtStart = if (dictationWasActiveAtStart) {
+            SahabInputMethodService.currentDictationTargetSnapshot()
+                ?: SahabAccessibilityService.focusedInteractionTargetSnapshot()
+        } else {
+            null
+        }
         recognitionInProgress = true
         recognitionResultHandled = false
         handler.removeCallbacks(recognitionWatchdog)
@@ -186,6 +193,14 @@ class SahabVoiceService : Service() {
                     handler.removeCallbacks(recognitionWatchdog)
                     if (modeGeneration != dictationModeGeneration) {
                         saveStatusQuietly("تجاهلت نتيجة بدأت قبل تغيير وضع الإملاء.")
+                    } else if (dictationWasActiveAtStart && !DictationTargetPolicy.matchesRecognitionTarget(
+                            dictationTargetAtStart,
+                            SahabInputMethodService.currentDictationTargetSnapshot()
+                                ?: SahabAccessibilityService.focusedInteractionTargetSnapshot()
+                        )
+                    ) {
+                        setDictationModeState(false)
+                        saveStatusQuietly("تجاهلت الكلام لأن حقل الكتابة تغيّر أثناء الاستماع؛ لم أكتب في الحقل الجديد.")
                     } else if (text.isNotBlank()) {
                         handleRecognizedText(text)
                     } else {
