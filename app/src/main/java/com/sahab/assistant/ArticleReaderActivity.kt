@@ -211,30 +211,48 @@ class ArticleReaderActivity : Activity() {
 
     private fun finishReading(title: String, url: String, articleText: String, generation: Int) {
         if (generation != extractionGeneration) return
-        val result = ArticleSummaryGenerator.summarize(title, articleText)
-        if (result == null) {
-            failReading("وصلت إلى نهاية الصفحة، لكن متن المقالة قصير أو غير واضح بما يكفي لتلخيص موثوق.")
-            return
-        }
-        val summary = ArticleSummary(
-            id = UUID.randomUUID().toString(),
-            title = title,
-            sourceUrl = url,
-            points = result.points,
-            conclusion = result.conclusion,
-            createdAtMillis = System.currentTimeMillis(),
-            sourceWordCount = result.wordCount,
-            readingComplete = true
-        )
-        ArticleSummaryStore.save(this, summary)
-        val notified = ArticleSummaryNotifications.show(this, summary)
-        if (notified) {
-            status.text = "اكتملت القراءة والتلخيص. ستجد الإشعار أعلى الشاشة؛ افتحه لعرض الملخص داخل سحاب."
-        } else {
-            status.text = "اكتملت القراءة والتلخيص، لكن الإشعارات غير مفعلة. سأعرض الملخص داخل سحاب."
-            startActivity(Intent(this, ArticleSummaryActivity::class.java).apply {
-                putExtra(ArticleSummaryActivity.EXTRA_SUMMARY_ID, summary.id)
-            })
+        status.text = "اكتمل استخراج متن المقالة؛ أطلب الآن ملخصاً عربياً من Gemini..."
+        GeminiSearchClient.summarizeArticle(this, title, url, articleText) { outcome ->
+            if (generation != extractionGeneration || isFinishing || isDestroyed) return@summarizeArticle
+            when (outcome) {
+                is GeminiSearchClient.Outcome.Failure -> failReading(outcome.message)
+                is GeminiSearchClient.Outcome.Success -> {
+                    val summaryText = outcome.answer.text.trim()
+                    if (summaryText.isBlank()) {
+                        failReading("لم يُرجع محرك التلخيص محتوى صالحاً؛ لم أحفظ ملخصاً فارغاً.")
+                        return@summarizeArticle
+                    }
+                    val points = summaryText.lineSequence()
+                        .map { it.trim().removePrefix("-").removePrefix("•").removePrefix("*").trim() }
+                        .filter { it.length >= 20 }
+                        .take(7)
+                        .toList()
+                    val conclusion = summaryText.substringAfter("الخلاصة", "")
+                        .trimStart(':', '：', ' ', '\\n')
+                        .ifBlank { summaryText.lineSequence().lastOrNull().orEmpty() }
+                    val summary = ArticleSummary(
+                        id = UUID.randomUUID().toString(),
+                        title = title,
+                        sourceUrl = url,
+                        points = points,
+                        conclusion = conclusion,
+                        createdAtMillis = System.currentTimeMillis(),
+                        sourceWordCount = articleText.trim().split(Regex("\\s+")).size,
+                        readingComplete = true,
+                        summaryText = summaryText
+                    )
+                    ArticleSummaryStore.save(this, summary)
+                    val notified = ArticleSummaryNotifications.show(this, summary)
+                    if (notified) {
+                        status.text = "اكتملت قراءة المقالة وتلخيصها. افتح إشعار سحاب لعرض الملخص."
+                    } else {
+                        status.text = "اكتمل التلخيص، لكن الإشعارات غير متاحة. سأعرض الملخص داخل سحاب."
+                        startActivity(Intent(this, ArticleSummaryActivity::class.java).apply {
+                            putExtra(ArticleSummaryActivity.EXTRA_SUMMARY_ID, summary.id)
+                        })
+                    }
+                }
+            }
         }
     }
 
