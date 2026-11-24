@@ -64,8 +64,8 @@ class SahabAccessibilityService : AccessibilityService() {
                 it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
             }
             .sortedWith(
-                compareByDescending<android.view.accessibility.AccessibilityWindowInfo> { it.isFocused }
-                    .thenByDescending { it.isActive }
+                compareByDescending<android.view.accessibility.AccessibilityWindowInfo> { it.isActive }
+                    .thenByDescending { it.isFocused }
                     .thenByDescending { it.layer }
             )
             .mapNotNull { window -> runCatching { window.root }.getOrNull() }
