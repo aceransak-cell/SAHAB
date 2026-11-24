@@ -305,3 +305,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Scope note: this was a focused source-level review of the editor owners and their main callers, not a full build, static-analysis run, exhaustive repository-wide search, or device test.
 - No Gradle build, tests, lint, GitHub Actions, APK installation, or physical-device test was run.
 - **Next:** complete a repository-wide search for any alternate text mutation adapter, then begin the IME adapter contract/lifecycle work without enabling or registering an incomplete IME.
+
+
+### Phase E9 — InputMethod adapter admission contract (2026-11-24)
+
+- Extended the existing universal interaction contract with InputMethodEditorSnapshot and InputMethodRoutePolicy; no duplicate IME service or speculative keyboard module was created.
+- The policy requires matching package and Accessibility target identity/generation, NORMAL sensitivity, supported ordinary editor class, valid selection offsets, an available InputConnection, and bounded non-empty text length.
+- Explicitly rejects password variations, OTP/unknown/protected fields, stale/mismatched targets, unsupported input types, unavailable connections, and invalid payload lengths.
+- Added InteractionSessionCoordinator.acquireInputMethodLease() so an eventual InputMethodService obtains the same process-wide mutation lease under INPUT_METHOD route ownership after passing admission.
+- Added four policy tests to UniversalInteractionContractTest and two lease integration tests to InteractionSessionCoordinatorTest. Tests are authored but not run.
+- IME service registration and UI are intentionally deferred. The current contract does not yet dispatch InputConnection mutations and does not claim IME readiness.
+- No Gradle build, tests, lint, GitHub Actions, APK installation, or physical-device test was run.
+- **Next:** implement the actual InputMethodService lifecycle and minimal user-controlled input surface; capture EditorInfo without persisting sensitive metadata, verify the active Accessibility target before and after commitText, and register the service only when the full one-shot transaction and user enablement flow are implemented.
