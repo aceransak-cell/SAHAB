@@ -230,15 +230,32 @@ internal class AccessibilityTextEditingController(
      * editable state and lower-screen composer geometry. Never choose an arbitrary
      * editable field when multiple candidates are plausible.
      */
-    fun typeIntoMessageField(value: String): Boolean {
-        if (value.isBlank()) return false
-        val root = service.rootInActiveWindow ?: return false
-        if (root.packageName?.toString() != "com.openai.chatgpt") return false
+    fun typeIntoMessageFieldTransaction(value: String): UniversalInteractionResult {
+        fun result(
+            outcome: ActionOutcome,
+            target: InteractionTargetSnapshot?,
+            evidence: ActionEvidenceSource,
+            reason: String
+        ) = UniversalInteractionResult(
+            action = UniversalInteractionAction.WRITE,
+            outcome = outcome,
+            route = UniversalInputRoute.ACCESSIBILITY,
+            target = target,
+            evidenceSource = evidence,
+            reasonCode = reason
+        )
+
+        if (value.isBlank() || value.length > 10_000) {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "INVALID_TEXT_LENGTH")
+        }
+        val rootBefore = service.rootInActiveWindow
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
+        if (rootBefore.packageName?.toString() != "com.openai.chatgpt") {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NOT_CHATGPT")
+        }
 
         val candidates = mutableListOf<AccessibilityNodeInfo>()
-        AccessibilityNodeQueries.collectEditableCandidates(root, candidates, 0)
-        if (candidates.isEmpty()) return false
-
+        AccessibilityNodeQueries.collectEditableCandidates(rootBefore, candidates, 0)
         val phrases = listOf(
             "message", "ask anything", "ask chatgpt", "reply to chatgpt",
             "write a reply", "write your message", "type a message", "prompt", "composer",
@@ -263,7 +280,10 @@ internal class AccessibilityTextEditingController(
         }
 
         val metrics = service.resources.displayMetrics
-        val ranked = candidates.map { node ->
+        val ranked = candidates.filter { node ->
+            node.isEnabled && node.isVisibleToUser && !node.isPassword &&
+                node.isEditable && node.isFocused
+        }.map { node ->
             val label = contextualLabel(node)
             val bounds = Rect().also(node::getBoundsInScreen)
             val widthRatio = bounds.width().toFloat() / metrics.widthPixels.coerceAtLeast(1)
@@ -278,31 +298,58 @@ internal class AccessibilityTextEditingController(
                 bounds.height() >= (28f * metrics.density).toInt() &&
                 bounds.height() <= (240f * metrics.density).toInt()
             ) 6 else 0
-            val focusScore = if (node.isFocused) 12 else 0
-            node to (phraseScore + geometryScore + focusScore)
+            node to (phraseScore + geometryScore + 12)
         }.sortedByDescending { it.second }
 
-        val best = ranked.first()
-        val selected = when {
-            best.second >= 20 && ranked.count { it.second == best.second } == 1 -> best.first
-            best.second >= 18 && ranked.count { it.second == best.second } == 1 -> best.first
-            best.second >= 6 && best.first.isFocused &&
-                ranked.count { it.second >= 6 && it.first.isFocused } == 1 -> best.first
-            else -> return false
+        val best = ranked.firstOrNull()
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "COMPOSER_NOT_FOCUSED")
+        if (best.second < 18 || ranked.count { it.second == best.second } != 1) {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "COMPOSER_TARGET_AMBIGUOUS")
         }
-        if (!selected.isEnabled || !selected.isVisibleToUser || selected.isPassword) return false
 
-        selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        val clicked = selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        if (!clicked && !dispatchHumanLikeTap(selected)) return false
+        val targetBefore = snapshotFor(best.first, rootBefore)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "COMPOSER_TARGET_NOT_IDENTIFIABLE")
+        if (targetBefore.generation != service.currentInteractionGeneration()) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "STALE_COMPOSER_TARGET")
+        }
 
-        return selected.performAction(
+        val accepted = best.first.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             }
         )
+        if (!accepted) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_ACTION_REJECTED")
+        }
+
+        val rootAfter = service.rootInActiveWindow
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_WINDOW_UNAVAILABLE_AFTER_ACCEPT")
+        val candidatesAfter = mutableListOf<AccessibilityNodeInfo>()
+        AccessibilityNodeQueries.collectEditableCandidates(rootAfter, candidatesAfter, 0)
+        val matchingAfter = candidatesAfter.filter { node ->
+            node.isEnabled && node.isVisibleToUser && !node.isPassword &&
+                node.isEditable && node.isFocused &&
+                node.text?.toString() == value
+        }
+        if (matchingAfter.size != 1) {
+            return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_POSTCONDITION_NOT_UNIQUE")
+        }
+        val targetAfter = snapshotFor(matchingAfter.single(), rootAfter)
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_TARGET_UNAVAILABLE_AFTER_ACCEPT")
+        if (!targetBefore.identifiesSameTarget(targetAfter)) {
+            return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_TARGET_CHANGED_AFTER_ACCEPT")
+        }
+        return result(
+            ActionOutcome.VERIFIED_SUCCESS,
+            targetBefore,
+            ActionEvidenceSource.FOCUSED_TEXT,
+            "COMPOSER_TEXT_MATCHED_ON_SAME_TARGET"
+        )
     }
+
+    fun typeIntoMessageField(value: String): Boolean =
+        typeIntoMessageFieldTransaction(value).isVerifiedSuccess
 
     /**
      * Short touch fallback only when the node's native click action is unavailable.
