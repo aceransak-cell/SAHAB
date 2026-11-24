@@ -139,39 +139,59 @@ internal class AccessibilityInteractionController(
             return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "STALE_SEARCH_TARGET")
         }
 
-        val accepted = focusedMatches.single().performAction(
-            AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
-            }
-        )
-        if (!accepted) {
-            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_SET_TEXT_REJECTED")
-        }
-
-        val rootAfter = service.rootInActiveWindow
-            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_SEARCH_WRITE")
-        val afterCandidates = mutableListOf<AccessibilityNodeInfo>()
-        AccessibilityNodeQueries.collectEditableCandidates(rootAfter, afterCandidates, 0)
-        val matchesAfter = afterCandidates.filter { node ->
-            node.isEditable && node.isEnabled && node.isVisibleToUser &&
-                !node.isPassword && node.isFocused && node.text?.toString() == cleanValue &&
-                searchTerms.any(label(node)::contains)
-        }
-        if (matchesAfter.size != 1) {
-            return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_POSTCONDITION_NOT_UNIQUE")
-        }
-        val targetAfter = snapshot(matchesAfter.single(), rootAfter)
-            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_UNAVAILABLE_AFTER_WRITE")
-        if (!targetBefore.identifiesSameTarget(targetAfter)) {
-            return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_CHANGED_AFTER_WRITE")
-        }
-        return result(
-            ActionOutcome.VERIFIED_SUCCESS,
+        return InteractionSessionCoordinator.withLease(
             targetBefore,
-            ActionEvidenceSource.FOCUSED_TEXT,
-            "SEARCH_TEXT_MATCHED_ON_SAME_TARGET"
-        )
+            UniversalInputRoute.ACCESSIBILITY,
+            onBusy = {
+                result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INTERACTION_SESSION_BUSY")
+            }
+        ) {
+            val rootCurrent = service.rootInActiveWindow
+                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_WINDOW_LOST_BEFORE_WRITE")
+            val currentCandidates = mutableListOf<AccessibilityNodeInfo>()
+            AccessibilityNodeQueries.collectEditableCandidates(rootCurrent, currentCandidates, 0)
+            val currentMatches = currentCandidates.filter { node ->
+                node.isEditable && node.isEnabled && node.isVisibleToUser &&
+                    !node.isPassword && node.isFocused && searchTerms.any(label(node)::contains)
+            }
+            val currentField = currentMatches.singleOrNull()
+                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_NOT_UNIQUE_BEFORE_WRITE")
+            val currentTarget = snapshot(currentField, rootCurrent)
+                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_NOT_IDENTIFIABLE_BEFORE_WRITE")
+            if (!targetBefore.identifiesSameTarget(currentTarget) ||
+                service.currentInteractionGeneration() != targetBefore.generation
+            ) {
+                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_CHANGED_BEFORE_WRITE")
+            }
+
+            val accepted = currentField.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
+                }
+            )
+            if (!accepted) {
+                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_SET_TEXT_REJECTED")
+            }
+            val rootAfter = service.rootInActiveWindow
+                ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_SEARCH_WRITE")
+            val afterCandidates = mutableListOf<AccessibilityNodeInfo>()
+            AccessibilityNodeQueries.collectEditableCandidates(rootAfter, afterCandidates, 0)
+            val matchesAfter = afterCandidates.filter { node ->
+                node.isEditable && node.isEnabled && node.isVisibleToUser &&
+                    !node.isPassword && node.isFocused && node.text?.toString() == cleanValue &&
+                    searchTerms.any(label(node)::contains)
+            }
+            if (matchesAfter.size != 1) {
+                return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_POSTCONDITION_NOT_UNIQUE")
+            }
+            val targetAfter = snapshot(matchesAfter.single(), rootAfter)
+                ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_UNAVAILABLE_AFTER_WRITE")
+            if (!targetBefore.identifiesSameTarget(targetAfter)) {
+                return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_CHANGED_AFTER_WRITE")
+            }
+            result(ActionOutcome.VERIFIED_SUCCESS, targetBefore, ActionEvidenceSource.FOCUSED_TEXT, "SEARCH_TEXT_MATCHED_ON_SAME_TARGET")
+        }
     }
 
     fun typeIntoSearchField(value: String): Boolean =
