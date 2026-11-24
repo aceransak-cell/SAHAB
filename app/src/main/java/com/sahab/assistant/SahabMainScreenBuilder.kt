@@ -31,6 +31,7 @@ internal class SahabMainScreenBuilder(
     private val withBusyGuard: (() -> Unit) -> Unit,
     private val onAssistantRole: () -> Unit,
     private val onOpenSettings: (Intent, String) -> Unit,
+    private val onInputMethodSettings: () -> Unit,
     private val onContacts: () -> Unit,
     private val onShowApps: () -> Unit,
     private val onShowLearning: () -> Unit,
@@ -176,6 +177,7 @@ internal class SahabMainScreenBuilder(
             addView(sectionTitle("إعدادات المساعد"))
         }
         settingsGroup.addView(toolButton("تعيين سحاب مساعداً افتراضياً", onAssistantRole))
+        settingsGroup.addView(toolButton("تفعيل لوحة سحاب الصوتية", onInputMethodSettings))
         settingsGroup.addView(toolButton("إعدادات قراءة الشاشة والتحكم", {
             onOpenSettings(
                 Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
