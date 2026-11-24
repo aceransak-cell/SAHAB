@@ -47,8 +47,51 @@ internal object NavigationRecipePolicy {
             .joinToString("") { "%02x".format(it) }
     }
 
-    fun status(successes: Int, failures: Int): String =
-        if (SkillLearningPolicy.isReliable(successes, failures)) "verified" else "candidate"
+    fun updatedAtMillis(value: String?): Long? = try {
+        value?.let { java.time.Instant.parse(it).toEpochMilli() }
+    } catch (_: Exception) {
+        null
+    }
+
+    fun isEvidenceFresh(updatedAt: String?, nowMillis: Long): Boolean =
+        updatedAtMillis(updatedAt)?.let {
+            SkillLearningPolicy.isEvidenceFresh(it, nowMillis)
+        } == true
+
+    fun nextCounters(
+        successes: Int,
+        failures: Int,
+        updatedAt: String?,
+        nowMillis: Long,
+        succeeded: Boolean
+    ): SkillLearningPolicy.Counters = SkillLearningPolicy.nextCounters(
+        successes.toLong(),
+        failures.toLong(),
+        updatedAtMillis(updatedAt) ?: 0L,
+        nowMillis,
+        succeeded
+    )
+
+    fun status(
+        successes: Int,
+        failures: Int,
+        updatedAt: String?,
+        nowMillis: Long
+    ): String = if (
+        isEvidenceFresh(updatedAt, nowMillis) &&
+        SkillLearningPolicy.isReliable(successes, failures)
+    ) "verified" else "candidate"
+
+    fun retryBudget(
+        successes: Int,
+        failures: Int,
+        updatedAt: String?,
+        nowMillis: Long
+    ): Int? = if (isEvidenceFresh(updatedAt, nowMillis)) {
+        SkillLearningPolicy.retryBudget(successes, failures)
+    } else {
+        null
+    }
 }
 
 /**
@@ -135,21 +178,31 @@ internal object NavigationKnowledgeStore {
                     )
                     var successes = 0
                     var failures = 0
+                    var previousUpdatedAt: String? = null
                     database.rawQuery(
-                        "SELECT success_count, failure_count FROM learned_recipes WHERE recipe_id = ?",
+                        "SELECT success_count, failure_count, updated_at FROM learned_recipes WHERE recipe_id = ?",
                         arrayOf(recipeId)
                     ).use { cursor ->
                         if (cursor.moveToFirst()) {
                             successes = cursor.getInt(0).coerceAtLeast(0)
                             failures = cursor.getInt(1).coerceAtLeast(0)
+                            previousUpdatedAt = cursor.getString(2)
                         }
                     }
 
-                    if (succeeded) successes = (successes + 1).coerceAtMost(Int.MAX_VALUE)
-                    else failures = (failures + 1).coerceAtMost(Int.MAX_VALUE)
+                    val nowMillis = System.currentTimeMillis()
+                    val counters = NavigationRecipePolicy.nextCounters(
+                        successes,
+                        failures,
+                        previousUpdatedAt,
+                        nowMillis,
+                        succeeded
+                    )
+                    successes = counters.successes
+                    failures = counters.failures
 
-                    val updatedAt = java.time.Instant.ofEpochMilli(System.currentTimeMillis()).toString()
-                    val status = NavigationRecipePolicy.status(successes, failures)
+                    val updatedAt = java.time.Instant.ofEpochMilli(nowMillis).toString()
+                    val status = NavigationRecipePolicy.status(successes, failures, updatedAt, nowMillis)
                     val evidence = JSONObject()
                         .put("source", "SAHAB_TASK_ACTION_VERIFIER")
                         .put("outcome", if (succeeded) "verified_success" else "verified_failure")
@@ -195,6 +248,55 @@ internal object NavigationKnowledgeStore {
             }
         } catch (_: Exception) {
             false
+        }
+    }
+
+    /**
+     * Returns a retry budget only for a fresh recipe tied to this exact app
+     * and structural starting screen. Missing/stale evidence stays unknown.
+     */
+    @Synchronized
+    fun retryBudget(
+        context: Context,
+        packageName: String,
+        skillId: String,
+        screenFingerprint: String,
+        nowMillis: Long
+    ): Int? {
+        if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")) ||
+            packageName == context.applicationContext.packageName ||
+            !skillId.matches(Regex("^[a-z_]{1,64}$")) ||
+            !screenFingerprint.matches(Regex("^[a-f0-9]{64}$"))
+        ) return null
+
+        return try {
+            val databaseFile = ensureDatabase(context.applicationContext)
+            val database = SQLiteDatabase.openDatabase(
+                databaseFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READONLY
+            )
+            try {
+                val recipeId = NavigationRecipePolicy.recipeId(
+                    packageName, skillId, screenFingerprint
+                )
+                database.rawQuery(
+                    "SELECT success_count, failure_count, updated_at FROM learned_recipes WHERE recipe_id = ?",
+                    arrayOf(recipeId)
+                ).use { cursor ->
+                    if (!cursor.moveToFirst()) return@use null
+                    NavigationRecipePolicy.retryBudget(
+                        cursor.getInt(0).coerceAtLeast(0),
+                        cursor.getInt(1).coerceAtLeast(0),
+                        cursor.getString(2),
+                        nowMillis
+                    )
+                }
+            } finally {
+                database.close()
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
