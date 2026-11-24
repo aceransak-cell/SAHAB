@@ -624,3 +624,20 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - **Next gate:** verify AIUnit service exported/permission metadata and establish a supported client contract before considering a runtime adapter.
 
 - Follow-up P0 source review aligned `currentApplicationRoot()` window ordering with the screen snapshot reader and focused-editor resolver: active application window first, then focused window, then layer. This avoids screen identity and interaction targeting choosing different application windows in multi-window states. Source-only change; no build/test/device validation was run.
+
+## Screen-reader research and OCR wiring (2026-11-25)
+
+- Reviewed the current Android screen-reading stack and external references: Android's official AccessibilityService guidance, Google's open-source TalkBack implementation, ML Kit Text Recognition v2 language coverage, and PaddleOCR PP-OCRv5 multilingual recognition documentation.
+- Repository baseline inspected before this work: `main` at `ea71fd7314d0e71ced29f80df047d56525ba927e`, app version `0.43.11` / versionCode `58`.
+- Fixed a missing runtime connection: the spoken `ReadScreen` command previously called the accessibility-tree-only reader even though the screenshot/OCR pipeline existed. It now calls `readScreenWithOcr`, merging Android semantic labels with visual text OCR.
+- OCR now uses a crop derived from the current application root bounds, reducing keyboard/system-overlay text contamination. OCR word boxes are translated back to full screenshot coordinates so downstream geometry/fusion remains aligned. The full screenshot remains available to the optional visual candidate classifier; privacy redaction still occurs before OCR.
+- Current OCR backends remain Tesseract Arabic+English and ML Kit Latin. Google's official ML Kit v2 list does not include Arabic, so ML Kit is not treated as an Arabic fallback.
+- Research finding: PaddleOCR PP-OCRv5 publishes an Arabic mobile recognition model. It is a promising next OCR backend, but it is not yet integrated: a compatible text detector, Android/ONNX export, model integrity/provenance, APK/runtime size, latency and OnePlus 13 accuracy still need qualification before replacing or supplementing Tesseract.
+- Visual icon limitation remains explicit: the 300-class catalog is a taxonomy, not a trained 300-class detector. The currently wired ONNX classifier is a narrow NAV_001 Back-button candidate classifier; it does not recognize arbitrary Android icons. No unverified model or guessed tap target was added.
+- External references:
+  - Android AccessibilityService and screenshot APIs: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+  - Android accessibility service guide: https://developer.android.com/guide/topics/ui/accessibility/service
+  - Google TalkBack source: https://github.com/google/talkback
+  - ML Kit Text Recognition v2 supported languages: https://developers.google.com/ml-kit/vision/text-recognition/v2/languages
+  - PaddleOCR PP-OCRv5 multilingual models: https://github.com/PaddlePaddle/PaddleOCR/blob/main/docs/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.en.md
+- Source-only change. No Gradle build, unit tests, lint, APK installation, or OnePlus 13 device validation was run. P0 remains open pending the user's real-device verification.
