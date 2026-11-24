@@ -31,6 +31,7 @@ class ArticleReaderActivity : Activity() {
     private var extractionStarted = false
     private var extractionGeneration = 0
     private var lastUrl = ""
+    private var awaitingGeminiKey = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,10 +52,11 @@ class ArticleReaderActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::webView.isInitialized &&
-            !extractionStarted &&
+            awaitingGeminiKey &&
             GeminiApiKeyVault.isConfigured(this) &&
             webView.url?.startsWith("https://") == true
         ) {
+            awaitingGeminiKey = false
             handler.postDelayed({ startArticleReading() }, 250L)
         }
     }
@@ -181,9 +183,11 @@ class ArticleReaderActivity : Activity() {
     private fun startArticleReading() {
         if (extractionStarted) return
         if (!GeminiApiKeyVault.isConfigured(this)) {
+            awaitingGeminiKey = true
             status.text = "لإكمال التلخيص، اضغط إعداد Gemini وأضف مفتاح Google AI Studio. لم أرسل أي طلب قبل ضبط المفتاح."
             return
         }
+        awaitingGeminiKey = false
         extractionStarted = true
         val generation = extractionGeneration
         status.text = "أقرأ متن المقالة وأنزل تدريجياً حتى نهايتها..."
@@ -283,6 +287,7 @@ class ArticleReaderActivity : Activity() {
     private fun failReading(message: String) {
         status.text = message
         extractionStarted = false
+        awaitingGeminiKey = false
     }
 
     private fun dp(value: Int): Int =
