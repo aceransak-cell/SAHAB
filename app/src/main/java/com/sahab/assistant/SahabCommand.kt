@@ -52,6 +52,7 @@ sealed class SahabCommand {
     data object ReadScreen : SahabCommand()
     data object ReadResults : SahabCommand()
     data object ReadAndSummarizeCurrentArticle : SahabCommand()
+    data class SearchWeb(val query: String) : SahabCommand()
     data object BrightnessUp : SahabCommand()
     data object BrightnessDown : SahabCommand()
     data object OpenChatGPT : SahabCommand()
