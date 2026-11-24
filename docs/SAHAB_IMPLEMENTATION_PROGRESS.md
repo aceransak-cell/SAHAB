@@ -295,3 +295,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - The lease is process-local and currently global across editor targets. Future IME and other in-process adapters must use the same coordinator; cross-process coordination is not claimed.
 - Tests authored but not executed. No Gradle build, lint, GitHub Actions, APK installation, or physical-device test was run.
 - **Next:** perform a focused integration audit of all remaining raw ACTION_SET_TEXT / ACTION_PASTE / ACTION_SET_SELECTION call sites and migrate only the remaining editor mutations; then add adapter/IME contract wiring without registering or enabling an IME until its lifecycle implementation is complete.
+
+
+### Phase E8 — mutation call-site integration review (2026-11-24)
+
+- Re-read the primary editor mutation owners and their task/command entry points after E4–E7.
+- Confirmed that the raw ACTION_SET_TEXT, ACTION_PASTE, and ACTION_SET_SELECTION calls in the inspected editor owners are located inside target-bound transaction paths protected by InteractionSessionCoordinator. The paste fallback is reachable only after explicit ACTION_PASTE rejection.
+- Confirmed that SEND and search SUBMIT remain separate explicit actions and are not inferred from a successful editor mutation.
+- Scope note: this was a focused source-level review of the editor owners and their main callers, not a full build, static-analysis run, exhaustive repository-wide search, or device test.
+- No Gradle build, tests, lint, GitHub Actions, APK installation, or physical-device test was run.
+- **Next:** complete a repository-wide search for any alternate text mutation adapter, then begin the IME adapter contract/lifecycle work without enabling or registering an incomplete IME.
