@@ -433,3 +433,13 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - The remaining raw ACTION_SET_TEXT, ACTION_PASTE, and ACTION_SET_SELECTION calls in the inspected editor owners are inside the target-bound transaction paths and are covered by the shared session lease. The clipboard fallback remains reachable only after explicit paste rejection.
 - Explicit message sending and search submission remain separate user-intent actions; they are not routed through the editor mutation lease or treated as typing.
 - This was a source-level call-site review only. It does not establish build correctness, provider behavior, or device-level reliability.
+
+
+### Input method admission contract — 2026-11-24
+
+- Added a content-free InputMethodEditorSnapshot contract carrying the editor package, optional field ID, input type, selection offsets, sensitivity classification, Accessibility target identity/generation, and InputConnection availability. It deliberately excludes editor hint text, surrounding text, and typed payload.
+- InputMethodRoutePolicy permits only supported ordinary editor classes (text, number, phone, date/time), a live matching package/target/generation, valid selection offsets, an available InputConnection, NORMAL sensitivity, and a bounded non-empty payload length.
+- Password variations (text password, visible password, web password, and numeric password), OTP/unknown/protected sensitivity, unsupported input classes, stale targets, unavailable connections, and invalid lengths are rejected.
+- InteractionSessionCoordinator now exposes acquireInputMethodLease(), which applies the policy and acquires the same global lease with INPUT_METHOD route ownership. A future InputMethodService must revalidate the same target/generation after acquisition, mutate once, verify via fresh InputConnection evidence, and release in finally.
+- This is policy/contract groundwork only. No InputMethodService, keyboard UI, manifest service declaration, IME settings flow, or InputConnection mutation has been added or enabled.
+- Unit tests were added for admission, protected/stale rejection, and route lease ownership; they have not been executed.
