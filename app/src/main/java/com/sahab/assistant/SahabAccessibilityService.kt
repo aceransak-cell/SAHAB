@@ -26,13 +26,16 @@ class SahabAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val accessibilityEvent = event ?: return
-        val packageName = accessibilityEvent.packageName?.toString() ?: return
+        val root = currentApplicationRoot() ?: rootInActiveWindow ?: return
+        val packageName = root.packageName?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: accessibilityEvent.packageName?.toString()?.takeIf { it.isNotBlank() }
+            ?: return
         val invalidatingEvent = accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
             accessibilityEvent.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED
         interactionGenerationTracker.observe(packageName, invalidatingEvent)
         AppFocusMemory.record(packageName)
-        val root = rootInActiveWindow ?: return
         if (ScreenContextMemory.currentPackage(this)?.let { it != packageName } == true) {
             ScreenResultMemory.clear()
             ScreenOcrMemory.clear()
@@ -47,10 +50,6 @@ class SahabAccessibilityService : AccessibilityService() {
     fun currentInteractionGeneration(): Long =
         interactionGenerationTracker.current()
 
-    /**
-     * Resolves the focused editor in the requested application window while
-     * the system IME may be the active window. No editor text is retained.
-     */
     /**
      * Returns the highest-priority application window, excluding the system
      * keyboard and accessibility overlays even when one of them is active.
