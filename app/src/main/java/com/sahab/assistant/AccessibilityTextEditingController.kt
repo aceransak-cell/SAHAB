@@ -59,10 +59,8 @@ internal class AccessibilityTextEditingController(
                 result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INTERACTION_SESSION_BUSY")
             }
         ) {
-            val rootCurrent = service.rootInActiveWindow
-                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "WINDOW_LOST_BEFORE_WRITE")
-            val fieldCurrent = AccessibilityNodeQueries.findUniqueFocusedEditable(rootCurrent)
-                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_BEFORE_WRITE")
+            val (rootCurrent, fieldCurrent) = service.focusedEditableApplicationTarget()
+            ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_BEFORE_WRITE")
             val currentTarget = snapshotFor(fieldCurrent, rootCurrent)
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_BEFORE_WRITE")
             if (!targetBefore.identifiesSameTarget(currentTarget) ||
@@ -81,10 +79,8 @@ internal class AccessibilityTextEditingController(
                 return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "ACTION_REJECTED")
             }
 
-            val rootAfter = service.rootInActiveWindow
-                ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_ACCEPT")
-            val fieldAfter = AccessibilityNodeQueries.findUniqueFocusedEditable(rootAfter)
-                ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_UNAVAILABLE_AFTER_ACCEPT")
+            val (rootAfter, fieldAfter) = service.focusedEditableApplicationTarget()
+            ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_UNAVAILABLE_AFTER_ACCEPT")
             val targetAfter = snapshotFor(fieldAfter, rootAfter)
                 ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_AFTER_ACCEPT")
             if (!targetBefore.identifiesSameTarget(targetAfter)) {
@@ -166,10 +162,8 @@ internal class AccessibilityTextEditingController(
                 result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INTERACTION_SESSION_BUSY")
             }
         ) {
-            val rootCurrent = service.rootInActiveWindow
-                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "WINDOW_LOST_BEFORE_SELECT")
-            val fieldCurrent = AccessibilityNodeQueries.findUniqueFocusedEditable(rootCurrent)
-                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_BEFORE_SELECT")
+            val (rootCurrent, fieldCurrent) = service.focusedEditableApplicationTarget()
+            ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_BEFORE_SELECT")
             val currentTarget = snapshotFor(fieldCurrent, rootCurrent)
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_BEFORE_SELECT")
             if (!targetBefore.identifiesSameTarget(currentTarget) ||
@@ -189,10 +183,8 @@ internal class AccessibilityTextEditingController(
             if (!accepted) {
                 return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SELECTION_ACTION_REJECTED")
             }
-            val rootAfter = service.rootInActiveWindow
-                ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_SELECT")
-            val fieldAfter = AccessibilityNodeQueries.findUniqueFocusedEditable(rootAfter)
-                ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_UNAVAILABLE_AFTER_SELECT")
+            val (rootAfter, fieldAfter) = service.focusedEditableApplicationTarget()
+            ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_UNAVAILABLE_AFTER_SELECT")
             val targetAfter = snapshotFor(fieldAfter, rootAfter)
                 ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_AFTER_SELECT")
             if (!targetBefore.identifiesSameTarget(targetAfter)) {
@@ -466,10 +458,8 @@ internal class AccessibilityTextEditingController(
                 editFailure(action, targetBefore, "${reason}_INTERACTION_SESSION_BUSY")
             }
         ) {
-            val rootCurrent = service.rootInActiveWindow
-                ?: return@withLease editFailure(action, targetBefore, "${reason}_WINDOW_LOST_BEFORE_DISPATCH")
-            val fieldCurrent = AccessibilityNodeQueries.findUniqueFocusedEditable(rootCurrent)
-                ?: return@withLease editFailure(action, targetBefore, "${reason}_TARGET_LOST_BEFORE_DISPATCH")
+            val (rootCurrent, fieldCurrent) = service.focusedEditableApplicationTarget()
+            ?: return@withLease editFailure(action, targetBefore, "${reason}_TARGET_LOST_BEFORE_DISPATCH")
             val currentTarget = snapshotFor(fieldCurrent, rootCurrent)
                 ?: return@withLease editFailure(action, targetBefore, "${reason}_TARGET_NOT_IDENTIFIABLE_BEFORE_DISPATCH")
             if (!targetBefore.identifiesSameTarget(currentTarget) ||
@@ -490,10 +480,8 @@ internal class AccessibilityTextEditingController(
                 return@withLease editFailure(action, targetBefore, "${reason}_ACTION_REJECTED")
             }
 
-            val rootAfter = service.rootInActiveWindow
-                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_WINDOW_UNAVAILABLE_AFTER_ACCEPT")
-            val fieldAfter = AccessibilityNodeQueries.findUniqueFocusedEditable(rootAfter)
-                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNAVAILABLE_AFTER_ACCEPT")
+            val (rootAfter, fieldAfter) = service.focusedEditableApplicationTarget()
+            ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNAVAILABLE_AFTER_ACCEPT")
             val targetAfter = snapshotFor(fieldAfter, rootAfter)
                 ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNIDENTIFIABLE_AFTER_ACCEPT")
             if (!targetBefore.identifiesSameTarget(targetAfter)) {
@@ -526,10 +514,8 @@ internal class AccessibilityTextEditingController(
                 )
             }
 
-            val rootVerified = service.rootInActiveWindow
-                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_WINDOW_UNAVAILABLE_AFTER_CURSOR")
-            val fieldVerified = AccessibilityNodeQueries.findUniqueFocusedEditable(rootVerified)
-                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNAVAILABLE_AFTER_CURSOR")
+            val (rootVerified, fieldVerified) = service.focusedEditableApplicationTarget()
+            ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNAVAILABLE_AFTER_CURSOR")
             val verifiedTarget = snapshotFor(fieldVerified, rootVerified)
                 ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNIDENTIFIABLE_AFTER_CURSOR")
             if (!targetBefore.identifiesSameTarget(verifiedTarget)) {
