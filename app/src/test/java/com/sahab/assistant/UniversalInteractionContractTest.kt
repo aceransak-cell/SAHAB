@@ -243,3 +243,28 @@ class DictationTargetPolicyTest {
         assertFalse(DictationTargetPolicy.matchesRecognitionTarget(invalid, snapshot(generation = -1L)))
     }
 }
+
+
+class ClipboardPastePolicyTest {
+    @Test
+    fun pasteRequiresExactTextAndCollapsedCursorAfterInsertedPayload() {
+        assertTrue(
+            ClipboardPastePolicy.isPasteVerified(
+                expectedText = "hello world",
+                observedText = "hello world",
+                expectedCursor = 11L,
+                observedSelectionStart = 11,
+                observedSelectionEnd = 11
+            )
+        )
+    }
+
+    @Test
+    fun pasteRejectsTextOrSelectionMismatchAndUnavailableSelection() {
+        assertFalse(ClipboardPastePolicy.isPasteVerified("hello", "hello!", 5L, 5, 5))
+        assertFalse(ClipboardPastePolicy.isPasteVerified("hello", "hello", 4L, 4, 4))
+        assertFalse(ClipboardPastePolicy.isPasteVerified("hello", "hello", 5L, 4, 4))
+        assertFalse(ClipboardPastePolicy.isPasteVerified("hello", "hello", 5L, -1, -1))
+        assertFalse(ClipboardPastePolicy.isPasteVerified("hello", "hello", Int.MAX_VALUE.toLong()+1L, Int.MIN_VALUE, Int.MIN_VALUE))
+    }
+}
