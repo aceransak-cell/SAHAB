@@ -151,6 +151,26 @@ internal object AcceptedMutationPostconditionPolicy {
 }
 
 /**
+ * Exact postcondition for a one-shot Accessibility text edit.
+ * Text and the collapsed UTF-16 cursor must both match on the same editor.
+ */
+internal object TextEditPostconditionPolicy {
+    fun isVerified(
+        expectedText: String,
+        observedText: String?,
+        expectedCursor: Long,
+        observedSelectionStart: Int,
+        observedSelectionEnd: Int
+    ): Boolean {
+        if (expectedCursor < 0L || expectedCursor > expectedText.length.toLong()) return false
+        val cursor = expectedCursor.toInt()
+        return observedText == expectedText &&
+            observedSelectionStart == cursor &&
+            observedSelectionEnd == cursor
+    }
+}
+
+/**
  * Content-free snapshot of an Android InputMethod editor session.
  *
  * The editor package and Accessibility target must agree. Selection offsets
