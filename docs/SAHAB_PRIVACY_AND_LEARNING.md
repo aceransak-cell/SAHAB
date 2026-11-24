@@ -56,3 +56,11 @@ These are source-level privacy and learning controls. They have not been verifie
 - When an exact external-app package, action-shape skill ID, and structural starting-screen fingerprint are available, retry adaptation uses only that matching recipe. Missing/stale evidence starts with the neutral bounded budget rather than borrowing another app's aggregate success rate.
 - The aggregate action-shape counters remain a fallback only when app/screen context is unavailable. Recipe identities are hashes of package + action-shape ID + structural screen fingerprint; no field values or screen text are included.
 - Dictation recognition binds one route and one target at recognition start. A changed app, window, editor, generation, or input route discards the transcript. The Accessibility append transaction receives and checks the original target again before mutation.
+
+
+## Local diagnostics recovery and synchronization boundary
+
+- Diagnostics accept only fixed uppercase event codes, positive timestamps, and optional Boolean outcomes. Invalid stored entries are ignored during recovery and display; new valid events can still be appended.
+- The event history is capped at 100 entries and display requests are clamped to 1–100. The store contains no free-form event payload.
+- Repository audit found no Google Drive or other cloud-sync implementation. Learning, diagnostics, and app preferences are local; do not assume they are synchronized or recoverable from another device.
+- Android application backup is disabled in the manifest. This is a separate platform backup setting, not a substitute for an explicit export/sync design.
