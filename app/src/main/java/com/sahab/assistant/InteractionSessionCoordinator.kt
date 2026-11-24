@@ -35,6 +35,18 @@ internal object InteractionSessionCoordinator {
         return true
     }
 
+    /**
+     * InputMethodService must pass the same admission policy as Accessibility
+     * and acquire the shared lease before touching its InputConnection.
+     */
+    fun acquireInputMethodLease(
+        editor: InputMethodEditorSnapshot,
+        textLength: Int
+    ): InteractionSessionLease? {
+        if (!InputMethodRoutePolicy.canCommitText(editor, textLength)) return null
+        return acquire(editor.target, UniversalInputRoute.INPUT_METHOD)
+    }
+
     @Synchronized
     fun currentLease(): InteractionSessionLease? = activeLease
 
