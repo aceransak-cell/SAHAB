@@ -51,6 +51,42 @@ class SahabAccessibilityService : AccessibilityService() {
      * Resolves the focused editor in the requested application window while
      * the system IME may be the active window. No editor text is retained.
      */
+    /**
+     * Resolves one focused, safe editor from an Android application window.
+     * The input-method window is deliberately excluded: rootInActiveWindow may
+     * point at a system/IME surface while the app editor remains focused.
+     */
+    internal fun focusedEditableApplicationTarget(): Pair<AccessibilityNodeInfo, AccessibilityNodeInfo>? {
+        val availableWindows = runCatching { windows }.getOrNull()
+        if (availableWindows != null) {
+            val candidates = availableWindows
+                .filter {
+                    it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+                }
+                .sortedWith(
+                    compareByDescending<android.view.accessibility.AccessibilityWindowInfo> { it.isActive }
+                        .thenByDescending { it.isFocused }
+                        .thenByDescending { it.layer }
+                )
+                .mapNotNull { window ->
+                    val root = runCatching { window.root }.getOrNull() ?: return@mapNotNull null
+                    val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+                        ?: return@mapNotNull null
+                    if (field.packageName?.toString() != root.packageName?.toString()) {
+                        return@mapNotNull null
+                    }
+                    root to field
+                }
+            return candidates.singleOrNull()
+        }
+
+        // OEM fallback is allowed only when window enumeration itself failed.
+        // If Android returned a real window list, never substitute the IME root.
+        val root = rootInActiveWindow ?: return null
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return null
+        return root to field
+    }
+
     internal fun focusedInteractionTargetSnapshotForPackage(
         expectedPackage: String
     ): InteractionTargetSnapshot? {
