@@ -537,3 +537,7 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - ClipboardCopyPolicy accepts only the `(-1, -1)` no-selection sentinel or valid in-bounds selection/caret offsets. Invalid or partially missing selection metadata fails closed; it cannot accidentally expand a requested selection into a full-field copy.
 - The voice command executor consumes typed outcomes and never retries an ambiguous copy. Content remains transient and is not logged or persisted.
 - Added pure policy coverage; tests are authored but not executed. No build or runtime validation was performed.
+
+### ChatGPT code-block copy
+
+The dedicated code-copy control is a typed CLIPBOARD transaction, not a generic screen-text copy. SAHAB must resolve exactly one explicit code-copy button inside the ChatGPT app, bind it to package/window/node identity and the current interaction generation, acquire the global interaction lease, re-resolve the same unique control, then click once. A rejected click is a definite failure. After an accepted click, clipboard change is only a limited postcondition: nonblank bounded content differing from the prior clipboard can verify an update, while unchanged/unreadable content is AMBIGUOUS. Identical-to-previous code cannot be proven as a successful update with the current Accessibility evidence and must not trigger a retry. Clipboard payload is transient and excluded from logs, learning, and transaction metadata.
