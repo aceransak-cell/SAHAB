@@ -81,12 +81,12 @@ internal class VoiceTextEditingCommandExecutor(
                 reportKeyboardDismiss(SahabAccessibilityService.dismissKeyboard())
             }
             SahabCommand.CopySelection -> {
-                reportVerified(
-                    action = "COPY_TEXT",
-                    verified = SahabAccessibilityService.copyFocusedText(),
-                    source = ActionEvidenceSource.CLIPBOARD,
-                    successMessage = "نسخت النص إلى الحافظة وتحققت من محتواها.",
-                    failureMessage = "لم أجد نصاً صالحاً للنسخ أو تعذر التحقق من محتوى الحافظة."
+                reportTransaction(
+                    "COPY_TEXT",
+                    SahabAccessibilityService.copyFocusedTextTransaction(),
+                    "نسخت النص المحدد أو محتوى الحقل النشط وتحققت من الحافظة.",
+                    "لم أجد نصاً صالحاً للنسخ أو تغير الحقل قبل تنفيذ العملية.",
+                    "بدأ تحديث الحافظة لكن تعذر التحقق من محتواها."
                 )
             }
             SahabCommand.CopyChatGptCodeBlock -> {
