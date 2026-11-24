@@ -222,6 +222,8 @@ class SahabInputMethodService : InputMethodService() {
     companion object {
         @Volatile private var instance: SahabInputMethodService? = null
 
+        fun hasActiveEditor(): Boolean = instance?.inputSessionActive == true
+
         fun commitTextTransaction(value: String): UniversalInteractionResult? =
             instance?.takeIf { it.inputSessionActive }?.commitTextTransaction(value)
     }
