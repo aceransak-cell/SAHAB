@@ -49,6 +49,7 @@ class SahabInputMethodService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        if (dictationTarget != null) stopDictation()
         inputSessionActive = false
         dictationTarget = null
         statusView?.text = "انتهى حقل الإدخال"
