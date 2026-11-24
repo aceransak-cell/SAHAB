@@ -485,3 +485,10 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Dictation recognition cycles capture the current safe editor target before speech recognition begins. The final transcript is discarded unless the same package/window/view/class/generation remains focused at callback time.
 - The policy fails closed when no target existed at recognition start or when the editor changes. The guard runs before VoiceInputRouter, preventing both IME and Accessibility routes from mutating a later field.
 - Accessibility and IME still retain their own immediate transaction preconditions/postconditions; this session guard does not replace them.
+
+
+### Clipboard paste postcondition hardening — 2026-11-24
+
+- Clipboard paste success now requires exact full-field text plus a collapsed selection at the expected post-insert cursor. Missing selection evidence is not treated as success.
+- Once ACTION_PASTE or the explicit-rejection fallback ACTION_SET_TEXT is accepted, a failed postcondition returns AMBIGUOUS. Callers must not retry another mutation after that outcome.
+- Clipboard data remains transient and is not included in result metadata or logs.
