@@ -317,3 +317,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - IME service registration and UI are intentionally deferred. The current contract does not yet dispatch InputConnection mutations and does not claim IME readiness.
 - No Gradle build, tests, lint, GitHub Actions, APK installation, or physical-device test was run.
 - **Next:** implement the actual InputMethodService lifecycle and minimal user-controlled input surface; capture EditorInfo without persisting sensitive metadata, verify the active Accessibility target before and after commitText, and register the service only when the full one-shot transaction and user enablement flow are implemented.
+
+
+### Phase E10 — voice-first InputMethodService integration (2026-11-24)
+
+- Added SahabInputMethodService with a minimal voice-first input surface; it reuses the existing SahabVoiceService and adds no speech engine or second microphone owner.
+- Added an explicit ACTION_START_DICTATION entry point so the IME's user action starts the existing voice service in dictation mode.
+- Added a package-bound Accessibility window resolver so the IME can identify the focused application editor while the system IME window is shown.
+- Implemented a one-shot InputConnection commit transaction: read current EditorInfo/extracted selection, verify matching package and safe target, acquire the INPUT_METHOD lease, revalidate editor/target/selection, call commitText once, then verify exact inserted text before the cursor and the expected collapsed selection on the same target.
+- Integrated VoiceInputRouter to prefer the IME transaction only when the SAHAB IME has an active editor. Accessibility append remains the route when the IME is not active. A failed or ambiguous IME dispatch never falls through to a second mutation route.
+- Registered the service with BIND_INPUT_METHOD and Arabic subtype metadata. Android still requires the user to explicitly enable/select SAHAB; no default keyboard is changed programmatically.
+- No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device validation was run. InputConnection behavior and active-window target resolution require testing on OnePlus 13 / Android 16 and representative third-party editors.
+- **Next:** audit the complete IME lifecycle and editor sensitivity classification, add focused transaction tests around the pure pre/postcondition policy, then provide an in-app shortcut to Android input-method settings only after verifying the existing settings UI conventions.
