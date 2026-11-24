@@ -19,7 +19,7 @@ class GoogleSearchCommandParserTest {
     @Test
     fun parsesEnglishGoogleSearch() {
         assertEquals(
-            SahabCommand.SearchWeb("Android accessibility APIs"),
+            SahabCommand.SearchWeb(ArabicCommandVocabulary.normalize("Android accessibility APIs")),
             VoiceCommandParser.parse("Google search Android accessibility APIs")
         )
     }
