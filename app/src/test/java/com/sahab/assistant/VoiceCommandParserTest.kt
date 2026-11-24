@@ -515,3 +515,23 @@ class HorizontalSwipeCommandTest {
         assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("يسار"))
     }
 }
+
+
+class VoiceTextFormattingIntentParserTest {
+    @Test
+    fun recognizesExplicitArabicAndEnglishFormattingRequests() {
+        assertEquals(SahabCommand.FormatText(SahabCommand.TextFormatStyle.BOLD), VoiceCommandParser.parse("اجعل النص عريضاً"))
+        assertEquals(SahabCommand.FormatText(SahabCommand.TextFormatStyle.ITALIC), VoiceCommandParser.parse("خلي النص مائل"))
+        assertEquals(SahabCommand.FormatText(SahabCommand.TextFormatStyle.UNDERLINE), VoiceCommandParser.parse("ضع خط تحت النص"))
+        assertEquals(SahabCommand.FormatText(SahabCommand.TextFormatStyle.STRIKETHROUGH), VoiceCommandParser.parse("اشطب النص"))
+        assertEquals(SahabCommand.FormatText(SahabCommand.TextFormatStyle.BOLD), VoiceCommandParser.parse("bold"))
+        assertEquals(SahabCommand.FormatText(SahabCommand.TextFormatStyle.ITALIC), VoiceCommandParser.parse("italic"))
+    }
+
+    @Test
+    fun formattingIntentDoesNotBecomeTypingOrSend() {
+        assertFalse(VoiceCommandParser.parse("اجعل النص عريضاً") is SahabCommand.TypeText)
+        assertFalse(VoiceCommandParser.parse("اجعل النص عريضاً") == SahabCommand.SendMessage)
+        assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("عريض"))
+    }
+}
