@@ -239,33 +239,52 @@ internal class AccessibilityClipboardController(
             }
         }
 
-        val pasteAccepted = fieldBefore.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        if (pasteAccepted) {
-            // Accepted-but-unverifiable is terminal: never issue ACTION_SET_TEXT
-            // or another paste after this point.
-            return verifyAcceptedMutation(targetBefore, "PASTE")
-        }
-
-        // ACTION_SET_TEXT is a fallback only after an explicit ACTION_PASTE
-        // rejection, and only if the same target still owns focus/generation.
-        val beforeFallback = currentTarget()
-            ?: return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_AFTER_PASTE_REJECTION")
-        val (fallbackField, fallbackTarget) = beforeFallback
-        if (!targetBefore.identifiesSameTarget(fallbackTarget) ||
-            service.currentInteractionGeneration() != targetBefore.generation
-        ) {
-            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_CHANGED_BEFORE_FALLBACK")
-        }
-        val fallbackAccepted = fallbackField.performAction(
-            AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, expected)
+        return InteractionSessionCoordinator.withLease(
+            targetBefore,
+            UniversalInputRoute.CLIPBOARD,
+            onBusy = {
+                result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INTERACTION_SESSION_BUSY")
             }
-        )
-        if (!fallbackAccepted) {
-            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "FALLBACK_ACTION_REJECTED")
+        ) {
+            val beforeDispatch = currentTarget()
+                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_BEFORE_PASTE")
+            val (currentField, currentSnapshot) = beforeDispatch
+            if (!targetBefore.identifiesSameTarget(currentSnapshot) ||
+                service.currentInteractionGeneration() != targetBefore.generation ||
+                currentField.text?.toString().orEmpty() != before
+            ) {
+                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_OR_TEXT_CHANGED_BEFORE_PASTE")
+            }
+
+            val pasteAccepted = currentField.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            if (pasteAccepted) {
+                // Accepted-but-unverifiable is terminal: never issue ACTION_SET_TEXT
+                // or another paste after this point.
+                return@withLease verifyAcceptedMutation(targetBefore, "PASTE")
+            }
+
+            // ACTION_SET_TEXT is a fallback only after an explicit ACTION_PASTE
+            // rejection, and only if the same target still owns focus/generation.
+            val beforeFallback = currentTarget()
+                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_AFTER_PASTE_REJECTION")
+            val (fallbackField, fallbackTarget) = beforeFallback
+            if (!targetBefore.identifiesSameTarget(fallbackTarget) ||
+                service.currentInteractionGeneration() != targetBefore.generation ||
+                fallbackField.text?.toString().orEmpty() != before
+            ) {
+                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_CHANGED_BEFORE_FALLBACK")
+            }
+            val fallbackAccepted = fallbackField.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, expected)
+                }
+            )
+            if (!fallbackAccepted) {
+                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "FALLBACK_ACTION_REJECTED")
+            }
+            verifyAcceptedMutation(targetBefore, "FALLBACK")
         }
-        return verifyAcceptedMutation(targetBefore, "FALLBACK")
     }
 
     fun pasteIntoFocusedField(): Boolean =
