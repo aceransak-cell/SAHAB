@@ -356,3 +356,10 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Added the shortcut without changing existing settings callbacks or first-run accessibility behavior.
 - No Gradle build, tests, lint, GitHub Actions, APK installation, or device test was run.
 - **Next:** execute the documented manual device-validation plan after the user explicitly enables SAHAB on the test device; then continue migrating remaining interaction routes and improve the IME's editor lifecycle feedback.
+
+
+### Phase E14 — IME discoverability metadata (2026-11-24)
+
+- Added the localized IME description resource to the registered Android service declaration so the system input-method settings can display what SAHAB's voice-first keyboard does.
+- This is descriptive metadata only; it does not alter enablement, selection, permissions, or default keyboard state.
+- No build, tests, lint, Actions, APK installation, or device test was run.
