@@ -193,21 +193,21 @@ internal class VoiceTextEditingCommandExecutor(
             }
             is SahabCommand.TypeText -> {
                 val dictation = isDictationMode()
-                val verified = if (dictation) {
-                    SahabAccessibilityService.appendText(command.text)
+                val result = if (dictation) {
+                    SahabAccessibilityService.appendTextTransaction(command.text)
                 } else {
-                    SahabAccessibilityService.typeFocusedFieldVerified(command.text).first
+                    SahabAccessibilityService.typeTextTransaction(command.text)
                 }
-                reportVerified(
-                    action = if (dictation) "DICTATION_APPEND" else "TYPE_TEXT",
-                    verified = verified,
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = if (dictation) {
-                        "أضفت النص إلى الحقل وتحققت من النتيجة."
+                reportTransaction(
+                    if (dictation) "DICTATION_APPEND" else "TYPE_TEXT",
+                    result,
+                    if (dictation) {
+                        "أضفت النص إلى الحقل وتحققت من النص وموضع المؤشر."
                     } else {
                         "أدخلت النص في الحقل وتحققت من مطابقته."
                     },
-                    failureMessage = "لم أتمكن من إثبات إدخال النص كاملاً؛ لم أكرر الكتابة."
+                    "لم أتمكن من إدخال النص قبل قبول العملية.",
+                    "قد يكون النص أُدخل، لكن تعذر التحقق من النص أو المؤشر."
                 )
             }
             else -> return false
