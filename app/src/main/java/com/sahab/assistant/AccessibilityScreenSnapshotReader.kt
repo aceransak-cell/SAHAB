@@ -27,7 +27,7 @@ internal object AccessibilityScreenSnapshotReader {
         val availableWindows = runCatching { service.windows }.getOrNull()
         val windowSnapshots = availableWindows.orEmpty()
             .asSequence()
-            .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            .filter { isApplicationWindow(it.type) }
             .mapNotNull { window ->
                 val root = runCatching { window.root }.getOrNull() ?: return@mapNotNull null
                 val snapshot = capture(
@@ -83,6 +83,9 @@ internal object AccessibilityScreenSnapshotReader {
             windows = ordered.map { it.first }
         )
     }
+
+    internal fun isApplicationWindow(type: Int): Boolean =
+        type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
 
     private fun emptySnapshot(
         metrics: DisplayMetrics,
