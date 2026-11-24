@@ -20,9 +20,15 @@ internal object SahabHologramStyleCommand {
     }
     fun direction(raw: String): Int? {
         val text=ArabicTextNormalizer.forMatching(raw)
+        val nextAliases = setOf(
+            "غير الستايل", "بدل الستايل", "غير الواجهة", "بدل الواجهة",
+            "غير التصميم", "بدل التصميم", "غير شكل سحاب", "بدل شكل سحاب",
+            "change style", "change interface"
+        )
+        val previousAliases = setOf("ارجع للتصميم السابق", "الستايل السابق", "الواجهة السابقة")
         return when {
-            listOf("التصميم التالي","التصميم اللي بعده","التصميم القادم","التالي","next design").any(text::contains) -> 1
-            listOf("التصميم السابق","التصميم اللي قبله","السابق","previous design").any(text::contains) -> -1
+            text in nextAliases || listOf("التصميم التالي","التصميم اللي بعده","التصميم القادم","التالي","next design").any(text::contains) -> 1
+            text in previousAliases || listOf("التصميم السابق","التصميم اللي قبله","السابق","previous design").any(text::contains) -> -1
             else -> null
         }
     }
