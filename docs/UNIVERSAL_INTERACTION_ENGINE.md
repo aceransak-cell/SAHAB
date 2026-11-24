@@ -541,3 +541,8 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 ### ChatGPT code-block copy
 
 The dedicated code-copy control is a typed CLIPBOARD transaction, not a generic screen-text copy. SAHAB must resolve exactly one explicit code-copy button inside the ChatGPT app, bind it to package/window/node identity and the current interaction generation, acquire the global interaction lease, re-resolve the same unique control, then click once. A rejected click is a definite failure. After an accepted click, clipboard change is only a limited postcondition: nonblank bounded content differing from the prior clipboard can verify an update, while unchanged/unreadable content is AMBIGUOUS. Identical-to-previous code cannot be proven as a successful update with the current Accessibility evidence and must not trigger a retry. Clipboard payload is transient and excluded from logs, learning, and transaction metadata.
+
+
+### Clipboard pre-dispatch consistency
+
+A paste transaction snapshots the focused editor text/selection and clipboard payload before entering the shared lease, then re-reads all three under the lease immediately before ACTION_PASTE. It must prove exact equality of field text, selection endpoints, and clipboard payload as well as target identity and generation. Any difference is a pre-mutation failure and the paste action is not dispatched. For the dedicated ChatGPT code-copy click, the previous clipboard snapshot is taken only after lease acquisition; after an accepted click the ChatGPT window and interaction generation must still be current before a clipboard change can be treated as evidence. Loss of that window after acceptance is ambiguous, not a retry condition.
