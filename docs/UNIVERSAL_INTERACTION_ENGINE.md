@@ -471,3 +471,10 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 
 - The package-bound focused-editor resolver now gathers candidates across application windows and returns a target only when exactly one safe focused editor exists across the matching package's windows.
 - It no longer returns the first match from the active window when another application window exposes a second focused editable candidate. Multiple matches fail closed.
+
+
+### User-controlled IME settings entry — 2026-11-24
+
+- Added a dedicated “تفعيل لوحة سحاب الصوتية” entry to the existing home-screen settings group.
+- The entry opens Android's ACTION_INPUT_METHOD_SETTINGS through the existing safe settings launcher. It does not enable SAHAB, select it as the default keyboard, or change system settings on the user's behalf.
+- The user must explicitly enable SAHAB in Android's keyboard list and then select it using the system keyboard picker.
