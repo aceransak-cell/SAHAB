@@ -90,12 +90,12 @@ internal class VoiceTextEditingCommandExecutor(
                 )
             }
             SahabCommand.CopyChatGptCodeBlock -> {
-                reportVerified(
-                    action = "COPY_CHATGPT_CODE_BLOCK",
-                    verified = SahabAccessibilityService.copyChatGptCodeBlock(),
-                    source = ActionEvidenceSource.CLIPBOARD,
-                    successMessage = "نسخت محتوى مربع الكود من زر النسخ الخاص به وتحققت من الحافظة.",
-                    failureMessage = "لم أنسخ شيئاً: يلزم مربع كود واحد ظاهر بزر «Copy code / نسخ الكود» واضح."
+                reportTransaction(
+                    "COPY_CHATGPT_CODE_BLOCK",
+                    SahabAccessibilityService.copyChatGptCodeBlockTransaction(),
+                    "تغيرت الحافظة بعد الضغط على زر نسخ الكود.",
+                    "لم أجد زر نسخ كود وحيداً صالحاً، أو تغيرت نافذته قبل الضغط.",
+                    "قُبل الضغط لكن تعذر إثبات تحديث الحافظة؛ راجعها ولن أكرر النسخ تلقائياً."
                 )
             }
             SahabCommand.PasteIntoField -> {
