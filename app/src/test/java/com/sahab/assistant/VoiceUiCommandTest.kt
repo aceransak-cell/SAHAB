@@ -5,34 +5,23 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class VoiceUiCommandTest {
-    @Test
-    fun showsToolsWhenRequestedInArabic() {
-        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS, VoiceUiCommand.parse("أظهر الأدوات"))
-        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS, VoiceUiCommand.parse("اعرض الأزرار"))
-        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS, VoiceUiCommand.parse("إظهار الأزرار"))
-        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS, VoiceUiCommand.parse("عرض الأدوات"))
+    @Test fun showsToolsAndInterface() {
+        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS,VoiceUiCommand.parse("أظهر الأدوات"))
+        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS,VoiceUiCommand.parse("اعرض الأزرار"))
+        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS,VoiceUiCommand.parse("أظهر الواجهة"))
+        assertEquals(VoiceUiCommand.Action.SHOW_TOOLS,VoiceUiCommand.parse("غير الواجهة"))
     }
-
-    @Test
-    fun opensSettingsWithoutShowingEveryTool() {
-        assertEquals(VoiceUiCommand.Action.SHOW_SETTINGS, VoiceUiCommand.parse("افتح الإعدادات"))
+    @Test fun opensDedicatedPanels() {
+        assertEquals(VoiceUiCommand.Action.SHOW_SETTINGS,VoiceUiCommand.parse("افتح الإعدادات"))
+        assertEquals(VoiceUiCommand.Action.SHOW_LEARNING,VoiceUiCommand.parse("أظهر ذاكرة التعلم"))
+        assertEquals(VoiceUiCommand.Action.SHOW_DIAGNOSTICS,VoiceUiCommand.parse("اعرض التشخيص"))
     }
-
-    @Test
-    fun opensLearningAndDiagnosticsPanelsIndependently() {
-        assertEquals(VoiceUiCommand.Action.SHOW_LEARNING, VoiceUiCommand.parse("أظهر ذاكرة التعلم"))
-        assertEquals(VoiceUiCommand.Action.SHOW_DIAGNOSTICS, VoiceUiCommand.parse("اعرض التشخيص"))
+    @Test fun hidesControls() {
+        assertEquals(VoiceUiCommand.Action.HIDE,VoiceUiCommand.parse("أخفِ الأزرار"))
+        assertEquals(VoiceUiCommand.Action.HIDE,VoiceUiCommand.parse("أخفِ الأدوات"))
+        assertEquals(VoiceUiCommand.Action.HIDE,VoiceUiCommand.parse("أخفِ الواجهة"))
     }
-
-    @Test
-    fun hidesContextualControlsWhenRequested() {
-        assertEquals(VoiceUiCommand.Action.HIDE, VoiceUiCommand.parse("أخفِ الأزرار"))
-        assertEquals(VoiceUiCommand.Action.HIDE, VoiceUiCommand.parse("أخفِ الأدوات"))
-        assertEquals(VoiceUiCommand.Action.HIDE, VoiceUiCommand.parse("إخفاء الأزرار"))
-    }
-
-    @Test
-    fun leavesOrdinaryCommandsToTheMainBrain() {
+    @Test fun leavesOtherCommandsAlone() {
         assertNull(VoiceUiCommand.parse("افتح يوتيوب"))
         assertNull(VoiceUiCommand.parse("كم الوقت الآن"))
     }

@@ -1,3 +1,12 @@
+## Unreleased — five premium voice-reactive identities
+
+- Replace the former five generic hologram styles with Nebula Bloom, Quantum Lattice, Silk Vortex, Obsidian Echo, and Aurora Prism, rendered natively with Android Canvas.
+- Keep all visual renderers independent from microphone capture, Android SpeechRecognizer, and command execution; the existing RMS-driven energy and listening/analysis modes remain the shared animation input.
+- Add Arabic and English spoken aliases, persistent design selection, and explicit next/previous design cycling.
+- Extend voice shortcuts to show or hide the interface and contextual tools while retaining settings, learning, diagnostics, dictation, and ordinary Android command routing.
+- Add regression tests for premium design names, English aliases, cycling, and interface controls.
+- Source-only update. No Gradle build, unit tests, lint, Actions run, APK installation, or device verification has been performed.
+
 ## Unreleased — post-0.43.10 architecture work
 
 - Introduce `SahabBrain` as the single typed interpretation entry point used by the voice service; keep interpretation separate from Android-side execution.

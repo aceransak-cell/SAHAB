@@ -5,37 +5,25 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SahabHologramStyleCommandTest {
-    @Test
-    fun recognizesAllFiveExplicitArabicDesignRequests() {
-        assertEquals(
-            SahabHologramView.Design.CRYSTAL,
-            SahabHologramStyleCommand.parse("غير التصميم إلى النواة البلورية")
-        )
-        assertEquals(
-            SahabHologramView.Design.NEURAL,
-            SahabHologramStyleCommand.parse("بدل الستايل إلى الموجة العصبية")
-        )
-        assertEquals(
-            SahabHologramView.Design.PLASMA,
-            SahabHologramStyleCommand.parse("استخدم تصميم البلازما السائلة")
-        )
-        assertEquals(
-            SahabHologramView.Design.EYE,
-            SahabHologramStyleCommand.parse("اختار تصميم العين الرقمية")
-        )
-        assertEquals(
-            SahabHologramView.Design.DIAMOND,
-            SahabHologramStyleCommand.parse("اجعل التصميم الماسة الهولوغرافية")
-        )
+    @Test fun recognizesFiveArabicPremiumDesigns() {
+        assertEquals(SahabHologramView.Design.NEBULA,SahabHologramStyleCommand.parse("غير التصميم إلى زهرة السديم"))
+        assertEquals(SahabHologramView.Design.QUANTUM,SahabHologramStyleCommand.parse("بدل الستايل إلى الشبكة الكمية"))
+        assertEquals(SahabHologramView.Design.SILK,SahabHologramStyleCommand.parse("استخدم تصميم الدوامة الحريرية"))
+        assertEquals(SahabHologramView.Design.OBSIDIAN,SahabHologramStyleCommand.parse("اختار تصميم صدى السبج"))
+        assertEquals(SahabHologramView.Design.AURORA,SahabHologramStyleCommand.parse("اجعل التصميم منشور الشفق"))
     }
-
-    @Test
-    fun acceptsShortExactStyleNamesButNotIncidentalMentions() {
-        assertEquals(
-            SahabHologramView.Design.NEURAL,
-            SahabHologramStyleCommand.parse("الموجة العصبية")
-        )
-        assertNull(SahabHologramStyleCommand.parse("أحب الموجات العصبية في الموسيقى"))
+    @Test fun recognizesEnglishAliases() {
+        assertEquals(SahabHologramView.Design.NEBULA,SahabHologramStyleCommand.parse("change design to Nebula Bloom"))
+        assertEquals(SahabHologramView.Design.QUANTUM,SahabHologramStyleCommand.parse("use Quantum Lattice"))
+        assertEquals(SahabHologramView.Design.AURORA,SahabHologramStyleCommand.parse("Aurora Prism"))
+    }
+    @Test fun cyclesOnlyOnExplicitRequests() {
+        assertEquals(1,SahabHologramStyleCommand.direction("التصميم التالي"))
+        assertEquals(-1,SahabHologramStyleCommand.direction("التصميم السابق"))
+        assertNull(SahabHologramStyleCommand.direction("افتح يوتيوب"))
+    }
+    @Test fun ignoresIncidentalMentions() {
+        assertNull(SahabHologramStyleCommand.parse("أحب الزهور الكونية في الموسيقى"))
         assertNull(SahabHologramStyleCommand.parse("افتح يوتيوب"))
     }
 }

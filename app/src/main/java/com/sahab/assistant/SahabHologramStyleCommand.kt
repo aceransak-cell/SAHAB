@@ -1,35 +1,27 @@
 package com.sahab.assistant
 
-/** Parses explicit Arabic voice requests for one of Sahab's five visual identities. */
+/** Resolves explicit Arabic or English requests for the five premium visual identities. */
 internal object SahabHologramStyleCommand {
     fun parse(raw: String): SahabHologramView.Design? {
-        val text = ArabicTextNormalizer.forMatching(raw)
-        if (text.isBlank()) return null
-
-        val hasStyleIntent = listOf(
-            "غير التصميم", "بدل التصميم", "غير الستايل", "بدل الستايل",
-            "غير شكل", "بدل شكل", "اجعل التصميم", "اجعل الستايل",
-            "اختر تصميم", "اختار تصميم", "استخدم تصميم", "استعمل تصميم",
-            "اعرض تصميم", "اعرض الستايل", "خلي التصميم", "خل التصميم"
-        ).any(text::contains)
-
-        val isExactStyleName = SahabHologramView.Design.values().any { design ->
-            val name = ArabicTextNormalizer.forMatching(design.spokenName)
-            text == name || text == "تصميم $name" || text == "ستايل $name"
-        }
-        if (!hasStyleIntent && !isExactStyleName) return null
-
+        val text=ArabicTextNormalizer.forMatching(raw)
+        if(text.isBlank()) return null
+        val intent=listOf("غير التصميم","بدل التصميم","غير الستايل","بدل الستايل","غير شكل","بدل شكل","اجعل التصميم","اجعل الستايل","اختر تصميم","اختار تصميم","استخدم تصميم","استعمل تصميم","اعرض تصميم","اعرض الستايل","خلي التصميم","خل التصميم","switch design","change design","use theme","set theme").any(text::contains)
+        val exact=SahabHologramView.Design.values().any { val n=ArabicTextNormalizer.forMatching(it.spokenName); text==n || text=="تصميم "+n || text=="ستايل "+n }
+        if(!intent && !exact) return null
         return when {
-            listOf("الماسه", "ماسه", "الماسة", "هولوغرافيه", "هولوغرافية", "diamond")
-                .any(text::contains) -> SahabHologramView.Design.DIAMOND
-            listOf("العين الرقميه", "العين الرقمية", "تصميم العين", "ستايل العين", "عين رقميه")
-                .any(text::contains) -> SahabHologramView.Design.EYE
-            listOf("البلازما", "السائله", "السائلة", "liquid")
-                .any(text::contains) -> SahabHologramView.Design.PLASMA
-            listOf("الموجه العصبيه", "الموجة العصبية", "الموجه", "الموجة", "neural")
-                .any(text::contains) -> SahabHologramView.Design.NEURAL
-            listOf("البلوريه", "البلورية", "البلوره", "البلورة", "الكريستال", "crystal")
-                .any(text::contains) -> SahabHologramView.Design.CRYSTAL
+            listOf("زهرة السديم","زهره السديم","السديم","nebula","bloom").any(text::contains) -> SahabHologramView.Design.NEBULA
+            listOf("الشبكة الكمية","الشبكه الكميه","الشبكة","كمي","quantum","lattice").any(text::contains) -> SahabHologramView.Design.QUANTUM
+            listOf("الدوامة الحريرية","الدوامه الحريريه","الحرير","silk","vortex").any(text::contains) -> SahabHologramView.Design.SILK
+            listOf("صدى السبج","صدي السبج","السبج","obsidian","echo").any(text::contains) -> SahabHologramView.Design.OBSIDIAN
+            listOf("منشور الشفق","منشور","الشفق","aurora","prism").any(text::contains) -> SahabHologramView.Design.AURORA
+            else -> null
+        }
+    }
+    fun direction(raw: String): Int? {
+        val text=ArabicTextNormalizer.forMatching(raw)
+        return when {
+            listOf("التصميم التالي","التصميم اللي بعده","التصميم القادم","التالي","next design").any(text::contains) -> 1
+            listOf("التصميم السابق","التصميم اللي قبله","السابق","previous design").any(text::contains) -> -1
             else -> null
         }
     }
