@@ -399,12 +399,23 @@ internal class AccessibilityTextEditingController(
         val packageName = root.packageName?.toString().orEmpty()
         val identity = textFieldIdentity(field)
         val current = field.text?.toString().orEmpty()
-        val previous = TextEditHistory.undoValue(packageName, identity, current)
+        val entry = TextEditHistory.undoEntry(packageName, identity, current)
             ?: return editFailure(UniversalInteractionAction.UNDO, snapshotFor(field, root), "NO_VALID_UNDO_ENTRY")
+        if (!TextEditHistoryPolicy.isSelectionRestorable(
+                entry.before, entry.beforeSelectionStart, entry.beforeSelectionEnd
+            )
+        ) return editFailure(
+            UniversalInteractionAction.UNDO,
+            snapshotFor(field, root),
+            "UNDO_SELECTION_SNAPSHOT_UNAVAILABLE"
+        )
         val selection = selectionSnapshot(field)
         val result = applyVerifiedTextEditTransaction(
-            field, current, previous, previous.length, selection.first, selection.second,
-            UniversalInteractionAction.UNDO, "UNDO_TEXT_EDIT", recordUndo = false
+            field, current, entry.before, entry.beforeSelectionEnd,
+            selection.first, selection.second,
+            UniversalInteractionAction.UNDO, "UNDO_TEXT_EDIT", recordUndo = false,
+            expectedSelectionStart = entry.beforeSelectionStart,
+            expectedSelectionEnd = entry.beforeSelectionEnd
         )
         if (result.isVerifiedSuccess) TextEditHistory.consume()
         return result
@@ -443,10 +454,15 @@ internal class AccessibilityTextEditingController(
         originalSelectionEnd: Int,
         action: UniversalInteractionAction,
         reason: String,
-        recordUndo: Boolean = true
+        recordUndo: Boolean = true,
+        expectedSelectionStart: Int = expectedCursor,
+        expectedSelectionEnd: Int = expectedCursor
     ): UniversalInteractionResult {
         if (field.isPassword || expected.length > 10_000 || expected == before ||
-            expectedCursor !in 0..expected.length
+            expectedCursor !in 0..expected.length ||
+            expectedSelectionStart !in 0..expected.length ||
+            expectedSelectionEnd !in 0..expected.length ||
+            expectedSelectionStart > expectedSelectionEnd
         ) return editFailure(action, null, "${reason}_INVALID_PLAN")
 
         val rootBefore = service.rootInActiveWindow
@@ -524,8 +540,8 @@ internal class AccessibilityTextEditingController(
             val selectionAccepted = fieldAfter.performAction(
                 AccessibilityNodeInfo.ACTION_SET_SELECTION,
                 Bundle().apply {
-                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, expectedCursor)
-                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, expectedCursor)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, expectedSelectionStart)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, expectedSelectionEnd)
                 }
             )
             if (!selectionAccepted) {
@@ -545,10 +561,11 @@ internal class AccessibilityTextEditingController(
             }
 
             val textVerified = fieldVerified.text?.toString() == expected
-            val postconditionVerified = TextEditPostconditionPolicy.isVerified(
+            val postconditionVerified = TextEditPostconditionPolicy.isSelectionVerified(
                 expectedText = expected,
                 observedText = fieldVerified.text?.toString(),
-                expectedCursor = expectedCursor.toLong(),
+                expectedSelectionStart = expectedSelectionStart,
+                expectedSelectionEnd = expectedSelectionEnd,
                 observedSelectionStart = fieldVerified.textSelectionStart,
                 observedSelectionEnd = fieldVerified.textSelectionEnd
             )
@@ -557,7 +574,11 @@ internal class AccessibilityTextEditingController(
                 postconditionVerified = postconditionVerified
             )
             if (outcome == ActionOutcome.VERIFIED_SUCCESS && recordUndo) {
-                TextEditHistory.record(packageName, identity, before, expected)
+                TextEditHistory.record(
+                    packageName, identity, before, expected,
+                    beforeSelectionStart = originalSelectionStart,
+                    beforeSelectionEnd = originalSelectionEnd
+                )
             }
             UniversalInteractionResult(
                 action, outcome, UniversalInputRoute.ACCESSIBILITY, targetBefore,
