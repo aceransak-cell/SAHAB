@@ -2,6 +2,7 @@ package com.sahab.assistant
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Intent
 import android.graphics.Rect
 import android.graphics.Path
 import android.os.Bundle
@@ -170,6 +171,11 @@ class SahabAccessibilityService : AccessibilityService() {
             generation = currentInteractionGeneration()
         )
         return snapshot.takeIf { it.isIdentifiable }
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        if (instance === this) instance = null
+        return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
