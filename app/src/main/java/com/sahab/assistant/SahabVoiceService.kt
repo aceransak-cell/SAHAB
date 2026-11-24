@@ -21,6 +21,7 @@ class SahabVoiceService : Service() {
     }
     private var active = false
     private var dictationMode = false
+    private var dictationModeGeneration = 0L
     private var taskGeneration = 0L
     private var interruptedTaskNotice: String? = null
     private val taskState = TaskExecutionState()
@@ -65,11 +66,11 @@ class SahabVoiceService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START_DICTATION -> {
-                dictationMode = true
+                setDictationModeState(true)
                 startListening()
             }
             ACTION_STOP_DICTATION -> {
-                dictationMode = false
+                setDictationModeState(false)
                 saveStatus("أوقفت وضع الإملاء؛ بقي الاستماع العام وفق حالته الحالية.")
             }
             ACTION_START, null -> startListening()
@@ -127,6 +128,7 @@ class SahabVoiceService : Service() {
         if (!active || recognitionInProgress || !recognitionLifecycle.beginSession()) return
 
         val generation = ++recognizerGeneration
+        val modeGeneration = dictationModeGeneration
         recognitionInProgress = true
         recognitionResultHandled = false
         handler.removeCallbacks(recognitionWatchdog)
@@ -182,8 +184,13 @@ class SahabVoiceService : Service() {
                     consecutiveWatchdogTimeouts = 0
                     consecutiveLanguageUnavailableFailures = 0
                     handler.removeCallbacks(recognitionWatchdog)
-                    if (text.isNotBlank()) handleRecognizedText(text)
-                    else saveStatusQuietly("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
+                    if (modeGeneration != dictationModeGeneration) {
+                        saveStatusQuietly("تجاهلت نتيجة بدأت قبل تغيير وضع الإملاء.")
+                    } else if (text.isNotBlank()) {
+                        handleRecognizedText(text)
+                    } else {
+                        saveStatusQuietly("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
+                    }
                     scheduleRecognitionRestart(RECOGNITION_RESTART_DELAY_MS)
                 }
             }
@@ -269,7 +276,7 @@ class SahabVoiceService : Service() {
             this,
             ::saveStatus,
             { dictationMode },
-            { enabled -> dictationMode = enabled },
+            { enabled -> setDictationModeState(enabled) },
             { taskState.isActive() },
             ::executePlan,
             ::executeCommand
@@ -349,7 +356,7 @@ class SahabVoiceService : Service() {
             handler = handler,
             taskState = taskState,
             isDictationMode = { dictationMode },
-            setDictationMode = { dictationMode = it },
+            setDictationMode = { setDictationModeState(it) },
             isActive = { active },
             isRecognitionInProgress = { recognitionInProgress },
             setRecognitionResultHandled = { recognitionResultHandled = it },
@@ -388,10 +395,16 @@ class SahabVoiceService : Service() {
         brightnessController.set(percent)
     }
 
+    private fun setDictationModeState(enabled: Boolean) {
+        if (dictationMode == enabled) return
+        dictationMode = enabled
+        dictationModeGeneration++
+    }
+
     private fun stopListening() {
         active = false
         recognitionLifecycle.stop()
-        dictationMode = false
+        setDictationModeState(false)
         taskGeneration++
         taskState.cancel()
         TaskCheckpointStore.clear(this)
