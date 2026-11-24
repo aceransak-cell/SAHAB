@@ -26,7 +26,7 @@ internal class VoiceTaskTextInputHandler(
         finish: (String, Boolean?) -> Unit
     ) {
         val posted = handler.post {
-            if (!isCurrentTask(generation)) return@post@post
+            if (!isCurrentTask(generation)) return@post
             val transaction = if (action.chatComposerOnly) {
                 SahabAccessibilityService.typeIntoMessageFieldTransaction(action.text)
             } else {
