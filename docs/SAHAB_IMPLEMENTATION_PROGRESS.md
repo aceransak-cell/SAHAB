@@ -469,3 +469,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - The command executor now consumes the typed result and reports ambiguous outcomes separately. No automatic second click or fallback route exists.
 - Source-level change only; no build, tests, lint, Actions, APK installation, or device validation was run.
 
+
+
+### E25 — clipboard pre-dispatch race and post-click verification hardening — 2026-11-24
+
+- Audited the unified clipboard controller, the command executor call sites, the service instance/static facades, and the shared interaction lease coordinator. The application clipboard operations are centralized in `AccessibilityClipboardController`; command paths for ordinary copy, ChatGPT code copy, and paste all consume typed transactions. Boolean methods remain compatibility wrappers and do not implement a second clipboard route.
+- Found a paste race: clipboard text and field selection were captured before lease acquisition, but selection and clipboard contents were not both revalidated immediately before ACTION_PASTE. A clipboard update while waiting for the lease could therefore cause the operation to paste a different value than the one used to compute the expected postcondition.
+- Paste now re-reads clipboard contents under the lease and validates exact field text, exact selection endpoints, target identity, generation, and exact clipboard payload immediately before dispatch. Any mismatch is a pre-mutation VERIFIED_FAILURE; no paste action is sent.
+- ChatGPT code-copy now captures the previous clipboard value only after acquiring the lease, avoiding false success caused by a clipboard change that occurred while waiting. After the click is accepted, it also requires the ChatGPT window and generation to remain current before interpreting clipboard change as evidence. Accepted click with window loss is AMBIGUOUS and is never retried.
+- Added pure policy coverage for unchanged field text, selection, and clipboard snapshot. Clipboard payload remains transient and is not logged or placed in result metadata.
+- Source-level verification only. No build, tests, lint, Actions, APK installation, or device validation was run.
