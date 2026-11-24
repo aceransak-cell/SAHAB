@@ -75,13 +75,25 @@ internal class VoiceTextEditingCommandExecutor(
                 )
             }
             SahabCommand.PasteIntoField -> {
-                reportVerified(
-                    action = "PASTE_TEXT",
-                    verified = SahabAccessibilityService.pasteIntoFocusedField(),
-                    source = ActionEvidenceSource.FOCUSED_TEXT,
-                    successMessage = "لصقت محتوى الحافظة وتحققت من النص الناتج.",
-                    failureMessage = "لم أتمكن من إثبات لصق محتوى الحافظة بالكامل؛ لم أكرر عملية اللصق."
-                )
+                val result = SahabAccessibilityService.pasteIntoFocusedFieldTransaction()
+                if (result == null) {
+                    SahabDiagnostics.record(context, "PASTE_TEXT", false)
+                    saveStatus("خدمة إمكانية الوصول غير متاحة؛ لم أنفذ اللصق.")
+                } else {
+                    SahabDiagnostics.record(context, "PASTE_TEXT", result.isVerifiedSuccess)
+                    saveStatus(
+                        when (result.outcome) {
+                            ActionOutcome.VERIFIED_SUCCESS ->
+                                "لصقت محتوى الحافظة وتحققت من النص على الحقل نفسه."
+                            ActionOutcome.VERIFIED_FAILURE ->
+                                "لم يكتمل اللصق أو رُفض قبل ثبوت التغيير؛ لم أكرر العملية."
+                            ActionOutcome.AMBIGUOUS ->
+                                "قد يكون اللصق نُفذ، لكن تعذر التحقق من الحقل نفسه. راجع النص؛ لن أكرر اللصق تلقائياً."
+                            ActionOutcome.NOT_APPLICABLE ->
+                                "تعذر تحديد نتيجة عملية اللصق."
+                        }
+                    )
+                }
             }
             SahabCommand.SelectAllText -> {
                 reportVerified(
