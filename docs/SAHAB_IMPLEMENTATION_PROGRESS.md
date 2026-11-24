@@ -1,3 +1,13 @@
+## P0 — Accessibility screen-read path correction (2026-11-25)
+
+- Corrected screen snapshot selection to inspect Android application windows rather than whichever window is currently topmost. The system IME and accessibility/system overlays are excluded, preventing the keyboard from being mistaken for the app screen while it is open.
+- Kept a guarded fallback to `rootInActiveWindow` only when Android window enumeration is unavailable or empty; when Android reports only non-application windows, SAHAB now returns an empty screen snapshot instead of mislabeling an overlay as application content.
+- Added a regression test proving that application windows are accepted while input-method and system windows are rejected.
+- Changed the empty-screen explanation: if the Accessibility service is already connected but Android supplies no readable application window, SAHAB no longer incorrectly tells the user to enable the service.
+- Improved the settings action to distinguish the Accessibility toggle being enabled from the service actually being connected to the SAHAB process. If the toggle is on but the service is disconnected, the user is directed to restart the service from Android settings.
+- This is a source-level P0 correction only. No build, unit tests, lint, APK installation, or device validation was run. The service still requires the user's explicit Android approval; OEM restricted-settings policy cannot be bypassed by app code.
+- P0 is **not device-verified or complete** until the user enables the service and confirms live screen reading with the keyboard open/closed, plus app-window and system-dialog transitions on the OnePlus 13.
+
 ## 0.43.3 — restored reference execution paths
 
 - Reference artifact: user-supplied `SAHAB-debug-5.zip`, containing `app-debug.apk` only. The APK corresponds to the v0.3.0 / versionCode 5 source checkpoint.
