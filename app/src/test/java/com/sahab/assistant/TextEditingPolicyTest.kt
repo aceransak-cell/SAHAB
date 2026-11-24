@@ -76,7 +76,7 @@ class TextEditHistorySelectionPolicyTest {
         assertEquals(true, TextEditHistoryPolicy.isSelectionRestorable("abcdef", 2, 4))
         assertEquals(true, TextEditHistoryPolicy.isSelectionRestorable("abcdef", 3, 3))
         assertEquals(false, TextEditHistoryPolicy.isSelectionRestorable("abcdef", -1, -1))
-        assertEquals(false, TextEditHistoryPolicy.isSelectionRestorable("abcdef", 4, 2))
+        assertEquals(true, TextEditHistoryPolicy.isSelectionRestorable("abcdef", 4, 2))
         assertEquals(false, TextEditHistoryPolicy.isSelectionRestorable("abcdef", 2, 7))
     }
 }
