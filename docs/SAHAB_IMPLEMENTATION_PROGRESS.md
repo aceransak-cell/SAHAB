@@ -414,3 +414,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Added the pure AcceptedMutationPostconditionPolicy and deterministic tests. It returns VERIFIED_SUCCESS only when both target identity and the expected postcondition are verified; every other accepted-dispatch case is AMBIGUOUS.
 - Existing direct delete/replace/undo compatibility APIs still return Boolean. Their executor deliberately maps false to an unconfirmed/ambiguous result and does not retry, but they do not yet expose full typed reason codes to callers. This is the next migration boundary.
 - No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
+
+
+### Phase E20 — typed edit transactions and cursor verification (2026-11-24)
+
+- Migrated delete-previous-word, delete-selection, clear-field, newline insertion, unique text replacement, append/dictation append, and undo to typed UniversalInteractionResult transactions. Existing Boolean facades remain for compatibility, while voice command execution now consumes typed outcomes directly.
+- Each edit captures the original field text and selection offsets, resolves one unique safe focused target, acquires the shared Accessibility lease, and revalidates target identity, generation, text, and original selection immediately before dispatch.
+- Each accepted text mutation is followed by a single explicit ACTION_SET_SELECTION to the planned UTF-16 cursor position. The controller then re-resolves the unique focused editor and verifies the same target, exact full text, and exact collapsed cursor before reporting VERIFIED_SUCCESS.
+- If ACTION_SET_TEXT was accepted but the target/generation changes, the selection action is rejected, or text/cursor verification is missing or mismatched, the result is AMBIGUOUS. The executor reports that it will not retry automatically.
+- Added TextEditPostconditionPolicy and tests for exact text/cursor matches, mismatches, non-collapsed selection, negative offsets, overflow, and supplementary Unicode characters.
+- Undo history is still process-memory-only and is consumed only after the restored text and cursor are verified. The current undo operation restores the prior text with the cursor at its end; prior selection restoration is not yet captured.
+- No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
+- **Next:** inspect other mutation routes (formatting, selection-based copy, and IME/accessibility cross-route coordination) for equivalent exact postconditions; then perform the Android 16 validation only when explicitly requested.
