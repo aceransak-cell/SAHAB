@@ -35,6 +35,7 @@ internal object UniversalInteractionActionMapper {
             SahabCommand.InsertNewLine -> UniversalInteractionAction.INSERT
             is SahabCommand.ReplaceText -> UniversalInteractionAction.REPLACE
             SahabCommand.UndoTextEdit -> UniversalInteractionAction.UNDO
+            is SahabCommand.FormatText -> UniversalInteractionAction.FORMAT
             is SahabCommand.Tap,
             SahabCommand.TapReference,
             is SahabCommand.LongPress,
