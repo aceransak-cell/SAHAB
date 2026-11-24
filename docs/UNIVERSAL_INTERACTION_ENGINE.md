@@ -348,3 +348,6 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - The controller now depends on the concrete `SahabAccessibilityService` owner because the transaction needs its generation and snapshot lifecycle APIs; the only inspected construction site is that service's own lazy controller.
 - This is the first vertical slice of E1, not a completed universal session manager. Search, clipboard, append, selection, send, and IME remain unmigrated.
 - No build, unit tests, lint, Actions, APK install, or device test was run.
+
+
+**Identity refinement:** when a stable resource view ID exists, target matching uses package + window + view ID + class + generation and tolerates editor bounds changing as text expands. Bounds are used as the node-identity fallback only when both snapshots lack a resource view ID. Generation and window changes always invalidate the target.
