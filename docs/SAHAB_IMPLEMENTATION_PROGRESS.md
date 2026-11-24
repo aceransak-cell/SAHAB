@@ -597,3 +597,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - E40 closes the planned source implementation/documentation sequence through this phase. It does not declare SAHAB release-ready.
 
 **Verification boundary:** No Gradle build, unit tests, lint, GitHub Actions, APK assembly/installation, or Android 16 device test was run. All new tests remain authored but unexecuted. Do not mark the release gate passed until the audit checklist is completed.
+
+
+### Device AI capability audit — OnePlus 13 / Android 16 (2026-11-24)
+
+- Recorded the user-provided ADB evidence in `docs/DEVICE_AI_CAPABILITY_AUDIT.md`.
+- Confirmed firmware feature declarations for Qualcomm AICore / SM8750 and OPLUS PAI, plus installed AIUnit and Google AICore packages. These are capability indicators, not proof of third-party model access.
+- AIUnit package metadata lists `.core.AIUnitService` and optional native libraries `libaiboost.so`, `libaiboost_llm.so`, and `libaiboost_lvm.so`; however, the action resolver query returned no services and the exported state/client contract remain unverified.
+- AICore inference/gateway services are protected by system binding permissions. No attempt was made to bypass them or request privileged grants.
+- No QNN/HTP/SNPE filenames were found in the supplied search. Earlier DSP RPC/FastCV libraries do not establish an inference runtime or NPU access.
+- **Integration decision:** do not add an undocumented AIUnit/AICore binding or native-library loader. Preserve SAHAB's existing interaction/OCR/speech routes. Any future device-AI provider must be optional, use a documented public API, pass runtime capability checks, and retain a deterministic fallback.
+- Documentation only in this checkpoint. No Kotlin source, Gradle configuration, manifest permissions, or runtime behavior changed. No build, tests, lint, Actions, APK installation, service binding, or inference test was run.
+- **Next gate:** verify AIUnit service exported/permission metadata and establish a supported client contract before considering a runtime adapter.
