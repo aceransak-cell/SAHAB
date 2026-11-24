@@ -329,3 +329,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Registered the service with BIND_INPUT_METHOD and Arabic subtype metadata. Android still requires the user to explicitly enable/select SAHAB; no default keyboard is changed programmatically.
 - No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device validation was run. InputConnection behavior and active-window target resolution require testing on OnePlus 13 / Android 16 and representative third-party editors.
 - **Next:** audit the complete IME lifecycle and editor sensitivity classification, add focused transaction tests around the pure pre/postcondition policy, then provide an in-app shortcut to Android input-method settings only after verifying the existing settings UI conventions.
+
+
+### Phase E11 — IME sensitivity and postcondition hardening (2026-11-24)
+
+- Extended AccessibilityNodeQueries sensitivity classification to inspect autofill hints, hint text, content descriptions, and view resource IDs for OTP/verification semantics. The strings are transient classification inputs only; they are never copied into snapshots, logs, or learning memory.
+- Added InputMethodRoutePolicy.isCommitVerified and routed the service's postcondition through it. Verification requires exact inserted text immediately before the cursor and the expected collapsed selection, with integer overflow protection.
+- Added pure tests for exact success and text/cursor/selection/overflow mismatch cases.
+- Limitation retained: an unlabelled OTP field with ordinary inputType and no semantic/accessibility metadata cannot be reliably distinguished from ordinary input using Android editor metadata alone.
+- No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device test was run.
+- **Next:** complete a source-level compile-risk review of the new IME APIs and lifecycle, then add a settings shortcut and manual device test instructions; actual IME use remains unverified until the app is built, installed, and explicitly enabled by the user.
