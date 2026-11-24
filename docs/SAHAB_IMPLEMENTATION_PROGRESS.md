@@ -490,3 +490,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Added pure tests for valid/invalid saved selection ranges and exact undo selection postconditions.
 - Formatting remains unsupported: this phase does not add bold/italic/underline/strikethrough commands because Android Accessibility does not expose a portable, verifiable formatting contract across arbitrary apps. The engine must not report formatting success without app-specific evidence.
 - No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
+
+
+### E27 — explicit formatting intent and fail-closed execution — 2026-11-24
+
+- Added typed SahabCommand.FormatText with BOLD, ITALIC, UNDERLINE, and STRIKETHROUGH styles, and mapped it to the universal FORMAT action.
+- Added explicit Arabic and English voice phrases for those styles. Formatting requests are recognized as formatting intent rather than being mistaken for ordinary dictated text.
+- Execution is deliberately non-mutating: the executor reports that formatting is not yet supported for the current target because no app-specific control/state capability and reliable postcondition are implemented. It does not click a guessed toolbar button, rewrite text, or claim success.
+- Added parser tests for all four styles and mapper tests for FORMAT routing. Tests were authored but not run.
+- This is intent recognition and safe refusal only; it does not implement rich-text formatting or change editor content.
+- No build, tests, lint, GitHub Actions, APK installation, or device validation was run.
