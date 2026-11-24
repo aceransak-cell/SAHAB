@@ -456,3 +456,12 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - The IME does not persist EditorInfo, selection, surrounding text, dictated text, or clipboard contents. The current transaction keeps text only in the call stack for immediate verification.
 - The IME is visible in Android's available input-method settings, but the user must explicitly enable/select it. The app does not silently switch the system's default keyboard.
 - Source and manifest wiring were reviewed, but no build, tests, lint, device validation, or keyboard-selection flow was run. InputConnection postconditions remain device/app dependent and require real-device validation.
+
+
+### IME sensitivity and commit-postcondition hardening — 2026-11-24
+
+- Extended the existing unique focused-editor resolver to classify OTP/verification fields from transient autofill hints, hint text, content descriptions, and resource identifiers. These labels are inspected in memory only and are not retained in target snapshots or diagnostics.
+- The InputMethod adapter uses that resolver before accepting a target, so password/OTP candidates do not become NORMAL merely because EditorInfo reports an ordinary text class.
+- Extracted the InputConnection postcondition into InputMethodRoutePolicy.isCommitVerified. It requires exact text immediately before the cursor and the exact expected collapsed UTF-16 selection after commit, including overflow protection.
+- Added pure tests for exact match, extra/mismatched text, incorrect cursor, non-collapsed selection, and integer overflow. Tests remain unexecuted.
+- Limitation: an OTP field that exposes no password input type, autofill hint, semantic hint, content description, or identifiable resource name cannot be reliably distinguished from ordinary numeric/text input by Android's editor metadata alone. Device/app-specific validation remains necessary.
