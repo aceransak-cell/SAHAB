@@ -513,6 +513,11 @@ internal class AccessibilityTextEditingController(
                     action, targetBefore, "${reason}_TEXT_POSTCONDITION_MISMATCH_AFTER_ACCEPT"
                 )
             }
+            if (service.currentInteractionGeneration() != targetBefore.generation) {
+                return@withLease editAmbiguous(
+                    action, targetBefore, "${reason}_GENERATION_CHANGED_AFTER_TEXT_ACCEPT"
+                )
+            }
 
             // ACTION_SET_TEXT implementations differ in where they leave the
             // caret. Set the planned cursor explicitly, once, on the same target.
