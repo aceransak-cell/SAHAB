@@ -14,19 +14,24 @@ internal class VoiceInputRouter(
 ) {
     fun handle(
         spoken: String,
-        dictationRouteAtRecognitionStart: UniversalInputRoute?
+        dictationBindingAtRecognitionStart: DictationRecognitionBinding?
     ) {
         if (spoken.isBlank()) return
         val dictationWasActive = isDictationMode()
         // The route is fixed when recognition starts. Availability changes
         // during recognition cannot transfer this transcript to another editor.
         val imeOwnsEditor = dictationWasActive &&
-            dictationRouteAtRecognitionStart == UniversalInputRoute.INPUT_METHOD
+            dictationBindingAtRecognitionStart?.route == UniversalInputRoute.INPUT_METHOD
         val accessibilityOwnsEditor = dictationWasActive &&
-            dictationRouteAtRecognitionStart == UniversalInputRoute.ACCESSIBILITY
+            dictationBindingAtRecognitionStart?.route == UniversalInputRoute.ACCESSIBILITY
+        val expectedTarget = dictationBindingAtRecognitionStart?.target
         val focusedFieldAvailable = !dictationWasActive || when {
-            imeOwnsEditor -> SahabInputMethodService.currentDictationTargetSnapshot() != null
-            accessibilityOwnsEditor -> SahabAccessibilityService.hasFocusedTextField()
+            imeOwnsEditor -> expectedTarget?.identifiesSameTarget(
+                SahabInputMethodService.currentDictationTargetSnapshot()
+            ) == true
+            accessibilityOwnsEditor -> expectedTarget?.identifiesSameTarget(
+                SahabAccessibilityService.focusedInteractionTargetSnapshot()
+            ) == true
             else -> false
         }
         if(dictationWasActive && !focusedFieldAvailable) { setDictationMode(false); saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.") }
@@ -65,7 +70,9 @@ internal class VoiceInputRouter(
             val appended=when {
                 !focusedFieldAvailable -> false
                 imeOwnsEditor -> ime?.isVerifiedSuccess == true
-                accessibilityOwnsEditor -> SahabAccessibilityService.appendText(clean)
+                accessibilityOwnsEditor -> SahabAccessibilityService
+                    .appendTextTransaction(clean, expectedTarget)
+                    ?.isVerifiedSuccess == true
                 else -> false
             }
             if(appended) saveStatus(if(imeOwnsEditor) "تم إدخال الكلام عبر لوحة سحاب والتحقق من الحقل نفسه." else "تمت إضافة الكلام إلى النص عبر إمكانية الوصول.")
