@@ -435,3 +435,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - This complements the recognition-start target guard and each route's own immediate target/generation validation; it does not claim atomic ownership across Android system callbacks.
 - No build, unit tests, lint, GitHub Actions, APK installation, or physical-device validation was run.
 - **Next:** continue auditing non-mutating selection/copy and formatting commands for explicit scope and reliable postconditions; preserve the rule that unsupported formatting must not be reported as successful.
+
+### Phase E22 — focused-field clipboard copy boundary (2026-11-24)
+
+- Tightened the ordinary CopySelection path: it now requires exactly one focused, visible, enabled, NORMAL-sensitivity editable target. Password/OTP and ambiguous editors are rejected by the shared resolver.
+- Copy uses the selected UTF-16 range when valid; when no valid selection exists, the explicit copy request may copy only that same focused field's full value. It no longer falls back to scanning/copying arbitrary visible page text or the first editable node.
+- The copy operation acquires the shared CLIPBOARD lease and revalidates target identity, generation, field text, and selection offsets immediately before writing the clipboard. It reports success only when the clipboard reads back the exact copied value.
+- Added pure ClipboardCopyPolicy tests for selected-range behavior, focused-field fallback, missing/blank content, and size limits. Tests were added but not run.
+- ChatGPT code-block copy remains a separate explicit-control workflow; this phase does not broaden its scope.
+- No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
+- **Next:** inspect formatting commands and remaining copy/selection callers; unsupported formatting must fail clearly rather than infer success from an accepted click/action.
