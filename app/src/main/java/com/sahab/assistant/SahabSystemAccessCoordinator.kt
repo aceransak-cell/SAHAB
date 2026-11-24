@@ -87,9 +87,15 @@ internal class SahabSystemAccessCoordinator(
     }
 
     fun openAccessibilitySettings() {
-        if (isAccessibilityEnabled()) {
-            onStatus("خدمة سحاب لقراءة الشاشة والتحكم مفعّلة بالفعل.")
+        if (isAccessibilityEnabled() && SahabAccessibilityService.isEnabled()) {
+            onStatus("خدمة سحاب لقراءة الشاشة والتحكم مفعّلة ومتّصلة بنظام Android.")
             return
+        }
+        if (isAccessibilityEnabled() && !SahabAccessibilityService.isEnabled()) {
+            onStatus(
+                "إعداد إمكانية الوصول يظهر مفعّلاً، لكن خدمة سحاب لم تتصل بعملية التطبيق. " +
+                    "افتح إعدادات الوصول، أوقف خدمة سحاب ثم فعّلها مجدداً. إذا استمر الانقطاع فأعد تشغيل الهاتف."
+            )
         }
         if (openSettingsSafe(
                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
