@@ -93,3 +93,45 @@ class InteractionSessionCoordinatorTest {
         assertTrue(InteractionSessionCoordinator.release(first))
     }
 }
+
+
+    @Test
+    fun inputMethodMustPassAdmissionPolicyAndAcquireInputMethodRouteLease() {
+        val editor = InputMethodEditorSnapshot(
+            packageName = "example.app",
+            fieldId = 12,
+            inputType = 0x00000001,
+            selectionStart = 0,
+            selectionEnd = 0,
+            sensitivity = InteractionFieldSensitivity.NORMAL,
+            target = target(),
+            generation = 1L,
+            inputConnectionAvailable = true
+        )
+        val lease = InteractionSessionCoordinator.acquireInputMethodLease(editor, 5)
+        assertNotNull(lease)
+        assertTrue(lease!!.route == UniversalInputRoute.INPUT_METHOD)
+        assertTrue(InteractionSessionCoordinator.release(lease))
+    }
+
+    @Test
+    fun inputMethodCannotAcquireLeaseForProtectedOrStaleEditor() {
+        val protectedEditor = InputMethodEditorSnapshot(
+            packageName = "example.app",
+            fieldId = 12,
+            inputType = 0x00000001,
+            selectionStart = 0,
+            selectionEnd = 0,
+            sensitivity = InteractionFieldSensitivity.PASSWORD,
+            target = target(),
+            generation = 1L,
+            inputConnectionAvailable = true
+        )
+        assertNull(InteractionSessionCoordinator.acquireInputMethodLease(protectedEditor, 5))
+
+        val staleEditor = protectedEditor.copy(
+            sensitivity = InteractionFieldSensitivity.NORMAL,
+            generation = 2L
+        )
+        assertNull(InteractionSessionCoordinator.acquireInputMethodLease(staleEditor, 5))
+    }
