@@ -12,14 +12,23 @@ internal class VoiceInputRouter(
     private val executePlan: (SahabTaskPlan) -> Unit,
     private val executeCommand: (SahabCommand, String) -> Unit
 ) {
-    fun handle(spoken: String) {
-        if(spoken.isBlank()) return
-        val dictationWasActive=isDictationMode()
-        // Select one route for this transcript. If the IME owned the editor
-        // when routing began, a missing/failed IME result must never fall
-        // through to Accessibility and risk writing into a later field.
-        val imeOwnsEditor=dictationWasActive && SahabInputMethodService.hasActiveEditor()
-        val focusedFieldAvailable=!dictationWasActive || imeOwnsEditor || SahabAccessibilityService.hasFocusedTextField()
+    fun handle(
+        spoken: String,
+        dictationRouteAtRecognitionStart: UniversalInputRoute?
+    ) {
+        if (spoken.isBlank()) return
+        val dictationWasActive = isDictationMode()
+        // The route is fixed when recognition starts. Availability changes
+        // during recognition cannot transfer this transcript to another editor.
+        val imeOwnsEditor = dictationWasActive &&
+            dictationRouteAtRecognitionStart == UniversalInputRoute.INPUT_METHOD
+        val accessibilityOwnsEditor = dictationWasActive &&
+            dictationRouteAtRecognitionStart == UniversalInputRoute.ACCESSIBILITY
+        val focusedFieldAvailable = !dictationWasActive || when {
+            imeOwnsEditor -> SahabInputMethodService.currentDictationTargetSnapshot() != null
+            accessibilityOwnsEditor -> SahabAccessibilityService.hasFocusedTextField()
+            else -> false
+        }
         if(dictationWasActive && !focusedFieldAvailable) { setDictationMode(false); saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.") }
         val commandInput=DictationModePolicy.stripWakePrefix(spoken)
         if(!dictationWasActive) {
@@ -56,7 +65,8 @@ internal class VoiceInputRouter(
             val appended=when {
                 !focusedFieldAvailable -> false
                 imeOwnsEditor -> ime?.isVerifiedSuccess == true
-                else -> SahabAccessibilityService.appendText(clean)
+                accessibilityOwnsEditor -> SahabAccessibilityService.appendText(clean)
+                else -> false
             }
             if(appended) saveStatus(if(imeOwnsEditor) "تم إدخال الكلام عبر لوحة سحاب والتحقق من الحقل نفسه." else "تمت إضافة الكلام إلى النص عبر إمكانية الوصول.")
             else {
