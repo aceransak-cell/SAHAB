@@ -43,9 +43,7 @@ internal class AccessibilityTextEditingController(
             )
         }
 
-        val rootBefore = service.rootInActiveWindow
-            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
-        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
+        val (rootBefore, fieldBefore) = service.focusedEditableApplicationTarget()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
         val targetBefore = snapshotFor(fieldBefore, rootBefore)
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
@@ -148,9 +146,7 @@ internal class AccessibilityTextEditingController(
             reasonCode = code
         )
 
-        val rootBefore = service.rootInActiveWindow
-            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
-        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
+        val (rootBefore, fieldBefore) = service.focusedEditableApplicationTarget()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
         val targetBefore = snapshotFor(fieldBefore, rootBefore)
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
@@ -277,9 +273,7 @@ internal class AccessibilityTextEditingController(
         deletePreviousWordTransaction().isVerifiedSuccess
 
     fun deletePreviousWordTransaction(): UniversalInteractionResult {
-        val root = service.rootInActiveWindow
-            ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_ACTIVE_WINDOW")
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        val (root, field) = service.focusedEditableApplicationTarget()
             ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_UNIQUE_SAFE_TARGET")
         val before = field.text?.toString().orEmpty()
         val selection = readSelection(field, before.length)
@@ -301,9 +295,7 @@ internal class AccessibilityTextEditingController(
         deleteSelectionTransaction().isVerifiedSuccess
 
     fun deleteSelectionTransaction(): UniversalInteractionResult {
-        val root = service.rootInActiveWindow
-            ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_ACTIVE_WINDOW")
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        val (root, field) = service.focusedEditableApplicationTarget()
             ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_UNIQUE_SAFE_TARGET")
         val before = field.text?.toString().orEmpty()
         val selection = readSelection(field, before.length)
@@ -320,9 +312,7 @@ internal class AccessibilityTextEditingController(
         clearFocusedFieldTransaction().isVerifiedSuccess
 
     fun clearFocusedFieldTransaction(): UniversalInteractionResult {
-        val root = service.rootInActiveWindow
-            ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_ACTIVE_WINDOW")
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        val (root, field) = service.focusedEditableApplicationTarget()
             ?: return editFailure(UniversalInteractionAction.DELETE, null, "NO_UNIQUE_SAFE_TARGET")
         val before = field.text?.toString().orEmpty()
         if (before.isEmpty()) {
@@ -339,9 +329,7 @@ internal class AccessibilityTextEditingController(
         insertNewLineTransaction().isVerifiedSuccess
 
     fun insertNewLineTransaction(): UniversalInteractionResult {
-        val root = service.rootInActiveWindow
-            ?: return editFailure(UniversalInteractionAction.INSERT, null, "NO_ACTIVE_WINDOW")
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        val (root, field) = service.focusedEditableApplicationTarget()
             ?: return editFailure(UniversalInteractionAction.INSERT, null, "NO_UNIQUE_SAFE_TARGET")
         if (!field.isMultiLine) {
             return editFailure(UniversalInteractionAction.INSERT, snapshotFor(field, root), "FIELD_NOT_MULTILINE")
@@ -365,9 +353,7 @@ internal class AccessibilityTextEditingController(
         replaceTextTransaction(oldText, newText).isVerifiedSuccess
 
     fun replaceTextTransaction(oldText: String, newText: String): UniversalInteractionResult {
-        val root = service.rootInActiveWindow
-            ?: return editFailure(UniversalInteractionAction.REPLACE, null, "NO_ACTIVE_WINDOW")
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        val (root, field) = service.focusedEditableApplicationTarget()
             ?: return editFailure(UniversalInteractionAction.REPLACE, null, "NO_UNIQUE_SAFE_TARGET")
         val before = field.text?.toString().orEmpty()
         val cleanReplacement = VoiceCommandParser.removeEmoji(newText)
@@ -385,9 +371,7 @@ internal class AccessibilityTextEditingController(
         undoLastTextEditTransaction().isVerifiedSuccess
 
     fun undoLastTextEditTransaction(): UniversalInteractionResult {
-        val root = service.rootInActiveWindow
-            ?: return editFailure(UniversalInteractionAction.UNDO, null, "NO_ACTIVE_WINDOW")
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        val (root, field) = service.focusedEditableApplicationTarget()
             ?: return editFailure(UniversalInteractionAction.UNDO, null, "NO_UNIQUE_SAFE_TARGET")
         val packageName = root.packageName?.toString().orEmpty()
         val identity = textFieldIdentity(field, service.currentInteractionGeneration())
@@ -806,9 +790,7 @@ internal class AccessibilityTextEditingController(
         if (cleanValue.isBlank()) {
             return editFailure(UniversalInteractionAction.APPEND, null, "EMPTY_APPEND_PAYLOAD")
         }
-        val root = service.rootInActiveWindow
-            ?: return editFailure(UniversalInteractionAction.APPEND, null, "NO_ACTIVE_WINDOW")
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        val (root, field) = service.focusedEditableApplicationTarget()
             ?: return editFailure(UniversalInteractionAction.APPEND, null, "NO_UNIQUE_SAFE_TARGET")
         val currentTarget = snapshotFor(field, root)
             ?: return editFailure(UniversalInteractionAction.APPEND, null, "TARGET_NOT_IDENTIFIABLE")
