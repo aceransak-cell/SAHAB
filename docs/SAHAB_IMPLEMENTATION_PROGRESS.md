@@ -544,3 +544,29 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Confirmed the insertion policy has one production caller and that caller rejects null before dispatch; the range resolver is used by the range-selection transaction; undo identity is created and checked with the current interaction generation.
 - No duplicate controller, new service, new external engine, or parallel mutation route was introduced.
 - No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run. Android editor implementations and range/selection behavior still require explicit runtime validation.
+
+### E35–E38 — voice-route binding and context-scoped learning — 2026-11-24
+
+**E35 — recognition-start route ownership**
+- Each dictation recognition cycle now captures one immutable route/target binding: INPUT_METHOD when a live bound SAHAB IME dictation target exists, otherwise ACCESSIBILITY when one safe focused target exists.
+- A missing target is not a wildcard. At final-result time the same route is re-resolved and must still identify the same package/window/view/class/generation. The service does not fall through to another route when the original route disappears.
+- The binding object, not just a route label, is passed to VoiceInputRouter.
+
+**E36 — target-bound multi-app dictation mutation**
+- VoiceInputRouter validates the recognition-start target again before routing. IME ownership is reported only while the IME's own dictation session remains bound to that exact live editor.
+- Accessibility append now accepts the expected recognition-start target and rejects a different package/window/editor before mutation. The existing edit transaction still revalidates target identity and generation under the shared lease and verifies the resulting text/cursor.
+- IME target snapshots are exposed only when the active InputMethod editor still matches the target captured when the user started dictation. An editor switch or service/session loss cannot silently redirect the transcript.
+- Tests cover route precedence, missing targets, generation changes, cross-package and cross-window changes. Existing InputMethod policy tests continue to cover text/number/phone/date input classes and protected/OTP rejection.
+
+**E37 — app-recipe evidence freshness**
+- App-specific navigation recipe timestamps are parsed and validated. Malformed, future-dated, or older-than-90-day evidence is not fresh.
+- On the next verified observation, stale counters reset before adding the new result; stale success history cannot keep a recipe promoted to verified.
+- Recipe promotion and retry-budget lookup require fresh evidence.
+
+**E38 — app-and-screen scoped adaptation**
+- Adaptive retry lookup now uses the exact app package, task action-shape ID, and structural starting-screen fingerprint.
+- When this scoped context exists, SAHAB does not borrow aggregate retry statistics learned in another app. Missing/stale app-screen evidence starts with the neutral bounded budget; generic aggregate learning is used only when no reliable app-screen context exists.
+- Recipe identity tests prove that changing package, screen fingerprint, or task shape creates a different learning identity.
+- Learning continues to store only action categories, counters, timestamps, package identity and structural fingerprints; no transcript, field value, message body, screen text or screenshot is persisted.
+
+**Verification boundary:** source files and test cases were reviewed after the edits, but no Gradle build, unit tests, lint, GitHub Actions, APK installation, or device validation was run. Runtime behavior still requires the user's explicit test request on Android 16 and representative apps.
