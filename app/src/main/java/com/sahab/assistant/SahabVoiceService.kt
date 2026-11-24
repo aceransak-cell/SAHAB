@@ -209,7 +209,7 @@ class SahabVoiceService : Service() {
                         setDictationModeState(false)
                         saveStatusQuietly("تجاهلت الكلام لأن حقل الكتابة أو مسار الإدخال تغيّر أثناء الاستماع؛ لم أكتب في هدف آخر.")
                     } else if (text.isNotBlank()) {
-                        handleRecognizedText(text, dictationBindingAtStart?.route)
+                        handleRecognizedText(text, dictationBindingAtStart)
                     } else {
                         saveStatusQuietly("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
                     }
@@ -307,9 +307,9 @@ class SahabVoiceService : Service() {
 
     private fun handleRecognizedText(
         spoken: String,
-        dictationRouteAtRecognitionStart: UniversalInputRoute?
+        dictationBindingAtRecognitionStart: DictationRecognitionBinding?
     ) {
-        voiceInputRouter.handle(spoken, dictationRouteAtRecognitionStart)
+        voiceInputRouter.handle(spoken, dictationBindingAtRecognitionStart)
     }
 
     private fun scheduleRecognitionRestart(delayMs: Long) {
