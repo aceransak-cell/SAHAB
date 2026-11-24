@@ -251,3 +251,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - After accepted submit, the handler waits 700 ms, re-checks task generation, then reads visible interactive results. No readable results means AMBIGUOUS; it is not reported as verified success and no automatic resubmission occurs.
 - Commit: `eb24b9e2e72feff62299b62e016ce0e2f25e3e9d`.
 - No build, tests, lint, Actions, APK installation, or device test was run.
+
+
+### Phase E4 — target-bound clipboard paste (2026-11-24)
+
+- Replaced the old focused-field paste Boolean implementation with pasteIntoFocusedFieldTransaction, returning typed INSERT / CLIPBOARD outcome metadata.
+- The transaction requires a unique focused, visible, enabled, non-sensitive editable field; captures package/window/view identity/bounds/generation; validates the selection range; and computes the expected resulting text in memory.
+- ACTION_PASTE is dispatched once. An accepted action is verified only against the same target and exact expected text. Missing/changed target is AMBIGUOUS and cannot fall through to another mutation.
+- The ACTION_SET_TEXT fallback is permitted only when Android explicitly rejects ACTION_PASTE, and only after re-resolving the same target and confirming the generation has not changed. The fallback is also one-shot and target-verified.
+- Clipboard payload is never copied into diagnostics, learning, or result metadata. Paste does not clear or overwrite the clipboard. Copy and ChatGPT code-block copy paths were not changed.
+- Migrated VoiceTextEditingCommandExecutor to consume typed outcomes and explain AMBIGUOUS separately; no automatic paste retry.
+- No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device test was run. Source was reviewed before edits; runtime verification remains pending.
+- **Next:** migrate direct editing operations (selection, deletion, replace, append, undo) from first-match Boolean helpers to the same unique-target/snapshot/one-shot/postcondition contract, then add a shared session lease to serialize concurrent input routes.
