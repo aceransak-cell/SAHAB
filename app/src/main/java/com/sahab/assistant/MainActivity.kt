@@ -121,6 +121,7 @@ class MainActivity : Activity() {
         setContentView(screen.root)
         voiceUiStateController = VoiceUiStateController(
             this,
+            screen.root,
             statusText,
             transcriptText,
             hologramView,

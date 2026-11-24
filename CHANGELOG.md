@@ -1,3 +1,9 @@
+## Unreleased — full-screen premium palettes
+
+- Apply each identity's palette to the complete native home screen: background, status, hologram card, contextual tools, buttons, and transcript.
+- Apply palette updates from persisted voice state without restarting the activity or microphone service.
+- Accept exact English names for all five visual identities, including requests without a change-design prefix.
+
 ## Unreleased — five premium voice-reactive identities
 
 - Replace the former five generic hologram styles with Nebula Bloom, Quantum Lattice, Silk Vortex, Obsidian Echo, and Aurora Prism, rendered natively with Android Canvas.
