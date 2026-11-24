@@ -1,6 +1,6 @@
 # SAHAB Universal Interaction Engine 2.0
 
-**Status:** Approved architecture; Phase A source audit complete; Phase B compatibility foundation in progress  
+**Status:** Approved architecture; Phase A complete; Phase B compatibility and Phase C target-safety foundations in progress  
 **Repository:** `aceransak-cell/SAHAB`  
 **Implementation branch:** `main` only  
 **Baseline commit inspected:** `294e9f3c1af318cf9c92733392ddc0fb4d0417b4`  
@@ -319,3 +319,20 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Unrelated system, media, brightness, diagnostics, and reading commands return null and remain owned by their existing subsystems.
 - Added mapper unit tests covering every current task action, the supported text-edit command family, unrelated commands, and the strict WRITE/SEND distinction.
 - The adapter is not yet connected to execution dispatch; this step changes no runtime behavior.
+
+
+### Phase C1/C2 — unique field resolution and target-generation capture (2026-11-24)
+
+**C1 — candidate eligibility**
+- Added `InteractionFieldResolver.kt`, a pure policy that returns a target only when exactly one candidate is editable, focused, visible, enabled, and NORMAL sensitivity. Zero or multiple eligible candidates return null.
+- Added unit coverage for unique selection, no eligible candidate, multiple eligible candidates, one-time-code, protected, password, and unknown sensitivity cases.
+- Added `AccessibilityNodeQueries.findUniqueFocusedEditable` as a new opt-in resolver. It evaluates the active tree and excludes password fields plus fields whose Android autofill hints indicate OTP/verification. The legacy first-match API remains untouched for compatibility; existing callers are not silently changed.
+
+**C2 — lifecycle generation**
+- Added `InteractionGenerationTracker.kt`, a synchronized, monotonic, content-free counter. Package changes, window-state/windows changes, and input focus changes advance the generation; service connect/destroy invalidates it.
+- Integrated the tracker into `SahabAccessibilityService`.
+- Added `focusedInteractionTargetSnapshot()`, which returns an immutable snapshot only for one uniquely eligible focused editor. It includes package, window ID, view ID/class, screen bounds, and generation; it does not read or retain field text.
+- Added service accessors for current generation and current target snapshot.
+- Added unit tests for package, window/focus, and service-lifecycle invalidation.
+
+**Migration boundary:** no existing write/search/edit caller has yet been switched to the new resolver or snapshot. This is deliberate: each path needs a same-target postcondition and a no-duplicate retry contract before changing its dispatch behavior. C1/C2 foundations are implemented, not yet end-to-end transaction enforcement.
