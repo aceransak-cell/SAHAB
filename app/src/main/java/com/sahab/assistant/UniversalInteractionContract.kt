@@ -279,6 +279,25 @@ internal object DictationTargetPolicy {
  * after the inserted clipboard payload.
  */
 internal object ClipboardPastePolicy {
+    fun isPreDispatchStateValid(
+        expectedFieldText: String,
+        observedFieldText: String,
+        expectedSelectionStart: Int,
+        expectedSelectionEnd: Int,
+        observedSelectionStart: Int,
+        observedSelectionEnd: Int,
+        expectedClipboardText: String,
+        observedClipboardText: String?
+    ): Boolean =
+        expectedFieldText == observedFieldText &&
+            expectedSelectionStart >= 0 &&
+            expectedSelectionEnd >= expectedSelectionStart &&
+            expectedSelectionEnd <= expectedFieldText.length &&
+            observedSelectionStart == expectedSelectionStart &&
+            observedSelectionEnd == expectedSelectionEnd &&
+            expectedClipboardText.isNotEmpty() &&
+            expectedClipboardText == observedClipboardText
+
     fun isPasteVerified(
         expectedText: String,
         observedText: String?,
