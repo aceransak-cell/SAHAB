@@ -1,6 +1,5 @@
 package com.sahab.assistant
 
-import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
@@ -12,7 +11,7 @@ import android.view.accessibility.AccessibilityNodeInfo
  * Text policy and undo history remain delegated to their dedicated domain classes.
  */
 internal class AccessibilityTextEditingController(
-    private val service: AccessibilityService
+    private val service: SahabAccessibilityService
 ) {
 
     /**
