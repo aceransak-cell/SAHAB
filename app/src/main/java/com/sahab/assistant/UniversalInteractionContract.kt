@@ -304,9 +304,15 @@ internal object ClipboardCopyPolicy {
     ): String? {
         val value = fieldText ?: return null
         if (value.isBlank() || maxChars <= 0 || value.length > maxChars) return null
-        val selected = if (selectionStart >= 0 &&
-            selectionEnd > selectionStart && selectionEnd <= value.length
-        ) value.substring(selectionStart, selectionEnd) else value
+        if (selectionStart == -1 && selectionEnd == -1) return value
+        if (selectionStart !in 0..value.length ||
+            selectionEnd !in selectionStart..value.length
+        ) return null
+        val selected = if (selectionStart == selectionEnd) {
+            value
+        } else {
+            value.substring(selectionStart, selectionEnd)
+        }
         return selected.takeIf { it.isNotBlank() && it.length <= maxChars }
     }
 }
