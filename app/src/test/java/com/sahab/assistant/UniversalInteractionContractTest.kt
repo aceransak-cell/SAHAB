@@ -325,3 +325,22 @@ class TextEditPostconditionPolicyTest {
     }
 }
 
+class ClipboardCopyPolicyTest {
+    @Test
+    fun copyUsesSelectedRangeWhenSelectionIsValid() {
+        assertEquals("world", ClipboardCopyPolicy.resolveText("hello world", 6, 11))
+    }
+
+    @Test
+    fun copyUsesOnlyFocusedFieldWhenNoValidSelectionExists() {
+        assertEquals("hello world", ClipboardCopyPolicy.resolveText("hello world", -1, -1))
+        assertEquals("hello world", ClipboardCopyPolicy.resolveText("hello world", 8, 3))
+    }
+
+    @Test
+    fun copyRejectsMissingBlankAndOversizedFieldValues() {
+        assertNull(ClipboardCopyPolicy.resolveText(null, -1, -1))
+        assertNull(ClipboardCopyPolicy.resolveText("  ", -1, -1))
+        assertNull(ClipboardCopyPolicy.resolveText("12345", -1, -1, maxChars = 4))
+    }
+}
