@@ -203,4 +203,22 @@ internal object InputMethodRoutePolicy {
 
         return true
     }
+
+    /** Exact postcondition for a one-shot commitText operation. */
+    fun isCommitVerified(
+        expectedText: String,
+        beforeSelectionStart: Int,
+        observedTextBeforeCursor: String?,
+        afterSelectionStart: Int,
+        afterSelectionEnd: Int
+    ): Boolean {
+        if (expectedText.isEmpty() || expectedText.length > 10_000 ||
+            beforeSelectionStart < 0
+        ) return false
+        val expectedCursor = beforeSelectionStart.toLong() + expectedText.length
+        return expectedCursor <= Int.MAX_VALUE.toLong() &&
+            observedTextBeforeCursor == expectedText &&
+            afterSelectionStart.toLong() == expectedCursor &&
+            afterSelectionEnd == afterSelectionStart
+    }
 }
