@@ -122,6 +122,7 @@ internal class AccessibilityTextEditingController(
     private fun setFocusedSelectionTransaction(
         start: Int,
         end: Int,
+        expectedText: String,
         reason: String
     ): UniversalInteractionResult {
         fun result(
@@ -144,8 +145,9 @@ internal class AccessibilityTextEditingController(
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
         val targetBefore = snapshotFor(fieldBefore, rootBefore)
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
-        val textLength = fieldBefore.text?.length ?: 0
-        if (start < 0 || end < start || end > textLength) {
+        val currentText = fieldBefore.text?.toString().orEmpty()
+        val textLength = currentText.length
+        if (currentText != expectedText || start < 0 || end < start || end > textLength) {
             return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INVALID_SELECTION_RANGE")
         }
         if (targetBefore.generation != service.currentInteractionGeneration()) {
@@ -215,7 +217,7 @@ internal class AccessibilityTextEditingController(
                 UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "END_ANCHOR_NOT_FOUND"
             )
         }
-        return setFocusedSelectionTransaction(start, endStart + endText.length, "RANGE_SELECTION")
+        return setFocusedSelectionTransaction(start, endStart + endText.length, value, "RANGE_SELECTION")
     }
 
     fun selectAllTransaction(): UniversalInteractionResult {
@@ -236,7 +238,7 @@ internal class AccessibilityTextEditingController(
                 UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "EMPTY_FIELD"
             )
         }
-        return setFocusedSelectionTransaction(0, length, "SELECT_ALL")
+        return setFocusedSelectionTransaction(0, length, field.text?.toString().orEmpty(), "SELECT_ALL")
     }
 
     fun typeIntoFocusedField(value: String): Boolean =
