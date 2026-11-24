@@ -18,73 +18,45 @@ internal class AccessibilityClipboardController(
     }
 
     fun copyFocusedText(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val rootBefore = service.rootInActiveWindow ?: return false
+        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore) ?: return false
+        val targetBefore = snapshotFor(fieldBefore, rootBefore) ?: return false
+        val beforeText = fieldBefore.text?.toString()
+        val beforeSelectionStart = fieldBefore.textSelectionStart
+        val beforeSelectionEnd = fieldBefore.textSelectionEnd
+        val copyValue = ClipboardCopyPolicy.resolveText(
+            beforeText,
+            beforeSelectionStart,
+            beforeSelectionEnd,
+            MAX_COPY_CHARS
+        ) ?: return false
 
-        fun readClipboard(): String? = try {
-            clipboard.primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)?.coerceToText(service)?.toString()
-        } catch (_: Exception) {
-            null
-        }
+        return InteractionSessionCoordinator.withLease(
+            targetBefore,
+            UniversalInputRoute.CLIPBOARD,
+            onBusy = { false }
+        ) {
+            val rootCurrent = service.rootInActiveWindow ?: return@withLease false
+            val fieldCurrent = AccessibilityNodeQueries.findUniqueFocusedEditable(rootCurrent)
+                ?: return@withLease false
+            val targetCurrent = snapshotFor(fieldCurrent, rootCurrent) ?: return@withLease false
+            if (!targetBefore.identifiesSameTarget(targetCurrent) ||
+                service.currentInteractionGeneration() != targetBefore.generation ||
+                fieldCurrent.text?.toString() != beforeText ||
+                fieldCurrent.textSelectionStart != beforeSelectionStart ||
+                fieldCurrent.textSelectionEnd != beforeSelectionEnd
+            ) return@withLease false
 
-        fun selectedText(node: AccessibilityNodeInfo): String? {
-            if (node.isPassword) return null
-            val value = node.text?.toString().orEmpty()
-            val start = node.textSelectionStart
-            val end = node.textSelectionEnd
-            return if (value.isNotBlank() && start >= 0 && end > start && end <= value.length) {
-                value.substring(start, end).takeIf { it.isNotBlank() }
-            } else null
-        }
-
-        fun writeAndVerify(value: String): Boolean {
-            if (value.isBlank() || value.length > MAX_COPY_CHARS) return false
-            return try {
-                clipboard.setPrimaryClip(ClipData.newPlainText("SAHAB", value))
-                readClipboard() == value
+            val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            try {
+                clipboard.setPrimaryClip(ClipData.newPlainText("SAHAB", copyValue))
+                val copied = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)?.coerceToText(service)?.toString()
+                copied == copyValue
             } catch (_: Exception) {
                 false
             }
         }
-
-        fun copyNode(node: AccessibilityNodeInfo): Boolean {
-            val previous = readClipboard()
-            if (!node.performAction(AccessibilityNodeInfo.ACTION_COPY)) return false
-            val copied = readClipboard()
-            return !copied.isNullOrBlank() &&
-                copied.length <= MAX_COPY_CHARS &&
-                copied != previous &&
-                (node.text.isNullOrBlank() || node.text.toString().contains(copied))
-        }
-
-        val field = AccessibilityNodeQueries.findFocusedEditable(root)
-        if (field != null) {
-            selectedText(field)?.let { return writeAndVerify(it) }
-            val fieldValue = field.text?.toString().orEmpty()
-            if (fieldValue.isNotBlank()) return writeAndVerify(fieldValue)
-            if (copyNode(field)) return true
-        }
-
-        fun findSelection(node: AccessibilityNodeInfo, depth: Int): String? {
-            if (depth > 30 || !node.isVisibleToUser || node.isPassword) return null
-            selectedText(node)?.let { return it }
-            for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                findSelection(child, depth + 1)?.let { return it }
-            }
-            return null
-        }
-
-        findSelection(root, 0)?.let { return writeAndVerify(it) }
-
-        // When the user explicitly says "copy the text" without selecting a
-        // range, copy readable visible text rather than silently requiring a
-        // prior manual selection. Password nodes remain excluded by the reader.
-        val visibleText = linkedSetOf<String>().also {
-            AccessibilityNodeQueries.collectVisibleText(root, it)
-        }.joinToString("\n").trim()
-        return writeAndVerify(visibleText)
     }
 
     /**
