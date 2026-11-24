@@ -4,6 +4,7 @@ internal object GoogleSearchCommandParser {
     fun parse(raw: String): SahabCommand.SearchWeb? {
         val text = ArabicCommandVocabulary.normalize(raw).trim()
         if (text.isBlank()) return null
+        if (listOf(" ثم ", " وبعدها ", " وبعد ذلك ").any(text::contains)) return null
         val patterns = listOf(
             Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:في|داخل)\\s+(?:قوقل|جوجل|غوغل|google)\\s+(?:عن\\s+)?(.+)$"),
             Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+?)\\s+(?:في|على|داخل)\\s+(?:قوقل|جوجل|غوغل|google)$"),
