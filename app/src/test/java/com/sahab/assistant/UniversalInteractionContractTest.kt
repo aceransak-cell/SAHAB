@@ -457,6 +457,8 @@ class DictationRoutePolicyTest {
         val binding = DictationRoutePolicy.bindAtRecognitionStart(target(), null)
         assertFalse(DictationRoutePolicy.matchesCurrentTarget(binding, null))
         assertFalse(DictationRoutePolicy.matchesCurrentTarget(binding, target(generation = 8L)))
+        assertFalse(DictationRoutePolicy.matchesCurrentTarget(binding, target(packageName = "other.app")))
+        assertFalse(DictationRoutePolicy.matchesCurrentTarget(binding, target(windowId = 2)))
         assertFalse(DictationRoutePolicy.matchesCurrentTarget(null, target()))
         assertNull(DictationRoutePolicy.bindAtRecognitionStart(null, null))
     }
