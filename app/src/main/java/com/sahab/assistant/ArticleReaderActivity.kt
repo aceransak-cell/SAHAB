@@ -228,7 +228,7 @@ class ArticleReaderActivity : Activity() {
                         .take(7)
                         .toList()
                     val conclusion = summaryText.substringAfter("الخلاصة", "")
-                        .trimStart(':', '：', ' ', '\\n')
+                        .trimStart(':', '：', ' ', '\n')
                         .ifBlank { summaryText.lineSequence().lastOrNull().orEmpty() }
                     val summary = ArticleSummary(
                         id = UUID.randomUUID().toString(),
