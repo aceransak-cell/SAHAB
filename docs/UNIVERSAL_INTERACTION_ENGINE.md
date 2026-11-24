@@ -1,6 +1,6 @@
 # SAHAB Universal Interaction Engine 2.0
 
-**Status:** Approved architecture; Phase A source audit complete; Phase B contract foundation in progress  
+**Status:** Approved architecture; Phase A source audit complete; Phase B compatibility foundation in progress  
 **Repository:** `aceransak-cell/SAHAB`  
 **Implementation branch:** `main` only  
 **Baseline commit inspected:** `294e9f3c1af318cf9c92733392ddc0fb4d0417b4`  
@@ -100,7 +100,7 @@ Status meanings: **Not started**, **In progress**, **Blocked**, **Implemented (s
 | Phase | Scope | Current status | Exit evidence |
 |---|---|---|---|
 | A | Audit current input/task owners, callers, field targeting, verification, privacy, tests, and compatibility gaps | **Implemented (audit)** | Call-path/facade map, retry/cancellation review, risk list, test-gap map, and file-by-file implementation sequence recorded below. |
-| B | Universal Action Protocol and shared action contracts | **In progress** | Pure action/target/capability/result contracts added; compatibility mapping into legacy commands remains. |
+| B | Universal Action Protocol and shared action contracts | **In progress** | Pure action/target/capability/result contracts and legacy task/command adapters added; caller migration remains. |
 | C | Field Capability Detection | Not started | Live target identity/capability model; sensitive/ambiguous target refusal tests. |
 | D | SAHAB IME | Not started | Registered Android IME, lifecycle/InputConnection tests, explicit enablement instructions, no regression to current input path. |
 | E | Input Orchestration and Session Manager | Not started | One mutation owner per target/session; route negotiation and stale-focus/concurrency tests. |
@@ -308,3 +308,14 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Added `UniversalInteractionContractTest.kt` for target identity, generation changes, invalid targets, normal write eligibility, and fail-closed sensitivity/visibility/focus/send checks.
 - These contracts are not yet wired into Android service callers. The generation field is a contract requirement; the service has not yet implemented its generation counter.
 - No Gradle build or unit tests were run. No lint, Actions, APK install, or device test was run.
+
+
+### Phase B2 — legacy command compatibility adapter (2026-11-24)
+
+- Extended the universal action vocabulary with explicit `COPY` and `UNDO` actions rather than misclassifying copy or undo as selection/formatting.
+- Added `UniversalInteractionActionMapper.kt` as a pure adapter from existing `SahabTaskAction` and `SahabCommand` models.
+- Existing task actions map to WRITE, SEARCH, SEND, or NAVIGATE without altering the planner or task executor.
+- Existing text-edit commands map to WRITE, COPY, SELECT, DELETE, INSERT, REPLACE, UNDO, SEND, or NAVIGATE.
+- Unrelated system, media, brightness, diagnostics, and reading commands return null and remain owned by their existing subsystems.
+- Added mapper unit tests covering every current task action, the supported text-edit command family, unrelated commands, and the strict WRITE/SEND distinction.
+- The adapter is not yet connected to execution dispatch; this step changes no runtime behavior.
