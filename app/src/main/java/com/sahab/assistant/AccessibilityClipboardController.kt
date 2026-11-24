@@ -187,8 +187,6 @@ internal class AccessibilityClipboardController(
         } catch (_: Exception) {
             null
         }
-        val previousClipboard = clipboardText()
-
         return InteractionSessionCoordinator.withLease(
             targetBefore,
             UniversalInputRoute.CLIPBOARD,
@@ -202,6 +200,9 @@ internal class AccessibilityClipboardController(
                 service.currentInteractionGeneration() != targetBefore.generation
             ) return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "CODE_COPY_TARGET_CHANGED_BEFORE_CLICK")
 
+            // Snapshot clipboard only after lease acquisition so an unrelated
+            // clipboard update while waiting cannot be mistaken for this click.
+            val previousClipboard = clipboardText()
             val accepted = try {
                 controlCurrent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             } catch (_: Exception) {
@@ -211,6 +212,12 @@ internal class AccessibilityClipboardController(
                 return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "CODE_COPY_CLICK_REJECTED")
             }
 
+            val postRoot = service.rootInActiveWindow
+            if (postRoot?.packageName?.toString() != "com.openai.chatgpt" ||
+                service.currentInteractionGeneration() != targetBefore.generation
+            ) {
+                return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "CODE_COPY_ACCEPTED_BUT_WINDOW_CHANGED")
+            }
             val copied = clipboardText()
             if (copied.isNullOrBlank() || copied.length > MAX_COPY_CHARS || copied == previousClipboard) {
                 result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.CLIPBOARD, "CODE_COPY_ACCEPTED_BUT_CLIPBOARD_CHANGE_UNVERIFIED")
@@ -314,11 +321,26 @@ internal class AccessibilityClipboardController(
             val beforeDispatch = currentTarget()
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_BEFORE_PASTE")
             val (currentField, currentSnapshot) = beforeDispatch
+            val currentClipboard = try {
+                clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)?.coerceToText(service)?.toString()
+            } catch (_: Exception) {
+                null
+            }
             if (!targetBefore.identifiesSameTarget(currentSnapshot) ||
                 service.currentInteractionGeneration() != targetBefore.generation ||
-                currentField.text?.toString().orEmpty() != before
+                !ClipboardPastePolicy.isPreDispatchStateValid(
+                    expectedFieldText = before,
+                    observedFieldText = currentField.text?.toString().orEmpty(),
+                    expectedSelectionStart = start,
+                    expectedSelectionEnd = end,
+                    observedSelectionStart = currentField.textSelectionStart,
+                    observedSelectionEnd = currentField.textSelectionEnd,
+                    expectedClipboardText = pastedText,
+                    observedClipboardText = currentClipboard
+                )
             ) {
-                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_OR_TEXT_CHANGED_BEFORE_PASTE")
+                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_SELECTION_OR_CLIPBOARD_CHANGED_BEFORE_PASTE")
             }
 
             val pasteAccepted = currentField.performAction(AccessibilityNodeInfo.ACTION_PASTE)
