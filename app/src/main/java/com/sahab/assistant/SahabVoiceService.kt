@@ -130,9 +130,11 @@ class SahabVoiceService : Service() {
         val generation = ++recognizerGeneration
         val modeGeneration = dictationModeGeneration
         val dictationWasActiveAtStart = dictationMode
-        val dictationTargetAtStart = if (dictationWasActiveAtStart) {
-            SahabInputMethodService.currentDictationTargetSnapshot()
-                ?: SahabAccessibilityService.focusedInteractionTargetSnapshot()
+        val dictationBindingAtStart = if (dictationWasActiveAtStart) {
+            DictationRoutePolicy.bindAtRecognitionStart(
+                imeTarget = SahabInputMethodService.currentDictationTargetSnapshot(),
+                accessibilityTarget = SahabAccessibilityService.focusedInteractionTargetSnapshot()
+            )
         } else {
             null
         }
@@ -193,16 +195,21 @@ class SahabVoiceService : Service() {
                     handler.removeCallbacks(recognitionWatchdog)
                     if (modeGeneration != dictationModeGeneration) {
                         saveStatusQuietly("تجاهلت نتيجة بدأت قبل تغيير وضع الإملاء.")
-                    } else if (dictationWasActiveAtStart && !DictationTargetPolicy.matchesRecognitionTarget(
-                            dictationTargetAtStart,
-                            SahabInputMethodService.currentDictationTargetSnapshot()
-                                ?: SahabAccessibilityService.focusedInteractionTargetSnapshot()
+                    } else if (dictationWasActiveAtStart && !DictationRoutePolicy.matchesCurrentTarget(
+                            dictationBindingAtStart,
+                            when (dictationBindingAtStart?.route) {
+                                UniversalInputRoute.INPUT_METHOD ->
+                                    SahabInputMethodService.currentDictationTargetSnapshot()
+                                UniversalInputRoute.ACCESSIBILITY ->
+                                    SahabAccessibilityService.focusedInteractionTargetSnapshot()
+                                else -> null
+                            }
                         )
                     ) {
                         setDictationModeState(false)
-                        saveStatusQuietly("تجاهلت الكلام لأن حقل الكتابة تغيّر أثناء الاستماع؛ لم أكتب في الحقل الجديد.")
+                        saveStatusQuietly("تجاهلت الكلام لأن حقل الكتابة أو مسار الإدخال تغيّر أثناء الاستماع؛ لم أكتب في هدف آخر.")
                     } else if (text.isNotBlank()) {
-                        handleRecognizedText(text)
+                        handleRecognizedText(text, dictationBindingAtStart?.route)
                     } else {
                         saveStatusQuietly("لم تصلني نتيجة واضحة؛ أعود للاستماع...")
                     }
@@ -298,8 +305,11 @@ class SahabVoiceService : Service() {
         )
     }
 
-    private fun handleRecognizedText(spoken: String) {
-        voiceInputRouter.handle(spoken)
+    private fun handleRecognizedText(
+        spoken: String,
+        dictationRouteAtRecognitionStart: UniversalInputRoute?
+    ) {
+        voiceInputRouter.handle(spoken, dictationRouteAtRecognitionStart)
     }
 
     private fun scheduleRecognitionRestart(delayMs: Long) {
