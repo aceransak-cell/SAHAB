@@ -48,6 +48,51 @@ class SahabAccessibilityService : AccessibilityService() {
         interactionGenerationTracker.current()
 
     /**
+     * Resolves the focused editor in the requested application window while
+     * the system IME may be the active window. No editor text is retained.
+     */
+    fun focusedInteractionTargetSnapshotForPackage(
+        expectedPackage: String
+    ): InteractionTargetSnapshot? {
+        if (expectedPackage.isBlank()) return null
+        val candidateRoots = mutableListOf<AccessibilityNodeInfo>()
+        try {
+            windows
+                .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+                .sortedByDescending { it.isActive }
+                .mapNotNullTo(candidateRoots) { it.root }
+        } catch (_: Exception) {
+            // Fall back to rootInActiveWindow below; lack of window enumeration
+            // must not cause an unrelated package to be accepted.
+        }
+        rootInActiveWindow?.let { activeRoot ->
+            if (candidateRoots.none { it.windowId == activeRoot.windowId }) {
+                candidateRoots.add(activeRoot)
+            }
+        }
+
+        for (root in candidateRoots) {
+            if (root.packageName?.toString() != expectedPackage) continue
+            val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: continue
+            if (field.packageName?.toString() != expectedPackage) continue
+            val bounds = Rect()
+            field.getBoundsInScreen(bounds)
+            val snapshot = InteractionTargetSnapshot(
+                packageName = expectedPackage,
+                windowId = field.windowId,
+                viewIdResourceName = field.viewIdResourceName,
+                className = field.className?.toString().orEmpty(),
+                bounds = bounds.takeIf { it.width() > 0 && it.height() > 0 }?.let {
+                    InteractionBounds(it.left, it.top, it.right, it.bottom)
+                },
+                generation = currentInteractionGeneration()
+            )
+            if (snapshot.isIdentifiable) return snapshot
+        }
+        return null
+    }
+
+    /**
      * Captures the single safe focused editor as an immutable, content-free
      * identity snapshot. No field text is read or retained here.
      */
@@ -499,5 +544,7 @@ class SahabAccessibilityService : AccessibilityService() {
             instance?.currentInteractionGeneration() ?: -1L
         fun focusedInteractionTargetSnapshot(): InteractionTargetSnapshot? =
             instance?.focusedInteractionTargetSnapshot()
+        fun focusedInteractionTargetSnapshotForPackage(packageName: String): InteractionTargetSnapshot? =
+            instance?.focusedInteractionTargetSnapshotForPackage(packageName)
     }
 }
