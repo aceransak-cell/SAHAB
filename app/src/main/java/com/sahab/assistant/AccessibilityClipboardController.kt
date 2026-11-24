@@ -99,19 +99,29 @@ internal class AccessibilityClipboardController(
      * It never reads message text, OCR text, image text, or a focused editor.
      * Ambiguous/multiple controls are rejected rather than guessed.
      */
-    fun copyChatGptCodeBlock(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        if (root.packageName?.toString() != "com.openai.chatgpt") return false
+    fun copyChatGptCodeBlock(): Boolean =
+        copyChatGptCodeBlockTransaction().isVerifiedSuccess
 
-        val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        fun clipboardText(): String? = try {
-            clipboard.primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)?.coerceToText(service)?.toString()
-        } catch (_: Exception) {
-            null
-        }
+    /**
+     * One-shot ChatGPT code-copy transaction. The dedicated control is resolved
+     * uniquely, bound to its window/node generation, and clicked only while the
+     * shared clipboard lease is held. Clipboard payload is never retained.
+     */
+    fun copyChatGptCodeBlockTransaction(): UniversalInteractionResult {
+        fun result(
+            outcome: ActionOutcome,
+            target: InteractionTargetSnapshot?,
+            evidence: ActionEvidenceSource,
+            reason: String
+        ) = UniversalInteractionResult(
+            action = UniversalInteractionAction.COPY,
+            outcome = outcome,
+            route = UniversalInputRoute.CLIPBOARD,
+            target = target,
+            evidenceSource = evidence,
+            reasonCode = reason
+        )
 
-        val previous = clipboardText()
         val acceptedLabels = setOf(
             "copy code",
             "copy code block",
@@ -119,56 +129,95 @@ internal class AccessibilityClipboardController(
             "نسخ الشيفرة",
             "نسخ التعليمات البرمجية"
         )
-        val targets = linkedMapOf<String, AccessibilityNodeInfo>()
-
         fun normalizeLabel(value: CharSequence?): String =
             value?.toString()?.trim()?.lowercase()
                 ?.replace(Regex("\\s+"), " ")
                 .orEmpty()
 
-        fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 30 || targets.size > 40 || !node.isVisibleToUser ||
-                !node.isEnabled || node.isPassword
-            ) return
-
-            val labels = listOf(node.text, node.contentDescription, node.hintText)
-            val isCodeCopyControl = labels.any { normalizeLabel(it) in acceptedLabels }
-            if (isCodeCopyControl) {
-                var clickable: AccessibilityNodeInfo? = node
-                var parentDepth = 0
-                while (clickable != null && parentDepth < 6 &&
-                    (!clickable.isClickable || !clickable.isEnabled || !clickable.isVisibleToUser)
-                ) {
-                    clickable = clickable.parent
-                    parentDepth++
+        fun resolveUniqueControl(): Pair<AccessibilityNodeInfo, InteractionTargetSnapshot>? {
+            val root = service.rootInActiveWindow ?: return null
+            if (root.packageName?.toString() != "com.openai.chatgpt") return null
+            val targets = linkedMapOf<String, Pair<AccessibilityNodeInfo, InteractionTargetSnapshot>>()
+            var visited = 0
+            fun collect(node: AccessibilityNodeInfo, depth: Int) {
+                if (depth > 30 || ++visited > 1500 || !node.isVisibleToUser ||
+                    !node.isEnabled || node.isPassword
+                ) return
+                val isCodeCopyControl = listOf(node.text, node.contentDescription, node.hintText)
+                    .any { normalizeLabel(it) in acceptedLabels }
+                if (isCodeCopyControl) {
+                    var clickable: AccessibilityNodeInfo? = node
+                    var parentDepth = 0
+                    while (clickable != null && parentDepth < 6 &&
+                        (!clickable.isClickable || !clickable.isEnabled || !clickable.isVisibleToUser)
+                    ) {
+                        clickable = clickable.parent
+                        parentDepth++
+                    }
+                    if (clickable != null) {
+                        val snapshot = snapshotFor(clickable, root)
+                        if (snapshot != null) {
+                            val key = listOf(
+                                snapshot.packageName, snapshot.windowId,
+                                snapshot.viewIdResourceName, snapshot.className,
+                                snapshot.bounds, snapshot.generation
+                            ).joinToString("|")
+                            targets[key] = clickable to snapshot
+                        }
+                    }
                 }
-                if (clickable != null) {
-                    val bounds = android.graphics.Rect()
-                    clickable.getBoundsInScreen(bounds)
-                    val key = listOf(
-                        clickable.viewIdResourceName.orEmpty(),
-                        bounds.left, bounds.top, bounds.right, bounds.bottom
-                    ).joinToString("|")
-                    targets[key] = clickable
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    collect(child, depth + 1)
                 }
             }
-
-            for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                collect(child, depth + 1)
-            }
+            collect(root, 0)
+            return targets.values.singleOrNull()
         }
 
-        collect(root, 0)
-        if (targets.size != 1) return false
+        val (controlBefore, targetBefore) = resolveUniqueControl()
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_CHATGPT_CODE_COPY_CONTROL")
+        if (targetBefore.generation != service.currentInteractionGeneration()) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "STALE_CODE_COPY_TARGET")
+        }
+        val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        fun clipboardText(): String? = try {
+            clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(service)?.toString()
+        } catch (_: Exception) {
+            null
+        }
+        val previousClipboard = clipboardText()
 
-        val clicked = targets.values.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        if (!clicked) return false
+        return InteractionSessionCoordinator.withLease(
+            targetBefore,
+            UniversalInputRoute.CLIPBOARD,
+            onBusy = {
+                result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INTERACTION_SESSION_BUSY")
+            }
+        ) {
+            val (controlCurrent, targetCurrent) = resolveUniqueControl()
+                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "CODE_COPY_CONTROL_LOST_OR_AMBIGUOUS")
+            if (!targetBefore.identifiesSameTarget(targetCurrent) ||
+                service.currentInteractionGeneration() != targetBefore.generation
+            ) return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "CODE_COPY_TARGET_CHANGED_BEFORE_CLICK")
 
-        val copied = clipboardText() ?: return false
-        return copied.isNotBlank() &&
-            copied.length <= MAX_COPY_CHARS &&
-            copied != previous
+            val accepted = try {
+                controlCurrent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } catch (_: Exception) {
+                false
+            }
+            if (!accepted) {
+                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "CODE_COPY_CLICK_REJECTED")
+            }
+
+            val copied = clipboardText()
+            if (copied.isNullOrBlank() || copied.length > MAX_COPY_CHARS || copied == previousClipboard) {
+                result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.CLIPBOARD, "CODE_COPY_ACCEPTED_BUT_CLIPBOARD_CHANGE_UNVERIFIED")
+            } else {
+                result(ActionOutcome.VERIFIED_SUCCESS, targetBefore, ActionEvidenceSource.CLIPBOARD, "CODE_COPY_CLIPBOARD_CHANGED")
+            }
+        }
     }
 
     /**
