@@ -208,3 +208,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Bounds remain a strict fallback identity only when both snapshots have no stable view ID.
 - Updated contract tests for stable-ID resize tolerance and geometry-only fallback matching.
 - Commits: contract `5251ac3eab3e729d909b24e821b4733a794bf7ce`; test `cc38f49f7cffc0fa6dd98b2b77b2aa18c1e08cb4`.
+
+
+### Phase E1/F1 — planned-task write path migration (2026-11-24)
+
+- Updated `VoiceTaskTextInputHandler.executeTypeText`: ordinary planned `TypeText` actions now call the target-bound one-shot transaction instead of the legacy Boolean write method.
+- The handler verifies it still owns the task generation before dispatch and proceeds to the next step only for `VERIFIED_SUCCESS`.
+- Both `VERIFIED_FAILURE` and `AMBIGUOUS` stop the task. Neither outcome triggers the legacy retry loop; an ambiguous write cannot be repeated and cannot flow into the separate SendMessage step.
+- The later send guard's package identity now comes from the verified transaction target snapshot.
+- ChatGPT-specific composer typing intentionally remains on its specialized legacy path pending an equivalent composer-specific target snapshot/verification implementation.
+- Source commit: `4ce830e5162255c7ed090ee4bfbaf0417aaf24ad`.
+- No Gradle build, unit tests, lint, Actions, APK install, or device test was run.
+- **Next:** migrate the ChatGPT composer path using its specialized candidate ranking but strict unique-target and same-target postcondition; then migrate search entry and clipboard paste with focus/generation checks. Keep irreversible SEND isolated and never retry it.
