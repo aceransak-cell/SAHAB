@@ -17,10 +17,33 @@ internal class AccessibilityClipboardController(
         const val MAX_COPY_CHARS = 100_000
     }
 
-    fun copyFocusedText(): Boolean {
-        val rootBefore = service.rootInActiveWindow ?: return false
-        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore) ?: return false
-        val targetBefore = snapshotFor(fieldBefore, rootBefore) ?: return false
+    fun copyFocusedText(): Boolean = copyFocusedTextTransaction().isVerifiedSuccess
+
+    fun copyFocusedTextTransaction(): UniversalInteractionResult {
+        fun result(
+            outcome: ActionOutcome,
+            target: InteractionTargetSnapshot?,
+            evidence: ActionEvidenceSource,
+            reason: String
+        ) = UniversalInteractionResult(
+            action = UniversalInteractionAction.COPY,
+            outcome = outcome,
+            route = UniversalInputRoute.CLIPBOARD,
+            target = target,
+            evidenceSource = evidence,
+            reasonCode = reason
+        )
+
+        val rootBefore = service.rootInActiveWindow
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
+        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
+        val targetBefore = snapshotFor(fieldBefore, rootBefore)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
+        if (targetBefore.generation != service.currentInteractionGeneration()) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "STALE_TARGET_BEFORE_COPY")
+        }
+
         val beforeText = fieldBefore.text?.toString()
         val beforeSelectionStart = fieldBefore.textSelectionStart
         val beforeSelectionEnd = fieldBefore.textSelectionEnd
@@ -29,32 +52,44 @@ internal class AccessibilityClipboardController(
             beforeSelectionStart,
             beforeSelectionEnd,
             MAX_COPY_CHARS
-        ) ?: return false
+        ) ?: return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "NO_VALID_COPY_VALUE")
 
         return InteractionSessionCoordinator.withLease(
             targetBefore,
             UniversalInputRoute.CLIPBOARD,
-            onBusy = { false }
+            onBusy = {
+                result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INTERACTION_SESSION_BUSY")
+            }
         ) {
-            val rootCurrent = service.rootInActiveWindow ?: return@withLease false
+            val rootCurrent = service.rootInActiveWindow
+                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "WINDOW_LOST_BEFORE_COPY")
             val fieldCurrent = AccessibilityNodeQueries.findUniqueFocusedEditable(rootCurrent)
-                ?: return@withLease false
-            val targetCurrent = snapshotFor(fieldCurrent, rootCurrent) ?: return@withLease false
+                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_BEFORE_COPY")
+            val targetCurrent = snapshotFor(fieldCurrent, rootCurrent)
+                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_BEFORE_COPY")
             if (!targetBefore.identifiesSameTarget(targetCurrent) ||
                 service.currentInteractionGeneration() != targetBefore.generation ||
                 fieldCurrent.text?.toString() != beforeText ||
                 fieldCurrent.textSelectionStart != beforeSelectionStart ||
                 fieldCurrent.textSelectionEnd != beforeSelectionEnd
-            ) return@withLease false
+            ) return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_OR_SELECTION_CHANGED_BEFORE_COPY")
 
             val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             try {
                 clipboard.setPrimaryClip(ClipData.newPlainText("SAHAB", copyValue))
-                val copied = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)?.coerceToText(service)?.toString()
-                copied == copyValue
             } catch (_: Exception) {
-                false
+                return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "CLIPBOARD_WRITE_UNCONFIRMED")
+            }
+            val copied = try {
+                clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)?.coerceToText(service)?.toString()
+            } catch (_: Exception) {
+                null
+            }
+            if (copied == copyValue) {
+                result(ActionOutcome.VERIFIED_SUCCESS, targetBefore, ActionEvidenceSource.CLIPBOARD, "CLIPBOARD_CONTENT_VERIFIED")
+            } else {
+                result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.CLIPBOARD, "CLIPBOARD_POSTCONDITION_UNVERIFIED")
             }
         }
     }
