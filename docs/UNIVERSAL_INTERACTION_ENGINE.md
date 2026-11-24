@@ -478,3 +478,10 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Added a dedicated “تفعيل لوحة سحاب الصوتية” entry to the existing home-screen settings group.
 - The entry opens Android's ACTION_INPUT_METHOD_SETTINGS through the existing safe settings launcher. It does not enable SAHAB, select it as the default keyboard, or change system settings on the user's behalf.
 - The user must explicitly enable SAHAB in Android's keyboard list and then select it using the system keyboard picker.
+
+
+### Recognition-start target binding — 2026-11-24
+
+- Dictation recognition cycles capture the current safe editor target before speech recognition begins. The final transcript is discarded unless the same package/window/view/class/generation remains focused at callback time.
+- The policy fails closed when no target existed at recognition start or when the editor changes. The guard runs before VoiceInputRouter, preventing both IME and Accessibility routes from mutating a later field.
+- Accessibility and IME still retain their own immediate transaction preconditions/postconditions; this session guard does not replace them.
