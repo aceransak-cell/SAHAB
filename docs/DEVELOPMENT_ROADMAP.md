@@ -232,3 +232,15 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - Read current files before every edit and preserve existing working features.
 - Never run Gradle build, tests, or GitHub Actions automatically.
 - Report unverified behavior as unverified until the user tests the APK.
+
+
+## E39–E40 — diagnostics recovery and final audit (2026-11-24)
+
+- [x] E39: constrain local diagnostic events to fixed reason codes, positive timestamps and Boolean outcomes; recover past malformed entries without aborting the next append; cap history and display bounds.
+- [x] E39: audit cloud synchronization and document the actual state. No Drive/cloud sync implementation exists; application backup is disabled. No remote upload was added.
+- [x] E40: publish a source-level architecture audit, R1–R10 disposition, explicit non-claims and a release verification checklist in `docs/SAHAB_E40_FINAL_AUDIT.md`.
+- [ ] Run unit tests, build and lint with inspected results.
+- [ ] Complete instrumented/UI and OnePlus 13 / Android 16 device validation.
+- [ ] Close the remaining partial roadmap requirements and safety/adapter gaps before calling the app release-ready.
+
+E40 closes this source-work sequence, not the product release gate. See the audit report for precise limitations and acceptance criteria.
