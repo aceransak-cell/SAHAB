@@ -160,5 +160,5 @@ object TextEditHistory {
 /** Pure guard for restoring the exact pre-edit UTF-16 selection. */
 object TextEditHistoryPolicy {
     fun isSelectionRestorable(text: String, start: Int, end: Int): Boolean =
-        start >= 0 && end >= start && end <= text.length
+        start in 0..text.length && end in 0..text.length
 }
