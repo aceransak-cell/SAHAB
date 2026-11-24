@@ -90,3 +90,14 @@ class UniversalInteractionActionMapperTest {
         )
     }
 }
+
+
+class UniversalInteractionFormattingMapperTest {
+    @Test
+    fun mapsFormattingIntentToFormatWithoutClaimingExecution() {
+        SahabCommand.TextFormatStyle.values().forEach { style ->
+            assertEquals(UniversalInteractionAction.FORMAT,
+                UniversalInteractionActionMapper.fromCommand(SahabCommand.FormatText(style)))
+        }
+    }
+}
