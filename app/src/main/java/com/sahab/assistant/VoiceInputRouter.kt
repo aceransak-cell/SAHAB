@@ -71,13 +71,35 @@ internal class VoiceInputRouter(
             )
 
         if (dictationWasActive && !executeDuringDictation) {
-            val appended = focusedFieldAvailable &&
-                SahabAccessibilityService.appendText(VoiceCommandParser.removeEmoji(spoken))
+            val cleanDictation = VoiceCommandParser.removeEmoji(spoken)
+            val imeResult = if (focusedFieldAvailable) {
+                SahabInputMethodService.commitTextTransaction(cleanDictation)
+            } else {
+                null
+            }
+            // Accessibility is used only when the IME route is not active.
+            // A failed or ambiguous IME commit is terminal: never duplicate it
+            // through another adapter after InputConnection dispatch.
+            val appended = when {
+                !focusedFieldAvailable -> false
+                imeResult == null -> SahabAccessibilityService.appendText(cleanDictation)
+                else -> imeResult.isVerifiedSuccess
+            }
             if (appended) {
-                saveStatus("تمت إضافة الكلام إلى النص.")
+                saveStatus(
+                    if (imeResult != null) "تم إدخال الكلام عبر لوحة سحاب والتحقق من الحقل نفسه."
+                    else "تمت إضافة الكلام إلى النص عبر إمكانية الوصول."
+                )
             } else {
                 setDictationMode(false)
-                saveStatus("انتهى الإملاء؛ لم أتعرف على حقل كتابة نشط.")
+                val failure = when (imeResult?.outcome) {
+                    ActionOutcome.AMBIGUOUS ->
+                        "قبل محرر Android الإدخال لكن تعذر التحقق من النتيجة؛ أوقفت الإملاء دون إعادة الكتابة."
+                    ActionOutcome.VERIFIED_FAILURE ->
+                        "رفض مسار لوحة سحاب الإدخال الآمن؛ لم أكرر الكتابة عبر مسار آخر."
+                    else -> "انتهى الإملاء؛ لم أتعرف على حقل كتابة نشط."
+                }
+                saveStatus(failure)
             }
             return
         }
