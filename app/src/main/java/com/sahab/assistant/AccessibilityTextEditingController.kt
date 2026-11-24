@@ -119,6 +119,126 @@ internal class AccessibilityTextEditingController(
         return snapshot.takeIf { it.isIdentifiable }
     }
 
+    private fun setFocusedSelectionTransaction(
+        start: Int,
+        end: Int,
+        reason: String
+    ): UniversalInteractionResult {
+        fun result(
+            outcome: ActionOutcome,
+            target: InteractionTargetSnapshot?,
+            evidence: ActionEvidenceSource,
+            code: String
+        ) = UniversalInteractionResult(
+            action = UniversalInteractionAction.SELECT,
+            outcome = outcome,
+            route = UniversalInputRoute.ACCESSIBILITY,
+            target = target,
+            evidenceSource = evidence,
+            reasonCode = code
+        )
+
+        val rootBefore = service.rootInActiveWindow
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
+        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
+        val targetBefore = snapshotFor(fieldBefore, rootBefore)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
+        val textLength = fieldBefore.text?.length ?: 0
+        if (start < 0 || end < start || end > textLength) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INVALID_SELECTION_RANGE")
+        }
+        if (targetBefore.generation != service.currentInteractionGeneration()) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "STALE_TARGET_BEFORE_SELECT")
+        }
+
+        val accepted = fieldBefore.performAction(
+            AccessibilityNodeInfo.ACTION_SET_SELECTION,
+            Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+            }
+        )
+        if (!accepted) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SELECTION_ACTION_REJECTED")
+        }
+
+        val rootAfter = service.rootInActiveWindow
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "WINDOW_UNAVAILABLE_AFTER_SELECT")
+        val fieldAfter = AccessibilityNodeQueries.findUniqueFocusedEditable(rootAfter)
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_UNAVAILABLE_AFTER_SELECT")
+        val targetAfter = snapshotFor(fieldAfter, rootAfter)
+            ?: return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_AFTER_SELECT")
+        if (!targetBefore.identifiesSameTarget(targetAfter)) {
+            return result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_CHANGED_AFTER_SELECT")
+        }
+        return if (fieldAfter.textSelectionStart == start && fieldAfter.textSelectionEnd == end) {
+            result(ActionOutcome.VERIFIED_SUCCESS, targetBefore, ActionEvidenceSource.FOCUSED_TEXT, "${reason}_VERIFIED")
+        } else {
+            result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.FOCUSED_TEXT, "${reason}_MISMATCH")
+        }
+    }
+
+    fun selectTextRangeTransaction(startText: String, endText: String): UniversalInteractionResult {
+        if (startText.isBlank() || endText.isBlank()) {
+            return UniversalInteractionResult(
+                UniversalInteractionAction.SELECT,
+                ActionOutcome.VERIFIED_FAILURE,
+                UniversalInputRoute.ACCESSIBILITY,
+                null,
+                ActionEvidenceSource.NONE,
+                "EMPTY_SELECTION_ANCHOR"
+            )
+        }
+        val root = service.rootInActiveWindow
+            ?: return UniversalInteractionResult(
+                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
+                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW"
+            )
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+            ?: return UniversalInteractionResult(
+                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
+                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET"
+            )
+        val value = field.text?.toString().orEmpty()
+        val start = value.indexOf(startText, ignoreCase = true)
+        if (start < 0) {
+            return UniversalInteractionResult(
+                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
+                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "START_ANCHOR_NOT_FOUND"
+            )
+        }
+        val endStart = value.indexOf(endText, start + startText.length, ignoreCase = true)
+        if (endStart < 0) {
+            return UniversalInteractionResult(
+                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
+                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "END_ANCHOR_NOT_FOUND"
+            )
+        }
+        return setFocusedSelectionTransaction(start, endStart + endText.length, "RANGE_SELECTION")
+    }
+
+    fun selectAllTransaction(): UniversalInteractionResult {
+        val root = service.rootInActiveWindow
+            ?: return UniversalInteractionResult(
+                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
+                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW"
+            )
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+            ?: return UniversalInteractionResult(
+                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
+                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET"
+            )
+        val length = field.text?.length ?: 0
+        if (length <= 0) {
+            return UniversalInteractionResult(
+                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
+                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "EMPTY_FIELD"
+            )
+        }
+        return setFocusedSelectionTransaction(0, length, "SELECT_ALL")
+    }
+
     fun typeIntoFocusedField(value: String): Boolean =
         typeIntoFocusedFieldTransaction(value).isVerifiedSuccess
 
