@@ -134,6 +134,23 @@ internal data class UniversalInteractionResult(
 
 
 /**
+ * Classification for an Accessibility mutation after Android accepted its
+ * dispatch. A missing, mismatched, or target-detached postcondition is
+ * ambiguous: acceptance alone cannot prove the intended edit happened.
+ */
+internal object AcceptedMutationPostconditionPolicy {
+    fun outcome(
+        sameTarget: Boolean,
+        postconditionVerified: Boolean
+    ): ActionOutcome =
+        if (sameTarget && postconditionVerified) {
+            ActionOutcome.VERIFIED_SUCCESS
+        } else {
+            ActionOutcome.AMBIGUOUS
+        }
+}
+
+/**
  * Content-free snapshot of an Android InputMethod editor session.
  *
  * The editor package and Accessibility target must agree. Selection offsets
