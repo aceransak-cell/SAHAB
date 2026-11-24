@@ -397,3 +397,12 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - ACTION_SET_TEXT fallback is allowed only after an explicit ACTION_PASTE rejection, and only after re-resolving the same target and confirming the generation is unchanged. The fallback itself is dispatched once and verified against the same target.
 - The command executor now consumes the typed outcome and distinguishes definite failure from accepted-but-unverifiable ambiguity. No automatic retry is introduced.
 - Existing copy and ChatGPT code-block copy behavior is unchanged. Clipboard contents are neither cleared nor overwritten by the paste transaction.
+
+
+### Direct text-edit target binding — 2026-11-24
+
+- Upgraded the shared edit mutation helper used by delete-previous-word, delete-selection, clear, newline insertion, unique replacement, append, and undo.
+- Each edit now re-resolves exactly one focused visible enabled non-sensitive editable field, confirms the caller's original node identifies that same target, checks the pre-edit text and generation, dispatches ACTION_SET_TEXT once, then requires the exact postcondition on the same target snapshot.
+- The direct type-text compatibility methods now delegate to the target-bound write transaction instead of issuing a raw ACTION_SET_TEXT.
+- Legacy Boolean signatures are retained for compatibility; their callers continue to fail closed and do not gain a retry path. Ambiguous failures remain unconfirmed rather than being reported as successful.
+- Selection-only operations (select-all and range selection) are a separate next migration because they use ACTION_SET_SELECTION and must verify selection offsets on the same target without mutating text.
