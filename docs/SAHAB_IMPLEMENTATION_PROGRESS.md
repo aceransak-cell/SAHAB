@@ -581,3 +581,19 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - The Android manifest keeps application backup disabled. This is not a cloud-sync feature and should not be described as one.
 
 **Verification boundary:** E39 source and test additions are committed, but the new tests were not executed and no build, lint, Actions run, APK installation, or device test was performed.
+
+
+### E39–E40 — diagnostics recovery and final source audit — 2026-11-24
+
+**E39 — bounded local diagnostics recovery**
+- Diagnostics now normalize event identifiers to fixed uppercase reason codes and ignore malformed persisted entries, invalid timestamps and non-Boolean outcomes during recovery/display.
+- The rolling event list remains capped at 100; display requests are clamped to 1–100. A malformed JSON history no longer prevents a later valid event from being recorded.
+- Added pure policy tests for event-name validation, retention boundaries, display limits and event-envelope validation.
+- Audited repository persistence and workflow paths: no Drive/cloud sync adapter or conflict-resolution protocol exists. No remote upload was added. Manifest backup remains disabled.
+
+**E40 — final source audit and release gate**
+- Added `docs/SAHAB_E40_FINAL_AUDIT.md` with architecture ownership, R1–R10 disposition, E39 data-boundary findings, release verification steps and explicit non-claims.
+- The audit records the actual state: intent/planning, perception, verification, learning, speech and safety are at varying partial/source-complete levels; app adapters, centralized risk gating, instrumented coverage, and device validation remain incomplete or unverified.
+- E40 closes the planned source implementation/documentation sequence through this phase. It does not declare SAHAB release-ready.
+
+**Verification boundary:** No Gradle build, unit tests, lint, GitHub Actions, APK assembly/installation, or Android 16 device test was run. All new tests remain authored but unexecuted. Do not mark the release gate passed until the audit checklist is completed.
