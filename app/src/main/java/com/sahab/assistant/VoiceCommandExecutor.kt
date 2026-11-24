@@ -142,6 +142,32 @@ internal class VoiceCommandExecutor(
                     else "لم أتمكن من فتح تطبيق موسيقى يدعم البحث عن ${command.query}."
                 )
             }
+            is SahabCommand.SearchWeb -> {
+                saveStatus("أبحث في Google عن: ${command.query}")
+                GeminiSearchClient.search(context, command.query) { outcome ->
+                    when (outcome) {
+                        is GeminiSearchClient.Outcome.Success -> {
+                            val shown = GoogleSearchResultNotifications.show(
+                                context,
+                                command.query,
+                                outcome.answer
+                            )
+                            saveStatus(
+                                if (shown) {
+                                    "اكتمل البحث عن ${command.query}. أرسلت لك ملخصاً مع ${outcome.answer.sources.size} مصدراً في الإشعار."
+                                } else {
+                                    "اكتمل البحث، لكن إشعارات سحاب غير متاحة. الملخص: ${outcome.answer.text.take(1200)}"
+                                }
+                            )
+                            SahabDiagnostics.record(context, "GOOGLE_WEB_SEARCH", true)
+                        }
+                        is GeminiSearchClient.Outcome.Failure -> {
+                            SahabDiagnostics.record(context, "GOOGLE_WEB_SEARCH", false)
+                            saveStatus(outcome.message)
+                        }
+                    }
+                }
+            }
             SahabCommand.ReadAndSummarizeCurrentArticle -> {
                 val currentUrl = SahabAccessibilityService.currentWebUrl()
                 val intent = Intent(context, ArticleReaderActivity::class.java).apply {
