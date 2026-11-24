@@ -3,4 +3,7 @@
     <string name="app_name">سحاب 🌩️</string>
     <string name="accessibility_service_name">سحاب لقراءة الشاشة والتحكم</string>
     <string name="accessibility_service_description">يقرأ سحاب عناصر الشاشة المتاحة، ويتذكر تسميات العناصر لكل تطبيق، وينفذ الضغط والتمرير عند طلبك صوتياً.</string>
+    <string name="ime_name">سحاب — الإملاء الصوتي</string>
+    <string name="ime_description">لوحة إدخال صوتية تستخدم خدمة سحاب الحالية وتتحقق من الكتابة قبل تأكيدها.</string>
+    <string name="ime_subtype_arabic">العربية</string>
 </resources>
