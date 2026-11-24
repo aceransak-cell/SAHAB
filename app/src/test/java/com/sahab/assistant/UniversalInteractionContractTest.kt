@@ -307,3 +307,21 @@ class AcceptedMutationPostconditionPolicyTest {
     }
 }
 
+class TextEditPostconditionPolicyTest {
+    @Test
+    fun editRequiresExactTextAndCollapsedCursorAtPlannedUtf16Offset() {
+        assertTrue(TextEditPostconditionPolicy.isVerified("hello", "hello", 2L, 2, 2))
+        assertTrue(TextEditPostconditionPolicy.isVerified("😀x", "😀x", 2L, 2, 2))
+    }
+
+    @Test
+    fun editRejectsTextCursorSelectionAndOverflowMismatches() {
+        assertFalse(TextEditPostconditionPolicy.isVerified("hello", "hello!", 2L, 2, 2))
+        assertFalse(TextEditPostconditionPolicy.isVerified("hello", "hello", 3L, 2, 2))
+        assertFalse(TextEditPostconditionPolicy.isVerified("hello", "hello", 2L, 2, 3))
+        assertFalse(TextEditPostconditionPolicy.isVerified("hello", "hello", -1L, -1, -1))
+        assertFalse(TextEditPostconditionPolicy.isVerified("hello", "hello", 6L, 6, 6))
+        assertFalse(TextEditPostconditionPolicy.isVerified("hello", "hello", Long.MAX_VALUE, 0, 0))
+    }
+}
+
