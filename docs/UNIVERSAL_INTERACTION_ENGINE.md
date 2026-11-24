@@ -414,3 +414,14 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Selection requires one unique focused, visible, enabled, non-sensitive editable target, validates the requested UTF-16 offsets, captures target identity/generation, performs ACTION_SET_SELECTION once, and verifies the exact selection offsets on the same target.
 - Accepted selection with a missing or changed target returns AMBIGUOUS; no second selection action is issued.
 - Existing Boolean service facades remain compatible but now delegate to the typed transaction.
+
+
+### Shared interaction session lease — 2026-11-24
+
+- Added a process-local, synchronized, single-owner mutation lease that stores only target identity/generation and route metadata.
+- Lease acquisition fails closed for non-identifiable targets and while another route owns a lease. Lease release is owner-ID checked, so a stale owner cannot release a newer session.
+- The lease is held across dispatch and immediate postcondition verification for generic typing, ChatGPT composer typing, search-field typing, clipboard paste/fallback, text edits, and selection actions.
+- Each transaction re-resolves the current target and checks identity/generation after acquiring the lease and before dispatch. A busy session returns a typed failure; no mutation is attempted.
+- The coordinator guarantees release in a finally block, including exceptional exits. Its pure policy has unit tests for exclusivity, stale release, invalid targets, busy behavior, and exception cleanup; tests are authored but not run.
+- The current policy serializes all editor mutations within the SAHAB process, not merely operations on the same target. This conservative global lease is intentional until measured contention justifies finer-grained locking.
+- Future IME and other in-process input adapters must acquire this same lease before mutating an editor.
