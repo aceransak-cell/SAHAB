@@ -266,8 +266,8 @@ class ArticleReaderActivity : Activity() {
 
     companion object {
         const val EXTRA_URL = "com.sahab.assistant.extra.ARTICLE_URL"
-        private const val MAX_READ_PASSES = 30
+        private const val MAX_READ_PASSES = 60
         private const val REQUIRED_STABLE_PASSES = 2
-        private const val READ_PASS_DELAY_MS = 650L
+        private const val READ_PASS_DELAY_MS = 800L
     }
 }
