@@ -13,17 +13,24 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 class SahabAccessibilityService : AccessibilityService() {
     private val scrollHandler = Handler(Looper.getMainLooper())
+    private val interactionGenerationTracker = InteractionGenerationTracker()
     private val scrollController by lazy(LazyThreadSafetyMode.NONE) {
         AccessibilityScrollController(this, scrollHandler) { instance === this }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        interactionGenerationTracker.invalidate()
         instance = this
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val packageName = event?.packageName?.toString() ?: return
+        val accessibilityEvent = event ?: return
+        val packageName = accessibilityEvent.packageName?.toString() ?: return
+        val invalidatingEvent = accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            accessibilityEvent.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED
+        interactionGenerationTracker.observe(packageName, invalidatingEvent)
         AppFocusMemory.record(packageName)
         val root = rootInActiveWindow ?: return
         if (ScreenContextMemory.currentPackage(this)?.let { it != packageName } == true) {
@@ -36,8 +43,37 @@ class SahabAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    /** Current generation for short-lived target/session validation. */
+    fun currentInteractionGeneration(): Long =
+        interactionGenerationTracker.current()
+
+    /**
+     * Captures the single safe focused editor as an immutable, content-free
+     * identity snapshot. No field text is read or retained here.
+     */
+    fun focusedInteractionTargetSnapshot(): InteractionTargetSnapshot? {
+        val root = rootInActiveWindow ?: return null
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return null
+        val bounds = Rect()
+        field.getBoundsInScreen(bounds)
+        val snapshot = InteractionTargetSnapshot(
+            packageName = field.packageName?.toString()
+                ?.takeIf { it.isNotBlank() }
+                ?: root.packageName?.toString().orEmpty(),
+            windowId = field.windowId,
+            viewIdResourceName = field.viewIdResourceName,
+            className = field.className?.toString().orEmpty(),
+            bounds = bounds.takeIf { it.width() > 0 && it.height() > 0 }?.let {
+                InteractionBounds(it.left, it.top, it.right, it.bottom)
+            },
+            generation = currentInteractionGeneration()
+        )
+        return snapshot.takeIf { it.isIdentifiable }
+    }
+
     override fun onDestroy() {
         scrollHandler.removeCallbacksAndMessages(null)
+        interactionGenerationTracker.invalidate()
         TextEditHistory.clear()
         ScreenOcrMemory.clear()
         if (instance === this) instance = null
@@ -460,5 +496,9 @@ class SahabAccessibilityService : AccessibilityService() {
         fun currentWebUrl(): String? = instance?.activeWebUrl()
         fun currentScreenSignature(): String? = instance?.let { ScreenContextMemory.currentSignature(it) }
         fun isEnabled(): Boolean = instance != null
+        fun currentInteractionGeneration(): Long =
+            instance?.currentInteractionGeneration() ?: -1L
+        fun focusedInteractionTargetSnapshot(): InteractionTargetSnapshot? =
+            instance?.focusedInteractionTargetSnapshot()
     }
 }
