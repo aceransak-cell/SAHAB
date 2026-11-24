@@ -553,3 +553,8 @@ A paste transaction snapshots the focused editor text/selection and clipboard pa
 Undo history remains a single short-lived process-memory entry. Each successful edit now records the exact pre-edit UTF-16 selection range alongside the before/after text and field identity. Undo is allowed only when that saved range is valid for the restored text. It restores that range through one ACTION_SET_SELECTION and verifies exact text plus exact selection on the same target before consuming history. Unknown or invalid historical offsets fail closed; the engine does not guess a cursor position.
 
 Generic rich-text formatting is still explicitly unsupported. A formatting command may be added only when the target app exposes an identifiable formatting control/state and SAHAB can verify the resulting format on the same target. An accepted click alone is not proof of formatting.
+
+
+### Explicit formatting intent and capability boundary
+
+The command model distinguishes BOLD, ITALIC, UNDERLINE, and STRIKETHROUGH as FORMAT actions. Voice phrases may identify the requested style, but the generic executor currently performs no mutation and reports that formatting is unavailable. It must not infer a formatting toolbar from screen geometry, click an ambiguous control, simulate formatting by inserting markup characters, or claim success from an accepted click. A future app-specific adapter may execute a style only when it resolves one unambiguous formatting control/state on the same target and verifies the resulting format state. Formatting is separate from text insertion and message sending.
