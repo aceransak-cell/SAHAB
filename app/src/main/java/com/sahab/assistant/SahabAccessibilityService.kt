@@ -226,7 +226,10 @@ class SahabAccessibilityService : AccessibilityService() {
         AccessibilityClipboardController(this).copyChatGptCodeBlock()
 
     fun pasteIntoFocusedField(): Boolean =
-        AccessibilityClipboardController(this).pasteIntoFocusedField()
+        pasteIntoFocusedFieldTransaction().isVerifiedSuccess
+
+    fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult =
+        AccessibilityClipboardController(this).pasteIntoFocusedFieldTransaction()
 
     fun selectTextRangeInFocusedField(startText: String, endText: String): Boolean {
         if (startText.isBlank() || endText.isBlank()) return false
@@ -476,7 +479,10 @@ class SahabAccessibilityService : AccessibilityService() {
         fun dismissKeyboard(): Boolean = instance?.dismissKeyboard() ?: false
         fun copyFocusedText(): Boolean = instance?.copyFocusedText() ?: false
         fun copyChatGptCodeBlock(): Boolean = instance?.copyChatGptCodeBlock() ?: false
-        fun pasteIntoFocusedField(): Boolean = instance?.pasteIntoFocusedField() ?: false
+        fun pasteIntoFocusedField(): Boolean =
+            instance?.pasteIntoFocusedFieldTransaction()?.isVerifiedSuccess ?: false
+        fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult? =
+            instance?.pasteIntoFocusedFieldTransaction()
         fun selectAllInFocusedField(): Boolean = instance?.selectAllInFocusedField() ?: false
         fun selectTextRange(startText: String, endText: String): Boolean =
             instance?.selectTextRangeInFocusedField(startText, endText) ?: false
