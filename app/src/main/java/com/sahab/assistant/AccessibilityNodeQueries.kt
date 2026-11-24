@@ -20,8 +20,6 @@ internal object AccessibilityNodeQueries {
         fun collect(current: AccessibilityNodeInfo, depth: Int) {
             if (depth > 30) return
             if (current.isEditable) {
-                val autofillHints = current.autofillHints.orEmpty()
-                    .map { it.lowercase() }
                 // These labels are inspected only in memory to classify the
                 // field. They are never copied into a snapshot, log, or memory.
                 val semanticHints = listOfNotNull(
@@ -44,12 +42,7 @@ internal object AccessibilityNodeQueries {
                 ).any(semanticHints::contains)
                 val sensitivity = when {
                     current.isPassword -> InteractionFieldSensitivity.PASSWORD
-                    autofillHints.any { hint ->
-                        hint.contains("otp") ||
-                            hint.contains("one-time-code") ||
-                            hint.contains("one_time_code") ||
-                            hint.contains("verification")
-                    } || otpSemanticHint -> InteractionFieldSensitivity.ONE_TIME_CODE
+                    otpSemanticHint -> InteractionFieldSensitivity.ONE_TIME_CODE
                     else -> InteractionFieldSensitivity.NORMAL
                 }
                 candidates += InteractionFieldCandidate(

@@ -25,8 +25,8 @@ internal class VoiceTaskTextInputHandler(
         runStep: (Int) -> Unit,
         finish: (String, Boolean?) -> Unit
     ) {
-        {
-            if (!isCurrentTask(generation)) return
+        val posted = handler.post {
+            if (!isCurrentTask(generation)) return@post@post
             val transaction = if (action.chatComposerOnly) {
                 SahabAccessibilityService.typeIntoMessageFieldTransaction(action.text)
             } else {
@@ -34,7 +34,7 @@ internal class VoiceTaskTextInputHandler(
             }
             if (transaction == null) {
                 finish("تعذر بدء معاملة الكتابة؛ لم أرسل شيئاً.", null)
-                return
+                return@post
             }
             if (!transaction.isVerifiedSuccess) {
                 val message = when (transaction.outcome) {
@@ -46,16 +46,18 @@ internal class VoiceTaskTextInputHandler(
                         "تم التحقق من الكتابة."
                 }
                 finish(message, false)
-                return
+                return@post
             }
             fieldAttempts = 0
             lastTypedText = action.text
             lastTypedPackage = transaction.target?.packageName.orEmpty()
             saveStatus("تأكدت من الكتابة على الحقل نفسه. أتابع الخطوة التالية...")
             if (isCurrentTask(generation)) runStep(index + 1)
-            return
+            return@post
         }
-
+        if (!posted) {
+            finish("تعذر جدولة عملية الكتابة؛ لم يتم تنفيذها أو إرسال أي شيء.", null)
+        }
     }
 
     fun executeSendMessage(

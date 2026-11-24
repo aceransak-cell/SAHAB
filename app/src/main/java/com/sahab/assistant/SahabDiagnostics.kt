@@ -73,9 +73,9 @@ object SahabDiagnostics {
                     item.optBoolean("success") -> " · نجاح"
                     else -> " · تعذر"
                 }
-                append(time).append(" · ").append(item.optString("event")).append(state).append('\\n')
+                append(time).append(" · ").append(item.optString("event")).append(state).append('\n')
             }
-            append("\\nالسجل محلي ومحدود. لا يحتوي على الكلام المنطوق أو محتوى الشاشة أو الرسائل.")
+            append("\nالسجل محلي ومحدود. لا يحتوي على الكلام المنطوق أو محتوى الشاشة أو الرسائل.")
         }
     }
 

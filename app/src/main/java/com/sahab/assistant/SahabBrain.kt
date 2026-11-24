@@ -426,6 +426,7 @@ object SahabBrain {
     private fun domainForCommand(command: SahabCommand): SahabIntentDomain = when (command) {
         SahabCommand.OpenChatGPT -> SahabIntentDomain.CHAT_ASSISTANT
         is SahabCommand.TypeText -> SahabIntentDomain.TEXT_ENTRY
+        is SahabCommand.FormatText -> SahabIntentDomain.TEXT_EDITING
         SahabCommand.SendMessage, SahabCommand.CopySelection,
         SahabCommand.CopyChatGptCodeBlock, SahabCommand.PasteIntoField,
         SahabCommand.SelectAllText, is SahabCommand.SelectTextRange,

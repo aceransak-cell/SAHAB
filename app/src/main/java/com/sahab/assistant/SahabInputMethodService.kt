@@ -189,7 +189,7 @@ class SahabInputMethodService : InputMethodService() {
      * One-shot InputConnection commit. Accepted-but-unverifiable commits are
      * AMBIGUOUS and are never retried through Accessibility or clipboard.
      */
-    fun commitTextTransaction(value: String): UniversalInteractionResult {
+    internal fun commitTextTransaction(value: String): UniversalInteractionResult {
         if (value.isEmpty() || value.length > 10_000) {
             return result(ActionOutcome.VERIFIED_FAILURE, null, "INVALID_TEXT_LENGTH")
         }
@@ -275,14 +275,14 @@ class SahabInputMethodService : InputMethodService() {
 
         fun hasActiveEditor(): Boolean = instance?.inputSessionActive == true
 
-        fun currentDictationTargetSnapshot(): InteractionTargetSnapshot? {
+        internal fun currentDictationTargetSnapshot(): InteractionTargetSnapshot? {
             val service = instance?.takeIf { it.inputSessionActive } ?: return null
             val boundTarget = service.dictationTarget ?: return null
             val currentTarget = service.readEditorState()?.snapshot ?: return null
             return boundTarget.takeIf { it.identifiesSameTarget(currentTarget) }
         }
 
-        fun commitTextTransaction(value: String): UniversalInteractionResult? =
+        internal fun commitTextTransaction(value: String): UniversalInteractionResult? =
             instance?.takeIf { it.inputSessionActive }?.commitTextTransaction(value)
     }
 }

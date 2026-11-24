@@ -1,3 +1,10 @@
+## Unreleased — Kotlin compilation repairs
+
+- Remove the unsupported AccessibilityNodeInfo.autofillHints access while retaining password and semantic OTP-field protection through supported node metadata.
+- Align Accessibility and InputMethod adapter visibility with the internal interaction contract, expose the missing append transaction adapter, and map FormatText to text editing.
+- Correct diagnostics newline literals and dispatch voice-task text entry through its Handler with task-local early exits.
+- Source-only repair. Gradle compilation, tests, lint, APK installation, and device behavior remain unverified until a manual build is run.
+
 ## Unreleased — full-screen premium palettes
 
 - Apply each identity's palette to the complete native home screen: background, status, hologram card, contextual tools, buttons, and transcript.

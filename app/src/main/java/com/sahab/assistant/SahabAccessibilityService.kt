@@ -51,7 +51,7 @@ class SahabAccessibilityService : AccessibilityService() {
      * Resolves the focused editor in the requested application window while
      * the system IME may be the active window. No editor text is retained.
      */
-    fun focusedInteractionTargetSnapshotForPackage(
+    internal fun focusedInteractionTargetSnapshotForPackage(
         expectedPackage: String
     ): InteractionTargetSnapshot? {
         if (expectedPackage.isBlank()) return null
@@ -98,7 +98,7 @@ class SahabAccessibilityService : AccessibilityService() {
      * Captures the single safe focused editor as an immutable, content-free
      * identity snapshot. No field text is read or retained here.
      */
-    fun focusedInteractionTargetSnapshot(): InteractionTargetSnapshot? {
+    internal fun focusedInteractionTargetSnapshot(): InteractionTargetSnapshot? {
         val root = rootInActiveWindow ?: return null
         val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return null
         val bounds = Rect()
@@ -252,7 +252,7 @@ class SahabAccessibilityService : AccessibilityService() {
     fun typeIntoSearchField(value: String): Boolean =
         interactionController.typeIntoSearchField(value)
 
-    fun typeIntoSearchFieldTransaction(value: String): UniversalInteractionResult =
+    internal fun typeIntoSearchFieldTransaction(value: String): UniversalInteractionResult =
         interactionController.typeIntoSearchFieldTransaction(value)
 
     fun dragBetweenLabels(source: String, destination: String): Boolean =
@@ -269,25 +269,25 @@ class SahabAccessibilityService : AccessibilityService() {
     fun copyFocusedText(): Boolean =
         copyFocusedTextTransaction().isVerifiedSuccess
 
-    fun copyFocusedTextTransaction(): UniversalInteractionResult =
+    internal fun copyFocusedTextTransaction(): UniversalInteractionResult =
         AccessibilityClipboardController(this).copyFocusedTextTransaction()
 
     fun copyChatGptCodeBlock(): Boolean =
         copyChatGptCodeBlockTransaction().isVerifiedSuccess
 
-    fun copyChatGptCodeBlockTransaction(): UniversalInteractionResult =
+    internal fun copyChatGptCodeBlockTransaction(): UniversalInteractionResult =
         AccessibilityClipboardController(this).copyChatGptCodeBlockTransaction()
 
     fun pasteIntoFocusedField(): Boolean =
         pasteIntoFocusedFieldTransaction().isVerifiedSuccess
 
-    fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult =
+    internal fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult =
         AccessibilityClipboardController(this).pasteIntoFocusedFieldTransaction()
 
     fun selectTextRangeInFocusedField(startText: String, endText: String): Boolean =
         selectTextRangeInFocusedFieldTransaction(startText, endText).isVerifiedSuccess
 
-    fun selectTextRangeInFocusedFieldTransaction(
+    internal fun selectTextRangeInFocusedFieldTransaction(
         startText: String,
         endText: String
     ): UniversalInteractionResult =
@@ -296,7 +296,7 @@ class SahabAccessibilityService : AccessibilityService() {
     fun selectAllInFocusedField(): Boolean =
         selectAllInFocusedFieldTransaction().isVerifiedSuccess
 
-    fun selectAllInFocusedFieldTransaction(): UniversalInteractionResult =
+    internal fun selectAllInFocusedFieldTransaction(): UniversalInteractionResult =
         textEditingController.selectAllTransaction()
 
     /**
@@ -316,49 +316,49 @@ class SahabAccessibilityService : AccessibilityService() {
     fun typeIntoFocusedField(value: String): Boolean =
         textEditingController.typeIntoFocusedField(value)
 
-    fun typeIntoFocusedFieldTransaction(value: String): UniversalInteractionResult =
+    internal fun typeIntoFocusedFieldTransaction(value: String): UniversalInteractionResult =
         textEditingController.typeIntoFocusedFieldTransaction(value)
 
     fun deletePreviousWordInFocusedField(): Boolean =
         deletePreviousWordInFocusedFieldTransaction().isVerifiedSuccess
 
-    fun deletePreviousWordInFocusedFieldTransaction(): UniversalInteractionResult =
+    internal fun deletePreviousWordInFocusedFieldTransaction(): UniversalInteractionResult =
         textEditingController.deletePreviousWordTransaction()
 
     fun deleteSelectionInFocusedField(): Boolean =
         deleteSelectionInFocusedFieldTransaction().isVerifiedSuccess
 
-    fun deleteSelectionInFocusedFieldTransaction(): UniversalInteractionResult =
+    internal fun deleteSelectionInFocusedFieldTransaction(): UniversalInteractionResult =
         textEditingController.deleteSelectionTransaction()
 
     fun clearFocusedField(): Boolean =
         clearFocusedFieldTransaction().isVerifiedSuccess
 
-    fun clearFocusedFieldTransaction(): UniversalInteractionResult =
+    internal fun clearFocusedFieldTransaction(): UniversalInteractionResult =
         textEditingController.clearFocusedFieldTransaction()
 
     fun insertNewLineInFocusedField(): Boolean =
         insertNewLineInFocusedFieldTransaction().isVerifiedSuccess
 
-    fun insertNewLineInFocusedFieldTransaction(): UniversalInteractionResult =
+    internal fun insertNewLineInFocusedFieldTransaction(): UniversalInteractionResult =
         textEditingController.insertNewLineTransaction()
 
     fun replaceTextInFocusedField(oldText: String, newText: String): Boolean =
         replaceTextInFocusedFieldTransaction(oldText, newText).isVerifiedSuccess
 
-    fun replaceTextInFocusedFieldTransaction(oldText: String, newText: String): UniversalInteractionResult =
+    internal fun replaceTextInFocusedFieldTransaction(oldText: String, newText: String): UniversalInteractionResult =
         textEditingController.replaceTextTransaction(oldText, newText)
 
     fun undoLastTextEdit(): Boolean =
         undoLastTextEditTransaction().isVerifiedSuccess
 
-    fun undoLastTextEditTransaction(): UniversalInteractionResult =
+    internal fun undoLastTextEditTransaction(): UniversalInteractionResult =
         textEditingController.undoLastTextEditTransaction()
 
     fun typeIntoMessageField(value: String): Boolean =
         textEditingController.typeIntoMessageField(value)
 
-    fun typeIntoMessageFieldTransaction(value: String): UniversalInteractionResult =
+    internal fun typeIntoMessageFieldTransaction(value: String): UniversalInteractionResult =
         textEditingController.typeIntoMessageFieldTransaction(value)
 
     fun screenContainsText(expected: String): Boolean =
@@ -366,6 +366,12 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun appendToFocusedField(value: String): Boolean =
         textEditingController.appendToFocusedField(value)
+
+    internal fun appendToFocusedFieldTransaction(
+        value: String,
+        expectedTarget: InteractionTargetSnapshot? = null
+    ): UniversalInteractionResult =
+        textEditingController.appendToFocusedFieldTransaction(value, expectedTarget)
 
     fun hasFocusedTextField(): Boolean =
         textEditingController.hasFocusedTextField()
@@ -506,7 +512,7 @@ class SahabAccessibilityService : AccessibilityService() {
             if (service == null) callback(false, false) else service.clickReferenceVerified(callback)
         }
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
-        fun typeSearchTextTransaction(value: String): UniversalInteractionResult? =
+        internal fun typeSearchTextTransaction(value: String): UniversalInteractionResult? =
             instance?.typeIntoSearchFieldTransaction(value)
         fun submitSearch(): Boolean = instance?.submitSearch() ?: false
         fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
@@ -523,51 +529,51 @@ class SahabAccessibilityService : AccessibilityService() {
             instance?.dragBetweenLabels(source, destination) ?: false
         fun dismissKeyboard(): Boolean = instance?.dismissKeyboard() ?: false
         fun copyFocusedText(): Boolean = instance?.copyFocusedText() ?: false
-        fun copyFocusedTextTransaction(): UniversalInteractionResult? =
+        internal fun copyFocusedTextTransaction(): UniversalInteractionResult? =
             instance?.copyFocusedTextTransaction()
         fun copyChatGptCodeBlock(): Boolean =
             instance?.copyChatGptCodeBlockTransaction()?.isVerifiedSuccess ?: false
-        fun copyChatGptCodeBlockTransaction(): UniversalInteractionResult? =
+        internal fun copyChatGptCodeBlockTransaction(): UniversalInteractionResult? =
             instance?.copyChatGptCodeBlockTransaction()
         fun pasteIntoFocusedField(): Boolean =
             instance?.pasteIntoFocusedFieldTransaction()?.isVerifiedSuccess ?: false
-        fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult? =
+        internal fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult? =
             instance?.pasteIntoFocusedFieldTransaction()
         fun selectAllInFocusedField(): Boolean = instance?.selectAllInFocusedField() ?: false
-        fun selectAllInFocusedFieldTransaction(): UniversalInteractionResult? =
+        internal fun selectAllInFocusedFieldTransaction(): UniversalInteractionResult? =
             instance?.selectAllInFocusedFieldTransaction()
         fun selectTextRange(startText: String, endText: String): Boolean =
             instance?.selectTextRangeInFocusedField(startText, endText) ?: false
-        fun selectTextRangeTransaction(startText: String, endText: String): UniversalInteractionResult? =
+        internal fun selectTextRangeTransaction(startText: String, endText: String): UniversalInteractionResult? =
             instance?.selectTextRangeInFocusedFieldTransaction(startText, endText)
         fun deletePreviousWord(): Boolean = instance?.deletePreviousWordInFocusedField() ?: false
-        fun deletePreviousWordTransaction(): UniversalInteractionResult? =
+        internal fun deletePreviousWordTransaction(): UniversalInteractionResult? =
             instance?.deletePreviousWordInFocusedFieldTransaction()
         fun deleteSelection(): Boolean = instance?.deleteSelectionInFocusedField() ?: false
-        fun deleteSelectionTransaction(): UniversalInteractionResult? =
+        internal fun deleteSelectionTransaction(): UniversalInteractionResult? =
             instance?.deleteSelectionInFocusedFieldTransaction()
         fun deleteAllText(): Boolean = instance?.clearFocusedField() ?: false
-        fun deleteAllTextTransaction(): UniversalInteractionResult? =
+        internal fun deleteAllTextTransaction(): UniversalInteractionResult? =
             instance?.clearFocusedFieldTransaction()
         fun insertNewLine(): Boolean = instance?.insertNewLineInFocusedField() ?: false
-        fun insertNewLineTransaction(): UniversalInteractionResult? =
+        internal fun insertNewLineTransaction(): UniversalInteractionResult? =
             instance?.insertNewLineInFocusedFieldTransaction()
         fun replaceText(oldText: String, newText: String): Boolean =
             instance?.replaceTextInFocusedField(oldText, newText) ?: false
-        fun replaceTextTransaction(oldText: String, newText: String): UniversalInteractionResult? =
+        internal fun replaceTextTransaction(oldText: String, newText: String): UniversalInteractionResult? =
             instance?.replaceTextInFocusedFieldTransaction(oldText, newText)
         fun undoTextEdit(): Boolean = instance?.undoLastTextEdit() ?: false
-        fun undoTextEditTransaction(): UniversalInteractionResult? =
+        internal fun undoTextEditTransaction(): UniversalInteractionResult? =
             instance?.undoLastTextEditTransaction()
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
-        fun typeTextTransaction(value: String): UniversalInteractionResult? =
+        internal fun typeTextTransaction(value: String): UniversalInteractionResult? =
             instance?.typeIntoFocusedFieldTransaction(value)
         fun typeIntoMessageField(value: String): Boolean = instance?.typeIntoMessageField(value) ?: false
-        fun typeIntoMessageFieldTransaction(value: String): UniversalInteractionResult? =
+        internal fun typeIntoMessageFieldTransaction(value: String): UniversalInteractionResult? =
             instance?.typeIntoMessageFieldTransaction(value)
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
-        fun appendTextTransaction(
+        internal fun appendTextTransaction(
             value: String,
             expectedTarget: InteractionTargetSnapshot? = null
         ): UniversalInteractionResult? =
@@ -590,9 +596,9 @@ class SahabAccessibilityService : AccessibilityService() {
         fun isEnabled(): Boolean = instance != null
         fun currentInteractionGeneration(): Long =
             instance?.currentInteractionGeneration() ?: -1L
-        fun focusedInteractionTargetSnapshot(): InteractionTargetSnapshot? =
+        internal fun focusedInteractionTargetSnapshot(): InteractionTargetSnapshot? =
             instance?.focusedInteractionTargetSnapshot()
-        fun focusedInteractionTargetSnapshotForPackage(packageName: String): InteractionTargetSnapshot? =
+        internal fun focusedInteractionTargetSnapshotForPackage(packageName: String): InteractionTargetSnapshot? =
             instance?.focusedInteractionTargetSnapshotForPackage(packageName)
     }
 }
