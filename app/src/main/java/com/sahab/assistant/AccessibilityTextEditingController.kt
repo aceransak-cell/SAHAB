@@ -240,21 +240,13 @@ internal class AccessibilityTextEditingController(
                 UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET"
             )
         val value = field.text?.toString().orEmpty()
-        val start = value.indexOf(startText, ignoreCase = true)
-        if (start < 0) {
-            return UniversalInteractionResult(
+        val range = TextEditingPolicy.resolveUniqueRange(value, startText, endText)
+            ?: return UniversalInteractionResult(
                 UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
-                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "START_ANCHOR_NOT_FOUND"
+                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE,
+                "SELECTION_ANCHORS_MISSING_OR_AMBIGUOUS"
             )
-        }
-        val endStart = value.indexOf(endText, start + startText.length, ignoreCase = true)
-        if (endStart < 0) {
-            return UniversalInteractionResult(
-                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
-                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "END_ANCHOR_NOT_FOUND"
-            )
-        }
-        return setFocusedSelectionTransaction(start, endStart + endText.length, value, "RANGE_SELECTION")
+        return setFocusedSelectionTransaction(range.first, range.second, value, "RANGE_SELECTION")
     }
 
     fun selectAllTransaction(): UniversalInteractionResult {
@@ -359,6 +351,7 @@ internal class AccessibilityTextEditingController(
             ?: return editFailure(UniversalInteractionAction.INSERT, snapshotFor(field, root), "SELECTION_UNAVAILABLE")
         val insertionStart = minOf(selection.first, selection.second)
         val expected = TextEditingPolicy.insertAtSelection(before, "\n", selection.first, selection.second)
+            ?: return editFailure(UniversalInteractionAction.INSERT, snapshotFor(field, root), "INVALID_SELECTION_RANGE")
         if (expected == before) {
             return editFailure(UniversalInteractionAction.INSERT, snapshotFor(field, root), "NO_TEXT_CHANGE")
         }
