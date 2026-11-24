@@ -385,3 +385,35 @@ class ClipboardCopyPolicyTest {
         assertNull(ClipboardCopyPolicy.resolveText("12345", -1, -1, maxChars = 4))
     }
 }
+
+
+class TextEditSelectionPostconditionPolicyTest {
+    @Test
+    fun undoRequiresExactRestoredTextAndOriginalSelectionRange() {
+        assertTrue(
+            TextEditPostconditionPolicy.isSelectionVerified(
+                "abcdef", "abcdef", 2, 4, 2, 4
+            )
+        )
+        assertTrue(
+            TextEditPostconditionPolicy.isSelectionVerified(
+                "abcdef", "abcdef", 3, 3, 3, 3
+            )
+        )
+        assertFalse(
+            TextEditPostconditionPolicy.isSelectionVerified(
+                "abcdef", "abcdef", 2, 4, 2, 2
+            )
+        )
+        assertFalse(
+            TextEditPostconditionPolicy.isSelectionVerified(
+                "abcdef", "changed", 2, 4, 2, 4
+            )
+        )
+        assertFalse(
+            TextEditPostconditionPolicy.isSelectionVerified(
+                "abcdef", "abcdef", 2, 7, 2, 7
+            )
+        )
+    }
+}
