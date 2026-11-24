@@ -545,8 +545,6 @@ internal class AccessibilityTextEditingController(
             }
 
             val textVerified = fieldVerified.text?.toString() == expected
-            val cursorVerified = fieldVerified.textSelectionStart == expectedCursor &&
-                fieldVerified.textSelectionEnd == expectedCursor
             val postconditionVerified = TextEditPostconditionPolicy.isVerified(
                 expectedText = expected,
                 observedText = fieldVerified.text?.toString(),
