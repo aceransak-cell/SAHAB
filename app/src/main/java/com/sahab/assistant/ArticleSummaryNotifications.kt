@@ -42,7 +42,7 @@ internal object ArticleSummaryNotifications {
                     .setContentText(summary.title.take(110))
                     .setStyle(
                         android.app.Notification.BigTextStyle()
-                            .bigText(summary.points.firstOrNull().orEmpty().take(220))
+                            .bigText(summary.summaryText.ifBlank { summary.points.firstOrNull().orEmpty() }.take(600))
                     )
                     .setContentIntent(openSummary)
                     .setAutoCancel(true)
