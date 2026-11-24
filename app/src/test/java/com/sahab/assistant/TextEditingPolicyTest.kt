@@ -27,7 +27,17 @@ class TextEditingPolicyTest {
     fun insertsAtSelectionOrCursor() {
         assertEquals("ab\nef", TextEditingPolicy.insertAtSelection("abcdef", "\n", 2, 4))
         assertEquals("ab\nef", TextEditingPolicy.insertAtSelection("abcdef", "\n", 4, 2))
-        assertEquals("abcdef\n", TextEditingPolicy.insertAtSelection("abcdef", "\n", -1, -1))
+        assertNull(TextEditingPolicy.insertAtSelection("abcdef", "\n", -1, -1))
+        assertNull(TextEditingPolicy.insertAtSelection("abcdef", "\n", 2, 99))
+    }
+
+    @Test
+    fun resolvesOnlyUniqueOrderedSelectionAnchors() {
+        assertEquals(1 to 5, TextEditingPolicy.resolveUniqueRange("a bc d", "a", "d"))
+        assertNull(TextEditingPolicy.resolveUniqueRange("a x a y d", "a", "d"))
+        assertNull(TextEditingPolicy.resolveUniqueRange("a x d y d", "a", "d"))
+        assertNull(TextEditingPolicy.resolveUniqueRange("d x a", "a", "d"))
+        assertNull(TextEditingPolicy.resolveUniqueRange("abcdef", "", "d"))
     }
 
     @Test
