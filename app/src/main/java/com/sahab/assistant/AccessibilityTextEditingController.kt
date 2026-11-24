@@ -217,12 +217,7 @@ internal class AccessibilityTextEditingController(
                 "EMPTY_SELECTION_ANCHOR"
             )
         }
-        val root = service.rootInActiveWindow
-            ?: return UniversalInteractionResult(
-                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
-                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW"
-            )
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        val (root, field) = service.focusedEditableApplicationTarget()
             ?: return UniversalInteractionResult(
                 UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
                 UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET"
@@ -238,12 +233,7 @@ internal class AccessibilityTextEditingController(
     }
 
     fun selectAllTransaction(): UniversalInteractionResult {
-        val root = service.rootInActiveWindow
-            ?: return UniversalInteractionResult(
-                UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
-                UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW"
-            )
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        val (root, field) = service.focusedEditableApplicationTarget()
             ?: return UniversalInteractionResult(
                 UniversalInteractionAction.SELECT, ActionOutcome.VERIFIED_FAILURE,
                 UniversalInputRoute.ACCESSIBILITY, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET"
