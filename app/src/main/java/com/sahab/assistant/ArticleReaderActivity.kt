@@ -139,7 +139,7 @@ class ArticleReaderActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (url.startsWith("https://")) {
-                    startArticleReading()
+                    handler.postDelayed({ startArticleReading() }, 700L)
                 }
             }
         }
@@ -198,7 +198,7 @@ class ArticleReaderActivity : Activity() {
                 failReading("بلغت حد القراءة الآمن قبل أن أتحقق من نهاية المقالة. لم أضع ملخصاً ناقصاً.")
             } else {
                 webView.evaluateJavascript(
-                    "window.scrollTo(0, Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0));",
+                    "window.scrollBy(0, Math.max(320, Math.floor(window.innerHeight * 0.75)));",
                     null
                 )
                 status.text = "قرأت ${articleText.length} حرفاً من متن المقالة؛ أتحقق من المحتوى المحمّل..."
