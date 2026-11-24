@@ -520,3 +520,11 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - This closes the race where an IME session could disappear between the initial availability check and commit, after which a null IME result previously triggered an Accessibility append against whichever field was currently focused.
 - The change retains one-shot commit semantics, accepted-but-unverifiable ambiguity, recognition-start target binding, and the shared mutation lease. It does not send or submit the field.
 - No build, tests, lint, Actions, APK install, or device validation was run.
+
+### Focused-field clipboard copy boundary — 2026-11-24
+
+- Ordinary copy now resolves exactly one focused safe editable target through the shared field resolver; password/OTP-sensitive or ambiguous editors are rejected.
+- A valid selection is copied as the selected range. If no valid selection exists, an explicit copy request may copy the full value of that same focused editor only. The prior arbitrary visible-page-text and first-match fallback paths were removed.
+- Copy acquires the shared CLIPBOARD lease and revalidates target identity, generation, text, and selection immediately before updating the clipboard. VERIFIED success requires reading back the exact expected clipboard value.
+- ClipboardCopyPolicy provides deterministic range/size validation tests. Tests are authored but not executed.
+- This does not alter the separate ChatGPT code-block copy control flow and does not send, submit, or mutate editor text.
