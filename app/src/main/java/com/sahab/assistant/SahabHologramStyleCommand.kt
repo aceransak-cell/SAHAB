@@ -6,7 +6,7 @@ internal object SahabHologramStyleCommand {
         val text=ArabicTextNormalizer.forMatching(raw)
         if(text.isBlank()) return null
         val aliases=listOf("nebula bloom","quantum lattice","silk vortex","obsidian echo","aurora prism")
-        val intent=listOf("غير التصميم","بدل التصميم","غير الستايل","بدل الستايل","غير شكل","بدل شكل","اجعل التصميم","اجعل الستايل","اختر تصميم","اختار تصميم","استخدم تصميم","استعمل تصميم","اعرض تصميم","اعرض الستايل","خلي التصميم","خل التصميم","switch design","change design","use theme","set theme").any(text::contains)
+        val intent=listOf("غير التصميم","بدل التصميم","غير الستايل","بدل الستايل","غير شكل","بدل شكل","اجعل التصميم","اجعل الستايل","اختر تصميم","اختار تصميم","استخدم تصميم","استعمل تصميم","اعرض تصميم","اعرض الستايل","خلي التصميم","خل التصميم","switch design","switch to ","change design","use theme","set theme").any(text::contains) || text.startsWith("use ")
         val exact=SahabHologramView.Design.values().any { val n=ArabicTextNormalizer.forMatching(it.spokenName); text==n || text=="تصميم "+n || text=="ستايل "+n } || aliases.any { text==it }
         if(!intent && !exact) return null
         return when {
