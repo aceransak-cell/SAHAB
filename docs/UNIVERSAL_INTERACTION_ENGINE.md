@@ -587,3 +587,15 @@ No adapter currently satisfies this contract. BOLD, ITALIC, UNDERLINE, and STRIK
 - **E34:** Source review confirmed the changed policies are wired into their existing owners and no duplicate service/controller or alternate mutation route was introduced. No build/test/lint/device validation was run.
 
 Selection offsets remain Android UTF-16 indices. All edit operations continue to use the existing global interaction lease, same-target/generation revalidation, one-shot mutation, and exact postcondition checks. Accepted-but-unverified operations remain AMBIGUOUS and must not be retried automatically.
+
+### E35–E36 — route-bound dictation across applications
+
+A recognition cycle must capture both the selected route and the exact editor target. Route precedence is: a live user-started SAHAB IME dictation session first; otherwise one safe focused Accessibility editor; otherwise no binding. A missing binding is a hard failure, not permission to use whichever editor appears later.
+
+The final recognition callback re-resolves only the captured route and requires the original package/window/view/class/generation. The router receives the original binding object. For Accessibility dictation, the append transaction compares the expected recognition-start target before mutation and then performs the existing lease-protected revalidation and exact postcondition. For IME dictation, the service exposes a target only while its user-started editor binding remains current; commitText remains one-shot and verified. A lost IME route must never fall through to Accessibility, and an Accessibility target change must never be treated as a new valid editor.
+
+### E37–E38 — fresh app/screen-scoped learning
+
+App-specific navigation recipe evidence is valid for at most 90 days and only when its ISO timestamp is parseable and not in the future. A stale or malformed record is reset on the next verified outcome. Promotion to verified and adaptive retry lookup both require fresh evidence.
+
+When a task starts with a valid external-app package and structural screen fingerprint, its adaptive retry budget is looked up using the exact package + action-shape skill ID + screen fingerprint recipe identity. If no fresh matching recipe exists, the engine uses a neutral budget of two; it does not borrow aggregate statistics from another application. Aggregate skill memory remains a fallback only when a reliable app/screen context is unavailable. These learning records contain action categories and counters only, never dictated text, message bodies, raw screen content, or screenshots.
