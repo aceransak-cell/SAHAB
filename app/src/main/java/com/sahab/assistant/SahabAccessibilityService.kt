@@ -52,6 +52,26 @@ class SahabAccessibilityService : AccessibilityService() {
      * the system IME may be the active window. No editor text is retained.
      */
     /**
+     * Returns the highest-priority application window, excluding the system
+     * keyboard and accessibility overlays even when one of them is active.
+     */
+    internal fun currentApplicationRoot(): AccessibilityNodeInfo? {
+        val availableWindows = runCatching { windows }.getOrNull() ?: return rootInActiveWindow
+        return availableWindows
+            .asSequence()
+            .filter {
+                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+            }
+            .sortedWith(
+                compareByDescending<android.view.accessibility.AccessibilityWindowInfo> { it.isFocused }
+                    .thenByDescending { it.isActive }
+                    .thenByDescending { it.layer }
+            )
+            .mapNotNull { window -> runCatching { window.root }.getOrNull() }
+            .firstOrNull()
+    }
+
+    /**
      * Resolves one focused, safe editor from an Android application window.
      * The input-method window is deliberately excluded: rootInActiveWindow may
      * point at a system/IME surface while the app editor remains focused.
