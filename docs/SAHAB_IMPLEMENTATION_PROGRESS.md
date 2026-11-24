@@ -232,3 +232,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Commits: `882e981af8190c2ac717b423c5f299d8ca6ebb3e`, `ec2a6a334ed2d7fd4eeacf43a2e00b99bb1d92cf`, `69f443e8d0e173dfdecc4f3fae37fb5618d5b0fa`, `c39b8a4e834b1856f5b7e0ed23d72be49eeebd9d`, `3fc7e648178f4daf59910e5433a71f366905db7b`.
 - No build, unit tests, lint, Actions, APK installation, or device test was run.
 - **Next:** migrate search-field entry using a dedicated search-target transaction; then address clipboard paste and shared session/lease coordination.
+
+
+### Phase E3 — planned in-app search migration (2026-11-24)
+
+- Added a target-bound SEARCH transaction to `AccessibilityInteractionController` and exposed it through `SahabAccessibilityService`.
+- The search resolver requires a unique semantic search candidate and checks visible/enabled/editable/non-password state. It requests focus, re-reads the tree, verifies a unique focused search field, snapshots identity/generation, performs one text mutation, then verifies the exact query on the same target.
+- Migrated `VoiceTaskSearchHandler` to the transaction API. It retries only safe pre-mutation discovery/focus failures; AMBIGUOUS and other post-dispatch failures stop without a second write. Search submit stays separate and runs only after verified query entry.
+- Existing result verification remains conservative: visible interactive results are required for VERIFIED_SUCCESS.
+- Commits: `31272b71d3f8b7a824c4f0be0b7cbbddda8551c1`, `200a92e3bfc351666f4e71640492042855203c8d`, `a0e37144559a2e5b23ebb473dd279a8c4acb9008`.
+- No build, unit tests, lint, Actions, APK installation, or device test was run.
+- **Next:** review search target identity behavior under focus-generation changes; then migrate clipboard paste and editing actions to target-bound transactions with no duplicate mutation on ambiguous outcomes.
