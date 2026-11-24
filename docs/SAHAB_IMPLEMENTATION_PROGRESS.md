@@ -220,3 +220,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Source commit: `4ce830e5162255c7ed090ee4bfbaf0417aaf24ad`.
 - No Gradle build, unit tests, lint, Actions, APK install, or device test was run.
 - **Next:** migrate the ChatGPT composer path using its specialized candidate ranking but strict unique-target and same-target postcondition; then migrate search entry and clipboard paste with focus/generation checks. Keep irreversible SEND isolated and never retry it.
+
+
+### Phase E2 — ChatGPT composer migration (2026-11-24)
+
+- Added a target-bound ChatGPT composer transaction in `AccessibilityTextEditingController`, preserving the existing contextual phrase and geometry ranking but requiring a unique focused candidate.
+- The transaction performs one `ACTION_SET_TEXT`, then verifies the exact value on exactly one focused editable candidate and confirms the same package/window/view identity/generation.
+- Added instance and companion facades in `SahabAccessibilityService`.
+- Updated `VoiceTaskTextInputHandler` so every planned TypeText action (including ChatGPT-only composer actions) uses a transaction and only proceeds on VERIFIED_SUCCESS. Removed the obsolete legacy Boolean/retry branch from this task path.
+- AMBIGUOUS and VERIFIED_FAILURE terminate the task; no automatic repeat or implicit send.
+- Commits: `882e981af8190c2ac717b423c5f299d8ca6ebb3e`, `ec2a6a334ed2d7fd4eeacf43a2e00b99bb1d92cf`, `69f443e8d0e173dfdecc4f3fae37fb5618d5b0fa`, `c39b8a4e834b1856f5b7e0ed23d72be49eeebd9d`, `3fc7e648178f4daf59910e5433a71f366905db7b`.
+- No build, unit tests, lint, Actions, APK installation, or device test was run.
+- **Next:** migrate search-field entry using a dedicated search-target transaction; then address clipboard paste and shared session/lease coordination.
