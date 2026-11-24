@@ -27,7 +27,7 @@ internal class AccessibilityScreenReader(
         val snapshot = AccessibilityScreenSnapshotReader.capture(service)
         val accessibilityText = readableSnapshot(snapshot)
         val capturedPackage = snapshot.packageName
-        val capturedSignature = ScreenFingerprint.create(service.rootInActiveWindow)
+        val capturedSignature = ScreenFingerprint.create((service as? SahabAccessibilityService)?.currentApplicationRoot())
         val needsBackVisualEvidence = snapshot.elements.none { element ->
             listOf(element.label, element.hint, element.stateDescription, element.resourceId)
                 .any { value ->
@@ -57,7 +57,7 @@ internal class AccessibilityScreenReader(
 
                         AccessibilitySensitiveRegionRedactor.redact(
                             bitmap,
-                            service.rootInActiveWindow,
+                            (service as? SahabAccessibilityService)?.currentApplicationRoot(),
                             service.resources.displayMetrics
                         )
 
