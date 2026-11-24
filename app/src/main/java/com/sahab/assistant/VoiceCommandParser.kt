@@ -82,6 +82,7 @@ object VoiceCommandParser {
         if (ArticleReadingCommandParser.isReadAndSummarizeRequest(raw)) {
             return SahabCommand.ReadAndSummarizeCurrentArticle
         }
+        GoogleSearchCommandParser.parse(raw)?.let { return it }
 
         if (listOf("كم البطارية", "كم نسبة البطارية", "نسبة البطارية", "البطارية كم", "كم شحن البطارية", "حالة البطارية", "كم باقي بطارية").any(text::contains)) {
             return SahabCommand.SystemStatus(SahabCommand.SystemStatus.Kind.BATTERY)
