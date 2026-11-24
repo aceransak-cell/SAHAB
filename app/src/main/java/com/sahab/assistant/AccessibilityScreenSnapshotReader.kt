@@ -20,7 +20,14 @@ internal object AccessibilityScreenSnapshotReader {
         nowMillis: Long = System.currentTimeMillis()
     ): ScreenSemanticSnapshot {
         val metrics = service.resources.displayMetrics
-        val windowSnapshots = runCatching { service.windows }.getOrNull().orEmpty()
+        // The system IME and accessibility overlays can become the active
+        // window while the user's app remains visible underneath. They are not
+        // the screen content SAHAB is being asked to understand, so only collect
+        // application windows and rank them by focus/visibility ownership.
+        val availableWindows = runCatching { service.windows }.getOrNull()
+        val windowSnapshots = availableWindows.orEmpty()
+            .asSequence()
+            .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
             .mapNotNull { window ->
                 val root = runCatching { window.root }.getOrNull() ?: return@mapNotNull null
                 val snapshot = capture(
@@ -42,16 +49,19 @@ internal object AccessibilityScreenSnapshotReader {
                 )
                 descriptor to snapshot.elements
             }
+            .toList()
 
         if (windowSnapshots.isEmpty()) {
-            val root = service.rootInActiveWindow
-                ?: return ScreenSemanticSnapshot(
-                    packageName = "", windowClass = "", capturedAtMillis = nowMillis,
-                    screenWidth = metrics.widthPixels.coerceAtLeast(1),
-                    screenHeight = metrics.heightPixels.coerceAtLeast(1),
-                    density = metrics.density.coerceAtLeast(0.1f),
-                    elements = emptyList(), truncated = false
-                )
+            // If Android returned a non-empty window list but none belongs to
+            // an application, the active surface is likely an IME/system
+            // overlay. Do not misreport keyboard controls as the app screen.
+            if (!availableWindows.isNullOrEmpty()) {
+                return emptySnapshot(metrics, nowMillis)
+            }
+            // Some OEM builds deny window enumeration even when the service
+            // still exposes the active application root. Keep this fallback
+            // only when window enumeration itself is unavailable/empty.
+            val root = service.rootInActiveWindow ?: return emptySnapshot(metrics, nowMillis)
             return capture(root, metrics, nowMillis)
         }
 
@@ -73,6 +83,20 @@ internal object AccessibilityScreenSnapshotReader {
             windows = ordered.map { it.first }
         )
     }
+
+    private fun emptySnapshot(
+        metrics: DisplayMetrics,
+        nowMillis: Long
+    ) = ScreenSemanticSnapshot(
+        packageName = "",
+        windowClass = "",
+        capturedAtMillis = nowMillis,
+        screenWidth = metrics.widthPixels.coerceAtLeast(1),
+        screenHeight = metrics.heightPixels.coerceAtLeast(1),
+        density = metrics.density.coerceAtLeast(0.1f),
+        elements = emptyList(),
+        truncated = false
+    )
 
     fun capture(
         root: AccessibilityNodeInfo,
