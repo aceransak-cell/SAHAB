@@ -558,3 +558,20 @@ Generic rich-text formatting is still explicitly unsupported. A formatting comma
 ### Explicit formatting intent and capability boundary
 
 The command model distinguishes BOLD, ITALIC, UNDERLINE, and STRIKETHROUGH as FORMAT actions. Voice phrases may identify the requested style, but the generic executor currently performs no mutation and reports that formatting is unavailable. It must not infer a formatting toolbar from screen geometry, click an ambiguous control, simulate formatting by inserting markup characters, or claim success from an accepted click. A future app-specific adapter may execute a style only when it resolves one unambiguous formatting control/state on the same target and verifies the resulting format state. Formatting is separate from text insertion and message sending.
+
+
+### E28 — app-specific formatting capability gate
+
+The generic Android Accessibility editing path does not provide a portable, attributable rich-text formatting operation or a universal style-state postcondition. SAHAB therefore keeps the four FORMAT intents non-mutating until an app-specific adapter can prove both control identity and the resulting style.
+
+A future adapter is admissible only when all of the following hold:
+
+1. The adapter is scoped to a known target application and a reviewed UI profile/version; package-name matching alone is insufficient.
+2. Exactly one visible, enabled formatting control is resolved from semantic/accessibility evidence. Geometry-only guesses and ambiguous labels are rejected.
+3. The control is bound to the same editor target, window, and interaction generation as the selected text or insertion scope.
+4. The selected range (or typing-style scope) and the pre-action style state are known without retaining message content.
+5. One action is dispatched under the shared interaction lease.
+6. A fresh observation proves the requested style on the same target and range. A click acceptance, toolbar highlight without target attribution, or stale screen snapshot is not success.
+7. Rejected preconditions cause no mutation. Accepted but unverified actions are AMBIGUOUS and are never blindly retried.
+
+No adapter currently satisfies this contract. BOLD, ITALIC, UNDERLINE, and STRIKETHROUGH remain recognized intents only. Formatting does not imply text insertion, clipboard mutation, or message submission.
