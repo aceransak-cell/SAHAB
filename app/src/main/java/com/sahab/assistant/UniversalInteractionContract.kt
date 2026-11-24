@@ -305,7 +305,7 @@ internal object DictationRoutePolicy {
     fun matchesCurrentTarget(
         binding: DictationRecognitionBinding?,
         current: InteractionTargetSnapshot?
-    ): Boolean = binding?.target?.identifiesSameTarget(current) == true
+    ): Boolean = DictationTargetPolicy.matchesRecognitionTarget(binding?.target, current)
 }
 
 internal object DictationTargetPolicy {
