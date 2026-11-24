@@ -15,7 +15,11 @@ internal class VoiceInputRouter(
     fun handle(spoken: String) {
         if(spoken.isBlank()) return
         val dictationWasActive=isDictationMode()
-        val focusedFieldAvailable=!dictationWasActive || SahabInputMethodService.hasActiveEditor() || SahabAccessibilityService.hasFocusedTextField()
+        // Select one route for this transcript. If the IME owned the editor
+        // when routing began, a missing/failed IME result must never fall
+        // through to Accessibility and risk writing into a later field.
+        val imeOwnsEditor=dictationWasActive && SahabInputMethodService.hasActiveEditor()
+        val focusedFieldAvailable=!dictationWasActive || imeOwnsEditor || SahabAccessibilityService.hasFocusedTextField()
         if(dictationWasActive && !focusedFieldAvailable) { setDictationMode(false); saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.") }
         val commandInput=DictationModePolicy.stripWakePrefix(spoken)
         if(!dictationWasActive) {
@@ -48,15 +52,21 @@ internal class VoiceInputRouter(
         val executeDuringDictation=!dictationWasActive || DictationModePolicy.shouldExecute(spoken,interpretation.command,interpretation.taskPlan!=null)
         if(dictationWasActive && !executeDuringDictation) {
             val clean=VoiceCommandParser.removeEmoji(spoken)
-            val ime=if(focusedFieldAvailable) SahabInputMethodService.commitTextTransaction(clean) else null
-            val appended=when { !focusedFieldAvailable -> false; ime==null -> SahabAccessibilityService.appendText(clean); else -> ime.isVerifiedSuccess }
-            if(appended) saveStatus(if(ime!=null) "تم إدخال الكلام عبر لوحة سحاب والتحقق من الحقل نفسه." else "تمت إضافة الكلام إلى النص عبر إمكانية الوصول.")
+            val ime=if(imeOwnsEditor) SahabInputMethodService.commitTextTransaction(clean) else null
+            val appended=when {
+                !focusedFieldAvailable -> false
+                imeOwnsEditor -> ime?.isVerifiedSuccess == true
+                else -> SahabAccessibilityService.appendText(clean)
+            }
+            if(appended) saveStatus(if(imeOwnsEditor) "تم إدخال الكلام عبر لوحة سحاب والتحقق من الحقل نفسه." else "تمت إضافة الكلام إلى النص عبر إمكانية الوصول.")
             else {
                 setDictationMode(false)
-                saveStatus(when(ime?.outcome) {
-                    ActionOutcome.AMBIGUOUS -> "قبل محرر Android الإدخال لكن تعذر التحقق من النتيجة؛ أوقفت الإملاء دون إعادة الكتابة."
-                    ActionOutcome.VERIFIED_FAILURE -> "رفض مسار لوحة سحاب الإدخال الآمن؛ لم أكرر الكتابة عبر مسار آخر."
-                    else -> "انتهى الإملاء؛ لم أتعرف على حقل كتابة نشط."
+                saveStatus(when {
+                    imeOwnsEditor && ime == null -> "انتهت جلسة لوحة سحاب قبل تأكيد الإدخال؛ أوقفت الإملاء ولم أحوّل الكتابة إلى مسار آخر."
+                    ime?.outcome == ActionOutcome.AMBIGUOUS -> "قبل محرر Android الإدخال لكن تعذر التحقق من النتيجة؛ أوقفت الإملاء دون إعادة الكتابة."
+                    ime?.outcome == ActionOutcome.VERIFIED_FAILURE -> "رفض مسار لوحة سحاب الإدخال الآمن؛ لم أكرر الكتابة عبر مسار آخر."
+                    !focusedFieldAvailable -> "انتهى الإملاء؛ لم أتعرف على حقل كتابة نشط."
+                    else -> "تعذر التحقق من إدخال النص عبر إمكانية الوصول؛ أوقفت الإملاء."
                 })
             }
             return
