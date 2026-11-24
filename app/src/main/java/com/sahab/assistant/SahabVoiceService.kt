@@ -64,6 +64,10 @@ class SahabVoiceService : Service() {
                 stopListening()
                 return START_NOT_STICKY
             }
+            ACTION_START_DICTATION -> {
+                dictationMode = true
+                startListening()
+            }
             ACTION_START, null -> startListening()
         }
         return START_STICKY
@@ -419,6 +423,7 @@ class SahabVoiceService : Service() {
     companion object {
         private const val TAG = "SahabVoiceService"
         const val ACTION_START = "com.sahab.assistant.action.START_LISTENING"
+        const val ACTION_START_DICTATION = "com.sahab.assistant.action.START_DICTATION"
         const val ACTION_STOP = "com.sahab.assistant.action.STOP_LISTENING"
         const val PREFS = "sahab_voice_state"
         const val KEY_LISTENING = "listening"
