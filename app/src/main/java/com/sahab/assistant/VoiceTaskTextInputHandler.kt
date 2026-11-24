@@ -56,51 +56,6 @@ internal class VoiceTaskTextInputHandler(
             return
         }
 
-        val typed = if (action.chatComposerOnly) {
-            SahabAccessibilityService.typeIntoMessageField(action.text)
-        } else {
-            SahabAccessibilityService.typeText(action.text)
-        }
-        if (!typed && fieldAttempts < 4) {
-            fieldAttempts++
-            if (!VoiceTaskRetryPolicy.allowRetry(taskState, retryBudget)) {
-                finish("بلغت المهمة حد إعادة المحاولة الآمن.", null)
-                return
-            }
-            saveStatus("أنتظر ظهور خانة الرسالة وأحاول تحديدها...")
-            taskState.waiting()
-            handler.postDelayed({ runStep(index) }, 700L)
-        } else if (!typed) {
-            finish("لم أتعرف بأمان على خانة الرسالة بعد عدة محاولات. لم أكتب أو أرسل شيئاً.", null)
-        } else {
-            fieldAttempts = 0
-            lastTypedText = action.text
-            lastTypedPackage = SahabAccessibilityService.currentPackage().orEmpty()
-            saveStatus("كتبت النص. أتحقق من ظهوره في الحقل...")
-            handler.postDelayed({
-                if (!isCurrentTask(generation)) return@postDelayed
-                val actualText = SahabAccessibilityService.readFocusedFieldText()
-                val textMatches = VoiceTaskActionVerifier.typedTextMatches(
-                    action.text,
-                    actualText,
-                    lastTypedPackage,
-                    SahabAccessibilityService.currentPackage()
-                )
-                val verification = VoiceTaskActionVerifier.classify(
-                    actionAccepted = true,
-                    postconditionVerified = textMatches,
-                    evidenceFresh = true,
-                    evidenceSource = ActionEvidenceSource.FOCUSED_TEXT,
-                    reasonCode = if (textMatches) "TYPED_TEXT_MATCHED" else "TYPED_TEXT_MISMATCH"
-                )
-                if (verification.isVerifiedSuccess) {
-                    saveStatus("تأكدت من ظهور النص. أنتقل إلى الخطوة التالية...")
-                    runStep(index + 1)
-                } else {
-                    finish("لم أتحقق من ظهور النص في حقل الكتابة. لن أرسل شيئاً.", false)
-                }
-            }, 300L)
-        }
     }
 
     fun executeSendMessage(
