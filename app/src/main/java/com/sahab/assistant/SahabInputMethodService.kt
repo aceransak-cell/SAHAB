@@ -275,8 +275,12 @@ class SahabInputMethodService : InputMethodService() {
 
         fun hasActiveEditor(): Boolean = instance?.inputSessionActive == true
 
-        fun currentDictationTargetSnapshot(): InteractionTargetSnapshot? =
-            instance?.takeIf { it.inputSessionActive }?.readEditorState()?.snapshot
+        fun currentDictationTargetSnapshot(): InteractionTargetSnapshot? {
+            val service = instance?.takeIf { it.inputSessionActive } ?: return null
+            val boundTarget = service.dictationTarget ?: return null
+            val currentTarget = service.readEditorState()?.snapshot ?: return null
+            return boundTarget.takeIf { it.identifiesSameTarget(currentTarget) }
+        }
 
         fun commitTextTransaction(value: String): UniversalInteractionResult? =
             instance?.takeIf { it.inputSessionActive }?.commitTextTransaction(value)
