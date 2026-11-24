@@ -426,3 +426,12 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Undo history is still process-memory-only and is consumed only after the restored text and cursor are verified. The current undo operation restores the prior text with the cursor at its end; prior selection restoration is not yet captured.
 - No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
 - **Next:** inspect other mutation routes (formatting, selection-based copy, and IME/accessibility cross-route coordination) for equivalent exact postconditions; then perform the Android 16 validation only when explicitly requested.
+
+### Phase E21 — single-route dictation ownership guard (2026-11-24)
+
+- Fixed a cross-route race in VoiceInputRouter: when the SAHAB IME owned the editor at the start of transcript routing, the transcript is now committed only through the IME transaction.
+- If the IME session ends before commit, the transaction is unavailable, or its result is failure/ambiguous, dictation stops without falling through to Accessibility. This prevents a late transcript from being appended to a different field after the original IME editor disappears.
+- Accessibility append remains available only when the IME did not own the editor at route selection and an Accessibility-focused field is available. The chosen route is not changed mid-transcript.
+- This complements the recognition-start target guard and each route's own immediate target/generation validation; it does not claim atomic ownership across Android system callbacks.
+- No build, unit tests, lint, GitHub Actions, APK installation, or physical-device validation was run.
+- **Next:** continue auditing non-mutating selection/copy and formatting commands for explicit scope and reliable postconditions; preserve the rule that unsupported formatting must not be reported as successful.
