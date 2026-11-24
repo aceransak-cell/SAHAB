@@ -1,0 +1,49 @@
+package com.sahab.assistant
+
+/**
+ * Compatibility adapter from existing parser/planner models to the universal
+ * interaction vocabulary. Null means the command belongs to another subsystem
+ * and must not be coerced into a text interaction.
+ */
+internal object UniversalInteractionActionMapper {
+
+    fun fromTaskAction(action: SahabTaskAction): UniversalInteractionAction =
+        when (action) {
+            SahabTaskAction.OpenChatGPT,
+            is SahabTaskAction.OpenInstalledApp,
+            is SahabTaskAction.ClickScreenElement,
+            is SahabTaskAction.OpenUrl -> UniversalInteractionAction.NAVIGATE
+
+            is SahabTaskAction.TypeText -> UniversalInteractionAction.WRITE
+            SahabTaskAction.SendMessage -> UniversalInteractionAction.SEND
+            is SahabTaskAction.SearchInApp,
+            is SahabTaskAction.SearchCurrentApp -> UniversalInteractionAction.SEARCH
+        }
+
+    fun fromCommand(command: SahabCommand): UniversalInteractionAction? =
+        when (command) {
+            is SahabCommand.TypeText -> UniversalInteractionAction.WRITE
+            SahabCommand.SendMessage -> UniversalInteractionAction.SEND
+            SahabCommand.PasteIntoField -> UniversalInteractionAction.WRITE
+            SahabCommand.CopySelection,
+            SahabCommand.CopyChatGptCodeBlock -> UniversalInteractionAction.COPY
+            SahabCommand.SelectAllText,
+            is SahabCommand.SelectTextRange -> UniversalInteractionAction.SELECT
+            SahabCommand.DeletePreviousWord,
+            SahabCommand.DeleteSelection,
+            SahabCommand.DeleteAllText -> UniversalInteractionAction.DELETE
+            SahabCommand.InsertNewLine -> UniversalInteractionAction.INSERT
+            is SahabCommand.ReplaceText -> UniversalInteractionAction.REPLACE
+            SahabCommand.UndoTextEdit -> UniversalInteractionAction.UNDO
+            is SahabCommand.Tap,
+            SahabCommand.TapReference,
+            is SahabCommand.LongPress,
+            is SahabCommand.Drag,
+            is SahabCommand.TapOrdinal,
+            SahabCommand.OpenChatGPT,
+            SahabCommand.OpenChatGPTAndTermux,
+            SahabCommand.ReturnToPreviousApp,
+            is SahabCommand.Navigate -> UniversalInteractionAction.NAVIGATE
+            else -> null
+        }
+}
