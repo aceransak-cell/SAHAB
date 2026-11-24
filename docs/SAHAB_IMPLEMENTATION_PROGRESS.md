@@ -274,3 +274,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Legacy Boolean APIs remain for compatibility; no automatic retry was added. The focused-field read used by the compatibility Pair method occurs only after a verified transaction.
 - No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device test was run.
 - **Next:** migrate selection-only operations (select-all and range selection) to same-target verification of selection offsets, then introduce a shared interaction lease to serialize concurrent routes.
+
+
+### Phase E6 — same-target selection verification (2026-11-24)
+
+- Added typed SELECT transactions for select-all and anchored range selection.
+- Both paths require a unique focused, visible, enabled, non-sensitive editable target and validate UTF-16 selection offsets before dispatch.
+- ACTION_SET_SELECTION is dispatched once; exact start/end offsets must be observable on the same target snapshot afterward.
+- Missing or changed post-action targets return AMBIGUOUS and do not trigger another selection attempt. Existing Boolean facades now delegate to the typed transactions.
+- No Gradle build, unit tests, lint, GitHub Actions, APK installation, or physical-device test was run.
+- **Next:** add shared interaction-session ownership so Accessibility, clipboard, and the future IME route cannot mutate one editor concurrently; then add tests for the pure session/lease policy.
