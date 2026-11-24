@@ -131,3 +131,76 @@ internal data class UniversalInteractionResult(
     val isVerifiedSuccess: Boolean
         get() = outcome == ActionOutcome.VERIFIED_SUCCESS
 }
+
+
+/**
+ * Content-free snapshot of an Android InputMethod editor session.
+ *
+ * The editor package and Accessibility target must agree. Selection offsets
+ * are UTF-16 offsets reported by the active InputConnection. The snapshot
+ * intentionally excludes EditorInfo hint text, surrounding text, and payload.
+ */
+internal data class InputMethodEditorSnapshot(
+    val packageName: String,
+    val fieldId: Int?,
+    val inputType: Int,
+    val selectionStart: Int,
+    val selectionEnd: Int,
+    val sensitivity: InteractionFieldSensitivity,
+    val target: InteractionTargetSnapshot,
+    val generation: Long,
+    val inputConnectionAvailable: Boolean
+)
+
+/**
+ * Conservative admission policy for the future InputMethodService adapter.
+ * This is a policy gate only; it does not dispatch InputConnection operations.
+ */
+internal object InputMethodRoutePolicy {
+    private const val TYPE_MASK_CLASS = 0x0000000f
+    private const val TYPE_MASK_VARIATION = 0x00000ff0
+    private const val TYPE_CLASS_TEXT = 0x00000001
+    private const val TYPE_CLASS_NUMBER = 0x00000002
+    private const val TYPE_CLASS_PHONE = 0x00000003
+    private const val TYPE_CLASS_DATETIME = 0x00000004
+    private const val TYPE_TEXT_VARIATION_PASSWORD = 0x00000080
+    private const val TYPE_TEXT_VARIATION_VISIBLE_PASSWORD = 0x00000090
+    private const val TYPE_TEXT_VARIATION_WEB_PASSWORD = 0x000000e0
+    private const val TYPE_NUMBER_VARIATION_PASSWORD = 0x00000010
+
+    fun canCommitText(
+        editor: InputMethodEditorSnapshot,
+        textLength: Int
+    ): Boolean {
+        if (!editor.inputConnectionAvailable ||
+            editor.packageName.isBlank() ||
+            editor.packageName != editor.target.packageName ||
+            !editor.target.isIdentifiable ||
+            editor.generation < 0L ||
+            editor.generation != editor.target.generation ||
+            editor.sensitivity != InteractionFieldSensitivity.NORMAL ||
+            editor.selectionStart < 0 ||
+            editor.selectionEnd < editor.selectionStart ||
+            textLength <= 0 ||
+            textLength > 10_000
+        ) return false
+
+        val inputClass = editor.inputType and TYPE_MASK_CLASS
+        if (inputClass !in setOf(
+                TYPE_CLASS_TEXT,
+                TYPE_CLASS_NUMBER,
+                TYPE_CLASS_PHONE,
+                TYPE_CLASS_DATETIME
+            )
+        ) return false
+
+        val variation = editor.inputType and TYPE_MASK_VARIATION
+        if (variation == TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            (inputClass == TYPE_CLASS_NUMBER && variation == TYPE_NUMBER_VARIATION_PASSWORD)
+        ) return false
+
+        return true
+    }
+}
