@@ -465,3 +465,9 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Extracted the InputConnection postcondition into InputMethodRoutePolicy.isCommitVerified. It requires exact text immediately before the cursor and the exact expected collapsed UTF-16 selection after commit, including overflow protection.
 - Added pure tests for exact match, extra/mismatched text, incorrect cursor, non-collapsed selection, and integer overflow. Tests remain unexecuted.
 - Limitation: an OTP field that exposes no password input type, autofill hint, semantic hint, content description, or identifiable resource name cannot be reliably distinguished from ordinary numeric/text input by Android's editor metadata alone. Device/app-specific validation remains necessary.
+
+
+### IME multi-window ambiguity guard — 2026-11-24
+
+- The package-bound focused-editor resolver now gathers candidates across application windows and returns a target only when exactly one safe focused editor exists across the matching package's windows.
+- It no longer returns the first match from the active window when another application window exposes a second focused editable candidate. Multiple matches fail closed.
