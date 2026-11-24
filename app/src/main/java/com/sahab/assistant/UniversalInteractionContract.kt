@@ -74,11 +74,19 @@ internal data class InteractionTargetSnapshot(
 
     fun identifiesSameTarget(other: InteractionTargetSnapshot?): Boolean {
         if (other == null || !isIdentifiable || !other.isIdentifiable) return false
+        val hasStableViewId = !viewIdResourceName.isNullOrBlank() &&
+            !other.viewIdResourceName.isNullOrBlank()
+        val sameNodeIdentity = if (hasStableViewId) {
+            viewIdResourceName == other.viewIdResourceName
+        } else {
+            viewIdResourceName.isNullOrBlank() &&
+                other.viewIdResourceName.isNullOrBlank() &&
+                bounds == other.bounds
+        }
         return packageName == other.packageName &&
             windowId == other.windowId &&
-            viewIdResourceName == other.viewIdResourceName &&
+            sameNodeIdentity &&
             className == other.className &&
-            bounds == other.bounds &&
             generation == other.generation
     }
 }
