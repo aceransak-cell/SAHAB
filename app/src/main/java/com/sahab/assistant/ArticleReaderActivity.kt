@@ -48,6 +48,17 @@ class ArticleReaderActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized &&
+            !extractionStarted &&
+            GeminiApiKeyVault.isConfigured(this) &&
+            webView.url?.startsWith("https://") == true
+        ) {
+            handler.postDelayed({ startArticleReading() }, 250L)
+        }
+    }
+
     override fun onDestroy() {
         extractionGeneration++
         handler.removeCallbacksAndMessages(null)
@@ -90,6 +101,15 @@ class ArticleReaderActivity : Activity() {
         }
         controls.addView(urlInput, LinearLayout.LayoutParams(0, dp(54), 1f))
         controls.addView(openButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(54)
+        ))
+        val settingsButton = Button(this).apply {
+            text = "إعداد Gemini"
+            setOnClickListener {
+                startActivity(Intent(this@ArticleReaderActivity, GeminiSearchSettingsActivity::class.java))
+            }
+        }
+        controls.addView(settingsButton, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, dp(54)
         ))
         webView = WebView(this)
@@ -160,6 +180,10 @@ class ArticleReaderActivity : Activity() {
 
     private fun startArticleReading() {
         if (extractionStarted) return
+        if (!GeminiApiKeyVault.isConfigured(this)) {
+            status.text = "لإكمال التلخيص، اضغط إعداد Gemini وأضف مفتاح Google AI Studio. لم أرسل أي طلب قبل ضبط المفتاح."
+            return
+        }
         extractionStarted = true
         val generation = extractionGeneration
         status.text = "أقرأ متن المقالة وأنزل تدريجياً حتى نهايتها..."
