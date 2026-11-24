@@ -6,6 +6,20 @@ package com.sahab.assistant
  */
 internal object VoiceTextEditingCommandParser {
     fun parse(text: String, raw: String): SahabCommand? {
+        // Recognize explicit formatting intent, but execute only when a target-specific
+        // formatting capability and verifiable postcondition are available.
+        val formatStyle = when {
+            listOf("اجعل النص عريض", "خلي النص عريض", "خط عريض", "bold").any { text == it || text.contains(it) } ->
+                SahabCommand.TextFormatStyle.BOLD
+            listOf("اجعل النص مائل", "خلي النص مائل", "خط مائل", "italic").any { text == it || text.contains(it) } ->
+                SahabCommand.TextFormatStyle.ITALIC
+            listOf("ضع خط تحت النص", "سطر تحت النص", "تسطير النص", "underline").any { text == it || text.contains(it) } ->
+                SahabCommand.TextFormatStyle.UNDERLINE
+            listOf("اشطب النص", "يتوسطه خط", "خط على النص", "strikethrough", "strike through").any { text == it || text.contains(it) } ->
+                SahabCommand.TextFormatStyle.STRIKETHROUGH
+            else -> null
+        }
+        if (formatStyle != null) return SahabCommand.FormatText(formatStyle)
         if (listOf("اخف لوحة المفاتيح", "اخفي لوحة المفاتيح", "اغلق لوحة المفاتيح", "سكر الكيبورد", "اخف الكيبورد", "dismiss keyboard").any { text == it || text.contains(it) }) return SahabCommand.DismissKeyboard
         if (listOf("حدد الكل", "حدد النص كله", "اختار الكل", "select all").any { text == it || text.contains(it) }) return SahabCommand.SelectAllText
         if (listOf("احذف الكلمة السابقة", "امسح الكلمة السابقة", "امسح اخر كلمة", "احذف اخر كلمة", "احذف آخر كلمة").any { text == it || text.contains(it) }) return SahabCommand.DeletePreviousWord
