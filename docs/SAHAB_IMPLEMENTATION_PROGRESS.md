@@ -369,7 +369,7 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 
 - Added an explicit dictation-session target to the voice-first IME. The user must start dictation from the SAHAB IME while a safe active editor is present; the target identity and generation are captured before the speech service is started.
 - Every IME commit now requires the currently focused editor to still identify as that captured target. A changed field/window/generation or missing session is rejected before InputConnection dispatch; the IME does not redirect late speech to a newly focused field.
-- Starting a new editor input session clears the prior target and requests dictation-mode shutdown when an old IME-bound session existed. Finishing/destroying the IME also clears the captured target.
+- Starting a new editor input session clears the prior target and requests dictation-mode shutdown when an old IME-bound session existed. Finishing an editor session also requests dictation-mode shutdown before clearing the captured target; destroying the IME clears the target.
 - Added a dedicated “إيقاف الإملاء” control and ACTION_STOP_DICTATION. It exits dictation mode without conflating that action with the separate full voice-service stop command. The existing always-listening service, if active, remains available according to its own state.
 - This is a conservative IME-bound session guard. The Accessibility fallback path used when SAHAB IME is not active remains governed by its existing focused-field transaction and still needs equivalent session-at-start binding before it can provide the same stale-result protection.
 - No Gradle build, tests, lint, GitHub Actions, APK installation, or physical-device test was run.
