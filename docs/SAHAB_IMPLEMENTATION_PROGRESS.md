@@ -346,3 +346,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Tightened the package-bound editor resolver used by IME transactions: it now gathers candidates across matching application windows and accepts exactly one safe focused editor overall.
 - Multiple matching focused editors across windows return no target instead of selecting the first candidate.
 - No build, tests, lint, Actions, APK installation, or device test was run.
+
+
+### Phase E13 — user-controlled IME settings entry (2026-11-24)
+
+- Added a dedicated “تفعيل لوحة سحاب الصوتية” button to the existing home-screen settings group in SahabMainScreenBuilder.
+- MainActivity opens Android Settings.ACTION_INPUT_METHOD_SETTINGS through the existing safe settings launcher and status reporting path.
+- The shortcut does not silently enable SAHAB or change the default keyboard. The user remains in control of enabling and selecting the IME.
+- Added the shortcut without changing existing settings callbacks or first-run accessibility behavior.
+- No Gradle build, tests, lint, GitHub Actions, APK installation, or device test was run.
+- **Next:** execute the documented manual device-validation plan after the user explicitly enables SAHAB on the test device; then continue migrating remaining interaction routes and improve the IME's editor lifecycle feedback.
