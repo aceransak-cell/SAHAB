@@ -234,3 +234,25 @@ internal object DictationTargetPolicy {
         current: InteractionTargetSnapshot?
     ): Boolean = expectedAtStart?.identifiesSameTarget(current) == true
 }
+
+
+/**
+ * Strict postcondition for a one-shot clipboard paste/replace. A successful
+ * result requires exact full field text and a collapsed cursor immediately
+ * after the inserted clipboard payload.
+ */
+internal object ClipboardPastePolicy {
+    fun isPasteVerified(
+        expectedText: String,
+        observedText: String?,
+        expectedCursor: Long,
+        observedSelectionStart: Int,
+        observedSelectionEnd: Int
+    ): Boolean =
+        expectedText.isNotEmpty() &&
+            expectedText.length <= 100_000 &&
+            observedText == expectedText &&
+            expectedCursor in 0L..Int.MAX_VALUE.toLong() &&
+            observedSelectionStart.toLong() == expectedCursor &&
+            observedSelectionEnd == observedSelectionStart
+}
