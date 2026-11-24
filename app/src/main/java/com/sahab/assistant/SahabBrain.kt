@@ -242,6 +242,7 @@ object SahabBrain {
             is SahabCommand.TypeText -> command.text
             is SahabCommand.PlayMusic -> command.query
             is SahabCommand.AcademicQuestion -> command.query
+            is SahabCommand.SearchWeb -> command.query
             is SahabCommand.ReplaceText -> command.newText
             else -> null
         }
@@ -440,7 +441,8 @@ object SahabBrain {
         is SahabCommand.Tap, is SahabCommand.LongPress, is SahabCommand.Drag ->
             SahabIntentDomain.SCREEN_INTERACTION
         SahabCommand.ReadScreen, SahabCommand.ReadResults -> SahabIntentDomain.SCREEN_READING
-        SahabCommand.ReadAndSummarizeCurrentArticle -> SahabIntentDomain.WEB_SEARCH
+        SahabCommand.ReadAndSummarizeCurrentArticle,
+        is SahabCommand.SearchWeb -> SahabIntentDomain.WEB_SEARCH
         is SahabCommand.Scroll, is SahabCommand.Navigate -> SahabIntentDomain.NAVIGATION
         SahabCommand.ReturnToPreviousApp -> SahabIntentDomain.NAVIGATION
         is SahabCommand.Brightness, is SahabCommand.BrightnessAdjust,
