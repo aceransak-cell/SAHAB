@@ -351,3 +351,14 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 
 
 **Identity refinement:** when a stable resource view ID exists, target matching uses package + window + view ID + class + generation and tolerates editor bounds changing as text expands. Bounds are used as the node-identity fallback only when both snapshots lack a resource view ID. Generation and window changes always invalidate the target.
+
+
+### Phase E1/F1 — planned-task WRITE migration (2026-11-24)
+
+- `VoiceTaskTextInputHandler.executeTypeText` now routes non-composer task typing through `SahabAccessibilityService.typeTextTransaction`.
+- The handler checks task-generation ownership before dispatch, then advances only on VERIFIED_SUCCESS.
+- VERIFIED_FAILURE and AMBIGUOUS both stop the task. In particular, an accepted-but-unverified write never enters the old retry loop and never proceeds to SendMessage.
+- On verified success, the package used for the later SendMessage guard comes from the verified target snapshot, not a separately sampled foreground package.
+- The ChatGPT-specific composer path remains on its existing specialized resolver until it can expose the same pre/post target identity transaction. This is an explicit compatibility boundary, not a claim that it is migrated.
+- The generic legacy API remains available to other callers; this change migrates only planned task WRITE.
+- No build, tests, lint, Actions, APK install, or device test was run.
