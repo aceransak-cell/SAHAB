@@ -314,22 +314,40 @@ class SahabAccessibilityService : AccessibilityService() {
         textEditingController.typeIntoFocusedFieldTransaction(value)
 
     fun deletePreviousWordInFocusedField(): Boolean =
-        textEditingController.deletePreviousWordInFocusedField()
+        deletePreviousWordInFocusedFieldTransaction().isVerifiedSuccess
+
+    fun deletePreviousWordInFocusedFieldTransaction(): UniversalInteractionResult =
+        textEditingController.deletePreviousWordTransaction()
 
     fun deleteSelectionInFocusedField(): Boolean =
-        textEditingController.deleteSelectionInFocusedField()
+        deleteSelectionInFocusedFieldTransaction().isVerifiedSuccess
+
+    fun deleteSelectionInFocusedFieldTransaction(): UniversalInteractionResult =
+        textEditingController.deleteSelectionTransaction()
 
     fun clearFocusedField(): Boolean =
-        textEditingController.clearFocusedField()
+        clearFocusedFieldTransaction().isVerifiedSuccess
+
+    fun clearFocusedFieldTransaction(): UniversalInteractionResult =
+        textEditingController.clearFocusedFieldTransaction()
 
     fun insertNewLineInFocusedField(): Boolean =
-        textEditingController.insertNewLineInFocusedField()
+        insertNewLineInFocusedFieldTransaction().isVerifiedSuccess
+
+    fun insertNewLineInFocusedFieldTransaction(): UniversalInteractionResult =
+        textEditingController.insertNewLineTransaction()
 
     fun replaceTextInFocusedField(oldText: String, newText: String): Boolean =
-        textEditingController.replaceTextInFocusedField(oldText, newText)
+        replaceTextInFocusedFieldTransaction(oldText, newText).isVerifiedSuccess
+
+    fun replaceTextInFocusedFieldTransaction(oldText: String, newText: String): UniversalInteractionResult =
+        textEditingController.replaceTextTransaction(oldText, newText)
 
     fun undoLastTextEdit(): Boolean =
-        textEditingController.undoLastTextEdit()
+        undoLastTextEditTransaction().isVerifiedSuccess
+
+    fun undoLastTextEditTransaction(): UniversalInteractionResult =
+        textEditingController.undoLastTextEditTransaction()
 
     fun typeIntoMessageField(value: String): Boolean =
         textEditingController.typeIntoMessageField(value)
@@ -512,12 +530,24 @@ class SahabAccessibilityService : AccessibilityService() {
         fun selectTextRangeTransaction(startText: String, endText: String): UniversalInteractionResult? =
             instance?.selectTextRangeInFocusedFieldTransaction(startText, endText)
         fun deletePreviousWord(): Boolean = instance?.deletePreviousWordInFocusedField() ?: false
+        fun deletePreviousWordTransaction(): UniversalInteractionResult? =
+            instance?.deletePreviousWordInFocusedFieldTransaction()
         fun deleteSelection(): Boolean = instance?.deleteSelectionInFocusedField() ?: false
+        fun deleteSelectionTransaction(): UniversalInteractionResult? =
+            instance?.deleteSelectionInFocusedFieldTransaction()
         fun deleteAllText(): Boolean = instance?.clearFocusedField() ?: false
+        fun deleteAllTextTransaction(): UniversalInteractionResult? =
+            instance?.clearFocusedFieldTransaction()
         fun insertNewLine(): Boolean = instance?.insertNewLineInFocusedField() ?: false
+        fun insertNewLineTransaction(): UniversalInteractionResult? =
+            instance?.insertNewLineInFocusedFieldTransaction()
         fun replaceText(oldText: String, newText: String): Boolean =
             instance?.replaceTextInFocusedField(oldText, newText) ?: false
+        fun replaceTextTransaction(oldText: String, newText: String): UniversalInteractionResult? =
+            instance?.replaceTextInFocusedFieldTransaction(oldText, newText)
         fun undoTextEdit(): Boolean = instance?.undoLastTextEdit() ?: false
+        fun undoTextEditTransaction(): UniversalInteractionResult? =
+            instance?.undoLastTextEditTransaction()
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
         fun typeTextTransaction(value: String): UniversalInteractionResult? =
             instance?.typeIntoFocusedFieldTransaction(value)
@@ -526,6 +556,8 @@ class SahabAccessibilityService : AccessibilityService() {
             instance?.typeIntoMessageFieldTransaction(value)
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
+        fun appendTextTransaction(value: String): UniversalInteractionResult? =
+            instance?.appendToFocusedFieldTransaction(value)
         fun readFocusedFieldText(): String? = instance?.readFocusedFieldText()
         fun typeFocusedFieldVerified(value: String): Pair<Boolean, String?> =
             instance?.typeIntoFocusedFieldVerified(value) ?: (false to null)
