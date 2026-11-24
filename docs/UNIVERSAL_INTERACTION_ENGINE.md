@@ -336,3 +336,15 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Added unit tests for package, window/focus, and service-lifecycle invalidation.
 
 **Migration boundary:** no existing write/search/edit caller has yet been switched to the new resolver or snapshot. This is deliberate: each path needs a same-target postcondition and a no-duplicate retry contract before changing its dispatch behavior. C1/C2 foundations are implemented, not yet end-to-end transaction enforcement.
+
+
+### Phase E1 — first target-bound Accessibility WRITE transaction (2026-11-24)
+
+- Added `AccessibilityTextEditingController.typeIntoFocusedFieldTransaction` and exposed it through the Accessibility service as a new opt-in API.
+- The transaction requires exactly one eligible focused field and a valid pre-action target snapshot. It checks the generation before mutation, dispatches `ACTION_SET_TEXT` exactly once, then re-resolves one eligible field and captures a fresh snapshot.
+- VERIFIED_SUCCESS requires the exact requested text on the identical package/window/view/class/bounds/generation target.
+- If the action is accepted but the window/target disappears or identity/generation changes, the result is AMBIGUOUS with no second mutation. A same-target exact mismatch is VERIFIED_FAILURE.
+- The new API returns privacy-minimized `UniversalInteractionResult`; it does not return or store field text. Existing Boolean and Pair facades remain unchanged and are not yet redirected to the new API.
+- The controller now depends on the concrete `SahabAccessibilityService` owner because the transaction needs its generation and snapshot lifecycle APIs; the only inspected construction site is that service's own lazy controller.
+- This is the first vertical slice of E1, not a completed universal session manager. Search, clipboard, append, selection, send, and IME remain unmigrated.
+- No build, unit tests, lint, Actions, APK install, or device test was run.
