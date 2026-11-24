@@ -508,9 +508,40 @@ internal class AccessibilityTextEditingController(
                 return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_CHANGED_AFTER_ACCEPT")
             }
 
-            val textVerified = fieldAfter.text?.toString() == expected
-            val cursorVerified = fieldAfter.textSelectionStart == expectedCursor &&
-                fieldAfter.textSelectionEnd == expectedCursor
+            if (fieldAfter.text?.toString() != expected) {
+                return@withLease editAmbiguous(
+                    action, targetBefore, "${reason}_TEXT_POSTCONDITION_MISMATCH_AFTER_ACCEPT"
+                )
+            }
+
+            // ACTION_SET_TEXT implementations differ in where they leave the
+            // caret. Set the planned cursor explicitly, once, on the same target.
+            val selectionAccepted = fieldAfter.performAction(
+                AccessibilityNodeInfo.ACTION_SET_SELECTION,
+                Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, expectedCursor)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, expectedCursor)
+                }
+            )
+            if (!selectionAccepted) {
+                return@withLease editAmbiguous(
+                    action, targetBefore, "${reason}_CURSOR_ACTION_UNCONFIRMED_AFTER_TEXT_ACCEPT"
+                )
+            }
+
+            val rootVerified = service.rootInActiveWindow
+                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_WINDOW_UNAVAILABLE_AFTER_CURSOR")
+            val fieldVerified = AccessibilityNodeQueries.findUniqueFocusedEditable(rootVerified)
+                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNAVAILABLE_AFTER_CURSOR")
+            val verifiedTarget = snapshotFor(fieldVerified, rootVerified)
+                ?: return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_UNIDENTIFIABLE_AFTER_CURSOR")
+            if (!targetBefore.identifiesSameTarget(verifiedTarget)) {
+                return@withLease editAmbiguous(action, targetBefore, "${reason}_TARGET_CHANGED_AFTER_CURSOR")
+            }
+
+            val textVerified = fieldVerified.text?.toString() == expected
+            val cursorVerified = fieldVerified.textSelectionStart == expectedCursor &&
+                fieldVerified.textSelectionEnd == expectedCursor
             val outcome = AcceptedMutationPostconditionPolicy.outcome(
                 sameTarget = true,
                 postconditionVerified = textVerified && cursorVerified
@@ -733,14 +764,26 @@ internal class AccessibilityTextEditingController(
         return false
     }
 
-    fun appendToFocusedField(value: String): Boolean {
+    fun appendToFocusedField(value: String): Boolean =
+        appendToFocusedFieldTransaction(value).isVerifiedSuccess
+
+    fun appendToFocusedFieldTransaction(value: String): UniversalInteractionResult {
         val cleanValue = VoiceCommandParser.removeEmoji(value)
-        if (cleanValue.isBlank()) return false
-        val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
+        if (cleanValue.isBlank()) {
+            return editFailure(UniversalInteractionAction.APPEND, null, "EMPTY_APPEND_PAYLOAD")
+        }
+        val root = service.rootInActiveWindow
+            ?: return editFailure(UniversalInteractionAction.APPEND, null, "NO_ACTIVE_WINDOW")
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+            ?: return editFailure(UniversalInteractionAction.APPEND, null, "NO_UNIQUE_SAFE_TARGET")
         val current = field.text?.toString().orEmpty()
-        val combined = TextEditingPolicy.append(current, cleanValue) ?: return false
-        return applyVerifiedTextEdit(field, current, combined)
+        val combined = TextEditingPolicy.append(current, cleanValue)
+            ?: return editFailure(UniversalInteractionAction.APPEND, snapshotFor(field, root), "APPEND_REJECTED_BY_POLICY")
+        val selection = selectionSnapshot(field)
+        return applyVerifiedTextEditTransaction(
+            field, current, combined, combined.length, selection.first, selection.second,
+            UniversalInteractionAction.APPEND, "APPEND_TEXT"
+        )
     }
 
     fun hasFocusedTextField(): Boolean {
