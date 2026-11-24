@@ -390,7 +390,7 @@ internal class AccessibilityTextEditingController(
         val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
             ?: return editFailure(UniversalInteractionAction.UNDO, null, "NO_UNIQUE_SAFE_TARGET")
         val packageName = root.packageName?.toString().orEmpty()
-        val identity = textFieldIdentity(field)
+        val identity = textFieldIdentity(field, service.currentInteractionGeneration())
         val current = field.text?.toString().orEmpty()
         val entry = TextEditHistory.undoEntry(packageName, identity, current)
             ?: return editFailure(UniversalInteractionAction.UNDO, snapshotFor(field, root), "NO_VALID_UNDO_ENTRY")
@@ -495,7 +495,7 @@ internal class AccessibilityTextEditingController(
                 fieldCurrent.textSelectionEnd != originalSelectionEnd
             ) return@withLease editFailure(action, targetBefore, "${reason}_PRECONDITION_CHANGED")
 
-            val identity = textFieldIdentity(fieldCurrent)
+            val identity = textFieldIdentity(fieldCurrent, targetBefore.generation)
             val accepted = fieldCurrent.performAction(
                 AccessibilityNodeInfo.ACTION_SET_TEXT,
                 Bundle().apply {
@@ -593,15 +593,23 @@ internal class AccessibilityTextEditingController(
         target, ActionEvidenceSource.NONE, reason
     )
 
-    private fun textFieldIdentity(field: AccessibilityNodeInfo): String {
+    /**
+     * Undo identity contains only structural target metadata. Hint and
+     * content-description strings are deliberately excluded because apps may
+     * populate them with user-provided or otherwise sensitive content.
+     */
+    private fun textFieldIdentity(
+        field: AccessibilityNodeInfo,
+        generation: Long
+    ): String {
         val bounds = Rect()
         field.getBoundsInScreen(bounds)
         return listOf(
+            field.windowId,
             field.viewIdResourceName.orEmpty(),
             field.className?.toString().orEmpty(),
-            field.hintText?.toString().orEmpty(),
-            field.contentDescription?.toString().orEmpty(),
-            bounds.left, bounds.top, bounds.right, bounds.bottom
+            bounds.left, bounds.top, bounds.right, bounds.bottom,
+            generation
         ).joinToString("|")
     }
 
