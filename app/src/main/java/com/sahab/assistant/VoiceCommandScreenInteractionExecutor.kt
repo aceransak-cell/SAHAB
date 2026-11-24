@@ -102,18 +102,19 @@ internal class VoiceCommandScreenInteractionExecutor(
             }
             SahabCommand.ReadScreen -> {
                 SahabDiagnostics.record(context, "SCREEN_READ_REQUESTED")
-                saveStatus("أقرأ النصوص والعناصر التي يتيحها Android عبر خدمة إمكانية الوصول...")
-                val result = SahabAccessibilityService.readScreen()
-                val readable = result.isNotBlank() &&
-                    !result.contains("خدمة إمكانية الوصول غير مفعلة")
-                SahabDiagnostics.record(context, "SCREEN_READ_COMPLETED", readable)
-                saveStatus(
-                    when {
-                        result.isBlank() -> "لم أجد نصاً قابلاً للقراءة في الشاشة الحالية."
-                        !readable -> result
-                        else -> result
-                    }
-                )
+                saveStatus("أقرأ عناصر Android وأحلل النص الظاهر في نافذة التطبيق...")
+                SahabAccessibilityService.readScreenWithOcr { result ->
+                    val readable = result.isNotBlank() &&
+                        !result.contains("خدمة إمكانية الوصول غير مفعلة")
+                    SahabDiagnostics.record(context, "SCREEN_READ_COMPLETED", readable)
+                    saveStatus(
+                        if (result.isBlank()) {
+                            "لم أجد نصاً قابلاً للقراءة في الشاشة الحالية."
+                        } else {
+                            result
+                        }
+                    )
+                }
             }
             SahabCommand.ReadResults -> {
                 val results = SahabAccessibilityService.readInteractiveResults()
