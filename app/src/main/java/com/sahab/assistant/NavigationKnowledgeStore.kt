@@ -123,11 +123,9 @@ internal object NavigationKnowledgeStore {
                     actionSkillTemplates = count(database, "action_skills"),
                     observedScreens = count(database, "ui_observations"),
                     learnedRecipes = count(database, "learned_recipes"),
-                    verifiedRecipes = countWhere(
+                    verifiedRecipes = countFreshVerifiedRecipes(
                         database,
-                        "learned_recipes",
-                        "status = ?",
-                        arrayOf("verified")
+                        System.currentTimeMillis()
                     )
                 )
             } finally {
@@ -387,15 +385,25 @@ internal object NavigationKnowledgeStore {
             if (cursor.moveToFirst()) cursor.getInt(0) else 0
         }
 
-    private fun countWhere(
+    private fun countFreshVerifiedRecipes(
         database: SQLiteDatabase,
-        table: String,
-        selection: String,
-        selectionArgs: Array<String>
+        nowMillis: Long
     ): Int = database.rawQuery(
-        "SELECT COUNT(*) FROM $table WHERE $selection",
-        selectionArgs
+        "SELECT success_count, failure_count, updated_at FROM learned_recipes",
+        null
     ).use { cursor ->
-        if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        var verified = 0
+        while (cursor.moveToNext()) {
+            if (NavigationRecipePolicy.status(
+                    cursor.getInt(0).coerceAtLeast(0),
+                    cursor.getInt(1).coerceAtLeast(0),
+                    cursor.getString(2),
+                    nowMillis
+                ) == "verified"
+            ) {
+                verified++
+            }
+        }
+        verified
     }
 }
