@@ -372,3 +372,12 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Accepted-but-unverifiable writes return AMBIGUOUS; callers must not retry.
 - Planned task typing now routes both ordinary fields and ChatGPT composer fields through transaction APIs. The old Boolean/retry fallback was removed from this task path.
 - This is still Accessibility-only; it does not claim an InputMethodService/IME route has been implemented.
+
+
+### Phase E3 — in-app search field transaction (2026-11-24)
+
+- Added `AccessibilityInteractionController.typeIntoSearchFieldTransaction` with a SEARCH result contract.
+- Search discovery now requires exactly one enabled, visible, editable, non-password candidate with explicit search semantics; it no longer picks an arbitrary editable field or clicks/focuses a ranked winner and writes blindly.
+- After requesting focus, it re-reads the active tree, requires one focused search candidate, snapshots its identity/generation, writes once, and verifies the exact query on the same target.
+- Planned in-app search now consumes the transaction result. Only pre-mutation discovery/focus failures are eligible for bounded waiting; AMBIGUOUS or post-dispatch failures stop without repeating the query.
+- Search submission remains a separate action and is attempted only after verified query entry. A successful submission is not itself treated as verified results; the existing visible-results evidence gate remains.
