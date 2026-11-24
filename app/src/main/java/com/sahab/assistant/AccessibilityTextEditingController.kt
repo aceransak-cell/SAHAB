@@ -119,18 +119,12 @@ internal class AccessibilityTextEditingController(
         return snapshot.takeIf { it.isIdentifiable }
     }
 
-    fun typeIntoFocusedField(value: String): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
-        return field.performAction(
-            AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
-        )
-    }
+    fun typeIntoFocusedField(value: String): Boolean =
+        typeIntoFocusedFieldTransaction(value).isVerifiedSuccess
 
     fun deletePreviousWordInFocusedField(): Boolean {
         val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         val before = field.text?.toString().orEmpty()
         val cursor = field.textSelectionEnd.takeIf { it in 0..before.length } ?: before.length
         val expected = TextEditingPolicy.deletePreviousWord(before, cursor) ?: return false
@@ -139,7 +133,7 @@ internal class AccessibilityTextEditingController(
 
     fun deleteSelectionInFocusedField(): Boolean {
         val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         val before = field.text?.toString().orEmpty()
         val expected = TextEditingPolicy.deleteSelection(
             before, field.textSelectionStart, field.textSelectionEnd
@@ -149,7 +143,7 @@ internal class AccessibilityTextEditingController(
 
     fun clearFocusedField(): Boolean {
         val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         val before = field.text?.toString().orEmpty()
         if (before.isEmpty()) return false
         return applyVerifiedTextEdit(field, before, "")
@@ -157,7 +151,7 @@ internal class AccessibilityTextEditingController(
 
     fun insertNewLineInFocusedField(): Boolean {
         val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         if (!field.isMultiLine) return false
         val before = field.text?.toString().orEmpty()
         val expected = TextEditingPolicy.insertAtSelection(
@@ -169,7 +163,7 @@ internal class AccessibilityTextEditingController(
 
     fun replaceTextInFocusedField(oldText: String, newText: String): Boolean {
         val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         val before = field.text?.toString().orEmpty()
         val cleanReplacement = VoiceCommandParser.removeEmoji(newText)
         val expected = TextEditingPolicy.replaceUnique(before, oldText, cleanReplacement) ?: return false
@@ -178,7 +172,7 @@ internal class AccessibilityTextEditingController(
 
     fun undoLastTextEdit(): Boolean {
         val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         val packageName = root.packageName?.toString().orEmpty()
         val identity = textFieldIdentity(field)
         val current = field.text?.toString().orEmpty()
@@ -188,25 +182,45 @@ internal class AccessibilityTextEditingController(
         return restored
     }
 
+    /**
+     * Shared one-shot edit transaction for delete/replace/append/newline/undo.
+     * The caller's original node is revalidated against one unique safe target
+     * before mutation; the exact postcondition must hold on that same target.
+     */
     private fun applyVerifiedTextEdit(
         field: AccessibilityNodeInfo,
         before: String,
         expected: String,
         recordUndo: Boolean = true
     ): Boolean {
-        if (field.isPassword || expected.length > 10_000) return false
-        val root = service.rootInActiveWindow ?: return false
-        val packageName = root.packageName?.toString().orEmpty()
+        if (field.isPassword || expected.length > 10_000 || expected == before) return false
+        val rootBefore = service.rootInActiveWindow ?: return false
+        val packageName = rootBefore.packageName?.toString().orEmpty()
         if (packageName.isBlank()) return false
-        val identity = textFieldIdentity(field)
-        val accepted = field.performAction(
+
+        val currentField = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore) ?: return false
+        val targetBefore = snapshotFor(currentField, rootBefore) ?: return false
+        val suppliedTarget = snapshotFor(field, rootBefore) ?: return false
+        if (!targetBefore.identifiesSameTarget(suppliedTarget) ||
+            targetBefore.generation != service.currentInteractionGeneration() ||
+            currentField.text?.toString().orEmpty() != before
+        ) return false
+
+        val identity = textFieldIdentity(currentField)
+        val accepted = currentField.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, expected)
             }
         )
-        val actual = service.rootInActiveWindow?.let { AccessibilityNodeQueries.findFocusedEditable(it, 0)?.text?.toString() }
-        val verified = accepted && actual == expected
+        if (!accepted) return false
+
+        val rootAfter = service.rootInActiveWindow ?: return false
+        val fieldAfter = AccessibilityNodeQueries.findUniqueFocusedEditable(rootAfter) ?: return false
+        val targetAfter = snapshotFor(fieldAfter, rootAfter) ?: return false
+        if (!targetBefore.identifiesSameTarget(targetAfter)) return false
+
+        val verified = fieldAfter.text?.toString() == expected
         if (verified && recordUndo) {
             TextEditHistory.record(packageName, identity, before, expected)
         }
@@ -392,7 +406,7 @@ internal class AccessibilityTextEditingController(
         val cleanValue = VoiceCommandParser.removeEmoji(value)
         if (cleanValue.isBlank()) return false
         val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         val current = field.text?.toString().orEmpty()
         val combined = TextEditingPolicy.append(current, cleanValue) ?: return false
         return applyVerifiedTextEdit(field, current, combined)
@@ -400,12 +414,12 @@ internal class AccessibilityTextEditingController(
 
     fun hasFocusedTextField(): Boolean {
         val root = service.rootInActiveWindow ?: return false
-        return AccessibilityNodeQueries.findFocusedEditable(root, 0) != null
+        return AccessibilityNodeQueries.findUniqueFocusedEditable(root) != null
     }
 
     fun readFocusedFieldText(): String? {
         val root = service.rootInActiveWindow ?: return null
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return null
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return null
         if (field.isPassword || !field.isVisibleToUser) return null
         return field.text?.toString()
     }
@@ -413,17 +427,8 @@ internal class AccessibilityTextEditingController(
     fun typeIntoFocusedFieldVerified(value: String): Pair<Boolean, String?> {
         val cleanValue = VoiceCommandParser.removeEmoji(value)
         if (cleanValue.isEmpty()) return false to null
-        val root = service.rootInActiveWindow ?: return false to null
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false to null
-        if (!field.isEnabled || !field.isVisibleToUser) return false to null
-        val accepted = field.performAction(
-            AccessibilityNodeInfo.ACTION_SET_TEXT,
-            Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, cleanValue)
-            }
-        )
-        val actual = service.rootInActiveWindow?.let { AccessibilityNodeQueries.findFocusedEditable(it, 0)?.text?.toString() }
-        return (accepted && actual == cleanValue) to actual
+        val result = typeIntoFocusedFieldTransaction(cleanValue)
+        return result.isVerifiedSuccess to if (result.isVerifiedSuccess) readFocusedFieldText() else null
     }
 
 }
