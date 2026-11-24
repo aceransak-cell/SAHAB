@@ -154,8 +154,7 @@ class SahabAccessibilityService : AccessibilityService() {
      * identity snapshot. No field text is read or retained here.
      */
     internal fun focusedInteractionTargetSnapshot(): InteractionTargetSnapshot? {
-        val root = rootInActiveWindow ?: return null
-        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return null
+        val (root, field) = focusedEditableApplicationTarget() ?: return null
         val bounds = Rect()
         field.getBoundsInScreen(bounds)
         val snapshot = InteractionTargetSnapshot(
@@ -234,7 +233,7 @@ class SahabAccessibilityService : AccessibilityService() {
         interactionController.clickOrdinal(index)
 
     fun readInteractiveResults(): List<String> {
-        val root = rootInActiveWindow ?: return emptyList()
+        val root = currentApplicationRoot() ?: return emptyList()
         return AccessibilityResultReader.read(
             root,
             resources.displayMetrics,
@@ -242,7 +241,7 @@ class SahabAccessibilityService : AccessibilityService() {
         )
     }
 
-    private fun screenFingerprint(): String = ScreenFingerprint.create(rootInActiveWindow)
+    private fun screenFingerprint(): String = ScreenFingerprint.create(currentApplicationRoot())
 
     fun scrollVerified(
         direction: SahabCommand.Direction,
@@ -255,7 +254,7 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
         val before = screenFingerprint()
-        val packageName = rootInActiveWindow?.packageName?.toString().orEmpty()
+        val packageName = currentApplicationRoot()?.packageName?.toString().orEmpty()
         val targetLabel = ScreenResultMemory.resolve(packageName, before, index)
         val accepted = clickOrdinal(index)
         if (!accepted) { callback(false, false); return }
@@ -269,7 +268,7 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun clickLabelVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
         val before = screenFingerprint()
-        val packageName = rootInActiveWindow?.packageName?.toString().orEmpty()
+        val packageName = currentApplicationRoot()?.packageName?.toString().orEmpty()
         if (clickByLabel(target)) {
             completeVerifiedTap(before, packageName, target, callback)
             return
@@ -295,7 +294,7 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun clickReferenceVerified(callback: (Boolean, Boolean) -> Unit) {
-        val root = rootInActiveWindow ?: run { callback(false, false); return }
+        val root = currentApplicationRoot() ?: run { callback(false, false); return }
         val packageName = root.packageName?.toString().orEmpty()
         val target = ScreenResultMemory.resolveReference(packageName, screenFingerprint())
         if (target.isNullOrBlank()) { callback(false, false); return }
@@ -441,10 +440,10 @@ class SahabAccessibilityService : AccessibilityService() {
         AccessibilityWindowStateReader.currentModalState(rootInActiveWindow)
 
     fun activePackageName(): String? =
-        AccessibilityWindowStateReader.activePackageName(rootInActiveWindow)
+        AccessibilityWindowStateReader.activePackageName(currentApplicationRoot())
 
     private fun activeWebUrl(): String? {
-        val root = rootInActiveWindow ?: return null
+        val root = currentApplicationRoot() ?: return null
         val packageName = root.packageName?.toString().orEmpty()
         val browserPackages = setOf(
             "com.android.chrome", "com.google.android.apps.chrome",
@@ -494,7 +493,7 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun isPackageForeground(packageName: String): Boolean =
-        AccessibilityWindowStateReader.isPackageForeground(rootInActiveWindow, packageName)
+        AccessibilityWindowStateReader.isPackageForeground(currentApplicationRoot(), packageName)
 
     fun hasExternalWindow(): Boolean =
         AccessibilityWindowStateReader.hasExternalWindow(rootInActiveWindow, applicationContext.packageName)
