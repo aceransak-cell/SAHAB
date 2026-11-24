@@ -25,6 +25,14 @@ class GoogleSearchCommandParserTest {
     }
 
     @Test
+    fun centralBrainRoutesGoogleSearchToGroundedSearchWithoutOpeningBrowser() {
+        val result = SahabBrain.interpret("ابحث في قوقل عن واجهات Android Accessibility")
+        assertEquals(SahabCommand.SearchWeb(ArabicCommandVocabulary.normalize("واجهات Android Accessibility")), result.command)
+        assertEquals(SahabIntentDomain.WEB_SEARCH, result.domain)
+        assertEquals(null, result.taskPlan)
+    }
+
+    @Test
     fun doesNotStealInAppSearchCommands() {
         assertEquals(
             SahabCommand.Unknown,
