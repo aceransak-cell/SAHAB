@@ -89,3 +89,72 @@ class UniversalInteractionContractTest {
         assertFalse(base.canAccept(UniversalInteractionAction.SEND))
     }
 }
+
+
+    private fun imeEditor(
+        inputType: Int = 0x00000001,
+        sensitivity: InteractionFieldSensitivity = InteractionFieldSensitivity.NORMAL,
+        packageName: String = "example.app",
+        selectionStart: Int = 0,
+        selectionEnd: Int = 0,
+        generation: Long = 4L,
+        inputConnectionAvailable: Boolean = true
+    ) = InputMethodEditorSnapshot(
+        packageName = packageName,
+        fieldId = 12,
+        inputType = inputType,
+        selectionStart = selectionStart,
+        selectionEnd = selectionEnd,
+        sensitivity = sensitivity,
+        target = target(generation = generation),
+        generation = generation,
+        inputConnectionAvailable = inputConnectionAvailable
+    )
+
+    @Test
+    fun inputMethodAcceptsOrdinaryTextNumberPhoneAndDateEditors() {
+        assertTrue(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x00000001), 4))
+        assertTrue(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x00000002), 4))
+        assertTrue(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x00000003), 4))
+        assertTrue(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x00000004), 4))
+    }
+
+    @Test
+    fun inputMethodRejectsPasswordVariationsAndSensitiveFields() {
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x00000081), 4))
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x00000091), 4))
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x000000e1), 4))
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x00000012), 4))
+        assertFalse(InputMethodRoutePolicy.canCommitText(
+            imeEditor(sensitivity = InteractionFieldSensitivity.ONE_TIME_CODE), 4
+        ))
+        assertFalse(InputMethodRoutePolicy.canCommitText(
+            imeEditor(sensitivity = InteractionFieldSensitivity.UNKNOWN), 4
+        ))
+        assertFalse(InputMethodRoutePolicy.canCommitText(
+            imeEditor(sensitivity = InteractionFieldSensitivity.PROTECTED), 4
+        ))
+    }
+
+    @Test
+    fun inputMethodRequiresMatchingLiveTargetAndConnection() {
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(packageName = "other.app"), 4))
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(generation = 5L), 4))
+        assertFalse(InputMethodRoutePolicy.canCommitText(
+            imeEditor(inputConnectionAvailable = false), 4
+        ))
+        assertFalse(InputMethodRoutePolicy.canCommitText(
+            imeEditor(selectionStart = -1, selectionEnd = -1), 4
+        ))
+        assertFalse(InputMethodRoutePolicy.canCommitText(
+            imeEditor(selectionStart = 8, selectionEnd = 3), 4
+        ))
+    }
+
+    @Test
+    fun inputMethodRejectsEmptyOversizedAndUnsupportedEditorTypes() {
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(), 0))
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(), 10_001))
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0), 4))
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x00000005), 4))
+    }
