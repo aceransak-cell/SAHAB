@@ -561,7 +561,7 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 **E37 — app-recipe evidence freshness**
 - App-specific navigation recipe timestamps are parsed and validated. Malformed, future-dated, or older-than-90-day evidence is not fresh.
 - On the next verified observation, stale counters reset before adding the new result; stale success history cannot keep a recipe promoted to verified.
-- Recipe promotion and retry-budget lookup require fresh evidence.
+- Recipe promotion, the displayed verified-recipe count, and retry-budget lookup require fresh evidence.
 
 **E38 — app-and-screen scoped adaptation**
 - Adaptive retry lookup now uses the exact app package, task action-shape ID, and structural starting-screen fingerprint.
