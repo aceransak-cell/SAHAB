@@ -457,3 +457,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Added tests for collapsed-caret full-field copy and malformed selection metadata. Tests were authored but not run.
 - No build, unit tests, lint, GitHub Actions, APK installation, or device validation was run.
 - **Next:** audit the dedicated ChatGPT code-block copy path for target binding and lease participation, then check all clipboard callers for consistent typed outcomes.
+
+
+### Typed ChatGPT code-block clipboard transaction — 2026-11-24
+
+- Migrated the dedicated ChatGPT code-block copy control from a Boolean click helper to a typed COPY transaction; Boolean compatibility facades remain.
+- The resolver accepts only the explicit localized/English code-copy labels, requires exactly one visible enabled clickable control in the ChatGPT application window, and snapshots its package/window/node identity and interaction generation.
+- The transaction acquires the shared CLIPBOARD lease, re-resolves the unique control after lease acquisition, confirms the same target and generation, and dispatches one click only.
+- A rejected click is a definite failure. After an accepted click, a nonblank bounded clipboard value that differs from the pre-click clipboard is treated as evidence of a clipboard update. Missing, unchanged, or unreadable clipboard state is AMBIGUOUS; there is no retry.
+- The actual code payload is inspected only transiently to establish clipboard state; it is never placed in result metadata, logs, learning, or progress documentation. If the copied code is byte-for-byte identical to the prior clipboard value, the result remains AMBIGUOUS because the available evidence cannot distinguish a successful identical copy from no update.
+- The command executor now consumes the typed result and reports ambiguous outcomes separately. No automatic second click or fallback route exists.
+- Source-level change only; no build, tests, lint, Actions, APK installation, or device validation was run.
+
