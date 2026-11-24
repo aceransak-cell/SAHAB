@@ -175,3 +175,16 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - No planner, parser, task executor, Accessibility service, or existing command dispatch behavior changed.
 - Tests authored but not executed. No build, lint, Actions, APK installation, or physical-device test was run.
 - **Next:** implement unique focused-editable resolution and target snapshot capture at the Accessibility service boundary; only then migrate a single write path to use the new target contract.
+
+
+### Phase C1/C2 — unique target policy and Accessibility generation (2026-11-24)
+
+- Added `InteractionFieldResolver.kt` with a pure single-eligible-candidate rule: editable + focused + visible + enabled + NORMAL sensitivity; ambiguous candidate sets fail closed.
+- Added `InteractionFieldResolverTest.kt` covering unique resolution, no candidate, multiple candidates, and password/OTP/protected/unknown sensitivity rejection.
+- Added `AccessibilityNodeQueries.findUniqueFocusedEditable` as an opt-in tree resolver. It checks node visibility/enabled/focus/editability, excludes password fields, and classifies OTP/verification autofill hints as sensitive. The legacy first-match method remains unchanged until callers can be migrated safely.
+- Added `InteractionGenerationTracker.kt` and tests. The monotonic counter advances on package changes, window-state/windows changes, view focus changes, and service lifecycle invalidation; it stores no user content.
+- Integrated generation tracking into `SahabAccessibilityService` and added content-free focused-target snapshot capture with package, window ID, view ID/class, bounds, and generation.
+- Commits: resolver `2895af811900db9089e284b97a2e98c104bf7cde`; resolver tests `fdf47988c951519de75fc9cacdbbb0d5850d2ced`; tracker `9b9f572a88a44b9b835b45a7634f88fa44782a13`; tracker tests `a08bdd7d5acabeea76aded9ec69be93dc231eed9`; Accessibility integration `5bcb2a29abc2c04162e43df6ad8b8f035b50aaf5`.
+- No existing mutation caller has yet been switched to the new resolver/snapshot. This avoids changing dispatch semantics before same-target verification and retry handling are migrated together.
+- Tests authored but not executed. No Gradle build, lint, Actions, APK installation, or device test was run.
+- **Next:** migrate one verified write path to capture a pre-action target snapshot, perform one action, re-resolve exactly one target, require identical snapshot/generation and exact postcondition, and return AMBIGUOUS without retry when acceptance cannot be verified.
