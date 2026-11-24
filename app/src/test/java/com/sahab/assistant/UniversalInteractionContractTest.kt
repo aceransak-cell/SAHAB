@@ -268,3 +268,42 @@ class ClipboardPastePolicyTest {
         assertFalse(ClipboardPastePolicy.isPasteVerified("hello", "hello", Int.MAX_VALUE.toLong()+1L, Int.MIN_VALUE, Int.MIN_VALUE))
     }
 }
+
+class AcceptedMutationPostconditionPolicyTest {
+    @Test
+    fun acceptedMutationIsSuccessfulOnlyWithSameTargetAndVerifiedPostcondition() {
+        assertEquals(
+            ActionOutcome.VERIFIED_SUCCESS,
+            AcceptedMutationPostconditionPolicy.outcome(
+                sameTarget = true,
+                postconditionVerified = true
+            )
+        )
+    }
+
+    @Test
+    fun acceptedMutationWithMissingOrMismatchedEvidenceIsAmbiguous() {
+        assertEquals(
+            ActionOutcome.AMBIGUOUS,
+            AcceptedMutationPostconditionPolicy.outcome(
+                sameTarget = true,
+                postconditionVerified = false
+            )
+        )
+        assertEquals(
+            ActionOutcome.AMBIGUOUS,
+            AcceptedMutationPostconditionPolicy.outcome(
+                sameTarget = false,
+                postconditionVerified = true
+            )
+        )
+        assertEquals(
+            ActionOutcome.AMBIGUOUS,
+            AcceptedMutationPostconditionPolicy.outcome(
+                sameTarget = false,
+                postconditionVerified = false
+            )
+        )
+    }
+}
+
