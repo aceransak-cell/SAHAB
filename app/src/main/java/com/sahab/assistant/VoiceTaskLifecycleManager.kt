@@ -42,13 +42,33 @@ internal class VoiceTaskLifecycleManager(
         val startingScreenFingerprint =
             ScreenContextMemory.currentSignature(context).orEmpty()
         val now = System.currentTimeMillis()
-        val priorOutcome = SkillMemory.outcomes(context)
-            .firstOrNull { it.skillId == learningSkillId }
-            ?.takeIf { SkillLearningPolicy.isEvidenceFresh(it.updatedAt, now) }
-        val adaptiveRetryBudget = SkillLearningPolicy.retryBudget(
-            priorOutcome?.successes ?: 0,
-            priorOutcome?.failures ?: 0
-        )
+        val hasAppScreenContext =
+            learningPackage.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")) &&
+                learningPackage != context.applicationContext.packageName &&
+                startingScreenFingerprint.matches(Regex("^[a-f0-9]{64}$"))
+        val appScopedRetryBudget = if (hasAppScreenContext) {
+            NavigationKnowledgeStore.retryBudget(
+                context,
+                learningPackage,
+                learningSkillId,
+                startingScreenFingerprint,
+                now
+            )
+        } else {
+            null
+        }
+        val priorOutcome = if (hasAppScreenContext) null else {
+            SkillMemory.outcomes(context)
+                .firstOrNull { it.skillId == learningSkillId }
+                ?.takeIf { SkillLearningPolicy.isEvidenceFresh(it.updatedAt, now) }
+        }
+        // When an app/screen-scoped recipe is available, do not borrow an
+        // aggregate result from another app. Unknown app evidence starts neutral.
+        val adaptiveRetryBudget = appScopedRetryBudget
+            ?: if (hasAppScreenContext) 2 else SkillLearningPolicy.retryBudget(
+                priorOutcome?.successes ?: 0,
+                priorOutcome?.failures ?: 0
+            )
         SahabDiagnostics.record(context, "TASK_STARTED")
         saveStatus("فهمت المهمة. أنفذ خطواتها الآن.")
         return Session(
