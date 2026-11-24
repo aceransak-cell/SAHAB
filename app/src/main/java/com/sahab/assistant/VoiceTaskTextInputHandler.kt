@@ -25,9 +25,13 @@ internal class VoiceTaskTextInputHandler(
         runStep: (Int) -> Unit,
         finish: (String, Boolean?) -> Unit
     ) {
-        if (!action.chatComposerOnly) {
+        {
             if (!isCurrentTask(generation)) return
-            val transaction = SahabAccessibilityService.typeTextTransaction(action.text)
+            val transaction = if (action.chatComposerOnly) {
+                SahabAccessibilityService.typeIntoMessageFieldTransaction(action.text)
+            } else {
+                SahabAccessibilityService.typeTextTransaction(action.text)
+            }
             if (transaction == null) {
                 finish("تعذر بدء معاملة الكتابة؛ لم أرسل شيئاً.", null)
                 return
