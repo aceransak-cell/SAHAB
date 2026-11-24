@@ -44,6 +44,8 @@ internal class VoiceTaskTextInputHandler(
                         "لم تنجح الكتابة الآمنة (${transaction.reasonCode}). لم أكرر العملية ولم أرسل شيئاً."
                     ActionOutcome.VERIFIED_SUCCESS ->
                         "تم التحقق من الكتابة."
+                    ActionOutcome.NOT_APPLICABLE ->
+                        "عملية الكتابة غير قابلة للتطبيق على الحقل الحالي. لم أرسل أي شيء."
                 }
                 finish(message, false)
                 return@post
