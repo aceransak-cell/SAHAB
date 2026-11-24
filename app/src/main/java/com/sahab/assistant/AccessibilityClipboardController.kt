@@ -232,10 +232,19 @@ internal class AccessibilityClipboardController(
             if (!acceptedTarget.identifiesSameTarget(targetAfter)) {
                 return result(ActionOutcome.AMBIGUOUS, acceptedTarget, ActionEvidenceSource.NONE, "${reasonPrefix}_TARGET_CHANGED")
             }
-            return if (fieldAfter.text?.toString() == expected) {
-                result(ActionOutcome.VERIFIED_SUCCESS, acceptedTarget, ActionEvidenceSource.FOCUSED_TEXT, "${reasonPrefix}_VERIFIED")
+            val verified = ClipboardPastePolicy.isPasteVerified(
+                expectedText = expected,
+                observedText = fieldAfter.text?.toString(),
+                expectedCursor = start.toLong() + pastedText.length,
+                observedSelectionStart = fieldAfter.textSelectionStart,
+                observedSelectionEnd = fieldAfter.textSelectionEnd
+            )
+            return if (verified) {
+                result(ActionOutcome.VERIFIED_SUCCESS, acceptedTarget, ActionEvidenceSource.FOCUSED_TEXT, "${reasonPrefix}_TEXT_AND_SELECTION_VERIFIED")
             } else {
-                result(ActionOutcome.VERIFIED_FAILURE, acceptedTarget, ActionEvidenceSource.FOCUSED_TEXT, "${reasonPrefix}_TEXT_MISMATCH")
+                // The platform accepted a mutation request. A failed or missing
+                // postcondition is ambiguous, not proof that nothing changed.
+                result(ActionOutcome.AMBIGUOUS, acceptedTarget, ActionEvidenceSource.FOCUSED_TEXT, "${reasonPrefix}_POSTCONDITION_UNVERIFIED")
             }
         }
 
