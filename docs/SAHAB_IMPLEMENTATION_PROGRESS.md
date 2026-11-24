@@ -162,3 +162,16 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - GitHub file reads confirmed both new files are present on `main`. Source commits: `86ce43bf0441103039b6d38bcc86d875824a749d`; test commit: `f333376fe01366099b6a0cff8a912fd5b0e868e4`.
 - Tests are authored but **not executed**. No Gradle build, lint, Actions, APK installation, or device test was run.
 - **Next:** add pure compatibility mapping tests between existing task/command types and the new action vocabulary, then implement target-generation capture and unique field resolution before wiring any mutation path.
+
+
+### Phase B2 — legacy action compatibility mapping (2026-11-24)
+
+- Extended `UniversalInteractionAction` with distinct `COPY` and `UNDO` values to avoid conflating those commands with selection or formatting.
+- Added `UniversalInteractionActionMapper.kt`, a pure adapter from the existing sealed `SahabTaskAction` and `SahabCommand` types.
+- Task plans now have a defined compatibility mapping for WRITE, SEARCH, SEND, and NAVIGATE. Existing text-edit commands map to WRITE/COPY/SELECT/DELETE/INSERT/REPLACE/UNDO/SEND/NAVIGATE.
+- Unrelated system/media/brightness/diagnostic/read commands deliberately return null; they are not pulled into the text-interaction layer.
+- Added `UniversalInteractionActionMapperTest.kt` for task action coverage, text-edit command coverage, unrelated-command exclusion, and WRITE-versus-SEND separation.
+- Source commit: `b42349e135c18ac74c212a973a2b2bd41a29293e`; test commit: `79c161223d8cffd0b99964c754a68eba8d528e42`.
+- No planner, parser, task executor, Accessibility service, or existing command dispatch behavior changed.
+- Tests authored but not executed. No build, lint, Actions, APK installation, or physical-device test was run.
+- **Next:** implement unique focused-editable resolution and target snapshot capture at the Accessibility service boundary; only then migrate a single write path to use the new target contract.
