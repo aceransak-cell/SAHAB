@@ -268,7 +268,13 @@ internal object NavigationKnowledgeStore {
         ) return null
 
         return try {
-            val databaseFile = ensureDatabase(context.applicationContext)
+            val appContext = context.applicationContext
+            val databaseFile = File(
+                File(appContext.filesDir, DIRECTORY_NAME),
+                DATABASE_NAME
+            )
+            // Do not unpack the shipped seed just to look up an optional retry hint.
+            if (!databaseFile.isFile) return null
             val database = SQLiteDatabase.openDatabase(
                 databaseFile.absolutePath,
                 null,
