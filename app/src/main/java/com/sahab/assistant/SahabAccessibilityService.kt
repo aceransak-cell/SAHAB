@@ -283,6 +283,9 @@ class SahabAccessibilityService : AccessibilityService() {
     fun typeIntoFocusedField(value: String): Boolean =
         textEditingController.typeIntoFocusedField(value)
 
+    fun typeIntoFocusedFieldTransaction(value: String): UniversalInteractionResult =
+        textEditingController.typeIntoFocusedFieldTransaction(value)
+
     fun deletePreviousWordInFocusedField(): Boolean =
         textEditingController.deletePreviousWordInFocusedField()
 
@@ -477,6 +480,8 @@ class SahabAccessibilityService : AccessibilityService() {
             instance?.replaceTextInFocusedField(oldText, newText) ?: false
         fun undoTextEdit(): Boolean = instance?.undoLastTextEdit() ?: false
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
+        fun typeTextTransaction(value: String): UniversalInteractionResult? =
+            instance?.typeIntoFocusedFieldTransaction(value)
         fun typeIntoMessageField(value: String): Boolean = instance?.typeIntoMessageField(value) ?: false
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
