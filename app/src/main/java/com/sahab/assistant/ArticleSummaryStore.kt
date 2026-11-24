@@ -53,6 +53,7 @@ internal object ArticleSummaryStore {
         put("createdAtMillis", summary.createdAtMillis)
         put("sourceWordCount", summary.sourceWordCount)
         put("readingComplete", summary.readingComplete)
+        put("summaryText", summary.summaryText)
     }
 
     private fun decode(value: JSONObject): ArticleSummary {
@@ -66,7 +67,8 @@ internal object ArticleSummaryStore {
             conclusion = value.optString("conclusion"),
             createdAtMillis = value.optLong("createdAtMillis"),
             sourceWordCount = value.optInt("sourceWordCount"),
-            readingComplete = value.optBoolean("readingComplete")
+            readingComplete = value.optBoolean("readingComplete"),
+            summaryText = value.optString("summaryText")
         )
     }
 
