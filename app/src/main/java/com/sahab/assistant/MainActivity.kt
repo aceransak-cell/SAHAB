@@ -101,6 +101,8 @@ class MainActivity : Activity() {
             withBusyGuard = ::withBusyGuard,
             onAssistantRole = ::requestAssistantRole,
             onOpenSettings = ::openSettingsSafe,
+            onAccessibilitySettings = ::openAccessibilitySettings,
+            onRestrictedSettings = ::openRestrictedSettingsHelp,
             onInputMethodSettings = ::openInputMethodSettings,
             onContacts = ::requestContactsIfNeeded,
             onShowApps = ::showInstalledApps,
@@ -140,6 +142,14 @@ class MainActivity : Activity() {
 
     private fun openSettingsSafe(intent: Intent, label: String) {
         systemAccessCoordinator().openSettingsSafe(intent, label)
+    }
+
+    private fun openAccessibilitySettings() {
+        systemAccessCoordinator().openAccessibilitySettings()
+    }
+
+    private fun openRestrictedSettingsHelp() {
+        systemAccessCoordinator().openRestrictedSettingsHelp()
     }
 
     private fun openInputMethodSettings() {
