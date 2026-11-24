@@ -281,6 +281,33 @@ internal object InputMethodRoutePolicy {
  * Dictation may mutate only the editor that was focused when its recognition
  * cycle began. A missing start target is never treated as a wildcard.
  */
+internal data class DictationRecognitionBinding(
+    val route: UniversalInputRoute,
+    val target: InteractionTargetSnapshot
+)
+
+/**
+ * Pins one input route and one editor target for the lifetime of a recognition
+ * cycle. A later route becoming available must never receive an older transcript.
+ */
+internal object DictationRoutePolicy {
+    fun bindAtRecognitionStart(
+        imeTarget: InteractionTargetSnapshot?,
+        accessibilityTarget: InteractionTargetSnapshot?
+    ): DictationRecognitionBinding? = when {
+        imeTarget?.isIdentifiable == true ->
+            DictationRecognitionBinding(UniversalInputRoute.INPUT_METHOD, imeTarget)
+        accessibilityTarget?.isIdentifiable == true ->
+            DictationRecognitionBinding(UniversalInputRoute.ACCESSIBILITY, accessibilityTarget)
+        else -> null
+    }
+
+    fun matchesCurrentTarget(
+        binding: DictationRecognitionBinding?,
+        current: InteractionTargetSnapshot?
+    ): Boolean = binding?.target?.identifiesSameTarget(current) == true
+}
+
 internal object DictationTargetPolicy {
     fun matchesRecognitionTarget(
         expectedAtStart: InteractionTargetSnapshot?,
