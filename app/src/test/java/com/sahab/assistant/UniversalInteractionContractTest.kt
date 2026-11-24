@@ -158,3 +158,53 @@ class UniversalInteractionContractTest {
         assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0), 4))
         assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(inputType = 0x00000005), 4))
     }
+
+
+    @Test
+    fun inputMethodCommitPostconditionRequiresExactTextAndCollapsedExpectedCursor() {
+        assertTrue(
+            InputMethodRoutePolicy.isCommitVerified(
+                expectedText = "مرحبا",
+                beforeSelectionStart = 8,
+                observedTextBeforeCursor = "مرحبا",
+                afterSelectionStart = 13,
+                afterSelectionEnd = 13
+            )
+        )
+        assertFalse(
+            InputMethodRoutePolicy.isCommitVerified(
+                expectedText = "مرحبا",
+                beforeSelectionStart = 8,
+                observedTextBeforeCursor = "مرحبا!",
+                afterSelectionStart = 13,
+                afterSelectionEnd = 13
+            )
+        )
+        assertFalse(
+            InputMethodRoutePolicy.isCommitVerified(
+                expectedText = "مرحبا",
+                beforeSelectionStart = 8,
+                observedTextBeforeCursor = "مرحبا",
+                afterSelectionStart = 12,
+                afterSelectionEnd = 12
+            )
+        )
+        assertFalse(
+            InputMethodRoutePolicy.isCommitVerified(
+                expectedText = "مرحبا",
+                beforeSelectionStart = 8,
+                observedTextBeforeCursor = "مرحبا",
+                afterSelectionStart = 13,
+                afterSelectionEnd = 14
+            )
+        )
+        assertFalse(
+            InputMethodRoutePolicy.isCommitVerified(
+                expectedText = "x",
+                beforeSelectionStart = Int.MAX_VALUE,
+                observedTextBeforeCursor = "x",
+                afterSelectionStart = Int.MIN_VALUE,
+                afterSelectionEnd = Int.MIN_VALUE
+            )
+        )
+    }
