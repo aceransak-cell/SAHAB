@@ -247,6 +247,38 @@ class DictationTargetPolicyTest {
 
 class ClipboardPastePolicyTest {
     @Test
+    fun preDispatchRequiresUnchangedFieldSelectionAndClipboardSnapshot() {
+        assertTrue(
+            ClipboardPastePolicy.isPreDispatchStateValid(
+                "hello world", "hello world",
+                5, 5, 5, 5,
+                "paste", "paste"
+            )
+        )
+        assertFalse(
+            ClipboardPastePolicy.isPreDispatchStateValid(
+                "hello world", "hello world",
+                5, 5, 6, 6,
+                "paste", "paste"
+            )
+        )
+        assertFalse(
+            ClipboardPastePolicy.isPreDispatchStateValid(
+                "hello world", "hello world",
+                5, 5, 5, 5,
+                "paste", "changed"
+            )
+        )
+        assertFalse(
+            ClipboardPastePolicy.isPreDispatchStateValid(
+                "hello world", "hello!",
+                5, 5, 5, 5,
+                "paste", "paste"
+            )
+        )
+    }
+
+    @Test
     fun pasteRequiresExactTextAndCollapsedCursorAfterInsertedPayload() {
         assertTrue(
             ClipboardPastePolicy.isPasteVerified(
