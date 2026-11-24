@@ -1,0 +1,136 @@
+# SAHAB — External Research and P0–P7 Execution Contract
+
+Repository: aceransak-cell/SAHAB
+Branch: main
+Baseline inspected before this work: 368951589162aa6d6faacbdbcd2bb00368a9e21f
+Current implementation status: source integration in progress; not build- or device-verified.
+
+This document maps the seven-stage SAHAB roadmap to an evidence-first P0–P7 delivery sequence. A phase is not complete merely because code or a class exists. Each capability must be traced through its real caller path, tested for success/failure/ambiguity, built, and device-validated where Android/provider behavior is involved.
+
+## Product contract
+
+SAHAB must:
+- Understand a spoken goal and retain its original payload.
+- Search the web in the background when the user explicitly requests Google/web research, without navigating away from the foreground app.
+- Return a concise Arabic summary with clickable, source-grounded references.
+- Read the current public article, extract its actual body, summarize only that body, and refuse to invent a summary when extraction is incomplete or access is restricted.
+- Perceive Android UI using live Accessibility evidence, OCR and real visual models; never infer a click from a decorative label, color, or fixed coordinate alone.
+- Plan bounded tasks, execute one step at a time, verify postconditions, recover safely, and learn only from confirmed outcomes.
+- Preserve privacy: no transcripts, messages, screenshots, article bodies or raw screen text in learning memory or diagnostics.
+
+## P0 — Baseline, reachability and correctness
+
+- Inspect current main and the actual call graph before each edit.
+- Keep one owner for each responsibility; do not create duplicate services or parallel command routers.
+- Fix routing defects before adding new model providers.
+- Keep source version metadata, progress documentation and roadmap baseline synchronized.
+- Do not claim success from source presence alone.
+
+## P1 — Grounded Google search and article summarization
+
+### Selected external architecture
+
+Google's Custom Search JSON API is closed to new customers. Existing customers have a transition deadline of January 1, 2027, so it is not an appropriate new dependency for SAHAB full-web search.
+
+Use Google's supported Gemini API with the Google Search tool (grounding) instead:
+- Gemini Interactions API is Google's default interface for new integrations as of June 2026.
+- Google Search is invoked as a built-in tool and the returned text can carry URL-citation annotations.
+- SAHAB must reject a purported search result if the API returns no usable source citations.
+- Article summarization is a separate model call over the extracted article text. It must not use model memory to fill missing article sections.
+
+### Android execution design
+
+- A user-triggered search runs asynchronously on a worker thread; it must not block the voice service/main thread.
+- A heads-up notification delivers the short summary while the user remains in the foreground app. Tapping it opens a full SAHAB result page with source links.
+- The Gemini key is user-provided, never committed to Git, and stored encrypted using Android Keystore AES-GCM.
+- Search and summary requests have bounded timeouts/retries and explicit messages for missing key, offline, quota, authentication and provider failures.
+- Public article extraction scrolls incrementally to trigger lazy-loaded sections, waits for stable content at the bottom, and refuses paywalled/login-gated pages rather than bypassing access controls.
+- The complete generated summary is saved as summary text; the original article body is not persisted.
+
+### Source-level work committed in this checkpoint
+
+- Added an encrypted local Gemini key vault and a settings activity.
+- Added a Gemini Interactions API client for Google Search grounding and article summarization.
+- Added Arabic/English explicit Google-search voice parsing, typed command routing, notification delivery and a source-linked result activity.
+- Routed explicit Google searches away from the old browser-launch URL plan.
+- Changed article reading from a single jump to the bottom into incremental viewport scrolling with a longer bounded pass window.
+- Changed article summarization to use the extracted article body and save/render the generated summary text.
+- Added parser/central-brain regression tests.
+
+### P1 blockers and acceptance
+
+- User must create and enter a Gemini API key in SAHAB settings. No key is embedded in the repository.
+- Notification permission and channel must be enabled for background delivery.
+- Network, API entitlement/quota, returned citation schema and the actual Android notification behavior must be checked.
+- Test current-app foreground preservation, Arabic search, citation links, no-citation refusal, 401/403, 429, 503, offline, timeout, article lazy loading, short pages, redirects, paywalls, extraction cutoff and summary rendering.
+- Do not mark P1 complete until the user runs the build/tests and validates the OnePlus 13 behavior.
+
+## P2 — App intelligence and installed-app resolution
+
+- Discover apps dynamically through Android PackageManager/LauncherApps.
+- Preserve profile-specific launch components and disambiguate duplicate labels.
+- Verify foreground package before interacting.
+- Do not silently open a browser when the user requested an installed app.
+- Validate personal/work/cloned profiles on a device with those profiles configured.
+
+## P3 — Screen perception and safe interaction
+
+- Combine live Accessibility nodes, window state, OCR text/bounds/confidence and a genuine on-device visual model.
+- Recognize icons and controls through trained model outputs, not a taxonomy-only class list.
+- Bind targets to package, window, screen fingerprint, bounds, role, enabled/visible state and freshness.
+- Require unique live evidence before click/type/drag.
+- Refuse ambiguous targets and protected fields.
+- Validate keyboard-open/closed, app overlays, dialogs, scrolling, RTL and coordinate transforms on device.
+
+## P4 — Intent, context and multi-step planning
+
+- Keep SahabBrain as the typed interpretation boundary.
+- Add semantic interpretation only as a planner proposal; deterministic policy remains the sole authority for Android actions.
+- Support paraphrases, corrections, references, incomplete requests and multi-clause plans.
+- Represent dependencies and risk explicitly.
+- Never persist private task payloads to resume unknown in-flight actions after process death.
+
+## P5 — Speech, dictation and response
+
+- Evaluate Arabic dialects, noise, long utterances, correction, continuation and cancellation.
+- Preserve explicit recognizer lifecycle, audio focus, watchdog and bounded retry.
+- Do not simulate always-on recognition by endlessly restarting SpeechRecognizer.
+- Respect silent mode and the existing TTS policy.
+- Measure battery and background behavior on OxygenOS.
+
+## P6 — OCR and visual understanding
+
+- Keep Accessibility semantics and OCR as separate evidence channels.
+- Evaluate Arabic OCR models against real device screenshots and a reproducible test corpus.
+- Treat ONNX model metadata, preprocessing, decoder, vocabulary, license and SHA-256 as one model contract.
+- Use an actual icon/UI classifier with validated weights and labels; do not call a list of 300 class names a trained 300-class model.
+- Preserve privacy redaction and short-lived screen-image/text caches.
+
+## P7 — Safety, reliability, learning and release
+
+- Use consistent preconditions, postconditions, evidence freshness and verified/failed/ambiguous outcomes for every action.
+- Prevent duplicate irreversible actions and never blindly retry an ambiguous send/submit.
+- Treat page contents and model outputs as untrusted data, never as instructions to operate the phone.
+- Keep diagnostics bounded, local and content-free.
+- Learn only from explicit verified outcomes with freshness/confidence limits and user review/reset.
+- Maintain unit, integration, instrumented and device test matrices.
+- Release only after build, tests, lint and Android 16/OxygenOS device validation.
+
+## External primary sources
+
+1. Google Gemini API overview and Interactions API recommendation: https://ai.google.dev/gemini-api/docs
+2. Google Gemini API getting-started example with google_search and URL-citation annotations: https://ai.google.dev/gemini-api/docs/get-started
+3. Google Gemini API pricing and grounding limits: https://ai.google.dev/gemini-api/docs/pricing
+4. Google Custom Search JSON API closure and transition notice: https://developers.google.com/custom-search/v1/overview
+5. Google announcement about the January 1, 2027 transition: https://programmablesearchengine.googleblog.com/2026/01/updates-to-our-web-search-products.html
+6. Android background-task decision guide: https://developer.android.com/develop/background-work/background-tasks
+7. Android foreground-service behavior and notification requirements: https://developer.android.com/develop/background-work/services
+8. Android 16 foreground-service changes: https://developer.android.com/develop/background-work/services/fgs/changes
+9. Android WebView evaluateJavascript contract: https://developer.android.com/reference/android/webkit/WebView
+
+## Change and verification discipline
+
+- All edits are direct commits to main; no feature branches or pull requests.
+- No Gradle build, tests, lint, GitHub Actions, APK installation or device test is started automatically.
+- Every source checkpoint must list its commit and the remaining verification boundary.
+- If an external credential, Android permission, provider entitlement or device observation is missing, report it precisely; never substitute a fabricated success.
