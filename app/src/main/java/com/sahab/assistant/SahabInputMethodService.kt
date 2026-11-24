@@ -189,10 +189,13 @@ class SahabInputMethodService : InputMethodService() {
                 }
 
                 val insertedText = after.connection.getTextBeforeCursor(value.length, 0)?.toString()
-                val expectedCursor = before.descriptor.selectionStart + value.length
-                val verified = insertedText == value &&
-                    after.extracted.selectionStart == expectedCursor &&
-                    after.extracted.selectionEnd == expectedCursor
+                val verified = InputMethodRoutePolicy.isCommitVerified(
+                    expectedText = value,
+                    beforeSelectionStart = before.descriptor.selectionStart,
+                    observedTextBeforeCursor = insertedText,
+                    afterSelectionStart = after.extracted.selectionStart,
+                    afterSelectionEnd = after.extracted.selectionEnd
+                )
                 if (verified) {
                     result(
                         ActionOutcome.VERIFIED_SUCCESS,
