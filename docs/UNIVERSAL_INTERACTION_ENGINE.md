@@ -529,3 +529,11 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - ClipboardCopyPolicy provides deterministic range/size validation tests. Tests are authored but not executed.
 - This does not alter the separate ChatGPT code-block copy control flow and does not send, submit, or mutate editor text.
 - Formatting audit: the current command model/executor contains no explicit bold, italic, underline, or strikethrough operation. These are unsupported today; no generic click or accepted Accessibility action may be presented as successful formatting without an explicit capability contract and verifiable postcondition.
+
+### Typed clipboard copy transaction — 2026-11-24
+
+- Ordinary copy now exposes a typed UniversalInteractionResult while retaining Boolean compatibility facades. It uses the same global lease as Accessibility editing, IME commits, and paste.
+- The transaction revalidates unique safe editor identity, generation, exact field text, and selection metadata before writing to the clipboard. Success requires exact clipboard readback; an attempted but unverifiable clipboard update is AMBIGUOUS and terminal.
+- ClipboardCopyPolicy accepts only the `(-1, -1)` no-selection sentinel or valid in-bounds selection/caret offsets. Invalid or partially missing selection metadata fails closed; it cannot accidentally expand a requested selection into a full-field copy.
+- The voice command executor consumes typed outcomes and never retries an ambiguous copy. Content remains transient and is not logged or persisted.
+- Added pure policy coverage; tests are authored but not executed. No build or runtime validation was performed.
