@@ -40,10 +40,26 @@ object TextEditingPolicy {
         insertion: String,
         selectionStart: Int,
         selectionEnd: Int
-    ): String {
-        val range = validSelection(value, selectionStart, selectionEnd)
-            ?: (value.length to value.length)
+    ): String? {
+        val range = validSelection(value, selectionStart, selectionEnd) ?: return null
         return value.substring(0, range.first) + insertion + value.substring(range.second)
+    }
+
+    /**
+     * Resolves a text-anchored range only when each anchor is unique and the
+     * end anchor occurs after the start anchor. Repeated anchors are ambiguous.
+     */
+    fun resolveUniqueRange(value: String, startText: String, endText: String): Pair<Int, Int>? {
+        if (startText.isBlank() || endText.isBlank()) return null
+        val start = value.indexOf(startText, ignoreCase = true)
+        if (start < 0 || value.indexOf(startText, start + startText.length, ignoreCase = true) >= 0) {
+            return null
+        }
+        val endStart = value.indexOf(endText, start + startText.length, ignoreCase = true)
+        if (endStart < 0 ||
+            value.indexOf(endText, endStart + endText.length, ignoreCase = true) >= 0
+        ) return null
+        return start to (endStart + endText.length)
     }
 
     fun replaceUnique(value: String, oldText: String, newText: String): String? {
