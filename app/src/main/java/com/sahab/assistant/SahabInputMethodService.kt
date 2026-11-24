@@ -223,6 +223,6 @@ class SahabInputMethodService : InputMethodService() {
         @Volatile private var instance: SahabInputMethodService? = null
 
         fun commitTextTransaction(value: String): UniversalInteractionResult? =
-            instance?.commitTextTransaction(value)
+            instance?.takeIf { it.inputSessionActive }?.commitTextTransaction(value)
     }
 }
