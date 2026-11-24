@@ -182,6 +182,9 @@ internal class SahabMainScreenBuilder(
         settingsGroup.addView(toolButton("تفعيل لوحة سحاب الصوتية", onInputMethodSettings))
         settingsGroup.addView(toolButton("تفعيل قراءة الشاشة والتحكم (Accessibility)", onAccessibilitySettings))
         settingsGroup.addView(toolButton("حل حظر إعدادات الوصول المحمية", onRestrictedSettings))
+        settingsGroup.addView(toolButton("إعداد البحث الذكي في Google", {
+            activity.startActivity(Intent(activity, GeminiSearchSettingsActivity::class.java))
+        }))
         settingsGroup.addView(toolButton("إعدادات البطارية", {
             onOpenSettings(
                 Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
