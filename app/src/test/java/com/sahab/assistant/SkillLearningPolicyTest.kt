@@ -61,3 +61,42 @@ class SkillLearningPolicyTest {
         assertTrue(SkillLearningPolicy.isReliable(6, 0, now - 1_000L, now))
     }
 }
+
+    @Test
+    fun appScopedRecipeCountersExpireStaleAndFutureEvidence() {
+        val now = 100_000_000L
+        val freshTimestamp = java.time.Instant.ofEpochMilli(now - 1_000L).toString()
+        val staleTimestamp = java.time.Instant.ofEpochMilli(
+            now - 90L * 24L * 60L * 60L * 1000L - 1L
+        ).toString()
+        val futureTimestamp = java.time.Instant.ofEpochMilli(now + 1_000L).toString()
+
+        assertTrue(NavigationRecipePolicy.isEvidenceFresh(freshTimestamp, now))
+        assertFalse(NavigationRecipePolicy.isEvidenceFresh(staleTimestamp, now))
+        assertFalse(NavigationRecipePolicy.isEvidenceFresh(futureTimestamp, now))
+        assertFalse(NavigationRecipePolicy.isEvidenceFresh("not-a-date", now))
+
+        val reset = NavigationRecipePolicy.nextCounters(
+            successes = 40,
+            failures = 0,
+            updatedAt = staleTimestamp,
+            nowMillis = now,
+            succeeded = false
+        )
+        assertEquals(0, reset.successes)
+        assertEquals(1, reset.failures)
+    }
+
+    @Test
+    fun appScopedRetryBudgetRequiresFreshEvidence() {
+        val now = 200_000_000L
+        val fresh = java.time.Instant.ofEpochMilli(now - 1L).toString()
+        val stale = java.time.Instant.ofEpochMilli(
+            now - 90L * 24L * 60L * 60L * 1000L - 1L
+        ).toString()
+
+        assertEquals(3, NavigationRecipePolicy.retryBudget(8, 1, fresh, now))
+        assertEquals(null, NavigationRecipePolicy.retryBudget(8, 1, stale, now))
+        assertEquals("verified", NavigationRecipePolicy.status(8, 1, fresh, now))
+        assertEquals("candidate", NavigationRecipePolicy.status(8, 1, stale, now))
+    }
