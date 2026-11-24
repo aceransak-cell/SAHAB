@@ -1,6 +1,5 @@
 package com.sahab.assistant
 
-import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -12,7 +11,7 @@ import android.view.accessibility.AccessibilityNodeInfo
  * Password fields and unverified clipboard contents are excluded.
  */
 internal class AccessibilityClipboardController(
-    private val service: AccessibilityService
+    private val service: SahabAccessibilityService
 ) {
     private companion object {
         const val MAX_COPY_CHARS = 100_000
@@ -165,53 +164,131 @@ internal class AccessibilityClipboardController(
             copied != previous
     }
 
-    fun pasteIntoFocusedField(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
-        val field = AccessibilityNodeQueries.findFocusedEditable(root) ?: return false
-        val before = field.text?.toString().orEmpty()
+    /**
+     * One-shot paste transaction bound to a unique safe editor. Clipboard data
+     * is used only in memory and is never returned in result metadata or logged.
+     */
+    fun pasteIntoFocusedFieldTransaction(): UniversalInteractionResult {
+        fun result(
+            outcome: ActionOutcome,
+            target: InteractionTargetSnapshot?,
+            evidence: ActionEvidenceSource,
+            reason: String
+        ) = UniversalInteractionResult(
+            action = UniversalInteractionAction.INSERT,
+            outcome = outcome,
+            route = UniversalInputRoute.CLIPBOARD,
+            target = target,
+            evidenceSource = evidence,
+            reasonCode = reason
+        )
+
+        val rootBefore = service.rootInActiveWindow
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
+        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
+        val targetBefore = snapshotFor(fieldBefore, rootBefore)
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
+        if (targetBefore.generation != service.currentInteractionGeneration()) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "STALE_TARGET_BEFORE_PASTE")
+        }
+
         val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val pastedText = try {
             clipboard.primaryClip?.takeIf { it.itemCount > 0 }
                 ?.getItemAt(0)?.coerceToText(service)?.toString()
         } catch (_: Exception) {
             null
-        } ?: return false
-        if (pastedText.isEmpty() || pastedText.length > 100_000) return false
-
-        val start = field.textSelectionStart
-        val end = field.textSelectionEnd
-        val hasValidSelection = start >= 0 && end >= start && end <= before.length
-        val expected = if (hasValidSelection) {
-            before.substring(0, start) + pastedText + before.substring(end)
-        } else {
-            null
+        } ?: return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "CLIPBOARD_UNAVAILABLE")
+        if (pastedText.isEmpty() || pastedText.length > 100_000) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INVALID_CLIPBOARD_LENGTH")
         }
-        if (expected == before) return false
 
-        if (expected == null) return false
+        val before = fieldBefore.text?.toString().orEmpty()
+        val start = fieldBefore.textSelectionStart
+        val end = fieldBefore.textSelectionEnd
+        if (start < 0 || end < start || end > before.length) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INVALID_SELECTION_RANGE")
+        }
+        val expected = before.substring(0, start) + pastedText + before.substring(end)
+        if (expected == before || expected.length > 100_000) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "NO_EFFECT_OR_RESULT_TOO_LARGE")
+        }
 
-        val accepted = field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        if (accepted) {
-            val pasted = service.rootInActiveWindow?.let {
-                AccessibilityNodeQueries.findFocusedEditable(it)?.text?.toString()
+        fun currentTarget(): Pair<AccessibilityNodeInfo, InteractionTargetSnapshot>? {
+            val root = service.rootInActiveWindow ?: return null
+            val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return null
+            val snapshot = snapshotFor(field, root) ?: return null
+            return field to snapshot
+        }
+
+        fun verifyAcceptedMutation(
+            acceptedTarget: InteractionTargetSnapshot,
+            reasonPrefix: String
+        ): UniversalInteractionResult {
+            val after = currentTarget()
+                ?: return result(ActionOutcome.AMBIGUOUS, acceptedTarget, ActionEvidenceSource.NONE, "${reasonPrefix}_TARGET_UNAVAILABLE")
+            val (fieldAfter, targetAfter) = after
+            if (!acceptedTarget.identifiesSameTarget(targetAfter)) {
+                return result(ActionOutcome.AMBIGUOUS, acceptedTarget, ActionEvidenceSource.NONE, "${reasonPrefix}_TARGET_CHANGED")
             }
-            return pasted == expected
+            return if (fieldAfter.text?.toString() == expected) {
+                result(ActionOutcome.VERIFIED_SUCCESS, acceptedTarget, ActionEvidenceSource.FOCUSED_TEXT, "${reasonPrefix}_VERIFIED")
+            } else {
+                result(ActionOutcome.VERIFIED_FAILURE, acceptedTarget, ActionEvidenceSource.FOCUSED_TEXT, "${reasonPrefix}_TEXT_MISMATCH")
+            }
         }
 
-        // Fallback is safe only when Android rejected ACTION_PASTE. Never issue
-        // a second mutation after an accepted paste with an unverified result.
-        val set = field.performAction(
+        val pasteAccepted = fieldBefore.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        if (pasteAccepted) {
+            // Accepted-but-unverifiable is terminal: never issue ACTION_SET_TEXT
+            // or another paste after this point.
+            return verifyAcceptedMutation(targetBefore, "PASTE")
+        }
+
+        // ACTION_SET_TEXT is a fallback only after an explicit ACTION_PASTE
+        // rejection, and only if the same target still owns focus/generation.
+        val beforeFallback = currentTarget()
+            ?: return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_AFTER_PASTE_REJECTION")
+        val (fallbackField, fallbackTarget) = beforeFallback
+        if (!targetBefore.identifiesSameTarget(fallbackTarget) ||
+            service.currentInteractionGeneration() != targetBefore.generation
+        ) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_CHANGED_BEFORE_FALLBACK")
+        }
+        val fallbackAccepted = fallbackField.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply {
-                putCharSequence(
-                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                    expected
-                )
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, expected)
             }
         )
-        val actual = service.rootInActiveWindow?.let {
-            AccessibilityNodeQueries.findFocusedEditable(it)?.text?.toString()
+        if (!fallbackAccepted) {
+            return result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "FALLBACK_ACTION_REJECTED")
         }
-        return set && actual == expected
+        return verifyAcceptedMutation(targetBefore, "FALLBACK")
+    }
+
+    fun pasteIntoFocusedField(): Boolean =
+        pasteIntoFocusedFieldTransaction().isVerifiedSuccess
+
+    private fun snapshotFor(
+        field: AccessibilityNodeInfo,
+        root: AccessibilityNodeInfo
+    ): InteractionTargetSnapshot? {
+        val bounds = android.graphics.Rect()
+        field.getBoundsInScreen(bounds)
+        val snapshot = InteractionTargetSnapshot(
+            packageName = field.packageName?.toString()
+                ?.takeIf { it.isNotBlank() }
+                ?: root.packageName?.toString().orEmpty(),
+            windowId = field.windowId,
+            viewIdResourceName = field.viewIdResourceName,
+            className = field.className?.toString().orEmpty(),
+            bounds = bounds.takeIf { it.width() > 0 && it.height() > 0 }?.let {
+                InteractionBounds(it.left, it.top, it.right, it.bottom)
+            },
+            generation = service.currentInteractionGeneration()
+        )
+        return snapshot.takeIf { it.isIdentifiable }
     }
 }
