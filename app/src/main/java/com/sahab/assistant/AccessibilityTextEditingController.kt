@@ -461,8 +461,7 @@ internal class AccessibilityTextEditingController(
         if (field.isPassword || expected.length > 10_000 || expected == before ||
             expectedCursor !in 0..expected.length ||
             expectedSelectionStart !in 0..expected.length ||
-            expectedSelectionEnd !in 0..expected.length ||
-            expectedSelectionStart > expectedSelectionEnd
+            expectedSelectionEnd !in 0..expected.length
         ) return editFailure(action, null, "${reason}_INVALID_PLAN")
 
         val rootBefore = service.rootInActiveWindow
