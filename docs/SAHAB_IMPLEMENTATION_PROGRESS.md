@@ -395,3 +395,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - This is a pre-routing guard; the existing Accessibility text transaction still performs its own target-bound revalidation immediately before and after mutation. It does not authorize sending or submitting.
 - No build, tests, lint, GitHub Actions, APK installation, or device validation was run.
 - **Next:** inspect whether recognition watchdog/error/restart transitions can preserve stale dictation context; then continue with target-bound clipboard paste and editing operations.
+
+
+### Phase E18 — clipboard paste postcondition hardening (2026-11-24)
+
+- Tightened the target-bound clipboard paste transaction: an accepted ACTION_PASTE or ACTION_SET_TEXT fallback is now reported VERIFIED_SUCCESS only when the full field text exactly matches the expected result and the editor exposes the exact collapsed cursor immediately after the inserted clipboard payload.
+- If Android accepts the mutation but text or selection evidence is missing/mismatched, the outcome is AMBIGUOUS rather than VERIFIED_FAILURE. This prevents callers from interpreting an accepted but unverified mutation as a safe no-op and retrying it.
+- The existing global interaction lease, unique safe focused-field resolution, target/generation revalidation, and explicit-rejection-only fallback remain in place. Clipboard payload is not logged or persisted by this transaction.
+- Added pure tests for exact text/cursor success, text mismatch, cursor mismatch, unavailable selection, and overflow. Tests are added but unexecuted.
+- No build, tests, lint, Actions, APK installation, or device validation was run.
+- **Next:** inspect paste callers to ensure AMBIGUOUS is terminal everywhere; then add target-bound select/replace/delete transactions.
