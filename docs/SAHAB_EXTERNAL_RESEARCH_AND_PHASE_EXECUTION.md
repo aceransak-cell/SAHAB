@@ -18,6 +18,14 @@ SAHAB must:
 - Plan bounded tasks, execute one step at a time, verify postconditions, recover safely, and learn only from confirmed outcomes.
 - Preserve privacy: no transcripts, messages, screenshots, article bodies or raw screen text in learning memory or diagnostics.
 
+## Expanded research sources — 2026-11-25
+
+A provider and knowledge-layer comparison is maintained in `docs/SAHAB_RESEARCH_AND_NOTEBOOK_ARCHITECTURE.md`. Key findings:
+- NotebookLM was renamed Gemini Notebook on 2026-07-16. Its product features include source-grounded chat/citations, reusable notes, Audio Overviews, mind maps and reports. No public notebook-management API was identified; do not automate private endpoints.
+- Gemini API provides a supported File Search Store lifecycle, Google Search grounding, URL Context, function calling, structured output, code execution and multimodal interfaces. SAHAB should own local notebook metadata and use File Search as a remote retrieval index only after user consent.
+- DeepSeek's 2026-11-13 changelog describes web search, deep-thinking search, file input, URL reading, safety and standalone Search/Fetch, OCR, ASR and TTS APIs. The standalone Search/Fetch endpoints have explicit schemas and billing. DeepSeek remains an optional provider pending a source-verified adapter and key setup.
+- Some DeepSeek API reference pages currently disagree on supported Responses API model aliases/tools. Do not infer compatibility from one page; resolve the exact endpoint/model combination from the latest changelog and endpoint-specific guide before implementation.
+
 ## P0 — Baseline, reachability and correctness
 
 - Inspect current main and the actual call graph before each edit.
