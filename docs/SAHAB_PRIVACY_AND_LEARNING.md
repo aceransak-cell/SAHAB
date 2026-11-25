@@ -90,3 +90,5 @@ These are source-level privacy and learning controls. They have not been verifie
 - Search result lists are compared in memory before/after submit and are not persisted as learning data. Ambiguous accepted writes are never automatically repeated.
 
 - Send dispatch rechecks package, exact composer payload, focused-editor identity/generation, and the unique Send control's content-free identity immediately before the click. No message content is added to the learning store; payload equality is transient authorization evidence only.
+
+- The active task keeps only the expected foreground package in memory to prevent cross-app step drift. This package binding is cleared at completion/cancellation and is not stored in the learning database or checkpoint payload.
