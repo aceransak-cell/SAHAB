@@ -40,7 +40,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 
 ### Android execution design
 
-- A user-triggered search runs asynchronously on a worker thread; it must not block the voice service/main thread.
+- A user-triggered search runs asynchronously on a worker thread; it must not block the voice service/main thread. The existing cancel-task path invalidates pending search results and disconnects the active HTTP connection so a cancelled query cannot later post a notification.
 - A heads-up notification delivers the short summary while the user remains in the foreground app. Tapping it opens a full SAHAB result page with source links.
 - The Gemini key is user-provided, never committed to Git, and stored encrypted using Android Keystore AES-GCM. Article URL Context rejects localhost, private-network IPs, IPv6 literals and local/internal/test hostnames before sending URLs to Google.
 - Search and summary requests have bounded timeouts/retries and explicit messages for missing key, offline, quota, authentication and provider failures.
