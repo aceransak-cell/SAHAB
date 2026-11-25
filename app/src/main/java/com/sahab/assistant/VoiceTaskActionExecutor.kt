@@ -57,7 +57,8 @@ internal class VoiceTaskActionExecutor(
                                 postconditionVerified = if (foreground) true else null,
                                 evidenceFresh = true,
                                 evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                                reasonCode = if (foreground) "CHATGPT_FOREGROUND" else "CHATGPT_FOREGROUND_NOT_CONFIRMED"
+                                reasonCode = if (foreground) "CHATGPT_FOREGROUND" else "CHATGPT_FOREGROUND_NOT_CONFIRMED",
+                                action = UniversalInteractionAction.OPEN_APP
                             )
                             SahabDiagnostics.record(context, "CHATGPT_LAUNCH", verification.isVerifiedSuccess)
                             if (verification.isVerifiedSuccess) {
@@ -102,7 +103,8 @@ internal class VoiceTaskActionExecutor(
                             postconditionVerified = if (foreground) true else null,
                             evidenceFresh = true,
                             evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                            reasonCode = if (foreground) "APP_FOREGROUND" else "APP_FOREGROUND_NOT_CONFIRMED"
+                            reasonCode = if (foreground) "APP_FOREGROUND" else "APP_FOREGROUND_NOT_CONFIRMED",
+                            action = UniversalInteractionAction.OPEN_APP
                         )
                         SahabDiagnostics.record(context, "APP_LAUNCH", verification.isVerifiedSuccess)
                         if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
@@ -136,6 +138,7 @@ internal class VoiceTaskActionExecutor(
                             postconditionVerified = if (changed) true else null,
                             evidenceFresh = accepted,
                             evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
+                            action = UniversalInteractionAction.CLICK,
                             reasonCode = when {
                                 !accepted -> "TARGET_NOT_CLICKED"
                                 changed -> "TARGET_CLICK_SCREEN_CHANGED"
@@ -185,7 +188,8 @@ internal class VoiceTaskActionExecutor(
                         postconditionVerified = if (navigationVerified) true else null,
                         evidenceFresh = !afterUrl.isNullOrBlank(),
                         evidenceSource = ActionEvidenceSource.WEB_URL,
-                        reasonCode = if (navigationVerified) "WEB_URL_VISIBLE_AFTER_OPEN" else "WEB_URL_NOT_CONFIRMED"
+                        reasonCode = if (navigationVerified) "WEB_URL_VISIBLE_AFTER_OPEN" else "WEB_URL_NOT_CONFIRMED",
+                        action = UniversalInteractionAction.OPEN_URL
                     )
                     if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
                         saveStatus("فتحت ${action.label} وتحققت من عنوان الصفحة في المتصفح. أتابع الخطوة التالية...")
