@@ -130,6 +130,8 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 9. Android foreground-service behavior and notification requirements: https://developer.android.com/develop/background-work/services
 10. Android 16 foreground-service changes: https://developer.android.com/develop/background-work/services/fgs/changes
 11. Android WebView evaluateJavascript contract: https://developer.android.com/reference/android/webkit/WebView
+12. Schema.org Article.articleBody definition: https://schema.org/articleBody
+13. Schema.org Article and NewsArticle types: https://schema.org/Article and https://schema.org/NewsArticle
 
 ## Change and verification discipline
 
