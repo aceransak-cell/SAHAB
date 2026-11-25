@@ -94,7 +94,7 @@ class ArticleSummaryActivity : Activity() {
                 }
             }
         }, matchWrap())
-        content.addView(text("تم تحليل ${summary.sourceWordCount} كلمة من متن المقالة. لم تُحفظ نسخة المقالة.", 13f, false).apply {
+        content.addView(text("أُنشئ الملخص من محتوى المقالة المتاح. لم تُحفظ نسخة المقالة.", 13f, false).apply {
             setTextColor(0xFF666666.toInt())
             setPadding(0, dp(16), 0, 0)
         }, matchWrap())
