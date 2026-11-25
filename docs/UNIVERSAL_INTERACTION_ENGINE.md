@@ -659,3 +659,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Explicit web navigation now requires the browser's visible URL to change from the prior URL or already equal the requested URL, as well as an external window. Merely opening or finding any external window is no longer treated as proof that the requested page loaded.
 - URL verification is constrained to the requested host (allowing the common `www` alias) and requires a changed screen signature for a newly navigated URL; an already-open exact destination is accepted as the existing desired state.
 - The URL postcondition also checks the requested path and, when supplied, the exact query string; a different page on the same host is not accepted as success.
+
+- Verified label and ordinal taps now require a fresh screen-signature change in the same foreground application package. A switch to Settings, a system prompt, or another app cannot by itself prove the requested in-app tap succeeded; unchanged same-app screens remain ambiguous and may only refresh a short-lived target reference.
