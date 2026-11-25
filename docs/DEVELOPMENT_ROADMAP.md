@@ -355,3 +355,4 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Bind task text writes to the package captured before the transaction and recheck it before and after the write; app switches cannot redirect a task to another foreground app.
 
 - [x] Bind verified scrolling to the verifier's original app package and screen fingerprint before the first step; subsequent steps remain in the same package.
+- [x] Use the primary application window, not the IME/overlay active root, for scroll target discovery and per-step verification.
