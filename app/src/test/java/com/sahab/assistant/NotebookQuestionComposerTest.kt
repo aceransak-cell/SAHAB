@@ -142,4 +142,48 @@ class NotebookQuestionComposerTest {
         assertFalse(result.passages.any { it.sourceTitle == "مصدر غير مرتبط" })
     }
 
+    @Test
+    fun expandsArabicPhoneSynonymToFindPhonePassage() {
+        val result = NotebookQuestionComposer.buildEvidencePrompt(
+            "دفتر",
+            "كيف أحمي جوالي؟",
+            listOf(
+                NotebookPromptSource(
+                    "أمن الهاتف",
+                    "ينبغي حماية الهاتف الذكي بقفل شاشة قوي وتحديث النظام بانتظام."
+                ),
+                NotebookPromptSource(
+                    "الطبخ",
+                    "تحتاج وصفة الخبز إلى الدقيق والماء والخميرة."
+                )
+            )
+        )
+
+        assertNotNull(result)
+        assertTrue(result!!.passages.any { it.sourceTitle == "أمن الهاتف" })
+        assertFalse(result.passages.any { it.sourceTitle == "الطبخ" })
+    }
+
+    @Test
+    fun expandsEnglishSynonymForArabicQueryWithoutSendingWholeNotebook() {
+        val result = NotebookQuestionComposer.buildEvidencePrompt(
+            "دفتر",
+            "ما حالة الطقس اليوم؟",
+            listOf(
+                NotebookPromptSource(
+                    "Weather notes",
+                    "The weather forecast predicts rain and strong winds."
+                ),
+                NotebookPromptSource(
+                    "Cooking notes",
+                    "The recipe uses flour, water and yeast."
+                )
+            )
+        )
+
+        assertNotNull(result)
+        assertTrue(result!!.passages.any { it.sourceTitle == "Weather notes" })
+        assertFalse(result.passages.any { it.sourceTitle == "Cooking notes" })
+    }
+
 }
