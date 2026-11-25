@@ -363,6 +363,7 @@ class KnowledgeNotebookActivity : Activity() {
         ) { outcome ->
             progressDialog?.dismiss()
             progressDialog = null
+            if (isFinishing || isDestroyed) return@answerNotebookQuestion
             when (outcome) {
                 is GeminiSearchClient.Outcome.Failure -> toast(outcome.message)
                 is GeminiSearchClient.Outcome.Success -> {
@@ -371,7 +372,10 @@ class KnowledgeNotebookActivity : Activity() {
                         .joinToString("\n")
                     AlertDialog.Builder(this)
                         .setTitle("إجابة دفتر المعرفة")
-                        .setMessage("$answer\n\nالمصادر المحددة:\n$refs")
+                        .setMessage(
+                            "$answer\n\nالمصادر المحددة:\n$refs" +
+                                "\n\nملاحظة: أرقام المصادر مراجع مقترحة من النموذج وليست اقتباسات حرفية تم التحقق منها؛ راجع النص الأصلي عند الحاجة."
+                        )
                         .setPositiveButton("حسناً", null)
                         .show()
                 }
