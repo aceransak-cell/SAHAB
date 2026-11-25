@@ -150,6 +150,55 @@ class VoiceTaskActionVerifierTest {
     }
 
     @Test
+    fun webNavigationRequiresVisibleUrlAndExternalWindow() {
+        assertTrue(
+            VoiceTaskActionVerifier.webNavigationVerified(
+                openAccepted = true,
+                externalWindowVisible = true,
+                beforeUrl = "https://old.example/",
+                afterUrl = "https://new.example/",
+                requestedUrl = "https://new.example/"
+            )
+        )
+        assertTrue(
+            VoiceTaskActionVerifier.webNavigationVerified(
+                openAccepted = true,
+                externalWindowVisible = true,
+                beforeUrl = "https://same.example/",
+                afterUrl = "https://same.example/",
+                requestedUrl = "https://same.example/"
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.webNavigationVerified(
+                openAccepted = true,
+                externalWindowVisible = true,
+                beforeUrl = "https://old.example/",
+                afterUrl = "https://old.example/",
+                requestedUrl = "https://new.example/"
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.webNavigationVerified(
+                openAccepted = true,
+                externalWindowVisible = false,
+                beforeUrl = null,
+                afterUrl = "https://new.example/",
+                requestedUrl = "https://new.example/"
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.webNavigationVerified(
+                openAccepted = false,
+                externalWindowVisible = true,
+                beforeUrl = null,
+                afterUrl = "https://new.example/",
+                requestedUrl = "https://new.example/"
+            )
+        )
+    }
+
+    @Test
     fun searchVerificationRequiresChangedNonEmptyResultsAfterSubmission() {
         assertTrue(
             VoiceTaskActionVerifier.searchResultsVerified(
