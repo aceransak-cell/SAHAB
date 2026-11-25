@@ -94,6 +94,7 @@ Official sources:
 - [x] Create, rename and delete notebooks in a private SQLite database.
 - [x] Add pasted text and user-authored notes as first-class sources.
 - [x] Import UTF-8 TXT and Markdown files through Android's document picker.
+- [x] Add previously saved article summaries as notebook sources and save Gemini answers back as local notes.
 - [x] Track source title, kind, creation/update timestamps, selected state and source counts.
 - [x] Encrypt source bodies at rest with a dedicated Android Keystore AES-GCM key; API keys and notebook-source keys are separate.
 - [x] Ask Gemini questions against selected sources only; no web-search or File Search tool is attached to the request.
