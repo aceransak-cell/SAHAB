@@ -352,3 +352,4 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Require the intended foreground package for every transactional search write; remove unbound/default entry points.
 
 - [x] Bind generic and ChatGPT-composer task text transactions to the package captured before writing; reject app changes before mutation and treat post-accept package changes as ambiguous.
+- [x] Bind task text writes to the package captured before the transaction and recheck it before and after the write; app switches cannot redirect a task to another foreground app.
