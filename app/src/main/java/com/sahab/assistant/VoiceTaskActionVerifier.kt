@@ -105,8 +105,8 @@ internal object VoiceTaskActionVerifier {
         textAppearedOnScreen: Boolean,
         composerCleared: Boolean
     ): Boolean {
-        val signatureChanged = afterSignature != null &&
-            afterSignature.isNotBlank() &&
+        val signatureChanged = !beforeSignature.isNullOrBlank() &&
+            !afterSignature.isNullOrBlank() &&
             afterSignature != beforeSignature
         // Text may still be sitting in the composer after a rejected send.
         // Require the composer to clear as independent evidence before
