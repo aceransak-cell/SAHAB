@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -35,6 +36,23 @@ class GeminiSearchSettingsActivity : Activity() {
             "اختر محرك البحث الذكي لسحاب: Gemini أو DeepSeek. يحتفظ كل مزود بمفتاح API منفصل ومشفّر على هذا الجهاز. لا تُرسل مفاتيحك إلى مستودع GitHub.",
             16f, false
         ).apply { setPadding(0, dp(14), 0, dp(14)) })
+        root.addView(label(
+            "فهم الشاشة والأزرار غير المعروفة",
+            19f, true
+        ).apply { setPadding(0, dp(18), 0, dp(6)) })
+        root.addView(label(
+            "عند تفعيل الخيار، يمكن إرسال لقطة شاشة التطبيق إلى Gemini بعد إخفاء حقول كلمات المرور ورموز التحقق، مع خريطة Accessibility ونص OCR. قد تبقى أسماء أو رسائل ظاهرة في الصورة؛ لا تفعّله إلا إذا وافقت على مشاركة محتوى الشاشة مع Google.",
+            14f, false
+        ).apply { setPadding(0, dp(4), 0, dp(8)) })
+        val cloudVisionConsent = CheckBox(this).apply {
+            text = "أوافق على إرسال لقطات الشاشة إلى Gemini لتحليل الأزرار والأيقونات المجهولة"
+            isChecked = ScreenVisionPreferences.isCloudAnalysisEnabled(this@GeminiSearchSettingsActivity)
+            textSize = 14f
+            setOnCheckedChangeListener { _, checked ->
+                ScreenVisionPreferences.setCloudAnalysisEnabled(this@GeminiSearchSettingsActivity, checked)
+            }
+        }
+        root.addView(cloudVisionConsent)
         val selectedProviderStatus = label(
             "محرك البحث المحدد حالياً: " +
                 if (ResearchProviderPreferences.current(this) == ResearchProvider.DEEPSEEK) "DeepSeek" else "Gemini",
