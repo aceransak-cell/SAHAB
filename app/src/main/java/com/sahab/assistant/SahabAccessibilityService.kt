@@ -244,7 +244,9 @@ class SahabAccessibilityService : AccessibilityService() {
         actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.LONG_PRESS,
             delayMillis = 850L,
-            dispatch = { completed -> interactionController.longPressByLabelAsync(target, completed) },
+            dispatch = { expectedPackage, expectedSignature, completed ->
+                interactionController.longPressByLabelAsync(target, expectedPackage, expectedSignature, completed)
+            },
             callback = callback,
             requireSamePackage = true
         )
@@ -262,7 +264,11 @@ class SahabAccessibilityService : AccessibilityService() {
         actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.DRAG,
             delayMillis = 1000L,
-            dispatch = { completed -> interactionController.dragBetweenLabelsAsync(source, destination, completed) },
+            dispatch = { expectedPackage, expectedSignature, completed ->
+                interactionController.dragBetweenLabelsAsync(
+                    source, destination, expectedPackage, expectedSignature, completed
+                )
+            },
             callback = callback,
             requireSamePackage = true
         )
@@ -352,7 +358,9 @@ class SahabAccessibilityService : AccessibilityService() {
         actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.CLICK,
             delayMillis = 700L,
-            dispatch = { completed -> interactionController.clickByViewIdAsync(viewId, completed) },
+            dispatch = { expectedPackage, expectedSignature, completed ->
+                interactionController.clickByViewIdAsync(viewId, expectedPackage, expectedSignature, completed)
+            },
             callback = callback,
             requireSamePackage = true
         )
@@ -365,7 +373,9 @@ class SahabAccessibilityService : AccessibilityService() {
         actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.CLICK,
             delayMillis = 700L,
-            dispatch = { completed -> interactionController.clickByBoundsAsync(bounds, completed) },
+            dispatch = { expectedPackage, expectedSignature, completed ->
+                interactionController.clickByBoundsAsync(bounds, expectedPackage, expectedSignature, completed)
+            },
             callback = callback,
             requireSamePackage = true
         )
@@ -378,7 +388,9 @@ class SahabAccessibilityService : AccessibilityService() {
         actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.CLICK,
             delayMillis = 700L,
-            dispatch = { completed -> interactionController.clickOrdinalAsync(index, completed) },
+            dispatch = { expectedPackage, expectedSignature, completed ->
+                interactionController.clickOrdinalAsync(index, expectedPackage, expectedSignature, completed)
+            },
             callback = callback,
             requireSamePackage = true
         )
@@ -484,7 +496,9 @@ class SahabAccessibilityService : AccessibilityService() {
         actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.CLICK,
             delayMillis = 700L,
-            dispatch = { completed -> interactionController.clickByLabelAsync(target, completed) },
+            dispatch = { expectedPackage, expectedSignature, completed ->
+                interactionController.clickByLabelAsync(target, expectedPackage, expectedSignature, completed)
+            },
             callback = callback,
             requireSamePackage = true
         )
