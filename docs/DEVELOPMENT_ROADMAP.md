@@ -309,6 +309,7 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Strengthen task-driven and direct explicit-send verification so visible text remaining in the composer cannot be mistaken for a sent message; require the composer to clear as independent evidence.
 - [x] Resolve Send controls from the foreground application window (not the IME/system active window) and require one unique focused safe editor before dispatch.
 - [x] Bind task-driven Send dispatch to the exact package verified before the irreversible action, closing the precheck-to-dispatch app-switch race.
+- [x] Bind task and direct explicit Send dispatch to the exact prechecked message text, refusing if the focused editor changes before the click.
 - [x] Add pure JVM test source for these policies. Test execution remains pending and is not claimed.
 - [ ] Extend role-hint reuse to additional field roles only after each action path has an independently verified, same-target transaction; do not broaden the hint into a generic write authorization.
 - [ ] Complete the audit of click, long-press, drag, scroll, submit, navigation, and lifecycle outcomes under one typed action-result contract.
