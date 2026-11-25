@@ -308,6 +308,7 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Strengthen search-result verification so unchanged pre-existing results cannot prove a new search succeeded.
 - [x] Bind search typing and submission to the intended package, exact focused field snapshot, and exact query; refuse stale target/app changes and do not retry ambiguous accepted writes.
 - [x] Verify explicit web navigation against a visible matching-host URL plus a fresh screen transition, or an already-open exact destination; an arbitrary external window no longer counts as proof.
+- [x] Require same-package screen evidence for long-press and drag; global navigation remains allowed to change packages.
 - [x] Remove current editor contents from search-field classification; use only semantic metadata and exact, fresh, app-scoped learned-role hints.
 - [x] Strengthen task-driven and direct explicit-send verification so visible text remaining in the composer cannot be mistaken for a sent message; require the composer to clear as independent evidence.
 - [x] Resolve Send controls from the foreground application window (not the IME/system active window) and require one unique focused safe editor before dispatch.
