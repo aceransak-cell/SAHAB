@@ -134,6 +134,10 @@ class NavigationKnowledgeSummaryTest {
             FieldObservationPolicy.screenSignature(base),
             FieldObservationPolicy.screenSignature(base.copy(elements = listOf(changedPrivateHint)))
         )
+        assertNotEquals(
+            FieldObservationPolicy.screenSignature(base),
+            FieldObservationPolicy.screenSignature(base.copy(screenWidth = 401))
+        )
     }
 
     private fun field(
