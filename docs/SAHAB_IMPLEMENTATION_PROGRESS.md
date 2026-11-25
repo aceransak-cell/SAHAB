@@ -712,3 +712,11 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - This is local encrypted intake only. PDF decryption/viewing, OCR/text extraction, Files API upload, File Search indexing, page-level citations, duplicate-content detection and remote deletion are not implemented yet. Do not describe PDF question-answering as available.
 - The picker import uses a bounded in-memory buffer capped at 12 MiB. It validates the file signature but does not fully parse PDF structure or bypass password/DRM restrictions.
 - No build, tests, lint, live API requests, APK installation or OnePlus 13 validation was run. Source-level changes only; compile/runtime behavior remains unverified.
+## N1 continuation — PDF vault integrity and recovery primitives (2026-11-25)
+
+- Hardened encrypted PDF writes so a failed write removes its partial output file.
+- Added bounded AES-GCM decryption for an already-imported PDF, including header validation, a maximum decrypted size, PDF signature validation, and authenticated decryption.
+- Added SHA-256 integrity verification against the digest stored in the encrypted notebook source descriptor, with a per-source UI action to run the check.
+- This is a local integrity/recovery primitive only. It does not parse PDF pages, perform OCR, upload to Gemini Files API, index with File Search, or create page-level citations.
+- The verification action currently decrypts a bounded PDF into memory; the 12 MiB intake ceiling also bounds this operation. No plaintext temporary PDF is written to shared storage.
+- No build, tests, lint, live provider calls, APK install or device validation was run. Runtime and compilation remain unverified.
