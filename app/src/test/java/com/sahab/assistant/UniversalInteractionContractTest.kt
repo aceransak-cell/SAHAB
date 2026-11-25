@@ -492,3 +492,76 @@ class DictationRoutePolicyTest {
         assertNull(DictationRoutePolicy.bindAtRecognitionStart(null, null))
     }
 }
+
+
+class TaskActionPostconditionPolicyTest {
+    @Test
+    fun messageSendRequiresScreenChangeVisibleMessageAndClearedComposer() {
+        assertTrue(
+            VoiceTaskActionVerifier.messageSendVerified(
+                beforeSignature = "before",
+                afterSignature = "after",
+                textToVerify = "hello",
+                textAppearedOnScreen = true,
+                composerCleared = true
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
+                beforeSignature = "before",
+                afterSignature = "after",
+                textToVerify = "hello",
+                textAppearedOnScreen = true,
+                composerCleared = false
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
+                beforeSignature = "same",
+                afterSignature = "same",
+                textToVerify = "hello",
+                textAppearedOnScreen = true,
+                composerCleared = true
+            )
+        )
+    }
+
+    @Test
+    fun searchRequiresNewNonEmptyResultsRatherThanPreexistingResults() {
+        assertTrue(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                submitted = true,
+                beforeResults = listOf("old result"),
+                afterResults = listOf("new result")
+            )
+        )
+        assertTrue(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                submitted = true,
+                beforeResults = emptyList(),
+                afterResults = listOf("first result")
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                submitted = true,
+                beforeResults = listOf("old result"),
+                afterResults = listOf("old result")
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                submitted = false,
+                beforeResults = emptyList(),
+                afterResults = listOf("first result")
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                submitted = true,
+                beforeResults = emptyList(),
+                afterResults = emptyList()
+            )
+        )
+    }
+}
