@@ -291,7 +291,7 @@ internal object AccessibilityScreenSnapshotReader {
             .filter { it.id >= 0x01000000 }
             .mapNotNull { action ->
                 val label = action.label?.toString()
-                    ?.replace(Regex("\\\\s+"), " ")
+                    ?.replace(Regex("\\s+"), " ")
                     ?.trim()
                     ?.take(MAX_LABEL_LENGTH)
                     ?.takeIf { it.isNotBlank() }
