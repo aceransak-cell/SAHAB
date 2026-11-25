@@ -95,3 +95,4 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 
 - [ ] Keep the system IME visible while invoking Send; confirm the sender resolves the foreground application window rather than the IME window and refuses if the app editor is unavailable.
 - [ ] Present multiple focused editable candidates in the app window; confirm Send refuses instead of selecting the first editor.
+- [ ] Switch to a different app between the task's send precheck and dispatch; confirm the expected-package guard refuses to send into the newly foregrounded app.
