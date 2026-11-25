@@ -292,8 +292,11 @@ internal class AccessibilityTextEditingController(
         return setFocusedSelectionTransaction(0, length, field.text?.toString().orEmpty(), "SELECT_ALL")
     }
 
-    fun typeIntoFocusedField(value: String): Boolean =
-        typeIntoFocusedFieldTransaction(value).isVerifiedSuccess
+    fun typeIntoFocusedField(value: String): Boolean {
+        val expectedPackage = service.currentApplicationRoot()?.packageName?.toString().orEmpty()
+        if (expectedPackage.isBlank()) return false
+        return typeIntoFocusedFieldTransaction(value, expectedPackage).isVerifiedSuccess
+    }
 
     fun deletePreviousWordInFocusedField(): Boolean =
         deletePreviousWordTransaction().isVerifiedSuccess
@@ -851,7 +854,9 @@ internal class AccessibilityTextEditingController(
     fun typeIntoFocusedFieldVerified(value: String): Pair<Boolean, String?> {
         val cleanValue = VoiceCommandParser.removeEmoji(value)
         if (cleanValue.isEmpty()) return false to null
-        val result = typeIntoFocusedFieldTransaction(cleanValue)
+        val expectedPackage = service.currentApplicationRoot()?.packageName?.toString().orEmpty()
+        if (expectedPackage.isBlank()) return false to null
+        val result = typeIntoFocusedFieldTransaction(cleanValue, expectedPackage)
         return result.isVerifiedSuccess to if (result.isVerifiedSuccess) readFocusedFieldText() else null
     }
 
