@@ -101,6 +101,8 @@ class NavigationKnowledgeSummaryTest {
         val cardNumber = field(hint = "Card number")
         val pinCode = field(hint = "PIN code")
         val spinner = field(hint = "Spinner")
+        val telephone = field(hint = "Telephone number")
+        val hotel = field(hint = "Hotel details")
 
         assertTrue(FieldObservationPolicy.isSafeCandidate(search))
         assertEquals("search", FieldObservationPolicy.role(search))
@@ -111,6 +113,8 @@ class NavigationKnowledgeSummaryTest {
         assertFalse(FieldObservationPolicy.isSafeCandidate(cardNumber))
         assertFalse(FieldObservationPolicy.isSafeCandidate(pinCode))
         assertTrue(FieldObservationPolicy.isSafeCandidate(spinner))
+        assertEquals("phone", FieldObservationPolicy.role(telephone))
+        assertEquals("general", FieldObservationPolicy.role(hotel))
     }
 
     @Test
