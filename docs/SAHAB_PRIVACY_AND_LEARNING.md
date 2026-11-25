@@ -64,3 +64,12 @@ These are source-level privacy and learning controls. They have not been verifie
 - The event history is capped at 100 entries and display requests are clamped to 1–100. The store contains no free-form event payload.
 - Repository audit found no Google Drive or other cloud-sync implementation. Learning, diagnostics, and app preferences are local; do not assume they are synchronized or recoverable from another device.
 - Android application backup is disabled in the manifest. This is a separate platform backup setting, not a substitute for an explicit export/sync design.
+
+## Runtime field-observation catalog (2026-11-26)
+
+- `NavigationKnowledgeStore` contains a bounded SQLite table of unique live field observations. It is populated only during explicit screen reads (`readCurrentScreen` / the user-requested screen OCR entry point). Internal OCR used only as a click-target fallback does not write field observations.
+- Only visible, enabled, editable, non-sensitive elements in the primary application window are eligible. Password, recognized OTP/verification, PIN, payment-card, CVV/CVC and IBAN fields are excluded using the shared transient sensitivity policy.
+- Persisted columns are package name, app version code, hashes of structural screen/field identity, a small semantic role enum, observation count, and first/last-seen timestamps. Display geometry is included in the screen hash so observations do not silently transfer across different screen sizes.
+- Field labels, hints, content descriptions, editor values, typed text, transcripts, OCR text, screenshots, clipboard contents and message bodies are not persisted in this table. Transient hint strings are used only to assign a coarse role enum and to reject sensitive fields.
+- The table is capped at 5,000 unique records and new screen reads are queued with a bounded in-memory queue. Observations are discovery evidence only; they do not prove that an app accepts `ACTION_SET_TEXT`, and they never authorize a stale or ambiguous target.
+- This catalog is separate from `SkillMemory` aggregate counters and from verified app/screen task recipes. It is local-only; no Drive sync or cross-device recovery is implemented.
