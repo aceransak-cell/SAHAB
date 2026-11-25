@@ -159,3 +159,12 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - No Gradle build, tests, lint, GitHub Actions, APK installation or device test is started automatically.
 - Every source checkpoint must list its commit and the remaining verification boundary.
 - If an external credential, Android permission, provider entitlement or device observation is missing, report it precisely; never substitute a fabricated success.
+
+## N1 — Native knowledge notebook source implementation (2026-11-25)
+
+- Added local SQLite notebooks and source registry, with source bodies encrypted at rest using Android Keystore AES-GCM.
+- Users can create, rename and delete notebooks; add pasted text/notes or import UTF-8 TXT/Markdown; select which sources are used for a question.
+- Gemini Q&A uses selected sources only, no web or File Search tool, and store=false. A separate confirmation lists the exact sources before sending their content to Google.
+- The prompt includes untrusted-source/instruction-injection handling and strict size limits. Citation indices outside the selected-source list are removed.
+- Source references are model-suggested and are not passage-level verified quotations. URL/PDF/office/image/audio ingestion, File Search Store indexing, export/import and enterprise Notebook APIs remain future work.
+- No build, tests, API calls or device validation were run. See docs/SAHAB_RESEARCH_AND_NOTEBOOK_ARCHITECTURE.md for official API and licensing boundaries.
