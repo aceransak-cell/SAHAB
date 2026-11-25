@@ -162,10 +162,9 @@ internal object VoiceTaskActionVerifier {
             val samePort = effectivePort(visible) == effectivePort(requested)
             val samePath = normalizedPath(visible) == normalizedPath(requested)
             val sameQuery = visible.rawQuery == requested.rawQuery
-            val sameRequestedFragment = requested.rawFragment.isNullOrBlank() ||
-                visible.rawFragment == requested.rawFragment
+            val sameFragment = visible.rawFragment == requested.rawFragment
             return sameHost && sameScheme && samePort && samePath &&
-                sameQuery && sameRequestedFragment
+                sameQuery && sameFragment
         }
 
         val destinationMatches = matchesDestination(afterUrl)
