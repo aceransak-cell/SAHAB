@@ -92,6 +92,16 @@ class NavigationKnowledgeSummaryTest {
     }
 
     @Test
+    fun learnedFieldRoleRequiresRepeatedRecentObservationAndRejectsClockRollback() {
+        val now = 1_800_000_000_000L
+        assertTrue(FieldObservationHintPolicy.isUsable(2, now - 1_000L, now))
+        assertFalse(FieldObservationHintPolicy.isUsable(1, now - 1_000L, now))
+        assertFalse(FieldObservationHintPolicy.isUsable(2, now - FieldObservationHintPolicy.MAX_AGE_MILLIS - 1L, now))
+        assertFalse(FieldObservationHintPolicy.isUsable(2, now + 1_000L, now))
+        assertFalse(FieldObservationHintPolicy.isUsable(2, 0L, now))
+    }
+
+    @Test
     fun fieldObservationPolicyExcludesPasswordAndOtpAndClassifiesTransientHints() {
         val search = field(hint = "Search messages")
         val otp = field(hint = "رمز التحقق")
