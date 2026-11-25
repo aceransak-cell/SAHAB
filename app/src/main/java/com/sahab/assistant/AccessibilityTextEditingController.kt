@@ -48,7 +48,10 @@ internal class AccessibilityTextEditingController(
      * and after mutation. Accepted-but-unverifiable writes are AMBIGUOUS and
      * must never be retried automatically.
      */
-    fun typeIntoFocusedFieldTransaction(value: String): UniversalInteractionResult {
+    fun typeIntoFocusedFieldTransaction(
+        value: String,
+        expectedPackage: String
+    ): UniversalInteractionResult {
         fun result(
             outcome: ActionOutcome,
             target: InteractionTargetSnapshot?,
@@ -72,8 +75,14 @@ internal class AccessibilityTextEditingController(
             )
         }
 
+        if (expectedPackage.isBlank()) {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "EXPECTED_PACKAGE_REQUIRED")
+        }
         val (rootBefore, fieldBefore) = service.focusedEditableApplicationTarget()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
+        if (rootBefore.packageName?.toString() != expectedPackage) {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "EXPECTED_PACKAGE_MISMATCH")
+        }
         val targetBefore = snapshotFor(fieldBefore, rootBefore)
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
 
@@ -90,6 +99,9 @@ internal class AccessibilityTextEditingController(
         ) {
             val (rootCurrent, fieldCurrent) = service.focusedEditableApplicationTarget()
             ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_BEFORE_WRITE")
+            if (rootCurrent.packageName?.toString() != expectedPackage) {
+                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "EXPECTED_PACKAGE_CHANGED_BEFORE_WRITE")
+            }
             val currentTarget = snapshotFor(fieldCurrent, rootCurrent)
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_BEFORE_WRITE")
             if (!targetBefore.identifiesSameTarget(currentTarget) ||
@@ -110,6 +122,9 @@ internal class AccessibilityTextEditingController(
 
             val (rootAfter, fieldAfter) = service.focusedEditableApplicationTarget()
             ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_UNAVAILABLE_AFTER_ACCEPT")
+            if (rootAfter.packageName?.toString() != expectedPackage) {
+                return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "EXPECTED_PACKAGE_CHANGED_AFTER_ACCEPT")
+            }
             val targetAfter = snapshotFor(fieldAfter, rootAfter)
                 ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_AFTER_ACCEPT")
             if (!targetBefore.identifiesSameTarget(targetAfter)) {
@@ -604,7 +619,10 @@ internal class AccessibilityTextEditingController(
      * editable state and lower-screen composer geometry. Never choose an arbitrary
      * editable field when multiple candidates are plausible.
      */
-    fun typeIntoMessageFieldTransaction(value: String): UniversalInteractionResult {
+    fun typeIntoMessageFieldTransaction(
+        value: String,
+        expectedPackage: String
+    ): UniversalInteractionResult {
         fun result(
             outcome: ActionOutcome,
             target: InteractionTargetSnapshot?,
@@ -624,8 +642,10 @@ internal class AccessibilityTextEditingController(
         }
         val rootBefore = service.currentApplicationRoot()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_APPLICATION_WINDOW")
-        if (rootBefore.packageName?.toString() != "com.openai.chatgpt") {
-            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NOT_CHATGPT")
+        if (expectedPackage != "com.openai.chatgpt" ||
+            rootBefore.packageName?.toString() != expectedPackage
+        ) {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NOT_EXPECTED_CHATGPT_PACKAGE")
         }
 
         val candidates = mutableListOf<AccessibilityNodeInfo>()
@@ -696,6 +716,9 @@ internal class AccessibilityTextEditingController(
         ) {
             val rootCurrent = service.currentApplicationRoot()
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_WINDOW_LOST_BEFORE_WRITE")
+            if (rootCurrent.packageName?.toString() != expectedPackage) {
+                return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_PACKAGE_CHANGED_BEFORE_WRITE")
+            }
             val candidatesCurrent = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootCurrent, candidatesCurrent, 0)
             val currentMatches = candidatesCurrent.filter { node ->
@@ -723,6 +746,9 @@ internal class AccessibilityTextEditingController(
             }
             val rootAfter = service.currentApplicationRoot()
                 ?: return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_WINDOW_UNAVAILABLE_AFTER_ACCEPT")
+            if (rootAfter.packageName?.toString() != expectedPackage) {
+                return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "COMPOSER_PACKAGE_CHANGED_AFTER_ACCEPT")
+            }
             val candidatesAfter = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootAfter, candidatesAfter, 0)
             val matchingAfter = candidatesAfter.filter { node ->
@@ -741,8 +767,8 @@ internal class AccessibilityTextEditingController(
         }
     }
 
-    fun typeIntoMessageField(value: String): Boolean =
-        typeIntoMessageFieldTransaction(value).isVerifiedSuccess
+    fun typeIntoMessageField(value: String, expectedPackage: String): Boolean =
+        typeIntoMessageFieldTransaction(value, expectedPackage).isVerifiedSuccess
 
     /**
      * Short touch fallback only when the node's native click action is unavailable.
