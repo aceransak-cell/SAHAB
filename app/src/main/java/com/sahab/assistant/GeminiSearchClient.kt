@@ -239,7 +239,9 @@ internal object GeminiSearchClient {
                 requestGeneration = generation
             )
             if (generation == searchGeneration.get()) {
-                mainHandler.post { callback(outcome) }
+                mainHandler.post {
+                    if (generation == searchGeneration.get()) callback(outcome)
+                }
             }
         }
     }
