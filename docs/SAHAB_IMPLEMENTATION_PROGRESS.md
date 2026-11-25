@@ -817,4 +817,5 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - App-defined custom Accessibility action labels are now exposed in the screen map, and a guarded custom-action dispatch bridge exists; it is not yet wired to a dedicated spoken command.
 - This is a cloud fallback, not an all-knowing or fully offline general icon detector. The bundled ONNX model remains NAV_001-only; the remote model can still be uncertain or wrong, and no model-generated coordinate can trigger a gesture.
 - Official API basis: Gemini Interactions supports mixed text and inline image content; see https://ai.google.dev/gemini-api/docs/get-started.
+- Added source-level unit tests for app-defined action discovery, JSON parsing, out-of-range coordinate rejection, high-confidence visual-to-live-node mapping, ambiguity rejection, and package/screen-fingerprint scoping. Tests are authored but not executed.
 - No build, unit tests, live Gemini request, APK install, or OnePlus 13 validation was run. Source-only integration; compilation and runtime behavior remain unverified.
