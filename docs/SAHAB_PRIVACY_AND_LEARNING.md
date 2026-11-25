@@ -88,3 +88,5 @@ These are source-level privacy and learning controls. They have not been verifie
 - Search field discovery uses transient hint, description and resource-ID metadata; entered field text is not used to decide whether an editor is a search field.
 - Search writes and submissions are constrained to the expected foreground package. Submission rechecks the exact query in one unique focused safe editor and requires the same target snapshot/generation captured by the write transaction.
 - Search result lists are compared in memory before/after submit and are not persisted as learning data. Ambiguous accepted writes are never automatically repeated.
+
+- Send dispatch rechecks package, exact composer payload, focused-editor identity/generation, and the unique Send control's content-free identity immediately before the click. No message content is added to the learning store; payload equality is transient authorization evidence only.
