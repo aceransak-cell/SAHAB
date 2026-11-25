@@ -752,3 +752,13 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Added source tests for distinctive-term ranking and multi-source evidence diversity. Tests have not been run.
 - Important limitation: this remains deterministic lexical retrieval with orthographic normalization, not embedding/vector semantic search. It cannot reliably infer unseen synonyms, paraphrases, or cross-language equivalence. The ONNX Runtime dependency present in the project is not by itself a semantic model; no compatible embedding model/tokenizer was found or bundled in this change, so no claim of semantic retrieval is made.
 - No build, tests, lint, GitHub Actions, live API request, APK installation, or OnePlus 13 validation was run. Source integration only; compilation and runtime behavior remain unverified.
+
+## P1 continuation — bounded bilingual synonym-aware notebook retrieval (2026-11-25)
+
+- Added an explicit, auditable synonym-expansion layer before local passage ranking. It currently covers a small set of common Arabic/English concept groups (phones, vehicles, weather, images, AI/ML, charging/batteries, energy/electricity, health terms, food, prices, shopping, places, speed and common problem/error terms).
+- Original question terms retain full weight; dictionary-expanded terms receive a lower weight (0.35), so a synonym match can recover a relevant passage without routinely outranking direct wording matches.
+- Added conservative Arabic definite-article normalization for token matching and common phone possessive variants. The original question and selected sources remain local during retrieval; only the final bounded evidence passages follow the existing explicit Gemini-sharing confirmation.
+- Added source tests for Arabic synonym matching (جوال / الهاتف) and Arabic-to-English retrieval (الطقس / weather). Tests were authored but not run.
+- This is rule-based query expansion, not true semantic embeddings, neural reranking, morphology analysis or a general synonym ontology. It will not reliably understand arbitrary paraphrases; the vocabulary must be expanded carefully and reviewed to avoid ambiguous mappings. No model weights or tokenizer were added.
+- Repository model inventory was checked: the only ONNX file currently present is the narrow nav_001_back_mobilenetv3_small.onnx navigation classifier. It is not a text embedding model and must not be repurposed for notebook search. The ONNX Runtime Gradle dependency alone does not provide semantic language understanding.
+- No build, tests, lint, GitHub Actions, live Gemini request, APK installation or OnePlus 13 validation was run. Source changes remain uncompiled and unverified at runtime.
