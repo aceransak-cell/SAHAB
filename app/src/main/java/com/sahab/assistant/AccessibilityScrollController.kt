@@ -73,7 +73,10 @@ internal class AccessibilityScrollController(
         fun finish() {
             if (finished) return
             finished = true
-            callback(acceptedAny, changedAny)
+            // A partial multi-step scroll is not reported as full success.
+            // acceptedAny remains available so callers can distinguish an
+            // ambiguous partial movement from a rejected first dispatch.
+            callback(acceptedAny, changedAny && completed >= total)
         }
 
         fun verifyStep() {
