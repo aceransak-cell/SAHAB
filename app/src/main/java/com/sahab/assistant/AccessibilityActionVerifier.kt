@@ -98,6 +98,122 @@ internal class AccessibilityActionVerifier(
         }, delayMillis)
     }
 
+    /**
+     * Verifies gestures only after Android reports their actual completion.
+     * A missing completion callback times out as ambiguous; it is not success.
+     */
+    fun verifyAsyncResult(
+        actionKind: UniversalInteractionAction,
+        delayMillis: Long,
+        dispatch: (completion: (Boolean) -> Unit) -> Unit,
+        callback: (ActionVerificationResult) -> Unit,
+        requireSamePackage: Boolean = false,
+        completionTimeoutMillis: Long = 3_000L
+    ) {
+        if (!isCurrentService()) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    false, null, false, ActionEvidenceSource.NONE,
+                    "ACCESSIBILITY_SERVICE_UNAVAILABLE", actionKind
+                )
+            )
+            return
+        }
+        val before = screenFingerprint()
+        val beforePackage = currentPackage()
+        val completionHandled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val watchdog = Runnable {
+            if (completionHandled.compareAndSet(false, true)) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "ACCESSIBILITY_GESTURE_COMPLETION_TIMEOUT",
+                        action = actionKind
+                    )
+                )
+            }
+        }
+        handler.postDelayed(watchdog, completionTimeoutMillis.coerceIn(500L, 10_000L))
+        try {
+            dispatch { completed ->
+                if (!completionHandled.compareAndSet(false, true)) return@dispatch
+                handler.removeCallbacks(watchdog)
+                if (!completed) {
+                    callback(
+                        VoiceTaskActionVerifier.classify(
+                            actionAccepted = false,
+                            postconditionVerified = null,
+                            evidenceFresh = false,
+                            evidenceSource = ActionEvidenceSource.NONE,
+                            reasonCode = "ACCESSIBILITY_GESTURE_CANCELLED",
+                            action = actionKind
+                        )
+                    )
+                    return@dispatch
+                }
+                handler.postDelayed({
+                    if (!isCurrentService()) {
+                        callback(
+                            VoiceTaskActionVerifier.classify(
+                                actionAccepted = true,
+                                postconditionVerified = null,
+                                evidenceFresh = false,
+                                evidenceSource = ActionEvidenceSource.NONE,
+                                reasonCode = "ACCESSIBILITY_SERVICE_LIFECYCLE_CHANGED",
+                                action = actionKind
+                            )
+                        )
+                        return@postDelayed
+                    }
+                    val after = screenFingerprint()
+                    val afterPackage = currentPackage()
+                    val samePackage = !beforePackage.isNullOrBlank() &&
+                        beforePackage == afterPackage
+                    val changed = AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
+                        beforeSignature = before,
+                        afterSignature = after,
+                        beforePackage = beforePackage,
+                        afterPackage = afterPackage,
+                        requireSamePackage = requireSamePackage
+                    )
+                    val evidenceFresh = !before.isNullOrBlank() && !after.isNullOrBlank() &&
+                        (!requireSamePackage || samePackage)
+                    callback(
+                        VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = if (changed) true else null,
+                            evidenceFresh = evidenceFresh,
+                            evidenceSource = ActionEvidenceSource.SCREEN_SIGNATURE,
+                            reasonCode = when {
+                                changed -> "ACCESSIBILITY_GESTURE_AND_SCREEN_CHANGE_VERIFIED"
+                                requireSamePackage && !samePackage -> "ACCESSIBILITY_PACKAGE_CHANGED"
+                                else -> "ACCESSIBILITY_GESTURE_SCREEN_CHANGE_UNCONFIRMED"
+                            },
+                            action = actionKind
+                        )
+                    )
+                }, delayMillis)
+            }
+        } catch (_: Exception) {
+            if (completionHandled.compareAndSet(false, true)) {
+                handler.removeCallbacks(watchdog)
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = false,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "ACCESSIBILITY_GESTURE_DISPATCH_EXCEPTION",
+                        action = actionKind
+                    )
+                )
+            }
+        }
+    }
+
     /** Compatibility adapter for existing callbacks while callers migrate. */
     fun verify(
         delayMillis: Long,
