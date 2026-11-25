@@ -101,3 +101,5 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Force an accepted-but-unverified search text mutation; confirm neither current-app search nor named-app search retries the write or submits it.
 - [ ] Keep a browser open on an unrelated URL, request a different site, and confirm the task is not reported successful unless the foreground browser exposes a changed or already-matching requested URL.
 - [ ] During long-press or drag verification, switch to another app before the postcondition is read; confirm a screen change in the new app is not mistaken for success. Global Back/Home/Recents may legitimately change packages.
+- [ ] Change the focused composer, switch application windows, or replace the Send control between the initial Send precheck and dispatch; confirm the final gate refuses unless exact package, payload, editor generation/identity and Send-control identity still match.
+- [ ] Exercise Home/Back/Recents, long-press and drag through typed-result APIs; verify rejected dispatch is a failure, accepted-but-unchanged or stale evidence is ambiguous, and same-app requirements are enforced for element-local gestures.
