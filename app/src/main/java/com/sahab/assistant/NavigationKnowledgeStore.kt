@@ -49,6 +49,15 @@ internal object NavigationKnowledgeSummary {
  * never field labels, hints, values, transcripts, or screenshots.
  */
 internal object FieldObservationPolicy {
+    fun belongsToPrimaryApp(snapshot: ScreenSemanticSnapshot, element: ScreenElementSnapshot): Boolean {
+        if (snapshot.windows.isEmpty()) return true
+        val primaryWindowIds = snapshot.windows.asSequence()
+            .filter { it.packageName == snapshot.packageName }
+            .map { it.id }
+            .toSet()
+        return element.windowId in primaryWindowIds
+    }
+
     fun isSafeCandidate(element: ScreenElementSnapshot): Boolean =
         element.editable && element.visible && element.enabled &&
             !isSensitive(element)
@@ -79,7 +88,9 @@ internal object FieldObservationPolicy {
 
     fun screenSignature(snapshot: ScreenSemanticSnapshot): String = digest(
         (listOf(snapshot.packageName, snapshot.windowClass) +
-            snapshot.elements.asSequence().filter { it.visible }.map { element ->
+            snapshot.elements.asSequence()
+                .filter { belongsToPrimaryApp(snapshot, it) && it.visible }
+                .map { element ->
                 listOf(
                     element.resourceId, element.className, element.role,
                     element.bounds.left, element.bounds.top,
@@ -234,6 +245,7 @@ internal object NavigationKnowledgeStore {
         val packageName = snapshot.packageName
         if (packageName.isBlank() || packageName == context.applicationContext.packageName) return 0
         val fields = snapshot.elements.asSequence()
+            .filter { FieldObservationPolicy.belongsToPrimaryApp(snapshot, it) }
             .filter(FieldObservationPolicy::isSafeCandidate)
             .take(100)
             .toList()
