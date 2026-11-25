@@ -23,7 +23,7 @@ internal class AccessibilityScreenReader(
 
     fun readWithOcr(
         callback: (String) -> Unit,
-        recordFieldObservations: Boolean = false
+        recordFieldObservations: Boolean = true
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             callback(readCurrentScreen() + "\nميزة OCR تحتاج Android 11 أو أحدث.")
