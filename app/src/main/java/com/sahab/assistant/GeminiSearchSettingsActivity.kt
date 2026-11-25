@@ -32,7 +32,7 @@ class GeminiSearchSettingsActivity : Activity() {
         }
         root.addView(label("إعداد البحث الذكي", 24f, true))
         root.addView(label(
-            "يستخدم سحاب Google Search عبر Gemini لإجراء البحث وإرجاع ملخص مع مصادر. أنشئ مفتاح API خاصاً بك في Google AI Studio ثم أدخله هنا.",
+            "اختر محرك البحث الذكي لسحاب: Gemini أو DeepSeek. يحتفظ كل مزود بمفتاح API منفصل ومشفّر على هذا الجهاز. لا تُرسل مفاتيحك إلى مستودع GitHub.",
             16f, false
         ).apply { setPadding(0, dp(14), 0, dp(14)) })
         val keyInput = EditText(this).apply {
@@ -55,9 +55,60 @@ class GeminiSearchSettingsActivity : Activity() {
                 Toast.makeText(this, "المفتاح فارغ أو غير صالح.", Toast.LENGTH_LONG).show()
             }
         })
+        root.addView(button("استخدم Gemini للبحث في الويب") {
+            ResearchProviderPreferences.set(this, ResearchProvider.GEMINI)
+            Toast.makeText(this, "أصبح Gemini محرك البحث المحدد.", Toast.LENGTH_LONG).show()
+        })
         root.addView(button("إنشاء أو إدارة مفتاح Google") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
         })
+
+        root.addView(label("محرك DeepSeek (اختياري)", 19f, true).apply {
+            setPadding(0, dp(22), 0, dp(8))
+        })
+        root.addView(label(
+            if (DeepSeekApiKeyVault.isConfigured(this)) "يوجد مفتاح DeepSeek محفوظ ومشفّر."
+            else "لم يتم إعداد مفتاح DeepSeek بعد.",
+            14f, false
+        ).apply { setPadding(0, dp(6), 0, dp(8)) })
+        val deepSeekKeyInput = EditText(this).apply {
+            hint = "مفتاح DeepSeek API"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        root.addView(deepSeekKeyInput)
+        root.addView(button("حفظ مفتاح DeepSeek على هذا الجهاز") {
+            if (DeepSeekApiKeyVault.save(this, deepSeekKeyInput.text?.toString().orEmpty())) {
+                deepSeekKeyInput.text?.clear()
+                Toast.makeText(this, "حُفظ مفتاح DeepSeek بشكل مشفّر.", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this, "المفتاح فارغ أو غير صالح.", Toast.LENGTH_LONG).show()
+            }
+        })
+        root.addView(button("فتح منصة DeepSeek لإدارة المفتاح") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://platform.deepseek.com/")))
+        })
+        root.addView(button("استخدم DeepSeek للبحث في الويب") {
+            if (!DeepSeekApiKeyVault.isConfigured(this)) {
+                Toast.makeText(this, "أضف مفتاح DeepSeek أولاً.", Toast.LENGTH_LONG).show()
+            } else {
+                ResearchProviderPreferences.set(this, ResearchProvider.DEEPSEEK)
+                Toast.makeText(this, "أصبح DeepSeek محرك البحث المحدد.", Toast.LENGTH_LONG).show()
+            }
+        })
+        root.addView(button("حذف مفتاح DeepSeek المحفوظ") {
+            DeepSeekApiKeyVault.clear(this)
+            deepSeekKeyInput.text?.clear()
+            if (ResearchProviderPreferences.current(this) == ResearchProvider.DEEPSEEK) {
+                ResearchProviderPreferences.set(this, ResearchProvider.GEMINI)
+            }
+            Toast.makeText(this, "حُذف مفتاح DeepSeek، وعاد البحث إلى Gemini.", Toast.LENGTH_LONG).show()
+        })
+        root.addView(label(
+            "محرك البحث المحدد حالياً: " +
+                if (ResearchProviderPreferences.current(this) == ResearchProvider.DEEPSEEK) "DeepSeek" else "Gemini",
+            14f, true
+        ).apply { setPadding(0, dp(16), 0, dp(8)) })
         root.addView(button("السماح بإشعارات البحث والملخصات") {
             requestNotificationPermission()
         })
