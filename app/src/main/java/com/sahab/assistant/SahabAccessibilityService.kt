@@ -293,6 +293,24 @@ class SahabAccessibilityService : AccessibilityService() {
 
     private fun screenFingerprint(): String = ScreenFingerprint.create(currentApplicationRoot())
 
+    private fun screenActionResult(
+        action: UniversalInteractionAction,
+        accepted: Boolean,
+        changed: Boolean,
+        reasonPrefix: String
+    ): ActionVerificationResult = VoiceTaskActionVerifier.classify(
+        actionAccepted = accepted,
+        postconditionVerified = if (changed) true else null,
+        evidenceFresh = accepted,
+        evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
+        reasonCode = when {
+            !accepted -> "${reasonPrefix}_REJECTED"
+            changed -> "${reasonPrefix}_SCREEN_CHANGED"
+            else -> "${reasonPrefix}_CHANGE_UNCONFIRMED"
+        },
+        action = action
+    )
+
     fun scrollVerified(
         direction: SahabCommand.Direction,
         steps: Int,
@@ -300,6 +318,26 @@ class SahabAccessibilityService : AccessibilityService() {
         callback: (Boolean, Boolean) -> Unit
     ) {
         scrollController.scrollVerified(direction, steps, fraction, callback)
+    }
+
+    fun scrollVerifiedResult(
+        direction: SahabCommand.Direction,
+        steps: Int,
+        fraction: Float,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        scrollController.scrollVerified(direction, steps, fraction) { accepted, changed ->
+            callback(screenActionResult(UniversalInteractionAction.SCROLL, accepted, changed, "SCROLL"))
+        }
+    }
+
+    fun clickOrdinalVerifiedResult(
+        index: Int,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        clickOrdinalVerified(index) { accepted, changed ->
+            callback(screenActionResult(UniversalInteractionAction.CLICK, accepted, changed, "ORDINAL_TAP"))
+        }
     }
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
@@ -381,6 +419,21 @@ class SahabAccessibilityService : AccessibilityService() {
             }
             callback(true, changed)
         }, 700L)
+    }
+
+    fun clickLabelVerifiedResult(
+        target: String,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        clickLabelVerified(target) { accepted, changed ->
+            callback(screenActionResult(UniversalInteractionAction.CLICK, accepted, changed, "ELEMENT_TAP"))
+        }
+    }
+
+    fun clickReferenceVerifiedResult(callback: (ActionVerificationResult) -> Unit) {
+        clickReferenceVerified { accepted, changed ->
+            callback(screenActionResult(UniversalInteractionAction.CLICK, accepted, changed, "REFERENCE_TAP"))
+        }
     }
 
     fun clickReferenceVerified(callback: (Boolean, Boolean) -> Unit) {
