@@ -333,3 +333,6 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Migrate the direct voice screen-command executor to typed results for scroll, label/ordinal/reference taps, long-press, drag and Home/Back/Recents.
 
 - [x] Apply the shared typed search result to current-app search as well as named-app search; preserve same-package and changed-result requirements.
+
+- [x] Require Android gesture completion callbacks for long-press and drag; cancelled gestures fail, missing callbacks time out ambiguous, and screen verification runs only after actual completion.
+- [x] Re-resolve long-press and both drag endpoints on the unchanged foreground app/screen before dispatch; reject changed node identity or bounds.
