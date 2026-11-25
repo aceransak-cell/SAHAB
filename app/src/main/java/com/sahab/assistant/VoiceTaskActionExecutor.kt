@@ -14,6 +14,8 @@ internal class VoiceTaskActionExecutor(
     private val saveStatus: (String) -> Unit,
     private val openWebUrl: (String) -> Boolean
 ) {
+    private var expectedForegroundPackage: String? = null
+
     fun execute(
         action: SahabTaskAction,
         index: Int,
@@ -22,6 +24,14 @@ internal class VoiceTaskActionExecutor(
         runStep: (Int) -> Unit,
         finishTask: (String, Boolean?) -> Unit
     ): Boolean {
+        if (expectedForegroundPackage.isNullOrBlank() &&
+            action !is SahabTaskAction.OpenChatGPT &&
+            action !is SahabTaskAction.OpenInstalledApp &&
+            action !is SahabTaskAction.OpenUrl
+        ) {
+            expectedForegroundPackage = SahabAccessibilityService.currentPackage()
+                ?.takeIf { it.isNotBlank() }
+        }
         fun finish(message: String, succeeded: Boolean? = null) {
             finishTask(message, succeeded)
         }
@@ -29,6 +39,7 @@ internal class VoiceTaskActionExecutor(
         when (action) {
             SahabTaskAction.OpenChatGPT -> {
                 val chatGptPackage = "com.openai.chatgpt"
+                expectedForegroundPackage = chatGptPackage
                 if (!ForegroundAppLaunchPolicy.shouldLaunch(
                         SahabAccessibilityService.isPackageForeground(chatGptPackage)
                     )
@@ -84,6 +95,7 @@ internal class VoiceTaskActionExecutor(
                         SahabAccessibilityService.isPackageForeground(installed.packageName)
                     )
                 ) {
+                    expectedForegroundPackage = installed.packageName
                     saveStatus("تطبيق ${installed.label} مفتوح بالفعل في المقدمة؛ لن أعيد تشغيله.")
                     if (index + 1 < totalSteps) {
                         handler.post {
@@ -107,6 +119,7 @@ internal class VoiceTaskActionExecutor(
                             action = UniversalInteractionAction.OPEN_APP
                         )
                         SahabDiagnostics.record(context, "APP_LAUNCH", verification.isVerifiedSuccess)
+                        if (verification.isVerifiedSuccess) expectedForegroundPackage = installed.packageName
                         if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
                             saveStatus("ظهر تطبيق ${installed.label}. أنتقل الآن إلى العنصر المطلوب...")
                             runStep(index + 1)
@@ -125,13 +138,21 @@ internal class VoiceTaskActionExecutor(
                 }
             }
             is SahabTaskAction.ClickScreenElement -> {
+                val intendedPackage = expectedForegroundPackage
+                val currentPackage = SahabAccessibilityService.currentPackage().orEmpty()
+                val expectedScreen = SahabAccessibilityService.currentScreenSignature()
                 if (!SahabAccessibilityService.isEnabled()) {
                     finish("خدمة إمكانية الوصول غير مفعلة؛ لا أستطيع التنقل داخل التطبيق بأمان.")
-                } else if (!SahabAccessibilityService.isPackageForeground(SahabAccessibilityService.currentPackage().orEmpty())) {
-                    finish("لم أتحقق من أن التطبيق المطلوب ما زال في المقدمة؛ أوقفت النقر.")
+                } else if (intendedPackage.isNullOrBlank() || currentPackage != intendedPackage ||
+                    !SahabAccessibilityService.isPackageForeground(intendedPackage) ||
+                    expectedScreen.isBlank()
+                ) {
+                    finish("تغير التطبيق أو الشاشة عن هدف المهمة؛ أوقفت النقر دون نقل الأمر إلى نافذة أخرى.", false)
                 } else {
                     saveStatus("أبحث عن العنصر الظاهر: ${action.target}...")
-                    SahabAccessibilityService.clickScreenElementVerifiedResult(action.target) { verification ->
+                    SahabAccessibilityService.clickScreenElementVerifiedResult(
+                        action.target, intendedPackage, expectedScreen
+                    ) { verification ->
                         if (!isCurrentTask(generation)) return@clickScreenElementVerifiedResult
                         SahabDiagnostics.record(context, "IN_APP_NAVIGATION", verification.isVerifiedSuccess)
                         when (verification.outcome) {
@@ -179,6 +200,9 @@ internal class VoiceTaskActionExecutor(
                         reasonCode = if (navigationVerified) "WEB_URL_VISIBLE_AFTER_OPEN" else "WEB_URL_NOT_CONFIRMED",
                         action = UniversalInteractionAction.OPEN_URL
                     )
+                    if (verification.isVerifiedSuccess) {
+                        expectedForegroundPackage = SahabAccessibilityService.currentPackage()
+                    }
                     if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
                         saveStatus("فتحت ${action.label} وتحققت من عنوان الصفحة في المتصفح. أتابع الخطوة التالية...")
                         runStep(index + 1)
