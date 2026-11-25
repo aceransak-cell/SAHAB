@@ -38,16 +38,25 @@ internal object ScreenVisionMemory {
         snapshot: ScreenSemanticSnapshot,
         screenSignature: String,
         controls: List<ScreenVisionControl>,
+        imageWidth: Int,
+        imageHeight: Int,
         nowMillis: Long = System.currentTimeMillis()
     ) {
         val packageName = snapshot.packageName
         if (packageName.isBlank() || screenSignature.isBlank()) return
 
+        val geometry = ScreenImageGeometry(
+            imageWidth = imageWidth,
+            imageHeight = imageHeight,
+            displayWidth = snapshot.screenWidth,
+            displayHeight = snapshot.screenHeight
+        )
+        if (!geometry.isValid) return
         val learned = controls.asSequence()
             .filter { it.confidence.isFinite() && it.confidence >= MIN_MODEL_CONFIDENCE }
             .filter { it.bounds.isValid && it.purpose.isNotBlank() }
             .mapNotNull { control ->
-                val match = matchUniqueLiveCandidate(snapshot, control) ?: return@mapNotNull null
+                val match = matchUniqueLiveCandidate(snapshot, control, geometry) ?: return@mapNotNull null
                 val aliases = linkedSetOf(
                     normalize(control.purpose),
                     normalize("زر ${control.purpose}"),
@@ -106,21 +115,27 @@ internal object ScreenVisionMemory {
 
     private fun matchUniqueLiveCandidate(
         snapshot: ScreenSemanticSnapshot,
-        control: ScreenVisionControl
+        control: ScreenVisionControl,
+        geometry: ScreenImageGeometry
     ): ScreenElementSnapshot? {
+        val modelBounds = geometry.toDisplay(control.bounds) ?: return null
         val candidates = snapshot.elements.asSequence()
             .filter {
                 it.visible && it.enabled && !it.password &&
                     it.clickable && it.bounds.isValid
             }
             .mapNotNull { element ->
-                val bounds = NormalizedScreenRect(
-                    element.bounds.left.toFloat() / snapshot.screenWidth.coerceAtLeast(1),
-                    element.bounds.top.toFloat() / snapshot.screenHeight.coerceAtLeast(1),
-                    element.bounds.right.toFloat() / snapshot.screenWidth.coerceAtLeast(1),
-                    element.bounds.bottom.toFloat() / snapshot.screenHeight.coerceAtLeast(1)
-                ).clamp() ?: return@mapNotNull null
-                element to overlapCoverage(control.bounds, bounds)
+                val bounds = element.bounds
+                val intersectionWidth = (minOf(modelBounds.right, bounds.right) -
+                    maxOf(modelBounds.left, bounds.left)).coerceAtLeast(0)
+                val intersectionHeight = (minOf(modelBounds.bottom, bounds.bottom) -
+                    maxOf(modelBounds.top, bounds.top)).coerceAtLeast(0)
+                val intersection = intersectionWidth.toFloat() * intersectionHeight.toFloat()
+                val smallerArea = minOf(modelBounds.area, bounds.area).toFloat()
+                val coverage = if (smallerArea > 0f) {
+                    (intersection / smallerArea).coerceIn(0f, 1f)
+                } else 0f
+                element to coverage
             }
             .filter { it.second >= MIN_GEOMETRY_OVERLAP }
             .sortedByDescending { it.second }
