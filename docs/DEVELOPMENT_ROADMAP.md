@@ -345,3 +345,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 
 - [x] Add completion-aware typed click APIs for Android view IDs and visually grounded bounds with same-app/screen node re-resolution.
 - [x] Pass the verifier's original foreground package and screen signature into asynchronous target resolution; reject any change before click/gesture dispatch.
+
+- [x] Remove unbound/default search-submit entry points; every caller must provide a non-empty exact query, intended app package and verified editor snapshot.
