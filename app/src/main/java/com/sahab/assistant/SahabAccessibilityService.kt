@@ -646,13 +646,68 @@ class SahabAccessibilityService : AccessibilityService() {
             val service = instance
             if (service == null) callback(false, false) else service.performNavigationVerified(action, callback)
         }
+        fun navigateVerifiedResult(
+            action: SahabCommand.Navigation,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = false,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "ACCESSIBILITY_SERVICE_UNAVAILABLE",
+                        action = UniversalInteractionAction.NAVIGATE
+                    )
+                )
+            } else service.performNavigationVerifiedResult(action, callback)
+        }
         fun longPressScreenElementVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
             val service = instance
             if (service == null) callback(false, false) else service.longPressVerified(target, callback)
         }
+        fun longPressScreenElementVerifiedResult(
+            target: String,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = false,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "ACCESSIBILITY_SERVICE_UNAVAILABLE",
+                        action = UniversalInteractionAction.LONG_PRESS
+                    )
+                )
+            } else service.longPressVerifiedResult(target, callback)
+        }
         fun dragScreenElementsVerified(source: String, destination: String, callback: (Boolean, Boolean) -> Unit) {
             val service = instance
             if (service == null) callback(false, false) else service.dragVerified(source, destination, callback)
+        }
+        fun dragScreenElementsVerifiedResult(
+            source: String,
+            destination: String,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = false,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "ACCESSIBILITY_SERVICE_UNAVAILABLE",
+                        action = UniversalInteractionAction.DRAG
+                    )
+                )
+            } else service.dragVerifiedResult(source, destination, callback)
         }
         fun clickAnyScreenElement(labels: List<String>): Boolean = instance?.clickAnyLabel(labels) ?: false
         fun clickScreenOrdinal(index: Int): Boolean = instance?.clickOrdinal(index) ?: false
