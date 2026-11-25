@@ -11,7 +11,7 @@ This document maps the seven-stage SAHAB roadmap to an evidence-first P0–P7 de
 
 SAHAB must:
 - Understand a spoken goal and retain its original payload.
-- Search the web in the background when the user explicitly requests Google/web research, without navigating away from the foreground app.
+- Treat a generic user request to search the web as Google Search by default, unless the user explicitly names an installed app/current-app search target. Run the request asynchronously without navigating away from the foreground app.
 - Return a concise Arabic summary with clickable, source-grounded references.
 - Read the current public article, extract its actual body, summarize only that body, and refuse to invent a summary when extraction is incomplete or access is restricted.
 - Perceive Android UI using live Accessibility evidence, OCR and real visual models; never infer a click from a decorative label, color, or fixed coordinate alone.
@@ -36,7 +36,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Gemini Interactions API is Google's default interface for new integrations as of June 2026.
 - Google Search is invoked as a built-in tool and the returned text can carry URL-citation annotations.
 - SAHAB must reject a purported search result if the API returns no usable source citations.
-- Article summarization is a separate model call over the extracted article text. It must not use model memory to fill missing article sections.
+- Public article URLs are first retrieved with the official URL Context tool; the returned URL citation must match the article host. If URL Context cannot provide verifiable page content, use the extracted WebView text as a fallback and summarize it in bounded chunks. Never silently truncate long article text or use model memory to fill missing sections.
 
 ### Android execution design
 
@@ -51,10 +51,11 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 
 - Added an encrypted local Gemini key vault and a settings activity.
 - Added a Gemini Interactions API client for Google Search grounding and article summarization.
-- Added Arabic/English explicit Google-search voice parsing, typed command routing, notification delivery and a source-linked result activity.
-- Routed explicit Google searches away from the old browser-launch URL plan.
-- Changed article reading from a single jump to the bottom into incremental viewport scrolling with a longer bounded pass window.
-- Changed article summarization to use the extracted article body and save/render the generated summary text.
+- Added Arabic/English explicit Google-search parsing and made generic 'search for ...' requests default to grounded Google Search, while preserving known in-app and current-app search routing.
+- Routed web-search requests away from the old browser-launch URL plan.
+- Added Google URL Context retrieval for public article URLs, with same-host citation validation and WebView extraction fallback.
+- Added paragraph-aware chunked article summarization so long extracted articles are not silently cut at a fixed character count; a bounded maximum refuses oversized articles instead of producing partial summaries.
+- Added regression tests for generic-vs-in-app routing, citation parsing, unsafe citation rejection, malformed API responses and lossless chunk splitting.
 - Added parser/central-brain regression tests.
 
 ### P1 blockers and acceptance
@@ -119,14 +120,16 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 ## External primary sources
 
 1. Google Gemini API overview and Interactions API recommendation: https://ai.google.dev/gemini-api/docs
-2. Google Gemini API getting-started example with google_search and URL-citation annotations: https://ai.google.dev/gemini-api/docs/get-started
-3. Google Gemini API pricing and grounding limits: https://ai.google.dev/gemini-api/docs/pricing
-4. Google Custom Search JSON API closure and transition notice: https://developers.google.com/custom-search/v1/overview
-5. Google announcement about the January 1, 2027 transition: https://programmablesearchengine.googleblog.com/2026/01/updates-to-our-web-search-products.html
-6. Android background-task decision guide: https://developer.android.com/develop/background-work/background-tasks
-7. Android foreground-service behavior and notification requirements: https://developer.android.com/develop/background-work/services
-8. Android 16 foreground-service changes: https://developer.android.com/develop/background-work/services/fgs/changes
-9. Android WebView evaluateJavascript contract: https://developer.android.com/reference/android/webkit/WebView
+2. Google Gemini API REST Interactions endpoint and steps response schema: https://ai.google.dev/gemini-api/docs/get-started
+3. Google Search grounding and URL citation annotations: https://ai.google.dev/gemini-api/docs/google-search
+4. URL Context retrieval and URL citation annotations: https://ai.google.dev/gemini-api/docs/url-context
+5. Google Gemini API pricing and grounding limits: https://ai.google.dev/gemini-api/docs/pricing
+6. Google Custom Search JSON API closure and transition notice: https://developers.google.com/custom-search/v1/overview
+7. Google announcement about the January 1, 2027 transition: https://programmablesearchengine.googleblog.com/2026/01/updates-to-our-web-search-products.html
+8. Android background-task decision guide: https://developer.android.com/develop/background-work/background-tasks
+9. Android foreground-service behavior and notification requirements: https://developer.android.com/develop/background-work/services
+10. Android 16 foreground-service changes: https://developer.android.com/develop/background-work/services/fgs/changes
+11. Android WebView evaluateJavascript contract: https://developer.android.com/reference/android/webkit/WebView
 
 ## Change and verification discipline
 
