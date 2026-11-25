@@ -219,10 +219,11 @@ class ArticleReaderActivity : Activity() {
             val atBottom = data.optBoolean("atBottom")
             val loadMoreClicked = data.optBoolean("loadMoreClicked")
             val documentHeight = data.optInt("documentHeight", -1)
-            val lengthStable = articleText.length <= previousLength + 20
+            val lengthStable = previousLength < 0 ||
+                kotlin.math.abs(articleText.length - previousLength) <= 20
             val heightStable = previousHeight < 0 ||
                 documentHeight < 0 ||
-                documentHeight <= previousHeight + 8
+                kotlin.math.abs(documentHeight - previousHeight) <= 8
             val nextStable = if (
                 !loadMoreClicked && atBottom && lengthStable && heightStable
             ) stablePasses + 1 else 0
