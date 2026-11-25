@@ -336,3 +336,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 
 - [x] Require Android gesture completion callbacks for long-press and drag; cancelled gestures fail, missing callbacks time out ambiguous, and screen verification runs only after actual completion.
 - [x] Re-resolve long-press and both drag endpoints on the unchanged foreground app/screen before dispatch; reject changed node identity or bounds.
+
+- [x] Make label, ordinal and contextual-reference taps wait for actual Android gesture completion when ACTION_CLICK is unavailable; OCR fallback remains bound to one live clickable Accessibility node.
