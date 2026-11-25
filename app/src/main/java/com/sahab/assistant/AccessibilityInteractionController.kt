@@ -115,6 +115,21 @@ internal class AccessibilityInteractionController(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
         ) return true
+
+        // IME Enter was rejected. Re-resolve the exact query editor and its
+        // target snapshot before considering a visible Search control.
+        val rootBeforeButton = service.currentApplicationRoot() ?: return false
+        if (rootBeforeButton.packageName?.toString() != expectedPackage) return false
+        val fieldBeforeButton = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBeforeButton)
+            ?: return false
+        if (fieldBeforeButton.packageName?.toString() != expectedPackage ||
+            !fieldBeforeButton.isFocused || !fieldBeforeButton.isVisibleToUser ||
+            !fieldBeforeButton.isEnabled || fieldBeforeButton.isPassword ||
+            fieldBeforeButton.text?.toString().orEmpty().trim() != cleanExpected
+        ) return false
+        val targetBeforeButton =
+            service.focusedInteractionTargetSnapshotForPackage(expectedPackage) ?: return false
+        if (!expectedTarget.identifiesSameTarget(targetBeforeButton)) return false
         return clickAnyLabel(listOf("بحث", "Search", "Go", "ابحث"))
     }
 
