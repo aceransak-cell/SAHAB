@@ -119,7 +119,8 @@ internal class VoiceTaskTextInputHandler(
                     } else {
                         ActionEvidenceSource.SCREEN_SIGNATURE
                     },
-                    reasonCode = if (messageVisible) "MESSAGE_VISIBLE_AFTER_SEND" else "SEND_OUTCOME_UNCONFIRMED"
+                    reasonCode = if (messageVisible) "MESSAGE_VISIBLE_AFTER_SEND" else "SEND_OUTCOME_UNCONFIRMED",
+                    action = UniversalInteractionAction.SEND
                 )
                 finish(
                     if (verification.isVerifiedSuccess) "تم إرسال السؤال وظهر نصه في المحادثة."
