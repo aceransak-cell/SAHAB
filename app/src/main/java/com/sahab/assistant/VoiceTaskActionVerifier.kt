@@ -102,12 +102,23 @@ internal object VoiceTaskActionVerifier {
         beforeSignature: String?,
         afterSignature: String?,
         textToVerify: String,
-        textAppearedOnScreen: Boolean
+        textAppearedOnScreen: Boolean,
+        composerCleared: Boolean
     ): Boolean {
-        val signatureChanged = afterSignature != null && afterSignature != beforeSignature
-        return signatureChanged && textToVerify.isNotBlank() && textAppearedOnScreen
+        val signatureChanged = afterSignature != null &&
+            afterSignature.isNotBlank() &&
+            afterSignature != beforeSignature
+        // Text may still be sitting in the composer after a rejected send.
+        // Require the composer to clear as independent evidence before
+        // treating its continued screen presence as a sent message.
+        return signatureChanged && textToVerify.isNotBlank() &&
+            textAppearedOnScreen && composerCleared
     }
 
-    fun searchResultsVerified(submitted: Boolean, visibleResultCount: Int): Boolean =
-        submitted && visibleResultCount > 0
+    fun searchResultsVerified(
+        submitted: Boolean,
+        beforeResults: List<String>,
+        afterResults: List<String>
+    ): Boolean =
+        submitted && afterResults.any { it.isNotBlank() } && beforeResults != afterResults
 }
