@@ -152,7 +152,9 @@ internal object VoiceTaskActionVerifier {
             val requested = parsed(requestedUrl) ?: return false
             val sameHost = normalizedHost(visible) != null &&
                 normalizedHost(visible) == normalizedHost(requested)
-            val sameScheme = visible.scheme.equals(requested.scheme, ignoreCase = true)
+            val requestedScheme = requested.scheme?.lowercase() ?: return false
+            if (requestedScheme !in setOf("http", "https")) return false
+            val sameScheme = visible.scheme?.lowercase() == requestedScheme
             fun effectivePort(uri: java.net.URI): Int = when {
                 uri.port >= 0 -> uri.port
                 uri.scheme.equals("https", ignoreCase = true) -> 443
