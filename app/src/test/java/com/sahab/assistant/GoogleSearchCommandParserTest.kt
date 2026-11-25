@@ -45,6 +45,15 @@ class GoogleSearchCommandParserTest {
         assertEquals(null, analysis.taskPlan)
     }
 
+
+    @Test
+    fun recognizesArabicInternetSearchWording() {
+        assertEquals(
+            SahabCommand.SearchWeb(ArabicCommandVocabulary.normalize("أحدث أخبار التقنية")),
+            VoiceCommandParser.parse("ابحث لي في الإنترنت عن أحدث أخبار التقنية")
+        )
+    }
+
     @Test
     fun explicitInAppSearchRemainsAnAppTask() {
         val analysis = SahabBrain.interpret("ابحث عن رسالة في واتساب")
