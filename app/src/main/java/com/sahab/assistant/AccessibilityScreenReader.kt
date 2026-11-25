@@ -15,9 +15,11 @@ internal class AccessibilityScreenReader(
     private val service: SahabAccessibilityService
 ) {
 
-    fun readCurrentScreen(): String = readableSnapshot(
-        AccessibilityScreenSnapshotReader.capture(service)
-    )
+    fun readCurrentScreen(): String {
+        val snapshot = AccessibilityScreenSnapshotReader.capture(service)
+        NavigationKnowledgeStore.recordFieldObservations(service, snapshot)
+        return readableSnapshot(snapshot)
+    }
 
     fun readWithOcr(callback: (String) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -26,6 +28,7 @@ internal class AccessibilityScreenReader(
         }
 
         val snapshot = AccessibilityScreenSnapshotReader.capture(service)
+        NavigationKnowledgeStore.recordFieldObservations(service, snapshot)
         val accessibilityText = readableSnapshot(snapshot)
         val capturedPackage = snapshot.packageName
         val capturedSignature = ScreenFingerprint.create(service.currentApplicationRoot())
