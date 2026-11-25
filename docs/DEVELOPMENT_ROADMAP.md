@@ -10,7 +10,8 @@ These requirements are part of the repository's implementation contract, not opt
 
 ## Research and knowledge layer (new architecture checkpoint)
 
-- [ ] Build native SAHAB notebooks with source registry, selected-source chat, reusable notes and verifiable citations; use Gemini File Search only after explicit upload consent.
+- [x] Add the first native notebook slice: local SQLite notebooks, encrypted source bodies, pasted notes/TXT/Markdown, source selection and explicit-consent Gemini Q&A (source references are model-suggested, not passage-verified).
+- [ ] Extend notebooks with public URL/PDF/document ingestion, verified passage-level citations, export/import and Gemini File Search remote indexing after separate consent.
 - [ ] Add a provider-neutral research contract for grounded search, URL retrieval, citations, retrieval status, cancellation and usage metadata.
 - [ ] Validate the source-level DeepSeek web-search adapter with a user-supplied key, tests and live API/device checks; article URL reading remains Gemini-only.
 - [ ] Evaluate Perplexity Agent API and Claude as optional providers using their latest official search, fetch, multimodal and structured-output APIs; do not silently transmit private notebook or screen data across providers.
