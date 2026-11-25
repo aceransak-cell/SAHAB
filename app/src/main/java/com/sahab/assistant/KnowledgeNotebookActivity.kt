@@ -317,7 +317,7 @@ class KnowledgeNotebookActivity : Activity() {
         }
     }
 
-    private fun pdfDescriptorLine(value: String): String = value.substringBefore("\\n")
+    private fun pdfDescriptorLine(value: String): String = value.substringBefore("\n")
 
     private fun pdfIdFromDescriptor(value: String): String? =
         pdfDescriptorLine(value).takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(1)
