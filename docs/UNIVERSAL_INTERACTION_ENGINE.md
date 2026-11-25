@@ -689,3 +689,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - App-defined custom Accessibility actions also have a typed verified API. The action label and node identity are re-resolved immediately before invocation, and the postcondition must be a same-package screen change; the legacy Boolean entry point remains compatibility-only.
 
 - The asynchronous verifier now passes its original foreground package and screen signature into the target resolver. The resolver refuses to act if either changed between evidence capture and target discovery, closing the verifier-to-dispatch race rather than merely checking the screen afterward.
+
+- Search submission no longer exposes an unbound/default API. Every submit call must supply the non-empty exact query, expected foreground package, and same target snapshot captured by the verified write transaction; the controller rejects a missing, ambiguous or stale editor.
