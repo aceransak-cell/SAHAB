@@ -347,3 +347,4 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Pass the verifier's original foreground package and screen signature into asynchronous target resolution; reject any change before click/gesture dispatch.
 
 - [x] Remove unbound/default search-submit entry points; every caller must provide a non-empty exact query, intended app package and verified editor snapshot.
+- [x] Revalidate the exact focused query and target generation before the visible Search-button fallback when IME Enter is rejected.
