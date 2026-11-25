@@ -276,6 +276,51 @@ internal class AccessibilityInteractionController(
         return service.dispatchGesture(gesture, null, null)
     }
 
+    /** Reports actual Android drag completion, not only queue acceptance. */
+    fun dragBetweenLabelsAsync(
+        source: String,
+        destination: String,
+        callback: (Boolean) -> Unit
+    ) {
+        val root = service.currentApplicationRoot()
+        if (root == null) {
+            callback(false)
+            return
+        }
+        val start = resolveUniqueScreenTarget(root, normalizeLabel(source))?.bounds
+        val end = resolveUniqueScreenTarget(root, normalizeLabel(destination))?.bounds
+        if (start == null || end == null || start == end ||
+            start.contains(end.exactCenterX().toInt(), end.exactCenterY().toInt())
+        ) {
+            callback(false)
+            return
+        }
+        val path = Path().apply {
+            moveTo(start.exactCenterX(), start.exactCenterY())
+            lineTo(end.exactCenterX(), end.exactCenterY())
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 700L))
+            .build()
+        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val dispatched = runCatching {
+            service.dispatchGesture(
+                gesture,
+                object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        if (completed.compareAndSet(false, true)) callback(true)
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        if (completed.compareAndSet(false, true)) callback(false)
+                    }
+                },
+                null
+            )
+        }.getOrDefault(false)
+        if (!dispatched && completed.compareAndSet(false, true)) callback(false)
+    }
+
     fun longPressByLabel(target: String): Boolean {
         val root = service.currentApplicationRoot() ?: return false
         val selected = resolveUniqueScreenTarget(root, normalizeLabel(target)) ?: return false
@@ -288,6 +333,47 @@ internal class AccessibilityInteractionController(
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 850L))
             .build()
         return service.dispatchGesture(gesture, null, null)
+    }
+
+    /** Reports actual Android gesture completion, not only queue acceptance. */
+    fun longPressByLabelAsync(target: String, callback: (Boolean) -> Unit) {
+        val root = service.currentApplicationRoot()
+        val selected = root?.let {
+            resolveUniqueScreenTarget(it, normalizeLabel(target))
+        }
+        if (selected == null) {
+            callback(false)
+            return
+        }
+        if (selected.node.isClickable &&
+            selected.node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+        ) {
+            callback(true)
+            return
+        }
+        val path = Path().apply {
+            moveTo(selected.bounds.exactCenterX(), selected.bounds.exactCenterY())
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 850L))
+            .build()
+        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val dispatched = runCatching {
+            service.dispatchGesture(
+                gesture,
+                object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        if (completed.compareAndSet(false, true)) callback(true)
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        if (completed.compareAndSet(false, true)) callback(false)
+                    }
+                },
+                null
+            )
+        }.getOrDefault(false)
+        if (!dispatched && completed.compareAndSet(false, true)) callback(false)
     }
 
 
