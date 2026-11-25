@@ -91,10 +91,9 @@ internal object GeminiSearchClient {
             callback(Outcome.Failure("تعذر التحقق من أحد ملفات PDF قبل الإرسال."))
             return
         }
-        val textPrompt = NotebookQuestionComposer.buildPrompt(notebookTitle, question, selectedSources)
-        // If no text passage matches, the PDF still remains a valid selected evidence source.
-        val prompt = if (textPrompt != null) {
-            textPrompt + "\n\n" +
+        val evidence = NotebookQuestionComposer.buildEvidencePrompt(notebookTitle, question, selectedSources)
+        val prompt = if (evidence != null) {
+            evidence.prompt + "\n\n" +
                 "أرفق المستخدم ملفات PDF التالية ضمن السؤال نفسه: " +
                 selectedPdfs.joinToString("، ") { it.title.take(120) } +
                 ". افحص محتوى الملفات بصرياً ونصياً، بما في ذلك الجداول والرسوم والصفحات المصورة. " +
@@ -116,9 +115,26 @@ internal object GeminiSearchClient {
             prompt,
             toolType = null,
             requireSources = false,
-            documents = selectedPdfs,
-            callback = callback
-        )
+            documents = selectedPdfs
+        ) { outcome ->
+            if (outcome !is Outcome.Success || evidence == null) {
+                callback(outcome)
+            } else {
+                val validIds = evidence.passages.map { it.id }.toSet()
+                val safeText = NotebookQuestionComposer.sanitizeEvidenceCitations(
+                    outcome.answer.text,
+                    validIds
+                )
+                if (safeText.isBlank()) {
+                    callback(Outcome.Failure("لم يُرجع Gemini إجابة مرتبطة بمقاطع نصية صالحة أو بملفات PDF المرفقة."))
+                } else {
+                    val index = NotebookQuestionComposer.formatEvidenceIndex(evidence.passages)
+                    callback(Outcome.Success(
+                        Answer("$safeText\n\nمقاطع النصوص المرسلة:\n$index", emptyList())
+                    ))
+                }
+            }
+        }
     }
 
     fun answerNotebookQuestion(
