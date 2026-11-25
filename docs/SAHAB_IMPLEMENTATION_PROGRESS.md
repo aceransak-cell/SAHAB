@@ -743,3 +743,12 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - No build, tests, lint, live Gemini request, GitHub Actions, APK install, or OnePlus 13 validation was run. All changes remain source-level and unverified at runtime.
 - Added a post-response quotation check for quoted spans: direct quotations are retained only when their normalized text appears as a continuous substring of one of the transmitted evidence passages. Non-matching quoted spans are explicitly relabeled as non-verbatim wording rather than being presented as exact quotations. This is a string-match safeguard, not a guarantee that every surrounding paraphrase is factually correct.
 - The evidence retriever is intentionally lexical in this increment. It is not yet a vector database, cross-lingual semantic retriever, or learned ranking model; synonym-heavy questions may still need a follow-up semantic expansion/reranking stage.
+
+## P1 continuation — stronger local notebook ranking (2026-11-25)
+
+- Improved the existing local evidence ranker from raw term-overlap counts to a bounded TF/IDF-style score: distinctive terms contribute more than terms repeated across many passages, term frequency is saturated, and source-title / exact-question phrase matches add small boosts.
+- Added source diversity to evidence selection: the first pass keeps at most three high-ranked passages per source before filling any remaining slots, reducing the chance that one long document crowds out all other selected sources.
+- Kept the existing privacy boundary and request limits: retrieval still runs locally over only the user-selected notebook sources, and only up to ten selected passages are sent to Gemini. No whole-notebook upload or background cloud indexing was added.
+- Added source tests for distinctive-term ranking and multi-source evidence diversity. Tests have not been run.
+- Important limitation: this remains deterministic lexical retrieval with orthographic normalization, not embedding/vector semantic search. It cannot reliably infer unseen synonyms, paraphrases, or cross-language equivalence. The ONNX Runtime dependency present in the project is not by itself a semantic model; no compatible embedding model/tokenizer was found or bundled in this change, so no claim of semantic retrieval is made.
+- No build, tests, lint, GitHub Actions, live API request, APK installation, or OnePlus 13 validation was run. Source integration only; compilation and runtime behavior remain unverified.
