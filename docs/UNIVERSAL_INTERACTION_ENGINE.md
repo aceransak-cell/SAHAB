@@ -661,7 +661,7 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - The URL postcondition also checks the requested path and, when supplied, the exact query string; a different page on the same host is not accepted as success.
 
 - Verified label and ordinal taps now require a fresh screen-signature change in the same foreground application package. A switch to Settings, a system prompt, or another app cannot by itself prove the requested in-app tap succeeded; unchanged same-app screens remain ambiguous and may only refresh a short-lived target reference.
-- URL matching is strict on scheme, effective port, host, path and query; a requested fragment is also checked. This intentionally prefers an inconclusive result over treating a different destination as success.
+- URL matching is strict on scheme, effective port, host, path, query and fragment. This intentionally prefers an inconclusive result over treating a different destination as success.
 
 - The irreversible Send path now re-resolves the foreground application, exact focused editor, and unique Send control immediately before dispatch. A pure `SendDispatchPolicy` gate requires the exact package and payload, same editor generation/identity, and same Send-control identity (window, class, view ID and bounds); stale nodes are never reused for the final click.
 
