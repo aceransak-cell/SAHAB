@@ -117,7 +117,7 @@ internal class VoiceTaskActionExecutor(
                             action = UniversalInteractionAction.OPEN_APP
                         )
                         SahabDiagnostics.record(context, "APP_LAUNCH", verification.isVerifiedSuccess)
-                        if (verification.isVerifiedSuccess) expectedForegroundPackage = installed.packageName
+                        if (verification.isVerifiedSuccess) taskState.bindExpectedPackage(installed.packageName)
                         if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
                             saveStatus("ظهر تطبيق ${installed.label}. أنتقل الآن إلى العنصر المطلوب...")
                             runStep(index + 1)
