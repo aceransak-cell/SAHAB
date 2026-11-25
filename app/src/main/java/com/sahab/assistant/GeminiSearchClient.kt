@@ -73,6 +73,7 @@ internal object GeminiSearchClient {
         title: String,
         sourceUrl: String,
         articleText: String,
+        allowExtractedTextFallback: Boolean = true,
         callback: (Outcome) -> Unit
     ) {
         val cleanUrl = sourceUrl.trim()
@@ -110,14 +111,20 @@ internal object GeminiSearchClient {
             val finalOutcome = when {
                 verifiedRemote -> remote
                 remote is Outcome.Failure && isProviderUnavailable(remote.message) -> remote
-                extractedBody.length >= MIN_ARTICLE_CHARS ->
+                allowExtractedTextFallback && extractedBody.length >= MIN_ARTICLE_CHARS ->
                     summarizeExtractedText(apiKey, title, cleanUrl, extractedBody)
                 remote is Outcome.Failure ->
                     Outcome.Failure(
                         "تعذر التحقق من قراءة المقالة عبر Google URL Context، والنص المحلي المستخرج غير كافٍ. " + remote.message
                     )
                 else ->
-                    Outcome.Failure("لم أتمكن من التحقق من قراءة متن المقالة من الرابط، والنص المحلي المستخرج غير كافٍ للتلخيص.")
+                    Outcome.Failure(
+                        if (allowExtractedTextFallback) {
+                            "لم أتمكن من التحقق من قراءة متن المقالة من الرابط، والنص المحلي المستخرج غير كافٍ للتلخيص."
+                        } else {
+                            "تعذر جلب المقالة مباشرة من Google، ولم يصل قارئ الصفحة إلى نهايتها؛ لن أقدّم ملخصاً جزئياً."
+                        }
+                    )
             }
             mainHandler.post { callback(finalOutcome) }
         }
