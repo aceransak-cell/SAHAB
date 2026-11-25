@@ -64,7 +64,7 @@ internal class VoiceCommandExecutor(
                 }
 
                 val beforeSignature = SahabAccessibilityService.currentScreenSignature()
-                val accepted = SahabAccessibilityService.sendMessage(targetPackage)
+                val accepted = SahabAccessibilityService.sendMessage(targetPackage, pendingText)
                 SahabDiagnostics.record(context, "EXPLICIT_SEND", accepted)
                 if (!accepted) {
                     saveStatus("لم أضغط أي زر؛ لم أجد زر إرسال واحداً واضحاً مع بقاء حقل الكتابة نشطاً.")
