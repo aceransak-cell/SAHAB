@@ -154,7 +154,7 @@ class VoiceCommandParserTest {
             assertEquals("phrase: $phrase", SahabCommand.StartDictation, VoiceCommandParser.parse(phrase))
         }
         assertEquals(SahabCommand.StopDictation, VoiceCommandParser.parse("انهاء الاملاء"))
-        assertEquals(SahabCommand.TypeText("اكتب تقريراً عن الطاقة"), VoiceCommandParser.parse("اكتب تقريراً عن الطاقة"))
+        assertEquals(SahabCommand.TypeText("تقريراً عن الطاقة"), VoiceCommandParser.parse("اكتب تقريراً عن الطاقة"))
     }
 
     @Test
