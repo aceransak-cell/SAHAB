@@ -235,8 +235,8 @@ internal object NavigationKnowledgeStore {
         return try {
             val appContext = context.applicationContext
             val databaseFile = ensureDatabase(appContext)
+            @Suppress("DEPRECATION")
             val versionCode = runCatching {
-                @Suppress("DEPRECATION")
                 appContext.packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
             }.getOrDefault(0L)
             val screenSignature = FieldObservationPolicy.screenSignature(snapshot)
