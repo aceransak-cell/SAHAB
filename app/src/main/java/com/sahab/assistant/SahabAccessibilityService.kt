@@ -215,11 +215,11 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     private fun actionVerifier() = AccessibilityActionVerifier(
-        scrollHandler,
-        ::screenFingerprint
-    ) {
-        currentApplicationRoot()?.packageName?.toString()
-    }
+        handler = scrollHandler,
+        screenFingerprint = ::screenFingerprint,
+        currentPackage = { currentApplicationRoot()?.packageName?.toString() },
+        isCurrentService = { instance === this }
+    )
 
     fun performNavigationVerifiedResult(
         action: SahabCommand.Navigation,
