@@ -693,3 +693,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Search submission no longer exposes an unbound/default API. Every submit call must supply the non-empty exact query, expected foreground package, and same target snapshot captured by the verified write transaction; the controller rejects a missing, ambiguous or stale editor.
 
 - If IME Enter is rejected, the visible Search-button fallback rechecks the same focused editor, exact query, package and target generation before attempting the button. The search result postcondition is still required; an accepted button click alone is not success.
+
+- Transactional search typing also requires the intended foreground package; no default/unbound route remains. The package constraint is enforced before editor discovery, then the returned target snapshot is mandatory for submission.
