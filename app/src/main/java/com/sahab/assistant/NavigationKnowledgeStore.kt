@@ -18,7 +18,8 @@ internal data class NavigationKnowledgeStats(
     val actionSkillTemplates: Int,
     val observedScreens: Int,
     val learnedRecipes: Int,
-    val verifiedRecipes: Int
+    val verifiedRecipes: Int,
+    val observedFieldCandidates: Int = 0
 )
 
 internal object NavigationKnowledgeSummary {
@@ -36,6 +37,71 @@ internal object NavigationKnowledgeSummary {
         }
         append("\nتظل PackageManager وشجرة Accessibility الحية مصدر التحقق وقت التنفيذ.")
     }
+}
+
+/**
+ * Privacy-minimized field observation policy. It classifies only transient
+ * Accessibility metadata; persisted records contain hashes and enum labels,
+ * never field labels, hints, values, transcripts, or screenshots.
+ */
+internal object FieldObservationPolicy {
+    fun isSafeCandidate(element: ScreenElementSnapshot): Boolean =
+        element.editable && element.visible && element.enabled &&
+            !isSensitive(element)
+
+    fun role(element: ScreenElementSnapshot): String {
+        val hints = listOf(element.hint, element.resourceId, element.className)
+            .joinToString(" ").lowercase()
+        return when {
+            containsAny(hints, "search", "query", "بحث", "поиск") -> "search"
+            containsAny(hints, "message", "composer", "chat_input", "رسالة", "сообщение") -> "message"
+            containsAny(hints, "email", "e-mail", "البريد") -> "email"
+            containsAny(hints, "phone", "tel", "هاتف", "جوال") -> "phone"
+            containsAny(hints, "address", "عنوان", "адрес") -> "address"
+            containsAny(hints, "name", "اسم", "имя") -> "name"
+            else -> "general"
+        }
+    }
+
+    fun fieldSignature(element: ScreenElementSnapshot): String = digest(
+        listOf(
+            element.resourceId, element.className, element.windowId,
+            if (element.resourceId.isBlank()) element.bounds.left else "",
+            if (element.resourceId.isBlank()) element.bounds.top else "",
+            if (element.resourceId.isBlank()) element.bounds.right else "",
+            if (element.resourceId.isBlank()) element.bounds.bottom else ""
+        ).joinToString("|")
+    )
+
+    fun screenSignature(snapshot: ScreenSemanticSnapshot): String = digest(
+        (listOf(snapshot.packageName, snapshot.windowClass) +
+            snapshot.elements.asSequence().filter { it.visible }.map { element ->
+                listOf(
+                    element.resourceId, element.className, element.role,
+                    element.bounds.left, element.bounds.top,
+                    element.bounds.right, element.bounds.bottom,
+                    element.editable, element.clickable, element.enabled, element.windowId
+                ).joinToString("|")
+            }.sorted().toList()).joinToString(";")
+    )
+
+    private fun isSensitive(element: ScreenElementSnapshot): Boolean {
+        if (element.password) return true
+        val hints = listOf(element.hint, element.resourceId, element.className)
+            .joinToString(" ").lowercase()
+        return containsAny(
+            hints, "otp", "one-time-code", "one_time_code", "verification",
+            "passcode", "security code", "رمز التحقق", "رمز تحقق",
+            "رمز لمرة واحدة", "كود التحقق", "رمز الدخول"
+        )
+    }
+
+    private fun containsAny(value: String, vararg terms: String): Boolean =
+        terms.any(value::contains)
+
+    private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
 }
 
 /** Pure promotion policy for app-specific recipes. */
@@ -126,7 +192,8 @@ internal object NavigationKnowledgeStore {
                     verifiedRecipes = countFreshVerifiedRecipes(
                         database,
                         System.currentTimeMillis()
-                    )
+                    ),
+                    observedFieldCandidates = count(database, "field_observations")
                 )
             } finally {
                 database.close()
@@ -135,6 +202,95 @@ internal object NavigationKnowledgeStore {
         } catch (_: Exception) {
             "تعذر فتح قاعدة معرفة التنقل الأولية. لم أغيّر ذاكرة التعلم الحالية."
         }
+    }
+
+    /**
+     * Records a bounded inventory only when the user explicitly asks SAHAB to
+     * read the live screen. Values and labels are never persisted; field and
+     * screen identities are one-way hashes of structural metadata.
+     */
+    @Synchronized
+    fun recordFieldObservations(context: Context, snapshot: ScreenSemanticSnapshot): Int {
+        val packageName = snapshot.packageName
+        if (packageName.isBlank() || packageName == context.applicationContext.packageName) return 0
+        val fields = snapshot.elements.asSequence()
+            .filter(FieldObservationPolicy::isSafeCandidate)
+            .take(100)
+            .toList()
+        if (fields.isEmpty()) return 0
+
+        return try {
+            val appContext = context.applicationContext
+            val databaseFile = ensureDatabase(appContext)
+            val versionCode = runCatching {
+                @Suppress("DEPRECATION")
+                appContext.packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
+            }.getOrDefault(0L)
+            val screenSignature = FieldObservationPolicy.screenSignature(snapshot)
+            val database = SQLiteDatabase.openDatabase(
+                databaseFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE
+            )
+            try {
+                ensureFieldObservationsTable(database)
+                database.beginTransaction()
+                try {
+                    val now = System.currentTimeMillis()
+                    fields.forEach { field ->
+                        val signature = FieldObservationPolicy.fieldSignature(field)
+                        val key = MessageDigest.getInstance("SHA-256")
+                            .digest("$packageName|$versionCode|$screenSignature|$signature".toByteArray(Charsets.UTF_8))
+                            .joinToString("") { "%02x".format(it) }
+                        val values = ContentValues().apply {
+                            put("field_key", key)
+                            put("package_name", packageName)
+                            put("app_version_code", versionCode)
+                            put("screen_signature", screenSignature)
+                            put("field_signature", signature)
+                            put("field_role", FieldObservationPolicy.role(field))
+                            put("observation_count", 1)
+                            put("first_seen_at", now)
+                            put("last_seen_at", now)
+                        }
+                        val inserted = database.insertWithOnConflict(
+                            "field_observations", null, values, SQLiteDatabase.CONFLICT_IGNORE
+                        ) != -1L
+                        if (!inserted) {
+                            database.execSQL(
+                                "UPDATE field_observations SET observation_count = observation_count + 1, last_seen_at = ? WHERE field_key = ?",
+                                arrayOf(now, key)
+                            )
+                        }
+                    }
+                    database.setTransactionSuccessful()
+                    fields.size
+                } finally {
+                    database.endTransaction()
+                }
+            } finally {
+                database.close()
+            }
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    private fun ensureFieldObservationsTable(database: SQLiteDatabase) {
+        database.execSQL(
+            """CREATE TABLE IF NOT EXISTS field_observations (
+                field_key TEXT PRIMARY KEY NOT NULL,
+                package_name TEXT NOT NULL,
+                app_version_code INTEGER NOT NULL,
+                screen_signature TEXT NOT NULL,
+                field_signature TEXT NOT NULL,
+                field_role TEXT NOT NULL CHECK(field_role IN ('search','message','email','phone','address','name','general')),
+                observation_count INTEGER NOT NULL DEFAULT 1,
+                first_seen_at INTEGER NOT NULL,
+                last_seen_at INTEGER NOT NULL
+            )"""
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_field_observations_package ON field_observations(package_name, app_version_code)"
+        )
     }
 
     /**
@@ -328,7 +484,12 @@ internal object NavigationKnowledgeStore {
         }
 
         val target = File(directory, DATABASE_NAME)
-        if (target.isFile && isValidDatabase(target)) return target
+        if (target.isFile && isValidDatabase(target)) {
+            SQLiteDatabase.openDatabase(target.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                ensureFieldObservationsTable(db)
+            }
+            return target
+        }
         if (target.exists()) {
             val recoveryCopy = File(
                 directory,
@@ -360,6 +521,9 @@ internal object NavigationKnowledgeStore {
         if (!temporary.renameTo(target)) {
             temporary.delete()
             throw IllegalStateException("Cannot install navigation seed")
+        }
+        SQLiteDatabase.openDatabase(target.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            ensureFieldObservationsTable(db)
         }
         return target
     }
