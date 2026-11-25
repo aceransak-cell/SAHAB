@@ -666,3 +666,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - The irreversible Send path now re-resolves the foreground application, exact focused editor, and unique Send control immediately before dispatch. A pure `SendDispatchPolicy` gate requires the exact package and payload, same editor generation/identity, and same Send-control identity (window, class, view ID and bounds); stale nodes are never reused for the final click.
 
 - `ActionVerificationResult` now carries a typed action kind in addition to outcome, evidence source and reason code. App launch, in-app tap, explicit URL open, named-app search, and both task/direct Send paths populate it; the legacy Boolean compatibility APIs remain and are still part of the migration audit.
+
+- The delayed accessibility verifier now returns the shared typed result for global navigation, long-press and drag. Compatibility callbacks still exist, while new companion APIs expose action kind, dispatch acceptance, outcome, evidence source and reason code to callers that need structured handling.
