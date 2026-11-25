@@ -205,6 +205,53 @@ internal data class InputMethodEditorSnapshot(
     val inputConnectionAvailable: Boolean
 )
 
+/** Shared fail-closed sensitivity classifier for Accessibility and IME routes. */
+internal object InteractionFieldSensitivityPolicy {
+    private const val TYPE_MASK_CLASS = 0x0000000f
+    private const val TYPE_MASK_VARIATION = 0x00000ff0
+    private const val TYPE_CLASS_NUMBER = 0x00000002
+    private const val TYPE_TEXT_VARIATION_PASSWORD = 0x00000080
+    private const val TYPE_TEXT_VARIATION_VISIBLE_PASSWORD = 0x00000090
+    private const val TYPE_TEXT_VARIATION_WEB_PASSWORD = 0x000000e0
+    private const val TYPE_NUMBER_VARIATION_PASSWORD = 0x00000010
+
+    fun classify(
+        semanticHints: String,
+        password: Boolean = false,
+        inputType: Int? = null
+    ): InteractionFieldSensitivity {
+        val inputClass = inputType?.and(TYPE_MASK_CLASS)
+        val variation = inputType?.and(TYPE_MASK_VARIATION)
+        if (password || variation == TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            (inputClass == TYPE_CLASS_NUMBER && variation == TYPE_NUMBER_VARIATION_PASSWORD)
+        ) return InteractionFieldSensitivity.PASSWORD
+
+        val metadata = semanticHints.lowercase()
+        if (containsAny(
+                metadata, "password", "passwd", "passphrase", "كلمة المرور",
+                "كلمه المرور", "الرقم السري", "رقم سري", "رمز سري"
+            )
+        ) return InteractionFieldSensitivity.PASSWORD
+        if (containsAny(
+                metadata, "otp", "one-time-code", "one_time_code", "verification",
+                "security code", "passcode", "sms code", "رمز التحقق",
+                "رمز تحقق", "رمز لمرة واحدة", "كود التحقق", "رمز الدخول"
+            )
+        ) return InteractionFieldSensitivity.ONE_TIME_CODE
+        if (containsAny(
+                metadata, "credit card", "credit_card", "card number", "card_number",
+                "cvv", "cvc", "iban", "بطاقة ائتمان", "رقم البطاقة", "رمز البطاقة"
+            ) || Regex("(^|[^a-z0-9])pin([^a-z0-9]|$)").containsMatchIn(metadata)
+        ) return InteractionFieldSensitivity.PROTECTED
+        return InteractionFieldSensitivity.NORMAL
+    }
+
+    private fun containsAny(value: String, vararg terms: String): Boolean =
+        terms.any(value::contains)
+}
+
 /**
  * Conservative admission policy used by the registered voice-first IME.
  * This is a policy gate; the service owns one-shot InputConnection dispatch.
@@ -231,39 +278,11 @@ internal object InputMethodRoutePolicy {
         hintText: String?,
         label: String?,
         privateImeOptions: String?
-    ): InteractionFieldSensitivity {
-        val inputClass = inputType and TYPE_MASK_CLASS
-        val variation = inputType and TYPE_MASK_VARIATION
-        if (variation == TYPE_TEXT_VARIATION_PASSWORD ||
-            variation == TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-            variation == TYPE_TEXT_VARIATION_WEB_PASSWORD ||
-            (inputClass == TYPE_CLASS_NUMBER && variation == TYPE_NUMBER_VARIATION_PASSWORD)
-        ) return InteractionFieldSensitivity.PASSWORD
-
-        val metadata = listOf(hintText.orEmpty(), label.orEmpty(), privateImeOptions.orEmpty())
-            .joinToString(" ").lowercase()
-        if (containsAny(
-                metadata, "password", "passwd", "passphrase", "كلمة المرور",
-                "كلمه المرور", "الرقم السري", "رقم سري", "رمز سري"
-            )
-        ) return InteractionFieldSensitivity.PASSWORD
-        if (containsAny(
-                metadata, "otp", "one-time-code", "one_time_code", "verification",
-                "security code", "passcode", "sms code", "رمز التحقق",
-                "رمز تحقق", "رمز لمرة واحدة", "كود التحقق", "رمز الدخول"
-            )
-        ) return InteractionFieldSensitivity.ONE_TIME_CODE
-        if (containsAny(
-                metadata, "credit card", "credit_card", "card number", "card_number",
-                "cvv", "cvc", "iban", "بطاقة ائتمان", "رقم البطاقة", "رمز البطاقة"
-            ) || Regex("(^|[^a-z0-9])pin([^a-z0-9]|$)").containsMatchIn(metadata)
-        ) return InteractionFieldSensitivity.PROTECTED
-        return InteractionFieldSensitivity.NORMAL
-    }
-
-    private fun containsAny(value: String, vararg terms: String): Boolean =
-        terms.any(value::contains)
-
+    ): InteractionFieldSensitivity = InteractionFieldSensitivityPolicy.classify(
+        semanticHints = listOf(hintText.orEmpty(), label.orEmpty(), privateImeOptions.orEmpty())
+            .joinToString(" "),
+        inputType = inputType
+    )
     fun canCommitText(
         editor: InputMethodEditorSnapshot,
         textLength: Int
