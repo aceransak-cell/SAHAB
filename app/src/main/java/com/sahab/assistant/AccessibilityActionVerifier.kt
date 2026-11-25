@@ -21,6 +21,26 @@ internal object AccessibilityActionEvidencePolicy {
     }
 }
 
+/** Pure policy separating Android gesture completion from dispatch queue acceptance. */
+internal object AccessibilityGestureCompletionPolicy {
+    fun classify(
+        actionKind: UniversalInteractionAction,
+        completionObserved: Boolean,
+        gestureCompleted: Boolean
+    ): ActionVerificationResult = VoiceTaskActionVerifier.classify(
+        actionAccepted = !completionObserved || gestureCompleted,
+        postconditionVerified = null,
+        evidenceFresh = false,
+        evidenceSource = ActionEvidenceSource.NONE,
+        reasonCode = when {
+            !completionObserved -> "ACCESSIBILITY_GESTURE_COMPLETION_TIMEOUT"
+            !gestureCompleted -> "ACCESSIBILITY_GESTURE_CANCELLED"
+            else -> "ACCESSIBILITY_GESTURE_COMPLETED_AWAITING_POSTCONDITION"
+        },
+        action = actionKind
+    )
+}
+
 /**
  * Produces one typed result for delayed screen actions. A dispatch acceptance
  * without fresh postcondition evidence remains AMBIGUOUS and is never success.
@@ -125,13 +145,10 @@ internal class AccessibilityActionVerifier(
         val watchdog = Runnable {
             if (completionHandled.compareAndSet(false, true)) {
                 callback(
-                    VoiceTaskActionVerifier.classify(
-                        actionAccepted = true,
-                        postconditionVerified = null,
-                        evidenceFresh = false,
-                        evidenceSource = ActionEvidenceSource.NONE,
-                        reasonCode = "ACCESSIBILITY_GESTURE_COMPLETION_TIMEOUT",
-                        action = actionKind
+                    AccessibilityGestureCompletionPolicy.classify(
+                        actionKind = actionKind,
+                        completionObserved = false,
+                        gestureCompleted = false
                     )
                 )
             }
@@ -143,13 +160,10 @@ internal class AccessibilityActionVerifier(
                 handler.removeCallbacks(watchdog)
                 if (!completed) {
                     callback(
-                        VoiceTaskActionVerifier.classify(
-                            actionAccepted = false,
-                            postconditionVerified = null,
-                            evidenceFresh = false,
-                            evidenceSource = ActionEvidenceSource.NONE,
-                            reasonCode = "ACCESSIBILITY_GESTURE_CANCELLED",
-                            action = actionKind
+                        AccessibilityGestureCompletionPolicy.classify(
+                            actionKind = actionKind,
+                            completionObserved = true,
+                            gestureCompleted = false
                         )
                     )
                     return@dispatch
