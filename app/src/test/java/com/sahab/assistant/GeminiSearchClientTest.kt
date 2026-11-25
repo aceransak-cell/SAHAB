@@ -55,7 +55,9 @@ class GeminiSearchClientTest {
                       "text": "نص",
                       "annotations": [
                         {"type": "url_citation", "url": "javascript:alert(1)", "title": "unsafe"},
-                        {"type": "url_citation", "url": "http://example.com", "title": "not https"}
+                        {"type": "url_citation", "url": "http://example.com", "title": "not https"},
+                        {"type": "url_citation", "url": "https://127.0.0.1/admin", "title": "private ip"},
+                        {"type": "url_citation", "url": "https://router.local", "title": "local host"}
                       ]
                     }
                   ]
