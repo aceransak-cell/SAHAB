@@ -35,6 +35,15 @@ class GeminiSearchSettingsActivity : Activity() {
             "اختر محرك البحث الذكي لسحاب: Gemini أو DeepSeek. يحتفظ كل مزود بمفتاح API منفصل ومشفّر على هذا الجهاز. لا تُرسل مفاتيحك إلى مستودع GitHub.",
             16f, false
         ).apply { setPadding(0, dp(14), 0, dp(14)) })
+        val selectedProviderStatus = label(
+            "محرك البحث المحدد حالياً: " +
+                if (ResearchProviderPreferences.current(this) == ResearchProvider.DEEPSEEK) "DeepSeek" else "Gemini",
+            14f, true
+        ).apply { setPadding(0, dp(16), 0, dp(8)) }
+        fun refreshProviderStatus() {
+            selectedProviderStatus.text = "محرك البحث المحدد حالياً: " +
+                if (ResearchProviderPreferences.current(this) == ResearchProvider.DEEPSEEK) "DeepSeek" else "Gemini"
+        }
         val keyInput = EditText(this).apply {
             hint = "مفتاح Gemini API"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -57,6 +66,7 @@ class GeminiSearchSettingsActivity : Activity() {
         })
         root.addView(button("استخدم Gemini للبحث في الويب") {
             ResearchProviderPreferences.set(this, ResearchProvider.GEMINI)
+            refreshProviderStatus()
             Toast.makeText(this, "أصبح Gemini محرك البحث المحدد.", Toast.LENGTH_LONG).show()
         })
         root.addView(button("إنشاء أو إدارة مفتاح Google") {
@@ -93,6 +103,7 @@ class GeminiSearchSettingsActivity : Activity() {
                 Toast.makeText(this, "أضف مفتاح DeepSeek أولاً.", Toast.LENGTH_LONG).show()
             } else {
                 ResearchProviderPreferences.set(this, ResearchProvider.DEEPSEEK)
+                refreshProviderStatus()
                 Toast.makeText(this, "أصبح DeepSeek محرك البحث المحدد.", Toast.LENGTH_LONG).show()
             }
         })
@@ -102,13 +113,10 @@ class GeminiSearchSettingsActivity : Activity() {
             if (ResearchProviderPreferences.current(this) == ResearchProvider.DEEPSEEK) {
                 ResearchProviderPreferences.set(this, ResearchProvider.GEMINI)
             }
+            refreshProviderStatus()
             Toast.makeText(this, "حُذف مفتاح DeepSeek، وعاد البحث إلى Gemini.", Toast.LENGTH_LONG).show()
         })
-        root.addView(label(
-            "محرك البحث المحدد حالياً: " +
-                if (ResearchProviderPreferences.current(this) == ResearchProvider.DEEPSEEK) "DeepSeek" else "Gemini",
-            14f, true
-        ).apply { setPadding(0, dp(16), 0, dp(8)) })
+        root.addView(selectedProviderStatus)
         root.addView(button("السماح بإشعارات البحث والملخصات") {
             requestNotificationPermission()
         })
