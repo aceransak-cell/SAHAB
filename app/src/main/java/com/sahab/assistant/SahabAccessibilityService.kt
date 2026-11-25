@@ -536,8 +536,10 @@ class SahabAccessibilityService : AccessibilityService() {
      * Resolve one explicit Send control in the same active window; never use
      * fuzzy OCR matching or generic "Submit" labels for an irreversible action.
      */
-    fun sendCurrentMessage(expectedPackage: String? = null): Boolean =
-        AccessibilityMessageSender(this).sendCurrentMessage(expectedPackage)
+    fun sendCurrentMessage(
+        expectedPackage: String? = null,
+        expectedText: String? = null
+    ): Boolean = AccessibilityMessageSender(this).sendCurrentMessage(expectedPackage, expectedText)
 
     fun controlMedia(action: SahabCommand.MediaAction): Boolean {
         val labels = when (action) {
@@ -676,8 +678,10 @@ class SahabAccessibilityService : AccessibilityService() {
         fun previousAppPackage(): String? = AppFocusMemory.previousPackage(currentPackage())
         fun isPackageForeground(packageName: String): Boolean = instance?.isPackageForeground(packageName) ?: false
         fun hasExternalWindow(): Boolean = instance?.hasExternalWindow() ?: false
-        fun sendMessage(expectedPackage: String? = null): Boolean =
-            instance?.sendCurrentMessage(expectedPackage) ?: false
+        fun sendMessage(
+            expectedPackage: String? = null,
+            expectedText: String? = null
+        ): Boolean = instance?.sendCurrentMessage(expectedPackage, expectedText) ?: false
         fun controlMedia(action: SahabCommand.MediaAction): Boolean = instance?.controlMedia(action) ?: false
         fun launchApp(packageName: String): Boolean = instance?.launchPackage(packageName) ?: false
         fun launchIntent(intent: android.content.Intent): Boolean = instance?.launchExternalIntent(intent) ?: false
