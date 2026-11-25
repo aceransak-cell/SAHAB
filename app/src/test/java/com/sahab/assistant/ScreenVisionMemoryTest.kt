@@ -63,6 +63,33 @@ class ScreenVisionMemoryTest {
     }
 
     @Test
+    fun overlappingAccessibilityTargetsAreRejectedAsAmbiguous() {
+        ScreenVisionMemory.clear()
+        val base = snapshot()
+        val duplicate = base.elements.last().copy(
+            id = "n0.2",
+            resourceId = "example:id/duplicate"
+        )
+        val ambiguousSnapshot = base.copy(elements = base.elements + duplicate)
+
+        ScreenVisionMemory.remember(
+            snapshot = ambiguousSnapshot,
+            screenSignature = "screen-ambiguous",
+            controls = listOf(
+                ScreenVisionControl(
+                    purpose = "إرسال",
+                    bounds = NormalizedScreenRect(0.25f, 0.125f, 0.5f, 0.25f),
+                    confidence = 0.99f
+                )
+            ),
+            imageWidth = 400,
+            imageHeight = 800
+        )
+
+        assertNull(ScreenVisionMemory.resolve("example.app", "screen-ambiguous", "زر الإرسال"))
+    }
+
+    @Test
     fun learnedAliasCannotBeReusedOnAnotherScreenOrPackage() {
         ScreenVisionMemory.clear()
         ScreenVisionMemory.remember(
