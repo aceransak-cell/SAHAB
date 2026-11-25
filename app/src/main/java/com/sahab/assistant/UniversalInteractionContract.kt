@@ -341,19 +341,51 @@ internal object ClipboardPastePolicy {
             expectedClipboardText.isNotEmpty() &&
             expectedClipboardText == observedClipboardText
 
+    /**
+     * Compatibility form for callers where the complete expected field is the
+     * pasted payload. Mid-field insertion must use the range-aware overload.
+     */
     fun isPasteVerified(
         expectedText: String,
         observedText: String?,
         expectedCursor: Long,
         observedSelectionStart: Int,
         observedSelectionEnd: Int
-    ): Boolean =
-        expectedText.isNotEmpty() &&
+    ): Boolean = isPasteVerified(
+        expectedText = expectedText,
+        observedText = observedText,
+        expectedCursor = expectedCursor,
+        observedSelectionStart = observedSelectionStart,
+        observedSelectionEnd = observedSelectionEnd,
+        expectedPayloadStart = 0,
+        expectedPayloadLength = expectedText.length
+    )
+
+    /**
+     * Verifies the exact resulting field and that the collapsed cursor is
+     * immediately after the inserted clipboard payload, including mid-field pastes.
+     */
+    fun isPasteVerified(
+        expectedText: String,
+        observedText: String?,
+        expectedCursor: Long,
+        observedSelectionStart: Int,
+        observedSelectionEnd: Int,
+        expectedPayloadStart: Int,
+        expectedPayloadLength: Int
+    ): Boolean {
+        val payloadEnd = expectedPayloadStart.toLong() + expectedPayloadLength.toLong()
+        return expectedText.isNotEmpty() &&
             expectedText.length <= 100_000 &&
             observedText == expectedText &&
+            expectedPayloadStart >= 0 &&
+            expectedPayloadLength > 0 &&
+            payloadEnd <= expectedText.length.toLong() &&
+            expectedCursor == payloadEnd &&
             expectedCursor in 0L..Int.MAX_VALUE.toLong() &&
             observedSelectionStart.toLong() == expectedCursor &&
             observedSelectionEnd == observedSelectionStart
+    }
 }
 
 /** Resolves an explicit copy request to the focused editor's selection or full value. */
