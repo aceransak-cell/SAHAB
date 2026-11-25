@@ -37,6 +37,14 @@ The Gemini Interactions API is Google's recommended interface for new integratio
 
 **Notebook design implication:** Use a stable local notebook ID and source registry, with File Search Store IDs as remote retrieval indexes. Keep source titles, canonical URLs, content hashes, timestamps, selected/not-selected state and provenance locally. Never claim a source was indexed until the API confirms its document/store state. Preserve citation metadata and require verifiable source evidence before answering factual notebook questions.
 
+### Perplexity API
+- Agent API quickstart: https://docs.perplexity.ai/docs/agent-api/quickstart
+- Official Agent API announcement: https://community.perplexity.ai/t/introducing-the-agent-api-a-managed-runtime-for-agentic-workflows/4733
+
+### Anthropic Claude API
+- Web search tool: https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/web-search-tool
+- PDF support: https://docs.anthropic.com/en/docs/build-with-claude/pdf-support
+
 ### DeepSeek API
 
 The official DeepSeek changelog dated 2026-11-13 describes the opening of application APIs for web search, file input, URL reading and related conversation features. The current API documentation describes:
@@ -48,16 +56,35 @@ The official DeepSeek changelog dated 2026-11-13 describes the opening of applic
 
 **Integration boundary:** DeepSeek is an optional independent provider, not an automatic recipient of every user's screen, messages, contacts, voice transcript or notebook document. Send only the minimum content needed for the user's explicit task. Keep API keys encrypted locally and never commit them.
 
+### Perplexity
+
+Perplexity's official API platform announced the Agent API on 2026-03-11. It provides a managed Responses-style research endpoint, built-in web search and URL fetch tools, model routing across providers, structured output and presets such as fast-search, pro-search and deep-research. This is a candidate research provider, but it is a separate paid API product; the consumer app subscription does not imply API access.
+
+**Integration boundary:** evaluate the current Agent API rather than assuming the older Sonar endpoint/model catalog is still the preferred path. Web search must be explicitly enabled in the Agent API request; capture and validate citation metadata and tool usage.
+
+Official entry point: https://docs.perplexity.ai/docs/agent-api/quickstart
+Official announcement: https://community.perplexity.ai/t/introducing-the-agent-api-a-managed-runtime-for-agentic-workflows/4733
+
+### Anthropic Claude
+
+Anthropic documents server-side web search tools that return citations, domain filters, search limits, dynamic filtering and usage metadata. The current tool versions include `web_search_20260318` for response-inclusion controls and `web_search_20260209` for dynamic filtering. Claude's PDF support can include visual page understanding for charts, diagrams and layouts when citations are enabled in the relevant API path.
+
+**Integration boundary:** Claude is an optional reasoning/document provider, not a screen-control authority. Use its documented web-search citation structure; keep file/PDF sharing explicit and distinguish direct Anthropic API capabilities from AWS/Azure-hosted variants.
+
+Official sources:
+- Web search tool: https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/web-search-tool
+- PDF support: https://docs.anthropic.com/en/docs/build-with-claude/pdf-support
+
 ## Provider comparison and SAHAB ownership
 
 | Capability | Gemini | DeepSeek | SAHAB decision |
 |---|---|---|---|
-| Web search | Google Search grounding | DeepSeek web search / Search API | Provider selectable; normalize citations |
-| Read public URL | URL Context | URL reading / Fetch API | Verify exact URL/host and retrieval state |
+| Web search | Google Search grounding | DeepSeek web search / Search API | Perplexity Agent API / web_search | Claude server-side web search | Provider selectable; normalize citations |
+| Read public URL | URL Context | URL reading / Fetch API | Perplexity fetch_url | Claude web search results / supported document inputs | Verify exact URL/host and retrieval state |
 | Notebook/RAG | File Search Stores | File input and search/fetch; verify endpoint support per workflow | SAHAB owns notebook metadata, source selection and citations |
 | Structured plans | Function calling / structured output | Function calling / JSON Schema | Models propose typed plans only |
 | Calculations | Code execution tool | Model/tool capabilities vary by endpoint | Deterministic local math first; sandboxed remote analysis only when asked |
-| Image/audio/video | Gemini multimodal and Live API (capability/model dependent) | API input support varies by model and endpoint | Keep current on-device OCR/accessibility as primary; route media only with consent |
+| Image/audio/video | Gemini multimodal and Live API (capability/model dependent) | V4.1 Flash visual understanding; OCR/ASR/TTS APIs listed in changelog | Claude vision and visual PDF support | Keep current on-device OCR/accessibility as primary; route media only with consent |
 | Audio summaries | Gemini Notebook product feature; API speech/audio capabilities are separate | Do not assume NotebookLM-equivalent audio generation | SAHAB may add generated spoken summaries using an explicit TTS pipeline |
 | Android control | No model gets direct control | No model gets direct control | Accessibility executor + verification + safety policy only |
 
