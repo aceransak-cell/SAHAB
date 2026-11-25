@@ -156,7 +156,7 @@ internal object VoiceTaskActionVerifier {
         val destinationMatches = matchesDestination(afterUrl)
         if (!destinationMatches) return false
         val alreadyAtRequestedUrl = !beforeUrl.isNullOrBlank() &&
-            matchesDestination(beforeUrl) && afterUrl == beforeUrl
+            matchesDestination(beforeUrl)
         val screenChanged = !beforeScreenSignature.isNullOrBlank() &&
             !afterScreenSignature.isNullOrBlank() &&
             beforeScreenSignature != afterScreenSignature
