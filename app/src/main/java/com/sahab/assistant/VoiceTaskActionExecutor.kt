@@ -10,12 +10,11 @@ import android.os.Handler
 internal class VoiceTaskActionExecutor(
     private val context: Context,
     private val handler: Handler,
+    private val taskState: TaskExecutionState,
     private val isCurrentTask: (Long) -> Boolean,
     private val saveStatus: (String) -> Unit,
     private val openWebUrl: (String) -> Boolean
 ) {
-    private var expectedForegroundPackage: String? = null
-
     fun execute(
         action: SahabTaskAction,
         index: Int,
@@ -24,13 +23,12 @@ internal class VoiceTaskActionExecutor(
         runStep: (Int) -> Unit,
         finishTask: (String, Boolean?) -> Unit
     ): Boolean {
-        if (expectedForegroundPackage.isNullOrBlank() &&
+        if (taskState.expectedPackage().isNullOrBlank() &&
             action !is SahabTaskAction.OpenChatGPT &&
             action !is SahabTaskAction.OpenInstalledApp &&
             action !is SahabTaskAction.OpenUrl
         ) {
-            expectedForegroundPackage = SahabAccessibilityService.currentPackage()
-                ?.takeIf { it.isNotBlank() }
+            SahabAccessibilityService.currentPackage()?.let(taskState::bindExpectedPackage)
         }
         fun finish(message: String, succeeded: Boolean? = null) {
             finishTask(message, succeeded)
@@ -39,7 +37,7 @@ internal class VoiceTaskActionExecutor(
         when (action) {
             SahabTaskAction.OpenChatGPT -> {
                 val chatGptPackage = "com.openai.chatgpt"
-                expectedForegroundPackage = chatGptPackage
+                taskState.bindExpectedPackage(chatGptPackage)
                 if (!ForegroundAppLaunchPolicy.shouldLaunch(
                         SahabAccessibilityService.isPackageForeground(chatGptPackage)
                     )
@@ -95,7 +93,7 @@ internal class VoiceTaskActionExecutor(
                         SahabAccessibilityService.isPackageForeground(installed.packageName)
                     )
                 ) {
-                    expectedForegroundPackage = installed.packageName
+                    taskState.bindExpectedPackage(installed.packageName)
                     saveStatus("تطبيق ${installed.label} مفتوح بالفعل في المقدمة؛ لن أعيد تشغيله.")
                     if (index + 1 < totalSteps) {
                         handler.post {
@@ -138,7 +136,7 @@ internal class VoiceTaskActionExecutor(
                 }
             }
             is SahabTaskAction.ClickScreenElement -> {
-                val intendedPackage = expectedForegroundPackage
+                val intendedPackage = taskState.expectedPackage()
                 val currentPackage = SahabAccessibilityService.currentPackage().orEmpty()
                 val expectedScreen = SahabAccessibilityService.currentScreenSignature()
                 if (!SahabAccessibilityService.isEnabled()) {
@@ -201,7 +199,7 @@ internal class VoiceTaskActionExecutor(
                         action = UniversalInteractionAction.OPEN_URL
                     )
                     if (verification.isVerifiedSuccess) {
-                        expectedForegroundPackage = SahabAccessibilityService.currentPackage()
+                        SahabAccessibilityService.currentPackage()?.let(taskState::bindExpectedPackage)
                     }
                     if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
                         saveStatus("فتحت ${action.label} وتحققت من عنوان الصفحة في المتصفح. أتابع الخطوة التالية...")
