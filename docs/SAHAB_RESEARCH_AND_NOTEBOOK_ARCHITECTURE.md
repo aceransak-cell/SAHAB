@@ -90,17 +90,30 @@ Official sources:
 
 ## Proposed SAHAB feature slices
 
-### N1 — Native research notebooks (first implementation target)
-- Create, rename, archive and delete notebooks.
-- Add sources by pasted text, public URL and Android document picker.
-- Track source metadata, hash, origin, selected state, indexing state, and last update.
-- Store user-authored notes as first-class sources.
-- Ask questions against selected sources only.
-- Return passage-level/source citations where the provider supplies them; otherwise clearly label a result as an uncited summary and do not present it as source-verified.
-- Keep source text on-device when possible. Upload only after explicit user action and show which provider receives it.
-- Support export of notebook metadata and notes to a portable archive; do not export API keys.
+### N1 — Native research notebooks (first implementation slice committed)
+- [x] Create, rename and delete notebooks in a private SQLite database.
+- [x] Add pasted text and user-authored notes as first-class sources.
+- [x] Import UTF-8 TXT and Markdown files through Android's document picker.
+- [x] Track source title, kind, creation/update timestamps, selected state and source counts.
+- [x] Encrypt source bodies at rest with a dedicated Android Keystore AES-GCM key; API keys and notebook-source keys are separate.
+- [x] Ask Gemini questions against selected sources only; no web-search or File Search tool is attached to the request.
+- [x] Require a separate confirmation naming the selected sources before their contents are sent to Google Gemini.
+- [x] Bound notebook count, source count, per-source size, total notebook size and prompt size; refuse over-limit input rather than silently truncate it.
+- [x] Add prompt-injection boundaries and reject citation indices outside the selected-source list.
+- [ ] Add public URL ingestion, PDF/DOCX/PPTX and image/audio sources with explicit extraction and consent flows.
+- [ ] Add passage-level quotations/offsets and evidence checks; current numbered source references are model-suggested, not verified quotations.
+- [ ] Add archive/export, import, backup and conflict handling; API keys must never be included.
+- [ ] Add Gemini File Search Store create/upload/index/delete lifecycle after explicit remote-index consent and operation-state verification.
 
-### N2 — Multi-provider research routing
+#### N1 implementation boundary and provider options
+
+The first native notebook slice stores source bodies encrypted in the app's private SQLite database. The Gemini Q&A path sends only the selected source bodies after an explicit confirmation; it uses a normal Interactions request with no web or File Search tool and `store=false`. This is source-level implementation only and has not been built or device-tested.
+
+Gemini File Search is a separate remote-index option: its documented REST surface includes File Search Store create/list/get/delete, document listing/get/delete, and long-running upload/import operations. Do not mark a source indexed until the operation and document state confirm success. Pricing documentation states that embeddings and retrieved document tokens can incur charges even where the File Search tool itself is not separately charged.
+
+Gemini Notebook Enterprise exposes notebook and source-management APIs, but these are not the same API surface as the personal Gemini Notebook product. The business API requires a Google Cloud project, user authentication, IAM role and an active business license. Treat it as an optional enterprise connector, not a prerequisite for SAHAB's native notebooks. Official documentation pages currently expose differing launch-stage labels, so verify current project eligibility before implementing it.
+
+## N2 — Multi-provider research routing
 - Preserve Gemini as the current default.
 - Source-level DeepSeek web-search adapter is now present: standalone Search API retrieval plus Chat Completions synthesis, with citations sourced only from structured search results. It has not been built or live-tested.
 - Article URL reading remains on Gemini URL Context; DeepSeek article fetching is not yet wired into the article reader.
@@ -160,11 +173,16 @@ Do not mark a slice complete from source presence alone. Follow the existing roa
 - Notes as sources: https://support.google.com/gemininotebook/answer/16262519
 - Notebook Studio outputs: https://support.google.com/gemininotebook/answer/16206563
 - Android app and Audio Overviews: https://support.google.com/gemininotebook/answer/16296687
+- Gemini Notebook for business API — notebooks: https://docs.cloud.google.com/gemini/enterprise/notebooklm-enterprise/docs/api-notebooks
+- Gemini Notebook for business API — sources: https://docs.cloud.google.com/gemini/enterprise/notebooklm-enterprise/docs/api-notebooks-sources
+- Gemini Notebook for business overview, authentication and licensing: https://docs.cloud.google.com/gemini/enterprise/notebooklm-enterprise/docs/overview
 
 ### Gemini API
 - API overview / Interactions API: https://ai.google.dev/gemini-api/docs
 - File Search guide: https://ai.google.dev/gemini-api/docs/file-search
 - File Search Stores REST API: https://ai.google.dev/api/file-search/file-search-stores
+- File Search Documents REST API: https://ai.google.dev/api/file-search/documents
+- Gemini API pricing: https://ai.google.dev/gemini-api/docs/pricing
 - File Search Documents REST API: https://ai.google.dev/api/file-search/documents
 - URL Context: https://ai.google.dev/gemini-api/docs/url-context
 - Google Search grounding: https://ai.google.dev/gemini-api/docs/google-search
