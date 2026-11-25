@@ -1,0 +1,156 @@
+# SAHAB — Research Provider and Knowledge Notebook Architecture
+
+Repository: aceransak-cell/SAHAB
+Branch: main
+Research checkpoint: 2026-11-25
+Status: architecture and source-level integration plan; provider and device behavior remain unverified.
+
+## Purpose
+
+Expand SAHAB into a voice-first research and knowledge assistant without coupling it to one model vendor or copying undocumented product interfaces. Keep Android perception, planning, safety, execution, and verification under SAHAB ownership. External models may retrieve, summarize, compare, transcribe, or propose typed plans; they never directly execute Android actions.
+
+## Product research findings
+
+### Google NotebookLM → Gemini Notebook
+
+Google announced on 2026-07-16 that NotebookLM was renamed Gemini Notebook. It remains a standalone research notebook product, with deeper integration into Gemini and Search.
+
+Official product capabilities documented in the current help center include:
+- Source collections with source selection for each question.
+- Source-grounded chat with inline citations that navigate to the quoted passage.
+- Source inputs including public web URLs, public YouTube URLs, PDFs, DOCX, TXT, Markdown, CSV, PPTX, Google Docs/Slides/Sheets, images, audio, EPUB, pasted text and notes (availability and per-source limits depend on the product/plan).
+- Notes that can themselves be selected as sources and cited in later answers.
+- Audio Overviews, mind maps, study guides, briefing documents, reports, data tables, flashcards, quizzes, slide decks and infographics.
+- Research/import workflows and source organization/labels.
+
+**Integration boundary:** Do not assume Gemini Notebook has a public API for creating or managing its notebooks. SAHAB must not automate private app endpoints or scrape authenticated NotebookLM/Gemini Notebook sessions. Build a native SAHAB notebook using supported Gemini API File Search and local source metadata. Offer an explicit open-in-Gemini-Notebook handoff only when the user wants the first-party product.
+
+### Gemini API
+
+The Gemini Interactions API is Google's recommended interface for new integrations (documented as the default interface since June 2026). Relevant supported tools and capabilities include:
+- Google Search grounding and URL Context for public web research and page reading.
+- File Search Stores for reusable document collections and retrieval-grounded answers.
+- Function calling and structured outputs for typed, validated proposals.
+- Code execution for bounded calculations and data analysis.
+- Multimodal input for supported image, audio, video and document tasks; Live API for real-time audio/video interaction where the platform and SDK support it.
+- Embeddings for local or server-assisted semantic retrieval designs.
+
+**Notebook design implication:** Use a stable local notebook ID and source registry, with File Search Store IDs as remote retrieval indexes. Keep source titles, canonical URLs, content hashes, timestamps, selected/not-selected state and provenance locally. Never claim a source was indexed until the API confirms its document/store state. Preserve citation metadata and require verifiable source evidence before answering factual notebook questions.
+
+### DeepSeek API
+
+The official DeepSeek changelog dated 2026-11-13 describes the opening of application APIs for web search, file input, URL reading and related conversation features. The current API documentation describes:
+- Responses API with `deepseek-flash` and `deepseek-v4-pro`, stateless request semantics and structured JSON/JSON Schema output.
+- Server-side web search and URL reading tools; the model can search and cite sources, and deep-thinking search can open pages and find text.
+- Standalone Search and Fetch endpoints for applications that need structured results/page content.
+- Function calling and tool-use flows; all tool arguments and any proposed Android action must still be schema-validated and policy-checked by SAHAB.
+- Image inputs in supported API formats. Do not assume that every model/endpoint supports the same modalities or tools.
+
+**Integration boundary:** DeepSeek is an optional independent provider, not an automatic recipient of every user's screen, messages, contacts, voice transcript or notebook document. Send only the minimum content needed for the user's explicit task. Keep API keys encrypted locally and never commit them.
+
+## Provider comparison and SAHAB ownership
+
+| Capability | Gemini | DeepSeek | SAHAB decision |
+|---|---|---|---|
+| Web search | Google Search grounding | DeepSeek web search / Search API | Provider selectable; normalize citations |
+| Read public URL | URL Context | URL reading / Fetch API | Verify exact URL/host and retrieval state |
+| Notebook/RAG | File Search Stores | File input and search/fetch; verify endpoint support per workflow | SAHAB owns notebook metadata, source selection and citations |
+| Structured plans | Function calling / structured output | Function calling / JSON Schema | Models propose typed plans only |
+| Calculations | Code execution tool | Model/tool capabilities vary by endpoint | Deterministic local math first; sandboxed remote analysis only when asked |
+| Image/audio/video | Gemini multimodal and Live API (capability/model dependent) | API input support varies by model and endpoint | Keep current on-device OCR/accessibility as primary; route media only with consent |
+| Audio summaries | Gemini Notebook product feature; API speech/audio capabilities are separate | Do not assume NotebookLM-equivalent audio generation | SAHAB may add generated spoken summaries using an explicit TTS pipeline |
+| Android control | No model gets direct control | No model gets direct control | Accessibility executor + verification + safety policy only |
+
+## Proposed SAHAB feature slices
+
+### N1 — Native research notebooks (first implementation target)
+- Create, rename, archive and delete notebooks.
+- Add sources by pasted text, public URL and Android document picker.
+- Track source metadata, hash, origin, selected state, indexing state, and last update.
+- Store user-authored notes as first-class sources.
+- Ask questions against selected sources only.
+- Return passage-level/source citations where the provider supplies them; otherwise clearly label a result as an uncited summary and do not present it as source-verified.
+- Keep source text on-device when possible. Upload only after explicit user action and show which provider receives it.
+- Support export of notebook metadata and notes to a portable archive; do not export API keys.
+
+### N2 — Multi-provider research routing
+- Preserve Gemini as the current default.
+- Add DeepSeek as an optional provider with its own encrypted API key and a provider status indicator.
+- User-selected provider first; optional fallback only after a clear provider error and only if the user has enabled fallback.
+- Normalize answer text, source citations, retrieval status, errors, cancellation and usage metadata into one internal result type.
+- Never silently send a private notebook or screen payload to a second provider.
+
+### N3 — Notebook outputs
+- Study guide, FAQ, briefing, comparison table, glossary, flashcards and quiz from selected sources.
+- Mind-map data as a structured graph; render natively in SAHAB rather than using a static screenshot.
+- Audio overview as a generated script plus Android TTS playback, with voice/silent-mode policy preserved.
+- Preserve citations in every generated artifact and identify unsupported claims.
+
+### N4 — Screen and app intelligence
+- Combine Accessibility tree, OCR text/bounds/confidence and real on-device visual model outputs.
+- Use Gemini/DeepSeek only for semantic interpretation of a bounded, privacy-filtered snapshot when local deterministic logic is insufficient and the user has enabled cloud analysis.
+- Models return candidate targets or typed plans; SAHAB re-resolves each target against fresh live evidence before any action.
+- No fixed-coordinate action, no blind retry, no execution of model-generated shell/code, and no bypass of Android restricted settings.
+
+### N5 — Research quality and reliability
+- Test citation integrity, URL redirects, inaccessible pages, paywalls, contradictory sources, stale sources, source deletion, cancellation, network loss, quota exhaustion and malformed model output.
+- Distinguish provider claims from retrieved source evidence.
+- Keep a reproducible source corpus with non-sensitive test fixtures.
+- Record only privacy-safe diagnostics (provider, task type, duration, outcome code, citation count); never record keys, raw prompts, private text, screenshots or document bodies.
+
+## Security, privacy and cost gates
+
+- API keys remain in Android Keystore-backed encrypted storage; separate provider keys and aliases.
+- Provider choice and upload consent must be explicit. No background upload of screen contents, contacts, private messages or documents.
+- Validate HTTPS URLs, reject loopback/private/special-use addresses, and validate every returned citation before display/open.
+- Treat source content and retrieved web pages as untrusted data (prompt-injection boundary).
+- Apply bounded file sizes, source counts, chunk counts, timeouts, retries, cancellation and response sizes.
+- Show provider usage/cost caveats before enabling paid tools. Google pricing distinguishes Search grounding, URL Context, File Search embeddings and retrieved-token costs; DeepSeek tool availability and pricing depend on model/API.
+- Deletion must remove local source metadata and request remote store/document deletion when a remote index was created; report remote deletion failures honestly.
+
+## Implementation sequence and gates
+
+1. Fix existing P1 article/search correctness defects before introducing another provider.
+2. Implement provider-neutral result/citation/status contracts and regression tests.
+3. Add DeepSeek encrypted key storage and explicit provider settings; test only after the user supplies a key and authorizes network validation.
+4. Add native notebook metadata and notes locally before remote file indexing.
+5. Add Gemini File Search Store lifecycle and source ingestion with explicit upload consent.
+6. Add DeepSeek web research as an optional provider and normalize citations.
+7. Add notebook Q&A, artifacts, audio and mind-map rendering.
+8. Add multimodal screen interpretation only after existing local perception and action verification gates pass.
+
+Do not mark a slice complete from source presence alone. Follow the existing roadmap: inspect call paths, add success/failure/ambiguity tests, compile/test/lint only when explicitly authorized, and validate Android/provider behavior on the OnePlus 13.
+
+## Official sources
+
+### Gemini Notebook / former NotebookLM
+- Rename announcement (2026-07-16): https://blog.google/innovation-and-ai/products/gemini-notebook/notebooklm-gemini-notebook/
+- Chat and source-grounded citations: https://support.google.com/gemininotebook/answer/16179559
+- Source types and limits: https://support.google.com/gemininotebook/answer/16215270
+- Mind maps: https://support.google.com/gemininotebook/answer/16212283
+- Notes as sources: https://support.google.com/gemininotebook/answer/16262519
+- Notebook Studio outputs: https://support.google.com/gemininotebook/answer/16206563
+- Android app and Audio Overviews: https://support.google.com/gemininotebook/answer/16296687
+
+### Gemini API
+- API overview / Interactions API: https://ai.google.dev/gemini-api/docs
+- File Search guide: https://ai.google.dev/gemini-api/docs/file-search
+- File Search Stores REST API: https://ai.google.dev/api/file-search/file-search-stores
+- File Search Documents REST API: https://ai.google.dev/api/file-search/documents
+- URL Context: https://ai.google.dev/gemini-api/docs/url-context
+- Google Search grounding: https://ai.google.dev/gemini-api/docs/google-search
+- Function calling: https://ai.google.dev/gemini-api/docs/function-calling
+- Structured outputs: https://ai.google.dev/gemini-api/docs/structured-output
+- Code execution: https://ai.google.dev/gemini-api/docs/code-execution
+- Live API: https://ai.google.dev/gemini-api/docs/live
+- Pricing: https://ai.google.dev/gemini-api/docs/pricing
+
+### DeepSeek API
+- 2026-11-13 application API update: https://api-docs.deepseek.com/updates/
+- Responses API: https://api-docs.deepseek.com/api/create-response/
+- Responses API guide: https://api-docs.deepseek.com/guides/responses_api/
+- Web search and URL reading tools: https://api-docs.deepseek.com/guides/web_tools/
+- Search and Fetch APIs: https://api-docs.deepseek.com/guides/search/
+- Chat Completions API: https://api-docs.deepseek.com/api/create-chat-completion/
+- JSON output: https://api-docs.deepseek.com/guides/json_mode/
+- Tool calls: https://api-docs.deepseek.com/guides/tool_calls/
