@@ -53,6 +53,7 @@ internal object ArticlePageExtractorScript {
           // Schema.org JSON-LD Article.articleBody is a standards-based fallback
           // for pages whose visible DOM does not expose a conventional article node.
           const structuredBodies = [];
+          let structuredAccessRestricted = false;
           let structuredNodesVisited = 0;
           function collectStructuredArticle(value, depth) {
             if (depth > 10 || structuredNodesVisited++ > 1500 || value == null) return;
@@ -61,6 +62,10 @@ internal object ArticlePageExtractorScript {
               return;
             }
             if (typeof value !== 'object') return;
+            if (value.isAccessibleForFree === false ||
+                String(value.isAccessibleForFree).toLowerCase() === 'false') {
+              structuredAccessRestricted = true;
+            }
             const typeValue = value['@type'];
             const typeNames = (Array.isArray(typeValue) ? typeValue : [typeValue])
               .filter(Boolean).map(String).join(' ').toLowerCase();
@@ -147,7 +152,7 @@ internal object ArticlePageExtractorScript {
           return {
             title: String(title).trim(),
             text: text,
-            blocked: Boolean(paywallNode),
+            blocked: Boolean(paywallNode || structuredAccessRestricted),
             loadMoreClicked: loadMoreClicked,
             url: location.href,
             paragraphCount: chosen.node && chosen.node.querySelectorAll
