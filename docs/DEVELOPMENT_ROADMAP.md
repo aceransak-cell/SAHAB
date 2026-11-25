@@ -265,3 +265,31 @@ This roadmap is the persistent implementation contract for the full seven-stage 
 - [ ] Close the remaining partial roadmap requirements and safety/adapter gaps before calling the app release-ready.
 
 E40 closes this source-work sequence, not the product release gate. See the audit report for precise limitations and acceptance criteria.
+
+## Source reconciliation — 2026-11-26
+
+Current source baseline reviewed on main: 0.43.11 / versionCode 58. This is a source inventory only; no build, unit tests, lint, APK install, CI, or device qualification was run.
+
+| Requirement | Evidence present in source | Remaining acceptance gap |
+|---|---|---|
+| R1 Semantic intent/planning | SahabBrain, SahabTaskPlanner, typed goal frame and dependency graph | Heuristic coverage is not general semantic understanding; expand paraphrase/correction/compound-goal tests and measure clarification behavior. |
+| R2 Multimodal perception | AccessibilityScreenSnapshotReader, OCR engines, ScreenPerceptionFusion, visual interpretation/memory | No device-qualified full visual model pipeline; OCR/model-only geometry is not actionable without fresh unique Accessibility identity. |
+| R3 Unified verification | VoiceTaskActionVerifier and target-bound one-shot write/search/edit/paste/selection transactions | Audit every action/caller including click, scroll, send, submit, navigation, and lifecycle outcomes. |
+| R4 Evidence-based learning | SkillMemory, SkillLearningPolicy, NavigationKnowledgeStore and app/screen freshness rules | No dedicated SQLite capability/strategy store or user review/reset workflow for all learned recipes; Drive sync absent. |
+| R5 Application adapters | AppInteractionProfiles and app-aware task/search/composer paths | Profiles are sparse and not a versioned adapter framework; compatibility matrix and fail-closed behavior per supported app remain. |
+| R6 Regression/device testing | Broad pure JVM test source and MANUAL_TEST_MATRIX.md | Tests have not been run in this review; instrumentation/UI coverage and real device/app matrix remain. |
+| R7 Speech understanding | Existing Android SpeechRecognizer lifecycle, Arabic normalization, parser and retry policies | Dialect/noise/provider/offline and long-utterance evaluation dataset plus OnePlus 13 evidence remain. |
+| R8 Task context | Task generation guards, route-bound dictation, ephemeral screen/result context | Verify expiry/invalidation across every task and process interruption; never resume unknown non-idempotent work. |
+| R9 Privacy-safe observability | SahabDiagnostics and privacy/learning contracts | Complete call-site audit for all logs, crash reports, OCR, vision, and provider boundaries remains. |
+| R10 Risk-aware safety | Explicit send separation, protected-field refusal, bounded task policies and safety checks | Complete action risk matrix, untrusted app/web content handling, destructive action confirmation and duplicate-effect tests remain. |
+
+Important architecture facts confirmed in current source:
+- SahabInputMethodService is registered in AndroidManifest.xml and uses the existing voice service; it is optional and user-selected, not silently enabled.
+- InteractionSessionCoordinator is a process-local serialization lease, not a system-wide lock.
+- InteractionGenerationTracker is connected to SahabAccessibilityService. TYPE_VIEW_SCROLLED now invalidates target generations; text/tree-content events are not blanket invalidators because that would invalidate an active edit while it is being verified.
+- AccessibilityScreenSnapshotReader captures a bounded, ephemeral structural map. It excludes editable field values and masks password values; this is not a permanent per-app field database.
+- ScreenPerceptionFusion can attach visual/OCR evidence to Accessibility elements only after geometric matching. A visual candidate by itself must never trigger a click.
+- The existing notebook SQLite feature is not the proposed SQLite learning/capability database. Drive two-way sync is not implemented.
+- APK static inspection data generated externally in Termux is not yet a runtime field-capability catalog inside SAHAB.
+
+Do not check R1–R10 as complete until the mandatory acceptance rule above is met. Source presence, authored tests, or documentation alone is not completion.
