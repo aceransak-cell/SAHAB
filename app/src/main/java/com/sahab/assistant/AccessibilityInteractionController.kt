@@ -101,7 +101,6 @@ internal class AccessibilityInteractionController(
         val ranked = candidates.filter { node ->
             node.isEditable && node.isEnabled && node.isVisibleToUser && !node.isPassword
         }.map { node ->
-            val text = label(node)
             val score = when {
                 isSearchField(node) -> 20
                 node.isFocused -> 8
