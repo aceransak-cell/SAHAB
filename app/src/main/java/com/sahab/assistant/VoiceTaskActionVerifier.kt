@@ -12,6 +12,7 @@ internal enum class ActionEvidenceSource {
     VISIBLE_SCREEN_TEXT,
     SEARCH_RESULTS,
     FOREGROUND_PACKAGE,
+    WEB_URL,
     ACCESSIBILITY_SCREEN_CHANGE
 }
 
