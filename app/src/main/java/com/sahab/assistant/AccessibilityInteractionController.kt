@@ -298,6 +298,54 @@ internal class AccessibilityInteractionController(
         return clickOcrMappedTarget(root, target)
     }
 
+    /**
+     * Invokes one app-defined Android accessibility action on one freshly
+     * resolved target. The app-provided action label is matched exactly after
+     * conservative normalization; visual/OCR coordinates are never used here.
+     * A fresh root and unchanged node identity/bounds are required immediately
+     * before performAction because custom action IDs are ephemeral.
+     */
+    fun performCustomAccessibilityAction(target: String, actionLabel: String): Boolean {
+        val wantedTarget = normalizeLabel(target)
+        val wantedAction = normalizeLabel(actionLabel)
+        if (wantedTarget.isBlank() || wantedAction.isBlank()) return false
+
+        val rootBefore = service.currentApplicationRoot() ?: return false
+        val packageBefore = rootBefore.packageName?.toString().orEmpty()
+        if (packageBefore.isBlank()) return false
+        val selectedBefore = resolveUniqueScreenTarget(rootBefore, wantedTarget) ?: return false
+        val nodeBefore = selectedBefore.node
+        if (!nodeBefore.isVisibleToUser || !nodeBefore.isEnabled || nodeBefore.isPassword) return false
+
+        val matchingActions = nodeBefore.actionList.filter { action ->
+            action.id >= 0x01000000 &&
+                normalizeLabel(action.label?.toString().orEmpty()) == wantedAction
+        }
+        val selectedAction = matchingActions.singleOrNull() ?: return false
+        val expectedBounds = Rect(selectedBefore.bounds)
+        val expectedWindow = nodeBefore.windowId
+        val expectedClass = nodeBefore.className?.toString().orEmpty()
+        val expectedViewId = nodeBefore.viewIdResourceName.orEmpty()
+        val expectedActionId = selectedAction.id
+
+        val rootCurrent = service.currentApplicationRoot() ?: return false
+        if (rootCurrent.packageName?.toString() != packageBefore) return false
+        val selectedCurrent = resolveUniqueScreenTarget(rootCurrent, wantedTarget) ?: return false
+        val currentNode = selectedCurrent.node
+        if (!currentNode.isVisibleToUser || !currentNode.isEnabled || currentNode.isPassword ||
+            selectedCurrent.bounds != expectedBounds ||
+            currentNode.windowId != expectedWindow ||
+            currentNode.className?.toString().orEmpty() != expectedClass ||
+            currentNode.viewIdResourceName.orEmpty() != expectedViewId
+        ) return false
+
+        val currentAction = currentNode.actionList.singleOrNull { action ->
+            action.id == expectedActionId &&
+                normalizeLabel(action.label?.toString().orEmpty()) == wantedAction
+        } ?: return false
+        return currentNode.performAction(currentAction.id)
+    }
+
     fun clickAnyLabel(labels: List<String>): Boolean = labels.any { clickByLabel(it) }
 
     private fun clickOcrMappedTarget(root: AccessibilityNodeInfo, target: String): Boolean =
