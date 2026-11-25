@@ -1,3 +1,12 @@
+## P1 continuation — expanded provider research and article fallback safety (2026-11-25)
+
+- Added a new research architecture document covering the official Gemini Notebook (the product formerly named NotebookLM), Gemini API File Search and multimodal tools, and DeepSeek's 2026-11-13 application API expansion: `docs/SAHAB_RESEARCH_AND_NOTEBOOK_ARCHITECTURE.md`.
+- The research distinguishes first-party Gemini Notebook product features from public Gemini API capabilities. SAHAB will not depend on undocumented NotebookLM endpoints; the planned native notebook uses local source metadata/notes plus the supported Gemini File Search API, with explicit upload consent.
+- DeepSeek is being evaluated as an optional independent provider. Its official Search and Fetch APIs expose structured results, source URLs, page Markdown, authority/freshness metadata and documented billing. Its 2026-11-13 changelog also documents web search, deep-thinking search, file input, URL reading, safety, OCR, ASR and TTS. Provider integration is not yet implemented; current API reference pages show some model/tool schema inconsistencies, so endpoint/model selection must be resolved against the latest official changelog and endpoint-specific references before writing a client.
+- Fixed an article fallback ordering defect: a reported paywall, unsafe URL or fetch error now takes precedence over extracted-text fallback. Provider outages and incomplete local extraction also block fallback. This prevents a fallback from masking an explicit access refusal or infrastructure failure.
+- Added two regression tests (11 Gemini client tests now present in source) for paywall/unsafe/fetch-error refusal and for provider outage, incomplete extraction, disabled fallback and valid complete-text fallback. Tests have not been run.
+- Existing P1 remains open: Gemini key setup, real API responses, notifications, foreground preservation and OnePlus 13 article reading still require validation. No build, tests, lint, API request, APK installation or device validation was run.
+
 ## P1 continuation — URL Context, complete article coverage and default web search (2026-11-25)
 
 - Google Search is now the default for generic "ابحث عن ..." / "دور عن ..." / "فتش عن ..." web-search requests. Explicit installed-app/current-app search remains routed to the existing app search planner; generic search no longer opens a browser URL.
