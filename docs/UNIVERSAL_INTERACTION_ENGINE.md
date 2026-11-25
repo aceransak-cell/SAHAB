@@ -621,3 +621,10 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - The summary reports the number of observed field candidates separately from app package seed records and verified navigation recipes.
 - Added pure tests for role classification, sensitive-field exclusion, summary reporting, and ensuring signatures do not depend on transient labels/hints. Tests have not been executed.
 - This is a runtime observation catalog, not proof that ACTION_SET_TEXT works in every app. It does not import the Termux APK Inspector JSON, scan unopened apps, or replace live target resolution. Verified write capability counts and device qualification remain future work.
+
+### IME sensitive-field admission — 2026-11-26
+
+- The registered IME now derives a transient sensitivity classification from `EditorInfo.inputType`, `hintText`, `label`, and `privateImeOptions` before starting or committing dictation.
+- Password input variations remain rejected by input-type flags. Password hints, OTP/verification/security-code hints, and payment-card/CVV/IBAN/PIN hints map to protected sensitivity classes and are rejected by `canCommitText`.
+- These metadata strings are used only for the in-memory admission decision; they are not added to `InputMethodEditorSnapshot`, diagnostics, or the field-observation database.
+- Tests were added for Arabic and English sensitive labels and ordinary search fields. They are authored but not executed in this session.
