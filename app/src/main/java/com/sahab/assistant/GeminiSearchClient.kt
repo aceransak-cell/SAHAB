@@ -87,18 +87,22 @@ internal object GeminiSearchClient {
                 إذا تعذر الوصول إلى متن المقالة أو كانت محمية بتسجيل دخول/اشتراك، صرّح بذلك ولا تخمّن.
             """.trimIndent()
             val remote = request(apiKey, urlPrompt, toolType = "url_context", requireSources = false)
-            val matchingSource = (remote as? Outcome.Success)?.answer?.sources
-                ?.firstOrNull { sameHost(it.url, cleanUrl) }
+            val remoteAnswer = (remote as? Outcome.Success)?.answer
+            val matchingSource = remoteAnswer?.sources?.firstOrNull { sameHost(it.url, cleanUrl) }
+            val verifiedRemote = remoteAnswer != null &&
+                matchingSource != null &&
+                !looksLikeRetrievalFailure(remoteAnswer.text)
             val finalOutcome = when {
-                remote is Outcome.Success && matchingSource != null -> remote
+                verifiedRemote -> remote
+                remote is Outcome.Failure && isProviderUnavailable(remote.message) -> remote
                 extractedBody.length >= MIN_ARTICLE_CHARS ->
                     summarizeExtractedText(apiKey, title, cleanUrl, extractedBody)
                 remote is Outcome.Failure ->
                     Outcome.Failure(
-                        "تعذر جلب متن المقالة من Google URL Context، كما لم يستخرج قارئ الصفحة نصاً كافياً للتلخيص. " + remote.message
+                        "تعذر التحقق من قراءة المقالة عبر Google URL Context، والنص المحلي المستخرج غير كافٍ. " + remote.message
                     )
                 else ->
-                    Outcome.Failure("لم أتمكن من التحقق من قراءة المقالة من الرابط، والنص المحلي المستخرج غير كافٍ للتلخيص.")
+                    Outcome.Failure("لم أتمكن من التحقق من قراءة متن المقالة من الرابط، والنص المحلي المستخرج غير كافٍ للتلخيص.")
             }
             mainHandler.post { callback(finalOutcome) }
         }
