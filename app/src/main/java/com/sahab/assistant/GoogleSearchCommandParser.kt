@@ -37,7 +37,7 @@ internal object GoogleSearchCommandParser {
         val aliases = AppAliasCatalog.aliases.keys + AppAliasCatalog.aliases.values
         val normalizedSuffix = AppCatalog.normalize(suffix)
         if (aliases.any { AppCatalog.normalize(it) == normalizedSuffix }) return true
-        val parts = suffix.split(Regex("\\s+و\\s*")).map(AppCatalog::normalize)
+        val parts = suffix.split(Regex("\\s+و\\s*")).map { AppCatalog.normalize(it) }
         return parts.size in 2..4 && parts.all { part ->
             aliases.any { AppCatalog.normalize(it) == part }
         }
@@ -46,5 +46,5 @@ internal object GoogleSearchCommandParser {
     private fun command(query: String): SahabCommand.SearchWeb? =
         VoiceCommandParser.removeEmoji(query).trim()
             .takeIf { it.length >= 2 }
-            ?.let(SahabCommand::SearchWeb)
+            ?.let { SahabCommand.SearchWeb(it) }
 }
