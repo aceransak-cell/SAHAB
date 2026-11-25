@@ -359,5 +359,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 
 - [x] Preserve the last verified foreground package across multi-step task app-open and URL-open steps; ClickScreenElement refuses a package/screen change instead of continuing in an unrelated app.
 
-- [x] Share one content-free task-scoped foreground package across app-open, URL-open, search, text-write and screen-click handlers; reset it on task completion/cancellation and never persist it.
+- [x] Share one content-free task-scoped foreground package across app-open, URL-open, search, text-write and screen-click handlers; reset the in-memory binding on task completion/cancellation. The separate interruption checkpoint may retain the package name only as progress metadata, not task content.
 - [x] Bind named-app search result verification to the same foreground package; results from an app switch cannot prove the original search.
