@@ -351,5 +351,17 @@ class TypedActionVerificationResultTest {
         assertEquals(ActionEvidenceSource.NONE, rejectedSearch.evidenceSource)
         assertEquals(UniversalInteractionAction.SEARCH, rejectedSearch.action)
         assertFalse(rejectedSearch.actionAccepted)
+
+        val staleGesture = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = null,
+            evidenceFresh = false,
+            evidenceSource = ActionEvidenceSource.NONE,
+            reasonCode = "ACCESSIBILITY_SERVICE_LIFECYCLE_CHANGED",
+            action = UniversalInteractionAction.LONG_PRESS
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, staleGesture.outcome)
+        assertEquals(UniversalInteractionAction.LONG_PRESS, staleGesture.action)
+        assertTrue(staleGesture.actionAccepted)
     }
 }
