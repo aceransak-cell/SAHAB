@@ -80,15 +80,15 @@ The following owners already exist and must be reused rather than duplicated:
 | `SkillMemory`, `SkillLearningPolicy` | Local aggregate outcomes and confidence/retry policy | Migration candidate; current persistence is SharedPreferences, not SQLite. |
 | `SahabDiagnostics`, `SAHAB_PRIVACY_AND_LEARNING.md` | Bounded privacy-filtered diagnostics and privacy rules | Preserve and extend only with non-content reason codes. |
 
-### Confirmed initial gaps / cautions
+### Confirmed initial gaps / cautions (historical snapshot: 2026-11-24; superseded where noted by the 2026-11-26 reconciliation)
 
-- The current `AndroidManifest.xml` declares `SahabVoiceService` and `SahabAccessibilityService`, but no `InputMethodService` component or IME service metadata. A standalone SAHAB IME is therefore not registered in the inspected main baseline.
-- `AccessibilityTextEditingController.typeIntoFocusedField` currently returns the result of `ACTION_SET_TEXT`; unlike its verified edit helper, this method does not itself re-read the target and prove the postcondition. Its callers and task-level verification must be traced before changing it.
+- At the 2026-11-24 initial snapshot, `AndroidManifest.xml` did not yet register an IME. This was superseded: `SahabInputMethodService` is now registered and source-implemented; device qualification remains outstanding.
+- The legacy `typeIntoFocusedField` facade still returns a Boolean, but planned-task typing now uses `typeIntoFocusedFieldTransaction`, which re-resolves the same target and verifies the exact postcondition. Other legacy callers still need migration.
 - Other edit operations already contain useful protections: password exclusion, length bounds, exact/unique replacement, package/field-bound short-lived undo, and post-edit value comparison.
 - Clipboard paste already computes an expected result from the current selection and verifies the resulting field text; it must still be audited for target/session races and clipboard restoration policy.
 - `VoiceTaskActionVerifier` already distinguishes verified success, verified failure, and ambiguous outcomes. This is a foundation, not proof that every write/edit path uses it.
-- `SkillMemory` currently stores aggregate skill counters in SharedPreferences. It is not yet the proposed SQLite knowledge database and does not provide Drive synchronization.
-- No dedicated Drive synchronization implementation or registered IME was found in the inspected main source tree.
+- `SkillMemory` still stores aggregate counters in SharedPreferences. Separately, `NavigationKnowledgeStore` now uses SQLite for app/navigation seeds, verified app/screen recipes, and privacy-minimized live field observations. It is not yet a comprehensive field-capability/route-evidence database.
+- Drive synchronization remains absent; the registered IME is a later source addition.
 - Existing tests include `TextEditingPolicyTest`, `VoiceTaskActionVerifierTest`, task-planner tests, and learning-policy tests. Their current pass/fail status is unknown because tests were not run.
 
 This is an initial repository inventory, not a completed end-to-end audit. Callers, task lifecycle interactions, and all mutation paths remain to be traced in Phase A.
@@ -105,7 +105,7 @@ Status meanings: **Not started**, **In progress**, **Blocked**, **Implemented (s
 | D | SAHAB IME | **Implemented (source), unverified on device** | Manifest/service/config and one-shot InputConnection dictation transaction exist; enablement and lifecycle/device matrix remain. |
 | E | Input Orchestration and Session Manager | **In progress (source)** | Shared process-local lease and multiple migrated transaction paths exist; audit every mutation caller and route boundary. |
 | F | Transaction, Verification, and Recovery | **In progress (source)** | Typed outcomes and no-duplicate handling exist in migrated paths; remaining actions and recovery evidence need coverage. |
-| G | SQLite Learning Database and Drive sync | **In progress / incomplete** | A native notebook SQLite slice exists, but it is not the proposed capability-learning database; Drive two-way sync remains absent. |
+| G | SQLite Learning Database and Drive sync | **In progress / incomplete** | NavigationKnowledgeStore now persists verified app/screen recipes and bounded field observations in SQLite; comprehensive capability evidence, review/reset UX, and Drive two-way sync remain absent. |
 | H | Compatibility and device qualification | **Not started** | Reproducible app/field matrix and documented OnePlus 13 / Android 16 evidence. |
 
 ## 5. Phase A audit checklist
@@ -118,7 +118,7 @@ Status meanings: **Not started**, **In progress**, **Blocked**, **Implemented (s
 - [x] Audit every accepted action for actual postcondition evidence and ambiguous outcomes.
 - [x] Audit retry safety for partial writes and irreversible send/submit operations.
 - [x] Map existing tests to positive, negative, ambiguous, privacy, and race conditions; add no duplicate test suite.
-- [x] Confirm Android manifest/service declarations and absence of a registered IME; detailed Android 16/OxygenOS qualification remains Phase D/H work.
+- [x] Confirm Android manifest/service declarations and later register the optional voice-first IME; detailed Android 16/OxygenOS qualification remains Phase H work.
 - [x] Audit current skill-memory schema, migration needs, and privacy boundaries.
 - [x] Audit current tree for Drive sync; implementation prerequisites and conflict design remain Phase G work.
 - [x] Produce a minimal file-by-file implementation sequence and record known limitations.
@@ -185,7 +185,7 @@ Observed direct edit path:
 
 The Accessibility service exposes focused-field operations for deleting, clearing, newline insertion, unique phrase replacement, selection, and undo. These are separate from the planned-task `TypeText` action model and need a complete parser/executor/caller map before consolidation.
 
-### Additional risks found during the call-path trace
+### Additional risks found during the call-path trace (2026-11-24 baseline; later source changes supersede several items)
 
 1. The planned-task typing verification binds the post-write observation to the same foreground package and exact focused text, but does not retain/compare a stable field identity or screen/window generation. A focus change to another field in the same app could make the observation insufficiently specific.
 2. `AccessibilityNodeQueries.findFocusedEditable` currently selects the first focused editable node found by depth-first traversal and excludes password nodes, but does not itself require `isVisibleToUser` and `isEnabled`. Some callers add these checks; others rely on the query result directly.
@@ -237,24 +237,24 @@ No finding above is permission to patch broadly. The remediation plan must prese
 | `VoiceCommandParserTest` | Explicit send remains distinct; range selection; copy/paste/select-all; type-text parsing; Arabic normalization and emoji handling | No unified typed action contract, task sequencing for replace/append/insert/search/structured input, or ambiguity policy matrix for every new action. |
 | `TextEditingPolicyTest` | Pure text transformations, Arabic word deletion, selection range validation, insertion, unique replacement, append spacing, short-lived undo rules | No Android target identity/focus/session lifecycle tests; no route selection or stale target tests. |
 | `VoiceTaskActionVerifierTest` | Verified success/failure/ambiguous classification, exact typed text/package checks, send evidence, search-result count helper | No proof that every real mutation caller uses the verifier; no stable target/window identity binding. |
-| `SkillLearningPolicyTest` | Smoothed confidence, retry budget, repeated success requirement, stale evidence, overflow/future timestamp handling | No structured field capability learning, route-specific evidence, privacy migration, SQLite, or Drive sync tests. |
+| `SkillLearningPolicyTest` | Smoothed confidence, retry budget, repeated success requirement, stale evidence, overflow/future timestamp handling | Field-observation policy tests were added 2026-11-26; end-to-end SQLite migration/retention, route-specific capability evidence, and Drive sync tests remain absent. |
 
 A repository path lookup for some anticipated executor/interaction test filenames returned 404; those test files are not assumed to exist. The existing unit-test sources above were inspected, but no test suite was run.
 
-### Phase A audit disposition
+### Phase A audit disposition (initial call-path review)
 
 The source-level call-path map now covers the main user-facing paths discovered in the tree: planned task typing/send, dictation append, direct text-edit commands, clipboard copy/paste, search-field entry/submission, and the shared Accessibility service/controller facade. Existing parser and pure-policy tests were mapped to their current coverage.
 
 Phase A is still open for a final targeted audit of the exact service facade methods, lifecycle/event generation signals, and the full retry/cancellation behavior around task typing. This remaining work is required before declaring the audit complete or changing runtime behavior.
 
 
-### Task retry, cancellation, and service facade review
+### Task retry, cancellation, and service facade review (historical 2026-11-24 baseline)
 
 - The task typing facade `SahabAccessibilityService.typeText` delegates to `AccessibilityTextEditingController.typeIntoFocusedField`, which returns the raw `ACTION_SET_TEXT` accepted Boolean. The task handler then waits 300 ms and verifies exact focused text plus same package before advancing.
 - Task retry occurs only when the initial Boolean is false, with a retry budget and a 700 ms delay. An accepted action with a mismatching/unavailable postcondition does **not** retry; the task stops and does not send. This is safer than retrying after every verification failure, but the Boolean still cannot explain why dispatch failed.
 - The delayed typing retry callback itself calls `runStep(index)`; generation/current-task protection is expected in the executor path and must be verified at that call boundary. The post-write verification callback explicitly checks `isCurrentTask(generation)`.
 - The message-composer-specific path delegates to `AccessibilityTextEditingController.typeIntoMessageField`; its full targeting logic remains a separate target-selection path and must be normalized under the same capability/identity policy.
-- The Accessibility service currently records package focus and screen context from Accessibility events, clears some screen/edit caches on package change, and clears transient state on service destruction. It does not yet expose a monotonically increasing interaction/window generation token that can be carried through an input transaction.
+- At the 2026-11-24 baseline, the Accessibility service had no interaction generation token. This was superseded by `InteractionGenerationTracker`, now connected to package/window/focus and scroll invalidation events.
 - The service facade exposes both raw Boolean and verified-pair text entry methods. Consolidation must preserve compatibility for existing callers while routing new orchestration through a richer result type.
 
 
