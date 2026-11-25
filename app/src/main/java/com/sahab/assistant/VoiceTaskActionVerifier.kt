@@ -121,4 +121,17 @@ internal object VoiceTaskActionVerifier {
         afterResults: List<String>
     ): Boolean =
         submitted && afterResults.any { it.isNotBlank() } && beforeResults != afterResults
+
+    fun webNavigationVerified(
+        openAccepted: Boolean,
+        externalWindowVisible: Boolean,
+        beforeUrl: String?,
+        afterUrl: String?,
+        requestedUrl: String
+    ): Boolean {
+        if (!openAccepted || !externalWindowVisible ||
+            afterUrl.isNullOrBlank() || requestedUrl.isBlank()
+        ) return false
+        return afterUrl != beforeUrl || afterUrl == requestedUrl
+    }
 }
