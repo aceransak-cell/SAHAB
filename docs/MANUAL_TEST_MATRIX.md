@@ -62,3 +62,15 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Search and ordinal-selection behavior is correct in every supported app/version tested.
 - [ ] Android provider offline behavior has been tested without network access and documented; do not claim offline support unless it passed.
 - [ ] Record device model, Android build, app versions, failures, and reproduction steps before release.
+
+## Universal interaction engine qualification (added 2026-11-26)
+- [ ] Enable SAHAB IME manually in Android Settings, select it for a test editor, then restore the user's preferred keyboard; confirm SAHAB never changes the default keyboard without the user's action.
+- [ ] With an ordinary non-sensitive editor focused, verify the Accessibility route writes once and reports success only after exact same-target postcondition evidence.
+- [ ] Repeat with two focused editors, a hidden/disabled editor, password field, OTP field, and protected field; confirm SAHAB refuses ambiguous or sensitive targets.
+- [ ] Start a write transaction, scroll the application screen, then attempt to reuse the earlier target snapshot; confirm generation invalidation rejects it.
+- [ ] Start IME dictation, switch app or editor before recognition completes, then deliver a test result; confirm the stale route/target is rejected and no alternate editor receives text.
+- [ ] Exercise IME commit with text, number, phone, date/time, password, numeric-password, empty, oversized, changed-selection, and detached-editor cases; record actual InputConnection behavior by app.
+- [ ] Open a Compose-backed and a WebView-backed app; record whether Accessibility exposes editors, whether OCR is available, and whether vision candidates can be mapped to live unique Accessibility elements.
+- [ ] Confirm accepted-but-unverified WRITE/PASTE/SELECT/SEARCH mutations are not automatically repeated and do not proceed to SEND/SUBMIT.
+- [ ] Verify learning records contain only app/action/screen fingerprints and aggregate outcomes; no hint text, labels, message payload, transcript, screenshot, or OCR text is persisted.
+- [ ] Record app package/version, Android build, route, evidence source, outcome reason code, and reproduction steps for each failure.
