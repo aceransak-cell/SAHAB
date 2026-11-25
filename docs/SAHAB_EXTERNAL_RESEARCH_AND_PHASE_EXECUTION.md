@@ -41,7 +41,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 ### Android execution design
 
 - A user-triggered search runs asynchronously on a worker thread; it must not block the voice service/main thread. The existing cancel-task path invalidates pending Google Search and article-summary generations, disconnects the active HTTP connection (including URL Context and each article chunk request), and suppresses late callbacks.
-- A heads-up notification delivers the short summary while the user remains in the foreground app. Tapping it opens a full SAHAB result page with source links.
+- A heads-up notification delivers the short summary while the user remains in the foreground app. Tapping it opens a full SAHAB result page with source links. The Gemini settings screen requests the Android 13+ notification runtime permission and links to app notification settings when permission/channel access is denied.
 - The Gemini key is user-provided, never committed to Git, and stored encrypted using Android Keystore AES-GCM. Article URL Context rejects localhost, private-network IPs, IPv6 literals and local/internal/test hostnames before sending URLs to Google.
 - Search and summary requests have bounded timeouts/retries and explicit messages for missing key, offline, quota, authentication and provider failures.
 - Public article extraction scrolls incrementally to trigger lazy-loaded sections, waits for article text and document height to stabilize across three bottom passes, uses Schema.org Article.articleBody JSON-LD when the visible DOM lacks a suitable article node, and honors paywall/isAccessibleForFree=false signals rather than bypassing access controls.
@@ -130,6 +130,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 8. Android background-task decision guide: https://developer.android.com/develop/background-work/background-tasks
 9. Android foreground-service behavior and notification requirements: https://developer.android.com/develop/background-work/services
 10. Android 16 foreground-service changes: https://developer.android.com/develop/background-work/services/fgs/changes
+16. Android 13+ notification runtime permission: https://developer.android.com/develop/ui/views/notifications/notification-permission
 11. Android WebView evaluateJavascript contract: https://developer.android.com/reference/android/webkit/WebView
 12. Schema.org Article.articleBody definition: https://schema.org/articleBody
 13. Schema.org Article and NewsArticle types: https://schema.org/Article and https://schema.org/NewsArticle
