@@ -97,12 +97,16 @@ class NavigationKnowledgeSummaryTest {
         val otp = field(hint = "رمز التحقق")
         val password = field(password = true)
         val disabled = field(enabled = false)
+        val passwordHint = field(hint = "Password")
+        val cardNumber = field(hint = "Card number")
 
         assertTrue(FieldObservationPolicy.isSafeCandidate(search))
         assertEquals("search", FieldObservationPolicy.role(search))
         assertFalse(FieldObservationPolicy.isSafeCandidate(otp))
         assertFalse(FieldObservationPolicy.isSafeCandidate(password))
         assertFalse(FieldObservationPolicy.isSafeCandidate(disabled))
+        assertFalse(FieldObservationPolicy.isSafeCandidate(passwordHint))
+        assertFalse(FieldObservationPolicy.isSafeCandidate(cardNumber))
     }
 
     @Test
