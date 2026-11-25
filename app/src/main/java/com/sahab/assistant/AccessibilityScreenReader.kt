@@ -104,7 +104,7 @@ internal class AccessibilityScreenReader(
                                 .any { token -> ocrResult.text.contains(token, ignoreCase = true) }
                             if (classifierBitmap == null || ocrAlreadyNamesBack) {
                                 classifierBitmap?.let { if (!it.isRecycled) it.recycle() }
-                                publishWithCloudVision(baseText, accessibilityText, ocrResult.text, cloudVisionBitmap, callback)
+                                publishWithCloudVision(baseText, accessibilityText, ocrResult.text, cloudVisionBitmap, snapshot, capturedSignature, callback)
                                 return@recognize
                             }
 
@@ -152,6 +152,8 @@ internal class AccessibilityScreenReader(
                                     accessibilityText,
                                     ocrResult.text,
                                     cloudVisionBitmap,
+                                    snapshot,
+                                    capturedSignature,
                                     callback
                                 )
                             }
@@ -180,6 +182,8 @@ internal class AccessibilityScreenReader(
         accessibilityMap: String,
         ocrText: String,
         screenshot: Bitmap?,
+        snapshot: ScreenSemanticSnapshot,
+        screenSignature: String,
         callback: (String) -> Unit
     ) {
         if (screenshot == null) {
@@ -193,9 +197,22 @@ internal class AccessibilityScreenReader(
             ocrText
         ) { outcome ->
             if (!screenshot.isRecycled) screenshot.recycle()
+            if (outcome is GeminiScreenVisionClient.Outcome.Success && outcome.controls.isNotEmpty()) {
+                val currentRoot = service.currentApplicationRoot()
+                val currentPackage = currentRoot?.packageName?.toString().orEmpty()
+                val currentSignature = ScreenFingerprint.create(currentRoot)
+                if (currentPackage == snapshot.packageName && currentSignature == screenSignature) {
+                    ScreenVisionMemory.remember(snapshot, screenSignature, outcome.controls)
+                }
+            }
             val extra = when (outcome) {
-                is GeminiScreenVisionClient.Outcome.Success ->
-                    "تحليل بصري متعدد الوسائط للأزرار غير المسماة:\n${outcome.explanation}"
+                is GeminiScreenVisionClient.Outcome.Success -> {
+                    val learnedCount = outcome.controls.count { it.confidence >= 0.88f }
+                    "تحليل بصري متعدد الوسائط للأزرار غير المسماة:\n" +
+                        outcome.explanation +
+                        if (learnedCount > 0) "\nتم ربط $learnedCount وصفاً بعناصر Accessibility حية لهذه الشاشة فقط." else
+                            "\nلم تتوفر مطابقة هندسية فريدة تسمح بتعلم أسماء قابلة للاستخدام."
+                }
                 is GeminiScreenVisionClient.Outcome.Failure ->
                     "تعذر إكمال التحليل البصري الإضافي: ${outcome.message}"
             }
