@@ -304,8 +304,11 @@ internal class AccessibilityInteractionController(
             return
         }
 
-        val rootCurrent = service.currentApplicationRoot()
-        if (rootCurrent?.packageName?.toString() != packageBefore ||
+        val rootCurrent = service.currentApplicationRoot() ?: run {
+            callback(false)
+            return
+        }
+        if (rootCurrent.packageName?.toString() != packageBefore ||
             screenFingerprint() != signatureBefore
         ) {
             callback(false)
