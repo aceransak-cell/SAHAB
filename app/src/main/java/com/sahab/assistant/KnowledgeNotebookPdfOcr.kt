@@ -142,6 +142,7 @@ internal object KnowledgeNotebookPdfOcr {
                 }
             }
         } finally {
+            pdfBytes.fill(0)
             temporaryPdf.delete()
         }
     }
