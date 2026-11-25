@@ -671,3 +671,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 
 - `UniversalInteractionActionMapper` now preserves the actual task/command kind for app launch, URL open, click, long-press, drag, scroll, media control, search, write and Send instead of collapsing screen operations into generic navigation. Field capability admission explicitly rejects these non-editor actions.
 - Delayed navigation/gesture verification is bound to the exact live Accessibility service instance. If the service is unbound or destroyed before evidence collection, the result is ambiguous and cannot report success.
+
+- Direct voice commands for scroll, label/ordinal/reference taps, long-press, drag and Home/Back/Recents now consume `ActionVerificationResult` directly. They no longer reconstruct success from separate Boolean callback values in the command executor.
