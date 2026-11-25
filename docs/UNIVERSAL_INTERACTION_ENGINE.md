@@ -668,3 +668,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - `ActionVerificationResult` now carries a typed action kind in addition to outcome, evidence source and reason code. App launch, in-app tap, explicit URL open, named-app search, and both task/direct Send paths populate it; the legacy Boolean compatibility APIs remain and are still part of the migration audit.
 
 - The delayed accessibility verifier now returns the shared typed result for global navigation, long-press and drag. Compatibility callbacks still exist, while new companion APIs expose action kind, dispatch acceptance, outcome, evidence source and reason code to callers that need structured handling.
+
+- `UniversalInteractionActionMapper` now preserves the actual task/command kind for app launch, URL open, click, long-press, drag, scroll, media control, search, write and Send instead of collapsing screen operations into generic navigation. Field capability admission explicitly rejects these non-editor actions.
