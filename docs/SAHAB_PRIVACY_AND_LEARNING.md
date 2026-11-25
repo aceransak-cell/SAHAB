@@ -91,4 +91,4 @@ These are source-level privacy and learning controls. They have not been verifie
 
 - Send dispatch rechecks package, exact composer payload, focused-editor identity/generation, and the unique Send control's content-free identity immediately before the click. No message content is added to the learning store; payload equality is transient authorization evidence only.
 
-- The active task keeps only the expected foreground package in memory to prevent cross-app step drift. This package binding is cleared at completion/cancellation and is not stored in the learning database or checkpoint payload.
+- The active task keeps an expected foreground package in memory to prevent cross-app step drift; that in-memory binding is cleared at completion/cancellation and is not stored as a learning observation or command payload. The separate interruption checkpoint may retain only the package name as progress metadata, alongside step counts and a timestamp; it never stores task text or URLs.
