@@ -35,11 +35,17 @@ internal object GoogleSearchCommandParser {
             .find(query)?.groupValues?.get(1)?.trim()
             ?: return false
         val aliases = AppAliasCatalog.aliases.keys + AppAliasCatalog.aliases.values
-        val normalizedSuffix = AppCatalog.normalize(suffix)
-        if (aliases.any { AppCatalog.normalize(it) == normalizedSuffix }) return true
-        val parts = suffix.split(Regex("\\s+و\\s*")).map { AppCatalog.normalize(it) }
+        fun normalizeSource(value: String): String = AppCatalog.normalize(
+            value.trim()
+                .removePrefix("تطبيق ")
+                .removePrefix("التطبيق ")
+                .removePrefix("برنامج ")
+        )
+        val normalizedSuffix = normalizeSource(suffix)
+        if (aliases.any { normalizeSource(it) == normalizedSuffix }) return true
+        val parts = suffix.split(Regex("\\s+و\\s*")).map { normalizeSource(it) }
         return parts.size in 2..4 && parts.all { part ->
-            aliases.any { AppCatalog.normalize(it) == part }
+            aliases.any { normalizeSource(it) == part }
         }
     }
 
