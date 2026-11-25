@@ -88,7 +88,7 @@ class NavigationKnowledgeSummaryTest {
         val summary = NavigationKnowledgeSummary.render(
             NavigationKnowledgeStats(145, 15, 7, 2, 1, 0, observedFieldCandidates = 9)
         )
-        assertTrue(summary.contains("مرشحات حقول مرصودة: 9"))
+        assertTrue(summary.contains("حقول مرصودة فريدة: 9"))
     }
 
     @Test
