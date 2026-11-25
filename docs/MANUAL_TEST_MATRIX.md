@@ -74,3 +74,6 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Confirm accepted-but-unverified WRITE/PASTE/SELECT/SEARCH mutations are not automatically repeated and do not proceed to SEND/SUBMIT.
 - [ ] Verify learning records contain only app/action/screen fingerprints and aggregate outcomes; no hint text, labels, message payload, transcript, screenshot, or OCR text is persisted.
 - [ ] Record app package/version, Android build, route, evidence source, outcome reason code, and reproduction steps for each failure.
+- [ ] Request «اقرأ الشاشة» and explicit screen OCR in several apps; confirm visible/enabled/non-sensitive editable field candidates are counted in NavigationKnowledgeStore by app version and structural signature.
+- [ ] Confirm the field catalog excludes password, OTP, PIN, and payment-card fields and stores no labels, hints, typed values, OCR text, screenshots, transcripts, or message bodies.
+- [ ] Confirm automatic OCR used only as a click-resolution fallback does not write field observations; catalog writes occur only for explicit screen read/OCR requests.
