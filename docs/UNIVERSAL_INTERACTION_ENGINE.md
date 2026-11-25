@@ -653,3 +653,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Both named-app and current-app search use this bound path. Current-app search also refuses to migrate to a different foreground app during retries.
 - Retry is limited to pre-mutation field-discovery/focus failures. An accepted-but-unverified search write, stale target, package mismatch, or uncertain submission is not repeated.
 - Result verification compares the visible candidate list before and after submission; unchanged prior results remain ambiguous.
+
+- The message sender API now requires both the expected foreground package and exact prechecked message text; there is no unbound/default send entry point. The live editor is re-resolved as a unique safe field in that same application window immediately before the click.
