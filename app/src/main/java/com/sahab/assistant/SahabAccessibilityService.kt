@@ -331,6 +331,20 @@ class SahabAccessibilityService : AccessibilityService() {
         }
     }
 
+    fun performCustomScreenActionVerifiedResult(
+        target: String,
+        actionLabel: String,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        actionVerifier().verifyResult(
+            actionKind = UniversalInteractionAction.CUSTOM_ACTION,
+            delayMillis = 700L,
+            action = { interactionController.performCustomAccessibilityAction(target, actionLabel) },
+            callback = callback,
+            requireSamePackage = true
+        )
+    }
+
     fun clickViewByIdVerifiedResult(
         viewId: String,
         callback: (ActionVerificationResult) -> Unit
@@ -912,6 +926,21 @@ class SahabAccessibilityService : AccessibilityService() {
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
         fun performCustomScreenAction(target: String, actionLabel: String): Boolean =
             instance?.performCustomAccessibilityAction(target, actionLabel) ?: false
+        fun performCustomScreenActionVerifiedResult(
+            target: String,
+            actionLabel: String,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        false, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_SERVICE_UNAVAILABLE", UniversalInteractionAction.CUSTOM_ACTION
+                    )
+                )
+            } else service.performCustomScreenActionVerifiedResult(target, actionLabel, callback)
+        }
         fun clickViewById(viewId: String): Boolean = instance?.clickByViewId(viewId) ?: false
         fun clickViewByIdVerifiedResult(
             viewId: String,
