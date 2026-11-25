@@ -102,7 +102,9 @@ Official sources:
 
 ### N2 — Multi-provider research routing
 - Preserve Gemini as the current default.
-- Add DeepSeek, Perplexity Agent API and Claude as optional providers with separate encrypted API keys and provider status indicators.
+- Source-level DeepSeek web-search adapter is now present: standalone Search API retrieval plus Chat Completions synthesis, with citations sourced only from structured search results. It has not been built or live-tested.
+- Article URL reading remains on Gemini URL Context; DeepSeek article fetching is not yet wired into the article reader.
+- Add Perplexity Agent API and Claude as optional providers with separate encrypted API keys and provider status indicators.
 - User-selected provider first; optional fallback only after a clear provider error and only if the user has enabled fallback.
 - Normalize answer text, source citations, retrieval status, errors, cancellation and usage metadata into one internal result type.
 - Never silently send a private notebook or screen payload to a second provider.
@@ -139,7 +141,7 @@ Official sources:
 
 1. Fix existing P1 article/search correctness defects before introducing another provider.
 2. Implement provider-neutral result/citation/status contracts and regression tests.
-3. Add DeepSeek encrypted key storage and explicit provider settings; test only after the user supplies a key and authorizes network validation.
+3. DeepSeek encrypted key storage, explicit provider selection and a source-level web-search adapter are present; test only after the user supplies a key and authorizes network validation.
 4. Add native notebook metadata and notes locally before remote file indexing.
 5. Add Gemini File Search Store lifecycle and source ingestion with explicit upload consent.
 6. Add DeepSeek web research as an optional provider and normalize citations.
