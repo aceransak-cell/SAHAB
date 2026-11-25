@@ -90,7 +90,7 @@ internal class VoiceTaskTextInputHandler(
         }
         val textToVerify = focusedText
         val beforeSignature = SahabAccessibilityService.currentScreenSignature()
-        val sendAccepted = SahabAccessibilityService.sendMessage()
+        val sendAccepted = SahabAccessibilityService.sendMessage(targetPackage)
         if (!sendAccepted) {
             finish("لم أتحقق من تنفيذ الإرسال؛ أبقيت المهمة متوقفة لتجنب إرسال مكرر.", null)
         } else {
