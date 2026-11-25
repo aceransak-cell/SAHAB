@@ -412,17 +412,24 @@ class KnowledgeNotebookActivity : Activity() {
 
     private fun showQuestionDialog(notebook: KnowledgeNotebook) {
         val allSelected = store.listSources(notebook.id).filter { it.selected }
-        val selected = allSelected.filter { it.kind != KnowledgeNotebookStore.SOURCE_PDF }
+        val selectedPdfs = allSelected.filter { it.kind == KnowledgeNotebookStore.SOURCE_PDF }
+        val selectedText = allSelected.filter { it.kind != KnowledgeNotebookStore.SOURCE_PDF }
         if (allSelected.isEmpty()) {
             toast("حدد مصدراً واحداً على الأقل أولاً.")
             return
         }
-        if (selected.isEmpty()) {
-            toast("المصادر المحددة ملفات PDF فقط. تحليل PDF داخل Gemini لم يُفعّل بعد.")
+        if (selectedPdfs.size > 3) {
+            toast("يمكن تحليل ثلاثة ملفات PDF كحد أقصى في السؤال الواحد.")
             return
         }
-        if (selected.size != allSelected.size) {
-            toast("سيُستبعد PDF من هذا السؤال لأنه محفوظ محلياً ولم يُفعّل تحليله بعد.")
+        if (selectedText.isNotEmpty() && NotebookQuestionComposer.buildPrompt(
+                notebook.title,
+                "تحقق من جاهزية المصادر",
+                selectedText.map { NotebookPromptSource(it.title, it.content) }
+            ) == null
+        ) {
+            toast("حجم النصوص المحددة يتجاوز حد السؤال؛ قلّل عدد المصادر أو محتواها.")
+            return
         }
         val questionInput = EditText(this).apply {
             hint = "ما السؤال الذي تريد الإجابة عنه من هذه المصادر؟"
@@ -438,12 +445,8 @@ class KnowledgeNotebookActivity : Activity() {
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("متابعة") { _, _ ->
                 val question = questionInput.text?.toString().orEmpty()
-                val promptSources = selected.map { NotebookPromptSource(it.title, it.content) }
-                if (NotebookQuestionComposer.buildPrompt(notebook.title, question, promptSources) == null) {
-                    toast("السؤال أو حجم المصادر المحددة يتجاوز الحدود؛ قلّل عدد المصادر أو محتواها.")
-                } else {
-                    confirmSendToGemini(notebook, question, selected)
-                }
+                if (question.isBlank()) toast("اكتب سؤالاً أولاً.")
+                else confirmSendToGemini(notebook, question, allSelected)
             }
             .show()
     }
@@ -453,12 +456,18 @@ class KnowledgeNotebookActivity : Activity() {
         question: String,
         selected: List<KnowledgeSource>
     ) {
-        val sourceNames = selected.joinToString("\n") { "• ${it.title}" }
+        val sourceNames = selected.joinToString("\n") { source ->
+            val kind = if (source.kind == KnowledgeNotebookStore.SOURCE_PDF) {
+                "PDF · ${pdfSizeFromDescriptor(source.content)} بايت"
+            } else "نص"
+            "• ${source.title} ($kind)"
+        }
         AlertDialog.Builder(this)
             .setTitle("تأكيد إرسال المصادر إلى Gemini")
             .setMessage(
-                "سيُرسل نص المصادر المحددة أدناه وسؤالك إلى Google Gemini لمعالجة الإجابة. " +
-                    "لن تُرسل المصادر غير المحددة. لا تتابع إذا كانت تحتوي على معلومات لا تريد مشاركتها.\n\n" +
+                "سيُرسل نص المصادر المحددة وملفات PDF نفسها إلى Google Gemini لتحليل النصوص والصور والجداول والصفحات الممسوحة ضوئياً. " +
+                    "الملفات تُرسل ضمن هذا الطلب فقط ولا تُحفظ كدفتر سحابي. لن تُرسل المصادر غير المحددة. " +
+                    "لا تتابع إذا كانت تحتوي على معلومات لا تريد مشاركتها.\n\n" +
                     sourceNames
             )
             .setNegativeButton("إلغاء", null)
@@ -473,21 +482,35 @@ class KnowledgeNotebookActivity : Activity() {
         question: String,
         selected: List<KnowledgeSource>
     ) {
+        val selectedText = selected.filter { it.kind != KnowledgeNotebookStore.SOURCE_PDF }
+        val selectedPdfSources = selected.filter { it.kind == KnowledgeNotebookStore.SOURCE_PDF }
+        val pdfInputs = mutableListOf<NotebookPdfPromptSource>()
+        var totalPdfBytes = 0L
+        for (source in selectedPdfSources) {
+            val pdfId = pdfIdFromDescriptor(source.content)
+            val bytes = pdfId?.let { KnowledgeNotebookPdfVault.readDecrypted(this, it) }
+            if (bytes == null) {
+                toast("تعذر فك ملف PDF «${source.title}». تحقق من سلامته أو أعد استيراده.")
+                return
+            }
+            totalPdfBytes += bytes.size
+            if (totalPdfBytes > 12L * 1024 * 1024) {
+                toast("إجمالي ملفات PDF المحددة يتجاوز 12 MiB. أزل بعض الملفات ثم أعد السؤال.")
+                return
+            }
+            pdfInputs += NotebookPdfPromptSource(source.title, bytes)
+        }
         progressDialog = ProgressDialog(this).apply {
-            setMessage("يفحص Gemini المصادر المحددة...")
+            setMessage("يفحص Gemini النصوص وملفات PDF المحددة...")
             setCancelable(true)
             setOnCancelListener { GeminiSearchClient.cancelPendingSearches() }
             show()
         }
-        GeminiSearchClient.answerNotebookQuestion(
-            this,
-            notebook.title,
-            question,
-            selected.map { NotebookPromptSource(it.title, it.content) }
-        ) { outcome ->
+        val textInputs = selectedText.map { NotebookPromptSource(it.title, it.content) }
+        val callback: (GeminiSearchClient.Outcome) -> Unit = callback@{ outcome ->
             progressDialog?.dismiss()
             progressDialog = null
-            if (isFinishing || isDestroyed) return@answerNotebookQuestion
+            if (isFinishing || isDestroyed) return@callback
             when (outcome) {
                 is GeminiSearchClient.Outcome.Failure -> toast(outcome.message)
                 is GeminiSearchClient.Outcome.Success -> {
@@ -498,7 +521,7 @@ class KnowledgeNotebookActivity : Activity() {
                         .setTitle("إجابة دفتر المعرفة")
                         .setMessage(
                             "$answer\n\nالمصادر المحددة:\n$refs" +
-                                "\n\nملاحظة: أرقام المصادر مراجع مقترحة من النموذج وليست اقتباسات حرفية تم التحقق منها؛ راجع النص الأصلي عند الحاجة."
+                                "\n\nتنبيه: أرقام المصادر وأرقام الصفحات التي يذكرها النموذج ليست اقتباسات حرفية تم التحقق منها آلياً؛ راجع المستند الأصلي قبل الاعتماد عليها."
                         )
                         .setNegativeButton("إغلاق", null)
                         .setPositiveButton("حفظ الإجابة كملحوظة") { _, _ ->
@@ -519,6 +542,15 @@ class KnowledgeNotebookActivity : Activity() {
                         .show()
                 }
             }
+        }
+        if (pdfInputs.isNotEmpty()) {
+            GeminiSearchClient.answerNotebookQuestionWithPdfs(
+                this, notebook.title, question, textInputs, pdfInputs, callback
+            )
+        } else {
+            GeminiSearchClient.answerNotebookQuestion(
+                this, notebook.title, question, textInputs, callback
+            )
         }
     }
 
