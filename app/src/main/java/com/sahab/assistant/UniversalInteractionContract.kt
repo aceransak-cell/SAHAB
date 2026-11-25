@@ -221,6 +221,49 @@ internal object InputMethodRoutePolicy {
     private const val TYPE_TEXT_VARIATION_WEB_PASSWORD = 0x000000e0
     private const val TYPE_NUMBER_VARIATION_PASSWORD = 0x00000010
 
+    /**
+     * Derives sensitivity from transient EditorInfo metadata. Metadata is never
+     * copied into the editor snapshot or persisted; unknown/unclassified input
+     * remains governed by the explicit route policy and password input flags.
+     */
+    fun classifySensitivity(
+        inputType: Int,
+        hintText: String?,
+        label: String?,
+        privateImeOptions: String?
+    ): InteractionFieldSensitivity {
+        val inputClass = inputType and TYPE_MASK_CLASS
+        val variation = inputType and TYPE_MASK_VARIATION
+        if (variation == TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            (inputClass == TYPE_CLASS_NUMBER && variation == TYPE_NUMBER_VARIATION_PASSWORD)
+        ) return InteractionFieldSensitivity.PASSWORD
+
+        val metadata = listOf(hintText.orEmpty(), label.orEmpty(), privateImeOptions.orEmpty())
+            .joinToString(" ").lowercase()
+        if (containsAny(
+                metadata, "password", "passwd", "passphrase", "كلمة المرور",
+                "كلمه المرور", "الرقم السري", "رقم سري", "رمز سري"
+            )
+        ) return InteractionFieldSensitivity.PASSWORD
+        if (containsAny(
+                metadata, "otp", "one-time-code", "one_time_code", "verification",
+                "security code", "passcode", "sms code", "رمز التحقق",
+                "رمز تحقق", "رمز لمرة واحدة", "كود التحقق", "رمز الدخول"
+            )
+        ) return InteractionFieldSensitivity.ONE_TIME_CODE
+        if (containsAny(
+                metadata, "credit card", "credit_card", "card number", "card_number",
+                "cvv", "cvc", "iban", "بطاقة ائتمان", "رقم البطاقة", "رمز البطاقة"
+            ) || Regex("(^|[^a-z0-9])pin([^a-z0-9]|$)").containsMatchIn(metadata)
+        ) return InteractionFieldSensitivity.PROTECTED
+        return InteractionFieldSensitivity.NORMAL
+    }
+
+    private fun containsAny(value: String, vararg terms: String): Boolean =
+        terms.any(value::contains)
+
     fun canCommitText(
         editor: InputMethodEditorSnapshot,
         textLength: Int
