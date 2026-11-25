@@ -141,7 +141,12 @@ class KnowledgeNotebookActivity : Activity() {
                     KnowledgeNotebookStore.SOURCE_PDF -> "ملف PDF مشفّر محلياً"
                     else -> "نص / ملاحظة"
                 }
-                row.addView(paragraph("$sourceKindLabel · ${source.content.length} حرفاً"))
+                val sourceDetail = if (source.kind == KnowledgeNotebookStore.SOURCE_PDF) {
+                    "ملف محفوظ محلياً · ${pdfSizeFromDescriptor(source.content)} بايت"
+                } else {
+                    "$sourceKindLabel · ${source.content.length} حرفاً"
+                }
+                row.addView(paragraph(sourceDetail))
                 row.addView(actionButton("حذف هذا المصدر") {
                     AlertDialog.Builder(this)
                         .setMessage("حذف المصدر «${source.title}» من هذا الدفتر؟")
@@ -301,6 +306,9 @@ class KnowledgeNotebookActivity : Activity() {
     private fun pdfIdFromDescriptor(value: String): String? =
         value.takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(1)
 
+    private fun pdfSizeFromDescriptor(value: String): String =
+        value.takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(2) ?: "غير معروف"
+
     private fun importTextFile(id: String, uri: Uri) {
         val bytes = runCatching {
             contentResolver.openInputStream(uri)?.use { input ->
@@ -395,12 +403,16 @@ class KnowledgeNotebookActivity : Activity() {
     private fun showQuestionDialog(notebook: KnowledgeNotebook) {
         val allSelected = store.listSources(notebook.id).filter { it.selected }
         val selected = allSelected.filter { it.kind != KnowledgeNotebookStore.SOURCE_PDF }
-        if (allSelected.any { it.kind == KnowledgeNotebookStore.SOURCE_PDF }) {
-            toast("ملفات PDF محفوظة محلياً، لكن تحليلها داخل Gemini لم يُفعّل بعد. أزل تحديد ملفات PDF للسؤال عن بقية المصادر.")
-        }
-        if (selected.isEmpty()) {
+        if (allSelected.isEmpty()) {
             toast("حدد مصدراً واحداً على الأقل أولاً.")
             return
+        }
+        if (selected.isEmpty()) {
+            toast("المصادر المحددة ملفات PDF فقط. تحليل PDF داخل Gemini لم يُفعّل بعد.")
+            return
+        }
+        if (selected.size != allSelected.size) {
+            toast("سيُستبعد PDF من هذا السؤال لأنه محفوظ محلياً ولم يُفعّل تحليله بعد.")
         }
         val questionInput = EditText(this).apply {
             hint = "ما السؤال الذي تريد الإجابة عنه من هذه المصادر؟"
