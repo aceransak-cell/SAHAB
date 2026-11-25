@@ -28,6 +28,26 @@ class InteractionGenerationTrackerTest {
     }
 
     @Test
+    fun rootlessWindowTransitionInvalidatesOutstandingTargets() {
+        val tracker = InteractionGenerationTracker()
+        val before = tracker.observeEvent("app", invalidatingEvent = false)
+        val invalidated = tracker.observeEvent(null, invalidatingEvent = true)
+        val afterReappearance = tracker.observeEvent("app", invalidatingEvent = false)
+
+        assertEquals(before + 1L, invalidated)
+        assertEquals(invalidated + 1L, afterReappearance)
+    }
+
+    @Test
+    fun rootlessNonInvalidatingEventDoesNotDiscardCurrentGeneration() {
+        val tracker = InteractionGenerationTracker()
+        val before = tracker.observeEvent("app", invalidatingEvent = false)
+        val unchanged = tracker.observeEvent(null, invalidatingEvent = false)
+
+        assertEquals(before, unchanged)
+    }
+
+    @Test
     fun serviceInvalidationAdvancesGenerationAndClearsPackageObservation() {
         val tracker = InteractionGenerationTracker()
         val first = tracker.observe("app", windowOrFocusChanged = false)
