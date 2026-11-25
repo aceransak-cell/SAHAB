@@ -16,6 +16,11 @@ internal object GoogleSearchCommandParser {
         }?.trim()
         if (!explicitQuery.isNullOrBlank()) return command(explicitQuery)
 
+        val internetQuery = Regex(
+            "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:في|على)\\s+(?:النت|الانترنت|الإنترنت|الويب)\\s+(?:عن|على|علي)?\\s*(.+)$"
+        ).find(text)?.groupValues?.get(1)?.trim()
+        if (!internetQuery.isNullOrBlank()) return command(internetQuery)
+
         val genericQuery = Regex(
             "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+)$"
         ).find(text)?.groupValues?.get(1)?.trim()
