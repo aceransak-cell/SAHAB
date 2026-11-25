@@ -694,6 +694,22 @@ class SahabAccessibilityService : AccessibilityService() {
             if (service == null) callback(false, false)
             else service.scrollVerified(direction, steps, fraction, callback)
         }
+        fun scrollCurrentScreenVerifiedResult(
+            direction: SahabCommand.Direction,
+            steps: Int,
+            fraction: Float,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        false, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_SERVICE_UNAVAILABLE", UniversalInteractionAction.SCROLL
+                    )
+                )
+            } else service.scrollVerifiedResult(direction, steps, fraction, callback)
+        }
         fun navigate(action: SahabCommand.Navigation): Boolean = instance?.performNavigation(action) ?: false
         fun navigateVerified(action: SahabCommand.Navigation, callback: (Boolean, Boolean) -> Unit) {
             val service = instance
@@ -768,13 +784,52 @@ class SahabAccessibilityService : AccessibilityService() {
             val service = instance
             if (service == null) callback(false, false) else service.clickOrdinalVerified(index, callback)
         }
+        fun clickScreenOrdinalVerifiedResult(
+            index: Int,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        false, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_SERVICE_UNAVAILABLE", UniversalInteractionAction.CLICK
+                    )
+                )
+            } else service.clickOrdinalVerifiedResult(index, callback)
+        }
         fun clickScreenElementVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
             val service = instance
             if (service == null) callback(false, false) else service.clickLabelVerified(target, callback)
         }
+        fun clickScreenElementVerifiedResult(
+            target: String,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        false, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_SERVICE_UNAVAILABLE", UniversalInteractionAction.CLICK
+                    )
+                )
+            } else service.clickLabelVerifiedResult(target, callback)
+        }
         fun clickLastVerifiedTarget(callback: (Boolean, Boolean) -> Unit) {
             val service = instance
             if (service == null) callback(false, false) else service.clickReferenceVerified(callback)
+        }
+        fun clickLastVerifiedTargetResult(callback: (ActionVerificationResult) -> Unit) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        false, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_SERVICE_UNAVAILABLE", UniversalInteractionAction.CLICK
+                    )
+                )
+            } else service.clickReferenceVerifiedResult(callback)
         }
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
         internal fun typeSearchTextTransaction(
