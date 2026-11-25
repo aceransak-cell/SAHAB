@@ -11,6 +11,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
+import java.util.concurrent.Executors
 
 internal data class NavigationKnowledgeStats(
     val appPackageRecords: Int,
@@ -92,8 +93,10 @@ internal object FieldObservationPolicy {
             .joinToString(" ").lowercase()
         return containsAny(
             hints, "otp", "one-time-code", "one_time_code", "verification",
-            "passcode", "security code", "رمز التحقق", "رمز تحقق",
-            "رمز لمرة واحدة", "كود التحقق", "رمز الدخول"
+            "passcode", "security code", "password", "passwd", "passphrase", "pin",
+            "credit_card", "card number", "cvv", "cvc", "كلمة المرور", "كلمه المرور",
+            "الرقم السري", "رقم سري", "رمز سري", "بطاقة ائتمان", "رمز التحقق",
+            "رمز تحقق", "رمز لمرة واحدة", "كود التحقق", "رمز الدخول"
         )
     }
 
@@ -210,6 +213,15 @@ internal object NavigationKnowledgeStore {
      * read the live screen. Values and labels are never persisted; field and
      * screen identities are one-way hashes of structural metadata.
      */
+    private val fieldObservationExecutor = Executors.newSingleThreadExecutor()
+
+    fun enqueueFieldObservations(context: Context, snapshot: ScreenSemanticSnapshot) {
+        val appContext = context.applicationContext
+        fieldObservationExecutor.execute {
+            recordFieldObservations(appContext, snapshot)
+        }
+    }
+
     @Synchronized
     fun recordFieldObservations(context: Context, snapshot: ScreenSemanticSnapshot): Int {
         val packageName = snapshot.packageName
