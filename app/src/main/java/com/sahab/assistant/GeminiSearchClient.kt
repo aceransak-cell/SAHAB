@@ -37,7 +37,8 @@ internal object GeminiSearchClient {
     private const val READ_TIMEOUT_MS = 60_000
     private const val MAX_RETRIES = 2
     private const val MIN_ARTICLE_CHARS = 500
-    private const val MAX_CHUNK_CHARS = 12_000\n    private const val MAX_INLINE_PDF_BYTES = 12 * 1024 * 1024
+    private const val MAX_CHUNK_CHARS = 12_000
+    private const val MAX_INLINE_PDF_BYTES = 12 * 1024 * 1024
     private const val MAX_CHUNKS = 20
     private val retryableCodes = setOf(429, 500, 502, 503, 504)
     private val executor = Executors.newFixedThreadPool(2)
@@ -91,10 +92,7 @@ internal object GeminiSearchClient {
             return
         }
         val textPrompt = NotebookQuestionComposer.buildPrompt(notebookTitle, question, selectedSources)
-        if (selectedSources.isNotEmpty() && textPrompt == null) {
-            callback(Outcome.Failure("لم أعثر على مقاطع نصية مرتبطة بالسؤال ضمن المصادر المحددة، أو تجاوز المحتوى حدود المعالجة."))
-            return
-        }
+        // If no text passage matches, the PDF still remains a valid selected evidence source.
         val prompt = if (textPrompt != null) {
             textPrompt + "\n\n" +
                 "أرفق المستخدم ملفات PDF التالية ضمن السؤال نفسه: " +
@@ -155,7 +153,7 @@ internal object GeminiSearchClient {
                     } else {
                         val evidenceIndex = NotebookQuestionComposer.formatEvidenceIndex(evidence.passages)
                         callback(Outcome.Success(
-                            Answer("$safeText\\n\\nمقاطع الأدلة التي أُرسلت:\\n$evidenceIndex", emptyList())
+                            Answer("$safeText\n\nمقاطع الأدلة التي أُرسلت:\n$evidenceIndex", emptyList())
                         ))
                     }
                 }
@@ -341,7 +339,7 @@ internal object GeminiSearchClient {
     }
 
     internal fun splitIntoChunks(text: String, maxChars: Int): List<String> {
-        val paragraphs = text.split(Regex("\\n\\s*\\n+"))
+        val paragraphs = text.split(Regex("\n\\s*\n+"))
             .map { it.trim() }
             .filter { it.isNotBlank() }
         val chunks = mutableListOf<String>()
