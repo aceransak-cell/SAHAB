@@ -10,30 +10,37 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 internal object AccessibilityOcrTargetMapper {
 
+    internal data class ResolvedTarget(
+        val node: AccessibilityNodeInfo,
+        val bounds: Rect
+    )
+
     private data class ClickableBucket(
         val node: AccessibilityNodeInfo,
         val bounds: Rect,
         val labels: LinkedHashSet<String> = linkedSetOf()
     )
 
-    fun click(
+    fun resolve(
         root: AccessibilityNodeInfo,
         target: String,
         screenSignature: String,
-        metrics: DisplayMetrics,
-        dispatchClick: (Rect) -> Boolean
-    ): Boolean {
+        metrics: DisplayMetrics
+    ): ResolvedTarget? {
         val packageName = root.packageName?.toString().orEmpty()
-        val ocr = ScreenOcrMemory.current(packageName, screenSignature) ?: return false
-        if (ocr.meanConfidence < 35 || ocr.imageWidth <= 0 || ocr.imageHeight <= 0) return false
+        val ocr = ScreenOcrMemory.current(packageName, screenSignature) ?: return null
+        if (ocr.meanConfidence < 35 || ocr.imageWidth <= 0 || ocr.imageHeight <= 0) return null
 
         val scaleX = metrics.widthPixels.toFloat() / ocr.imageWidth.toFloat()
         val scaleY = metrics.heightPixels.toFloat() / ocr.imageHeight.toFloat()
         val clickables = mutableListOf<Pair<AccessibilityNodeInfo, Rect>>()
 
         fun collectClickable(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 30 || clickables.size >= 400 || !node.isVisibleToUser || node.isPassword) return
-            if (node.isClickable && node.isEnabled) {
+            if (depth > 30 || clickables.size >= 400 || !node.isVisibleToUser ||
+                !node.isEnabled || node.isPassword ||
+                node.packageName?.toString() != packageName
+            ) return
+            if (node.isClickable) {
                 val bounds = Rect()
                 node.getBoundsInScreen(bounds)
                 val minTouch = (24f * metrics.density).toInt()
@@ -72,17 +79,61 @@ internal object AccessibilityOcrTargetMapper {
                 enabled = bucket.node.isEnabled
             )
         }
-        val selection = ScreenTargetMatcher.resolve(target, candidates) ?: return false
-        val selected = buckets.values.elementAtOrNull(selection.index) ?: return false
-        if (!selected.node.isVisibleToUser || !selected.node.isEnabled) return false
+        val selection = ScreenTargetMatcher.resolve(target, candidates) ?: return null
+        val selected = buckets.values.elementAtOrNull(selection.index) ?: return null
+        if (selected.node.packageName?.toString() != packageName ||
+            !selected.node.isVisibleToUser || !selected.node.isEnabled ||
+            selected.node.isPassword
+        ) return null
 
         val currentBounds = Rect()
         selected.node.getBoundsInScreen(currentBounds)
         if (currentBounds.width() <= 0 || currentBounds.height() <= 0 ||
             currentBounds != selected.bounds
-        ) return false
+        ) return null
 
+        return ResolvedTarget(selected.node, Rect(selected.bounds))
+    }
+
+    fun click(
+        root: AccessibilityNodeInfo,
+        target: String,
+        screenSignature: String,
+        metrics: DisplayMetrics,
+        dispatchClick: (Rect) -> Boolean
+    ): Boolean {
+        val selected = resolve(root, target, screenSignature, metrics) ?: return false
         return selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) ||
             dispatchClick(Rect(selected.bounds))
+    }
+
+    /** Dispatches a live OCR-mapped target and reports actual gesture completion. */
+    fun clickAsync(
+        root: AccessibilityNodeInfo,
+        target: String,
+        screenSignature: String,
+        metrics: DisplayMetrics,
+        dispatchClick: (Rect, (Boolean) -> Unit) -> Unit,
+        callback: (Boolean) -> Unit
+    ) {
+        val selected = resolve(root, target, screenSignature, metrics)
+        if (selected == null) {
+            callback(false)
+            return
+        }
+        if (selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            callback(true)
+            return
+        }
+        val currentBounds = Rect()
+        selected.node.getBoundsInScreen(currentBounds)
+        if (selected.node.packageName?.toString() != root.packageName?.toString() ||
+            !selected.node.isVisibleToUser || !selected.node.isEnabled ||
+            selected.node.isPassword || currentBounds != selected.bounds
+        ) {
+            callback(false)
+            return
+        }
+        dispatchClick(Rect(selected.bounds), callback)
     }
 }
