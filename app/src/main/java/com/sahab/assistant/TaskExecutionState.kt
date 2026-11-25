@@ -20,6 +20,18 @@ class TaskExecutionState {
     private var currentStep = 0
     private var totalSteps = 0
     private var retryCount = 0
+    private var expectedForegroundPackage: String? = null
+
+    @Synchronized
+    fun expectedPackage(): String? = expectedForegroundPackage
+
+    @Synchronized
+    fun bindExpectedPackage(packageName: String): Boolean {
+        val normalized = packageName.trim().take(180)
+        if (normalized.isBlank()) return false
+        expectedForegroundPackage = normalized
+        return true
+    }
 
     @Synchronized
     fun start(stepCount: Int): Boolean {
@@ -28,6 +40,7 @@ class TaskExecutionState {
         currentStep = 0
         totalSteps = stepCount.coerceAtLeast(0)
         retryCount = 0
+        expectedForegroundPackage = null
         return true
     }
 
@@ -63,12 +76,14 @@ class TaskExecutionState {
         if (phase != Phase.CANCELLED) {
             currentStep = totalSteps
             phase = Phase.COMPLETED
+            expectedForegroundPackage = null
         }
     }
 
     @Synchronized
     fun cancel() {
         phase = Phase.CANCELLED
+        expectedForegroundPackage = null
     }
 
     @Synchronized
