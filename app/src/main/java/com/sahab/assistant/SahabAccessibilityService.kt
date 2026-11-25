@@ -612,8 +612,11 @@ class SahabAccessibilityService : AccessibilityService() {
     fun typeIntoFocusedField(value: String): Boolean =
         textEditingController.typeIntoFocusedField(value)
 
-    internal fun typeIntoFocusedFieldTransaction(value: String): UniversalInteractionResult =
-        textEditingController.typeIntoFocusedFieldTransaction(value)
+    internal fun typeIntoFocusedFieldTransaction(
+        value: String,
+        expectedPackage: String
+    ): UniversalInteractionResult =
+        textEditingController.typeIntoFocusedFieldTransaction(value, expectedPackage)
 
     fun deletePreviousWordInFocusedField(): Boolean =
         deletePreviousWordInFocusedFieldTransaction().isVerifiedSuccess
@@ -651,11 +654,14 @@ class SahabAccessibilityService : AccessibilityService() {
     internal fun undoLastTextEditTransaction(): UniversalInteractionResult =
         textEditingController.undoLastTextEditTransaction()
 
-    fun typeIntoMessageField(value: String): Boolean =
-        textEditingController.typeIntoMessageField(value)
+    fun typeIntoMessageField(value: String, expectedPackage: String): Boolean =
+        textEditingController.typeIntoMessageField(value, expectedPackage)
 
-    internal fun typeIntoMessageFieldTransaction(value: String): UniversalInteractionResult =
-        textEditingController.typeIntoMessageFieldTransaction(value)
+    internal fun typeIntoMessageFieldTransaction(
+        value: String,
+        expectedPackage: String
+    ): UniversalInteractionResult =
+        textEditingController.typeIntoMessageFieldTransaction(value, expectedPackage)
 
     fun screenContainsText(expected: String): Boolean =
         textEditingController.screenContainsText(expected)
@@ -1026,11 +1032,18 @@ class SahabAccessibilityService : AccessibilityService() {
         internal fun undoTextEditTransaction(): UniversalInteractionResult? =
             instance?.undoLastTextEditTransaction()
         fun typeText(value: String): Boolean = instance?.typeIntoFocusedField(value) ?: false
-        internal fun typeTextTransaction(value: String): UniversalInteractionResult? =
-            instance?.typeIntoFocusedFieldTransaction(value)
-        fun typeIntoMessageField(value: String): Boolean = instance?.typeIntoMessageField(value) ?: false
-        internal fun typeIntoMessageFieldTransaction(value: String): UniversalInteractionResult? =
-            instance?.typeIntoMessageFieldTransaction(value)
+        internal fun typeTextTransaction(
+            value: String,
+            expectedPackage: String
+        ): UniversalInteractionResult? =
+            instance?.typeIntoFocusedFieldTransaction(value, expectedPackage)
+        fun typeIntoMessageField(value: String, expectedPackage: String): Boolean =
+            instance?.typeIntoMessageField(value, expectedPackage) ?: false
+        internal fun typeIntoMessageFieldTransaction(
+            value: String,
+            expectedPackage: String
+        ): UniversalInteractionResult? =
+            instance?.typeIntoMessageFieldTransaction(value, expectedPackage)
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
         internal fun appendTextTransaction(
