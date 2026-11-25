@@ -307,6 +307,7 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Allow the in-app search resolver to consult a prior `search` role only when the live Accessibility field maps uniquely to the exact observed field; preserve all live target and sensitivity gates.
 - [x] Strengthen search-result verification so unchanged pre-existing results cannot prove a new search succeeded.
 - [x] Bind search typing and submission to the intended package, exact focused field snapshot, and exact query; refuse stale target/app changes and do not retry ambiguous accepted writes.
+- [x] Verify explicit web navigation against a visible changed/already-matching browser URL; an arbitrary external window no longer counts as proof.
 - [x] Remove current editor contents from search-field classification; use only semantic metadata and exact, fresh, app-scoped learned-role hints.
 - [x] Strengthen task-driven and direct explicit-send verification so visible text remaining in the composer cannot be mistaken for a sent message; require the composer to clear as independent evidence.
 - [x] Resolve Send controls from the foreground application window (not the IME/system active window) and require one unique focused safe editor before dispatch.
