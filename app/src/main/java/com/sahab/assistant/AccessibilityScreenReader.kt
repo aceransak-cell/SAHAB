@@ -195,7 +195,7 @@ internal class AccessibilityScreenReader(
             if (!screenshot.isRecycled) screenshot.recycle()
             val extra = when (outcome) {
                 is GeminiScreenVisionClient.Outcome.Success ->
-                    "تحليل بصري متعدد الوسائط للأزرار غير المسماة:\\n${outcome.explanation}"
+                    "تحليل بصري متعدد الوسائط للأزرار غير المسماة:\n${outcome.explanation}"
                 is GeminiScreenVisionClient.Outcome.Failure ->
                     "تعذر إكمال التحليل البصري الإضافي: ${outcome.message}"
             }
