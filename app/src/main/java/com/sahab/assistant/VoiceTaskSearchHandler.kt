@@ -127,6 +127,7 @@ internal class VoiceTaskSearchHandler(
                     saveStatus("تحققت من عبارة البحث داخل الحقل نفسه. أبحث الآن عن إجراء تنفيذ البحث...")
                     handler.postDelayed({
                         if (!isCurrentTask(generation)) return@postDelayed
+                        val resultsBeforeSubmit = SahabAccessibilityService.readInteractiveResults()
                         val submitted = SahabAccessibilityService.submitSearch()
                         SahabDiagnostics.record(context, "IN_APP_SEARCH", submitted)
                         if (!submitted) {
@@ -137,7 +138,11 @@ internal class VoiceTaskSearchHandler(
                         handler.postDelayed({
                             if (!isCurrentTask(generation)) return@postDelayed
                             val visibleResults = SahabAccessibilityService.readInteractiveResults()
-                            val resultsVerified = VoiceTaskActionVerifier.searchResultsVerified(true, visibleResults.size)
+                            val resultsVerified = VoiceTaskActionVerifier.searchResultsVerified(
+                                submitted = true,
+                                beforeResults = resultsBeforeSubmit,
+                                afterResults = visibleResults
+                            )
                             val verification = VoiceTaskActionVerifier.classify(
                                 actionAccepted = true,
                                 postconditionVerified = if (resultsVerified) true else null,
