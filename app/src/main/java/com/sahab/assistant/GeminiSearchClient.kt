@@ -91,6 +91,10 @@ internal object GeminiSearchClient {
             return
         }
         val textPrompt = NotebookQuestionComposer.buildPrompt(notebookTitle, question, selectedSources)
+        if (selectedSources.isNotEmpty() && textPrompt == null) {
+            callback(Outcome.Failure("لم أعثر على مقاطع نصية مرتبطة بالسؤال ضمن المصادر المحددة، أو تجاوز المحتوى حدود المعالجة."))
+            return
+        }
         val prompt = if (textPrompt != null) {
             textPrompt + "\n\n" +
                 "أرفق المستخدم ملفات PDF التالية ضمن السؤال نفسه: " +
@@ -126,30 +130,33 @@ internal object GeminiSearchClient {
         selectedSources: List<NotebookPromptSource>,
         callback: (Outcome) -> Unit
     ) {
-        val prompt = NotebookQuestionComposer.buildPrompt(
+        val evidence = NotebookQuestionComposer.buildEvidencePrompt(
             notebookTitle,
             question,
             selectedSources
         )
-        if (prompt == null) {
+        if (evidence == null) {
             callback(Outcome.Failure(
-                "تعذر إعداد السؤال: تأكد من تحديد مصادر، وأن السؤال والمحتوى ضمن الحدود المسموحة."
+                "لم أعثر على مقاطع مرتبطة بالسؤال في المصادر المحددة، أو أن السؤال والمحتوى تجاوزا الحدود المسموحة."
             ))
             return
         }
-        execute(context, prompt, toolType = null, requireSources = false) { outcome ->
+        execute(context, evidence.prompt, toolType = null, requireSources = false) { outcome ->
             when (outcome) {
                 is Outcome.Failure -> callback(outcome)
                 is Outcome.Success -> {
-                    val safeText = NotebookQuestionComposer.sanitizeCitationMarkers(
+                    val validIds = evidence.passages.map { it.id }.toSet()
+                    val safeText = NotebookQuestionComposer.sanitizeEvidenceCitations(
                         outcome.answer.text,
-                        selectedSources.size
+                        validIds
                     )
                     if (safeText.isBlank()) {
-                        callback(Outcome.Failure("لم يُرجع Gemini إجابة قابلة للعرض من المصادر المحددة."))
+                        callback(Outcome.Failure("لم يُرجع Gemini إجابة قابلة للعرض مع مراجع أدلة صالحة."))
                     } else {
-                        // Notebook citations are local source indices, not web URLs.
-                        callback(Outcome.Success(Answer(safeText, emptyList())))
+                        val evidenceIndex = NotebookQuestionComposer.formatEvidenceIndex(evidence.passages)
+                        callback(Outcome.Success(
+                            Answer("$safeText\\n\\nمقاطع الأدلة التي أُرسلت:\\n$evidenceIndex", emptyList())
+                        ))
                     }
                 }
             }
