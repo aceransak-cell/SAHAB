@@ -84,3 +84,11 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Switch apps, editors, or keyboards while IME dictation is active; confirm `onStartInput`, `onFinishInput`, and `onDestroy` stop the bound dictation session and no transcript is redirected to a different editor.
 - [ ] Confirm an app that exposes no sensitivity hint for an OTP field is documented as an Android metadata limitation; do not infer safety from the absence of a hint.
 - [ ] Trigger OCR only as an internal fallback for a click target; confirm it does not persist field observations. Trigger explicit screen read/OCR; confirm only the bounded privacy-minimized catalog is updated.
+
+
+## Learned field-role and task postcondition regression (added 2026-11-26)
+- [ ] Read the same app screen explicitly at least twice, then remove/lose the search label while preserving the same structural screen and field identity; confirm the prior `search` role can help discovery only for that exact app version and screen.
+- [ ] Confirm one observation, observations older than 90 days, future-dated records, changed app versions, changed screen geometry, and ambiguous field-to-snapshot mappings do not supply a search-role hint.
+- [ ] Confirm a learned role never bypasses live unique-target resolution, visibility/enabled checks, shared sensitivity filtering, focus validation, interaction generation, or same-target post-write verification.
+- [ ] Search for a query while old results remain visible; confirm unchanged old results are reported as unconfirmed rather than success. Confirm changed non-empty results can satisfy the result postcondition.
+- [ ] Send a message once; confirm success requires a changed screen signature, visible message text, and a cleared focused composer. If the composer remains populated or cannot be read, confirm SAHAB reports an unconfirmed outcome and never retries.
