@@ -1,6 +1,7 @@
 package com.sahab.assistant
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class GoogleSearchCommandParserTest {
@@ -30,6 +31,25 @@ class GoogleSearchCommandParserTest {
         assertEquals(SahabCommand.SearchWeb(ArabicCommandVocabulary.normalize("واجهات Android Accessibility")), result.command)
         assertEquals(SahabIntentDomain.WEB_SEARCH, result.domain)
         assertEquals(null, result.taskPlan)
+    }
+
+
+    @Test
+    fun genericSearchDefaultsToGroundedGoogleWithoutOpeningBrowser() {
+        assertEquals(
+            SahabCommand.SearchWeb(ArabicCommandVocabulary.normalize("آخر أخبار Android 16")),
+            VoiceCommandParser.parse("ابحث عن آخر أخبار Android 16")
+        )
+        val analysis = SahabBrain.interpret("ابحث عن مطاعم جيدة في تالين")
+        assertEquals(SahabCommand.SearchWeb(ArabicCommandVocabulary.normalize("مطاعم جيدة في تالين")), analysis.command)
+        assertEquals(null, analysis.taskPlan)
+    }
+
+    @Test
+    fun explicitInAppSearchRemainsAnAppTask() {
+        val analysis = SahabBrain.interpret("ابحث عن رسالة في واتساب")
+        assertEquals(SahabCommand.Unknown, analysis.command)
+        assertNotNull(analysis.taskPlan)
     }
 
     @Test
