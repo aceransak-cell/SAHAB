@@ -21,14 +21,19 @@ internal class AccessibilityScreenReader(
         return readableSnapshot(snapshot)
     }
 
-    fun readWithOcr(callback: (String) -> Unit) {
+    fun readWithOcr(
+        callback: (String) -> Unit,
+        recordFieldObservations: Boolean = false
+    ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             callback(readCurrentScreen() + "\nميزة OCR تحتاج Android 11 أو أحدث.")
             return
         }
 
         val snapshot = AccessibilityScreenSnapshotReader.capture(service)
-        NavigationKnowledgeStore.enqueueFieldObservations(service, snapshot)
+        if (recordFieldObservations) {
+            NavigationKnowledgeStore.enqueueFieldObservations(service, snapshot)
+        }
         val accessibilityText = readableSnapshot(snapshot)
         val capturedPackage = snapshot.packageName
         val capturedSignature = ScreenFingerprint.create(service.currentApplicationRoot())
