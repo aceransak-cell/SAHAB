@@ -9,19 +9,19 @@ class UniversalInteractionActionMapperTest {
     @Test
     fun mapsEveryTaskActionWithoutChangingItsIntent() {
         assertEquals(
-            UniversalInteractionAction.NAVIGATE,
+            UniversalInteractionAction.OPEN_APP,
             UniversalInteractionActionMapper.fromTaskAction(SahabTaskAction.OpenChatGPT)
         )
         assertEquals(
-            UniversalInteractionAction.NAVIGATE,
+            UniversalInteractionAction.OPEN_APP,
             UniversalInteractionActionMapper.fromTaskAction(SahabTaskAction.OpenInstalledApp("Telegram"))
         )
         assertEquals(
-            UniversalInteractionAction.NAVIGATE,
+            UniversalInteractionAction.CLICK,
             UniversalInteractionActionMapper.fromTaskAction(SahabTaskAction.ClickScreenElement("Search"))
         )
         assertEquals(
-            UniversalInteractionAction.NAVIGATE,
+            UniversalInteractionAction.OPEN_URL,
             UniversalInteractionActionMapper.fromTaskAction(SahabTaskAction.OpenUrl("https://example.com", "site"))
         )
         assertEquals(
@@ -58,8 +58,14 @@ class UniversalInteractionActionMapperTest {
             SahabCommand.InsertNewLine to UniversalInteractionAction.INSERT,
             SahabCommand.ReplaceText("old", "new") to UniversalInteractionAction.REPLACE,
             SahabCommand.UndoTextEdit to UniversalInteractionAction.UNDO,
-            SahabCommand.Tap("Search") to UniversalInteractionAction.NAVIGATE,
-            SahabCommand.Navigate(SahabCommand.Navigation.BACK) to UniversalInteractionAction.NAVIGATE
+            SahabCommand.Tap("Search") to UniversalInteractionAction.CLICK,
+            SahabCommand.TapReference to UniversalInteractionAction.CLICK,
+            SahabCommand.TapOrdinal(0) to UniversalInteractionAction.CLICK,
+            SahabCommand.LongPress("menu") to UniversalInteractionAction.LONG_PRESS,
+            SahabCommand.Drag("one", "two") to UniversalInteractionAction.DRAG,
+            SahabCommand.Scroll(SahabCommand.Direction.DOWN, 2, 0.5f) to UniversalInteractionAction.SCROLL,
+            SahabCommand.Navigate(SahabCommand.Navigation.BACK) to UniversalInteractionAction.NAVIGATE,
+            SahabCommand.OpenChatGPT to UniversalInteractionAction.OPEN_APP
         )
         cases.forEach { (command, expected) ->
             assertEquals(expected, UniversalInteractionActionMapper.fromCommand(command))
@@ -69,7 +75,8 @@ class UniversalInteractionActionMapperTest {
     @Test
     fun leavesUnrelatedSystemAndMediaCommandsOutsideTextInteractionLayer() {
         assertNull(UniversalInteractionActionMapper.fromCommand(SahabCommand.BrightnessUp))
-        assertNull(
+        assertEquals(
+            UniversalInteractionAction.MEDIA_CONTROL,
             UniversalInteractionActionMapper.fromCommand(
                 SahabCommand.MediaControl(SahabCommand.MediaAction.PLAY)
             )
