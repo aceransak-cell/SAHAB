@@ -36,4 +36,13 @@ class InteractionGenerationTrackerTest {
         assertTrue(invalidated > first)
         assertTrue(reconnected > invalidated)
     }
+    @Test
+    fun scrollChangesInvalidateExistingTargetGeneration() {
+        val tracker = InteractionGenerationTracker()
+        val beforeScroll = tracker.observe("app", windowOrFocusChanged = false)
+        val afterScroll = tracker.observe("app", windowOrFocusChanged = true)
+
+        assertTrue(afterScroll > beforeScroll)
+    }
+
 }
