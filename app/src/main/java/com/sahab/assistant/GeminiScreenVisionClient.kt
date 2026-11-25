@@ -53,12 +53,6 @@ internal object GeminiScreenVisionClient {
             return
         }
 
-        val imageBytes = encodeBoundedJpeg(screenshot)
-        if (imageBytes == null || imageBytes.isEmpty() || imageBytes.size > MAX_IMAGE_BYTES) {
-            callback(Outcome.Failure("تعذر ضغط لقطة الشاشة ضمن حد الإرسال الآمن."))
-            return
-        }
-
         val prompt = """
             أنت محرك فهم واجهات Android متعدد الوسائط داخل SAHAB.
             حلّل لقطة التطبيق وخريطة Accessibility ونص OCR المرفقين معاً.
@@ -84,7 +78,12 @@ internal object GeminiScreenVisionClient {
         """.trimIndent()
 
         executor.execute {
-            val outcome = request(apiKey, prompt, imageBytes)
+            val imageBytes = encodeBoundedJpeg(screenshot)
+            val outcome = if (imageBytes == null || imageBytes.isEmpty() || imageBytes.size > MAX_IMAGE_BYTES) {
+                Outcome.Failure("تعذر ضغط لقطة الشاشة ضمن حد الإرسال الآمن.")
+            } else {
+                request(apiKey, prompt, imageBytes)
+            }
             mainHandler.post { callback(outcome) }
         }
     }
