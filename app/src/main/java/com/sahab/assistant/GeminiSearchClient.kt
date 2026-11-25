@@ -392,8 +392,23 @@ internal object GeminiSearchClient {
         prompt: String,
         toolType: String?,
         requireSources: Boolean,
-        callback: (Outcome) -> Unit,
-        documents: List<NotebookPdfPromptSource> = emptyList()
+        callback: (Outcome) -> Unit
+    ) = execute(
+        context,
+        prompt,
+        toolType,
+        requireSources,
+        emptyList(),
+        callback
+    )
+
+    private fun execute(
+        context: Context,
+        prompt: String,
+        toolType: String?,
+        requireSources: Boolean,
+        documents: List<NotebookPdfPromptSource>,
+        callback: (Outcome) -> Unit
     ) {
         val apiKey = GeminiApiKeyVault.read(context.applicationContext)
         if (apiKey.isNullOrBlank()) {
