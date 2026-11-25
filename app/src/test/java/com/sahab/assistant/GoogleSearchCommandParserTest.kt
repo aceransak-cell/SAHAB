@@ -58,5 +58,9 @@ class GoogleSearchCommandParserTest {
             SahabCommand.Unknown,
             VoiceCommandParser.parse("ابحث عن رسالة في واتساب")
         )
+        assertEquals(
+            SahabCommand.Unknown,
+            VoiceCommandParser.parse("ابحث عن رسالة في تطبيق واتساب")
+        )
     }
 }
