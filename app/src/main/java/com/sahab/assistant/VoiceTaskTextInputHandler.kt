@@ -27,9 +27,12 @@ internal class VoiceTaskTextInputHandler(
     ) {
         val posted = handler.post {
             if (!isCurrentTask(generation)) return@post
-            val expectedPackage = SahabAccessibilityService.currentPackage().orEmpty()
-            if (expectedPackage.isBlank()) {
-                finish("لا يوجد تطبيق واضح في المقدمة؛ أوقفت الكتابة دون تعديل أي حقل.", false)
+            val currentPackage = SahabAccessibilityService.currentPackage().orEmpty()
+            val expectedPackage = taskState.expectedPackage() ?: currentPackage.also {
+                if (it.isNotBlank()) taskState.bindExpectedPackage(it)
+            }
+            if (expectedPackage.isBlank() || currentPackage != expectedPackage) {
+                finish("تغير التطبيق عن هدف المهمة أو لا يوجد تطبيق واضح في المقدمة؛ أوقفت الكتابة دون تعديل أي حقل.", false)
                 return@post
             }
             if (action.chatComposerOnly && expectedPackage != "com.openai.chatgpt") {
