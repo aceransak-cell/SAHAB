@@ -584,8 +584,19 @@ class KnowledgeNotebookActivity : Activity() {
                 is GeminiSearchClient.Outcome.Failure -> toast(outcome.message)
                 is GeminiSearchClient.Outcome.Success -> {
                     val answer = outcome.answer.text
-                    val refs = selected.mapIndexed { index, source -> "[${index + 1}] ${source.title}" }
-                        .joinToString("\n")
+                    val refs = buildString {
+                        if (textInputs.isNotEmpty()) {
+                            append("مصادر النصوص ومقاطع OCR (ترقيمها يطابق فهرس الأدلة):\\n")
+                            append(textInputs.mapIndexed { index, source ->
+                                "[${index + 1}] ${source.title}"
+                            }.joinToString("\\n"))
+                        }
+                        if (selectedPdfSources.isNotEmpty()) {
+                            if (isNotEmpty()) append("\\n\\n")
+                            append("ملفات PDF المرفقة مباشرة إلى Gemini:\\n")
+                            append(selectedPdfSources.joinToString("\\n") { "• ${it.title}" })
+                        }
+                    }
                     AlertDialog.Builder(this)
                         .setTitle("إجابة دفتر المعرفة")
                         .setMessage(
