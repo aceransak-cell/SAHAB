@@ -107,7 +107,7 @@ internal object NotebookQuestionComposer {
             استخدم معرّفات الأدلة كما هي تماماً، مثل [E1] و[E2]، بعد كل معلومة جوهرية.
             لا تخترع معرّف دليل ولا تستبدل معرّفاً بآخر. إذا لم تكف الأدلة، صرّح بذلك ولا تخمّن.
             إذا تعارضت الأدلة، وضّح التعارض واربط كل قول بمعرّف المقطع المناسب.
-            لا تنسب إلى المصدر معلومة لا تظهر في المقطع. لا تصف المقتطف بأنه صفحة كاملة.
+            لا تنسب إلى المصدر معلومة لا تظهر في المقطع. لا تصف المقتطف بأنه صفحة كاملة. لا تستخدم علامات الاقتباس للنص الحرفي إلا إذا كان مطابقاً تماماً للمقطع.
             أجب بالعربية الواضحة، واستخدم عناوين ونقاط عند الحاجة.
 
             سؤال المستخدم:
@@ -127,6 +127,23 @@ internal object NotebookQuestionComposer {
         val id = "E${match.groupValues[1]}"
         if (id in validEvidenceIds) match.value else ""
     }.replace(Regex("[ \\t]{2,}"), " ").trim()
+
+    fun markUnverifiedDirectQuotes(
+        answer: String,
+        passages: List<NotebookEvidencePassage>
+    ): String {
+        val normalizedEvidence = passages.map { normalize(it.excerpt) }
+        val quotePattern = Regex("(?:«([^»]+)»|“([^”]+)”|\\"([^\\"]{4,})\\")")
+        return quotePattern.replace(answer) { match ->
+            val quoted = (1..3).map { match.groupValues[it] }.firstOrNull { it.isNotBlank() }.orEmpty()
+            val normalizedQuote = normalize(quoted)
+            if (normalizedQuote.length < 4 || normalizedEvidence.any { it.contains(normalizedQuote) }) {
+                match.value
+            } else {
+                "«صياغة غير حرفية: $quoted»"
+            }
+        }
+    }
 
     fun formatEvidenceIndex(passages: List<NotebookEvidencePassage>): String =
         passages.joinToString("\n") { passage ->
