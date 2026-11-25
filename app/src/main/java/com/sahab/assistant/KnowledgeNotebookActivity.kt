@@ -337,6 +337,26 @@ class KnowledgeNotebookActivity : Activity() {
             toast("بيانات PDF غير مكتملة. أعد استيراد الملف.")
             return
         }
+        AlertDialog.Builder(this)
+            .setTitle("استخراج PDF على الجهاز")
+            .setMessage(
+                "سيُعرض المستند صفحةً صفحة ويُستخرج النص باستخدام OCR عربي وإنجليزي على الهاتف. " +
+                    "قد يحتاج التطبيق إلى تنزيل نماذج OCR عند أول استخدام. لن يُرسل ملف PDF أو النص المستخرج إلى Google بهذه العملية. " +
+                    "قد يُستخدم ملف مؤقت داخل مساحة التطبيق الخاصة ثم يُحذف بعد انتهاء التحليل."
+            )
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("بدء الاستخراج") { _, _ ->
+                runPdfTextExtraction(notebookId, source, pdfId, digest)
+            }
+            .show()
+    }
+
+    private fun runPdfTextExtraction(
+        notebookId: String,
+        source: KnowledgeSource,
+        pdfId: String,
+        digest: String
+    ) {
         progressDialog = ProgressDialog(this).apply {
             setMessage("يُعرض PDF صفحةً صفحة ويُستخرج النص محلياً بالعربية والإنجليزية...")
             setCancelable(false)
