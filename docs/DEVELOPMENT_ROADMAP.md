@@ -323,3 +323,6 @@ Additional safety work in the 2026-11-26 source reconciliation:
 
 - [x] Add typed action identity to the shared verification result and migrate the core app-launch, click, URL-open, search and Send task paths.
 - [ ] Migrate remaining legacy Boolean-only accessibility facades and direct command handlers to the typed result contract; do not treat this partial migration as complete.
+
+- [x] Add typed delayed-verification results for Home/Back/Recents, long-press and drag, while retaining compatibility callbacks for existing clients.
+- [ ] Migrate every direct gesture/navigation command caller to consume typed results and add lifecycle cancellation for delayed verification callbacks.
