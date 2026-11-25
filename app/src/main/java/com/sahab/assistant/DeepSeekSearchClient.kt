@@ -82,9 +82,7 @@ internal object DeepSeekSearchClient {
                 return@execute
             }
 
-            val results = parseSearchResults(searchResponse.body)
-                .filter { GeminiSearchClient.isSafeHttpsUrl(it.url) }
-                .take(RESULT_LIMIT)
+            val results = verifiedSearchResults(searchResponse.body).take(RESULT_LIMIT)
             if (results.isEmpty()) {
                 deliver(taskGeneration, callback, GeminiSearchClient.Outcome.Failure(
                     "لم يُرجع بحث DeepSeek نتائج ويب قابلة للتحقق بروابط HTTPS آمنة."
@@ -202,6 +200,9 @@ internal object DeepSeekSearchClient {
         }
         return HttpResult(-1, "", lastError)
     }
+
+    internal fun verifiedSearchResults(raw: String): List<SearchResult> =
+        parseSearchResults(raw).filter { GeminiSearchClient.isSafeHttpsUrl(it.url) }
 
     internal fun parseSearchResults(raw: String): List<SearchResult> = runCatching {
         val results = JSONObject(raw).optJSONArray("results") ?: JSONArray()
