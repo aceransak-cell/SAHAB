@@ -102,6 +102,7 @@ class KnowledgeNotebookActivity : Activity() {
         ))
         root.addView(actionButton("إضافة نص أو ملاحظة") { showAddTextDialog(id) })
         root.addView(actionButton("استيراد ملف TXT أو Markdown") { chooseTextFile() })
+        root.addView(actionButton("إضافة ملخص من المقالات المحفوظة") { showSavedArticleSummaries(notebook) })
         root.addView(actionButton("اسأل المصادر المحددة عبر Gemini") { showQuestionDialog(notebook) })
         root.addView(actionButton("إعادة تسمية الدفتر") { showRenameDialog(notebook) })
         root.addView(actionButton("حذف الدفتر ومصادره") { confirmDeleteNotebook(notebook) })
@@ -129,9 +130,12 @@ class KnowledgeNotebookActivity : Activity() {
                     }
                 }
                 row.addView(check)
-                row.addView(paragraph(
-                    "${if (source.kind == KnowledgeNotebookStore.SOURCE_FILE) "ملف نصي" else "نص / ملاحظة"} · ${source.content.length} حرفاً"
-                ))
+                val sourceKindLabel = when (source.kind) {
+                    KnowledgeNotebookStore.SOURCE_FILE -> "ملف نصي"
+                    KnowledgeNotebookStore.SOURCE_ARTICLE_SUMMARY -> "ملخص مقال محفوظ"
+                    else -> "نص / ملاحظة"
+                }
+                row.addView(paragraph("$sourceKindLabel · ${source.content.length} حرفاً"))
                 row.addView(actionButton("حذف هذا المصدر") {
                     AlertDialog.Builder(this)
                         .setMessage("حذف المصدر «${source.title}» من هذا الدفتر؟")
@@ -305,6 +309,40 @@ class KnowledgeNotebookActivity : Activity() {
         }
     }
 
+    private fun showSavedArticleSummaries(notebook: KnowledgeNotebook) {
+        val summaries = ArticleSummaryStore.history(this)
+        if (summaries.isEmpty()) {
+            toast("لا توجد ملخصات مقالات محفوظة لإضافتها.")
+            return
+        }
+        val labels = summaries.map { summary ->
+            "${summary.title} — ${android.text.format.DateFormat.format("yyyy-MM-dd", summary.createdAtMillis)}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("اختر ملخصاً محفوظاً")
+            .setItems(labels) { _, which ->
+                val summary = summaries.getOrNull(which) ?: return@setItems
+                val sourceText = buildString {
+                    append("ملخص مقال محفوظ داخل سحاب. هذا ليس النص الأصلي للمقالة.\n\n")
+                    append(summary.summaryText.ifBlank {
+                        (summary.points + summary.conclusion).joinToString("\n")
+                    })
+                    append("\n\nرابط المقالة الأصلية: ")
+                    append(summary.sourceUrl)
+                }
+                val saved = store.addTextSource(
+                    notebook.id,
+                    "ملخص: ${summary.title}",
+                    sourceText,
+                    KnowledgeNotebookStore.SOURCE_ARTICLE_SUMMARY
+                )
+                if (saved == null) toast("تعذر إضافة الملخص؛ تحقق من حدود مساحة الدفتر.")
+                else renderNotebookDetail(notebook.id)
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
     private fun showQuestionDialog(notebook: KnowledgeNotebook) {
         val selected = store.listSources(notebook.id).filter { it.selected }
         if (selected.isEmpty()) {
@@ -387,7 +425,22 @@ class KnowledgeNotebookActivity : Activity() {
                             "$answer\n\nالمصادر المحددة:\n$refs" +
                                 "\n\nملاحظة: أرقام المصادر مراجع مقترحة من النموذج وليست اقتباسات حرفية تم التحقق منها؛ راجع النص الأصلي عند الحاجة."
                         )
-                        .setPositiveButton("حسناً", null)
+                        .setNegativeButton("إغلاق", null)
+                        .setPositiveButton("حفظ الإجابة كملحوظة") { _, _ ->
+                            val note = buildString {
+                                append("السؤال: ").append(question)
+                                append("\n\nالإجابة:\n").append(answer)
+                                append("\n\nالمصادر التي اختارها المستخدم:\n").append(refs)
+                                append("\n\nتنبيه: هذه إجابة مولدة وليست اقتباساً حرفياً موثقاً.")
+                            }
+                            val saved = store.addTextSource(
+                                notebook.id,
+                                "إجابة: ${question.take(70)}",
+                                note
+                            )
+                            if (saved == null) toast("تعذر حفظ الإجابة؛ تحقق من حدود الدفتر.")
+                            else renderNotebookDetail(notebook.id)
+                        }
                         .show()
                 }
             }
