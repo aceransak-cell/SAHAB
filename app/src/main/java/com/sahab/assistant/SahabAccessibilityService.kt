@@ -40,12 +40,8 @@ class SahabAccessibilityService : AccessibilityService() {
             ?.takeIf { it.isNotBlank() }
             ?: accessibilityEvent.packageName?.toString()?.takeIf { it.isNotBlank() }
 
-        if (packageName.isNullOrBlank()) {
-            if (invalidatingEvent) interactionGenerationTracker.invalidate()
-            return
-        }
-
-        interactionGenerationTracker.observe(packageName, invalidatingEvent)
+        interactionGenerationTracker.observeEvent(packageName, invalidatingEvent)
+        if (packageName.isNullOrBlank()) return
 
         // Screen capture and app-focus learning require a live application root;
         // generation invalidation above deliberately does not.
