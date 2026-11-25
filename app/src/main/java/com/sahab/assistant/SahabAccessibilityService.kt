@@ -392,6 +392,10 @@ class SahabAccessibilityService : AccessibilityService() {
     fun clickByLabel(target: String): Boolean =
         interactionController.clickByLabel(target)
 
+    /** Execute a labeled custom action declared by the active app's live Accessibility node. */
+    fun performCustomAccessibilityAction(target: String, actionLabel: String): Boolean =
+        interactionController.performCustomAccessibilityAction(target, actionLabel)
+
     private val textEditingController by lazy(LazyThreadSafetyMode.NONE) {
         AccessibilityTextEditingController(this)
     }
