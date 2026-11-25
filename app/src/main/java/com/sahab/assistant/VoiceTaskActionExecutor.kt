@@ -131,20 +131,8 @@ internal class VoiceTaskActionExecutor(
                     finish("لم أتحقق من أن التطبيق المطلوب ما زال في المقدمة؛ أوقفت النقر.")
                 } else {
                     saveStatus("أبحث عن العنصر الظاهر: ${action.target}...")
-                    SahabAccessibilityService.clickScreenElementVerified(action.target) { accepted, changed ->
-                        if (!isCurrentTask(generation)) return@clickScreenElementVerified
-                        val verification = VoiceTaskActionVerifier.classify(
-                            actionAccepted = accepted,
-                            postconditionVerified = if (changed) true else null,
-                            evidenceFresh = accepted,
-                            evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
-                            action = UniversalInteractionAction.CLICK,
-                            reasonCode = when {
-                                !accepted -> "TARGET_NOT_CLICKED"
-                                changed -> "TARGET_CLICK_SCREEN_CHANGED"
-                                else -> "TARGET_CLICK_CHANGE_UNCONFIRMED"
-                            }
-                        )
+                    SahabAccessibilityService.clickScreenElementVerifiedResult(action.target) { verification ->
+                        if (!isCurrentTask(generation)) return@clickScreenElementVerifiedResult
                         SahabDiagnostics.record(context, "IN_APP_NAVIGATION", verification.isVerifiedSuccess)
                         when (verification.outcome) {
                             ActionOutcome.VERIFIED_FAILURE ->
