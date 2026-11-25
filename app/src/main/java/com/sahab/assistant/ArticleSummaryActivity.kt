@@ -55,7 +55,7 @@ class ArticleSummaryActivity : Activity() {
         content.addView(text(summary.title, 22f, true).apply {
             setPadding(0, dp(18), 0, dp(8))
         }, matchWrap())
-        content.addView(text("ملخص استخلاصي محلي · ${DateFormat.getDateTimeInstance().format(Date(summary.createdAtMillis))}", 13f, false).apply {
+        content.addView(text("ملخص المقالة عبر Gemini · ${DateFormat.getDateTimeInstance().format(Date(summary.createdAtMillis))}", 13f, false).apply {
             setTextColor(0xFF555555.toInt())
         }, matchWrap())
         addDivider(content)
