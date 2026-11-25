@@ -17,6 +17,54 @@ internal class AccessibilityInteractionController(
     private val service: SahabAccessibilityService,
     private val screenFingerprint: () -> String
 ) {
+    /** Reports actual Android gesture completion for ordinal targets. */
+    fun clickOrdinalAsync(index: Int, callback: (Boolean) -> Unit) {
+        val rootBefore = service.currentApplicationRoot()
+        val packageBefore = rootBefore?.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank()) {
+            callback(false)
+            return
+        }
+        val selectedBefore = AccessibilityOrdinalTargetResolver.resolve(
+            rootBefore, index, service.resources.displayMetrics.density, signatureBefore
+        )
+        val expected = selectedBefore?.let { controlSnapshot(it, boundsOf(it)) }
+        if (selectedBefore == null || expected == null) {
+            callback(false)
+            return
+        }
+        val rootCurrent = service.currentApplicationRoot() ?: run {
+            callback(false)
+            return
+        }
+        if (rootCurrent.packageName?.toString() != packageBefore ||
+            screenFingerprint() != signatureBefore
+        ) {
+            callback(false)
+            return
+        }
+        val selected = AccessibilityOrdinalTargetResolver.resolve(
+            rootCurrent, index, service.resources.displayMetrics.density, signatureBefore
+        )
+        if (selected == null || controlSnapshot(selected, boundsOf(selected)) != expected ||
+            !selected.isVisibleToUser || !selected.isEnabled || selected.isPassword
+        ) {
+            callback(false)
+            return
+        }
+        if (selected.isClickable && selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            callback(true)
+            return
+        }
+        val bounds = Rect().also(selected::getBoundsInScreen)
+        if (bounds.width() <= 0 || bounds.height() <= 0) {
+            callback(false)
+            return
+        }
+        dispatchTapAsync(bounds, callback)
+    }
+
     fun clickOrdinal(index: Int): Boolean {
         val root = service.currentApplicationRoot() ?: return false
         val selected = AccessibilityOrdinalTargetResolver.resolve(
@@ -492,6 +540,82 @@ internal class AccessibilityInteractionController(
         return clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
+    /** Completion-aware variant used by direct voice tap commands. */
+    fun clickByLabelAsync(target: String, callback: (Boolean) -> Unit) {
+        val wanted = normalizeLabel(target)
+        val rootBefore = service.currentApplicationRoot()
+        val packageBefore = rootBefore?.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        if (rootBefore == null || packageBefore.isBlank() || wanted.isBlank() ||
+            signatureBefore.isBlank()
+        ) {
+            callback(false)
+            return
+        }
+
+        val selectedBefore = resolveUniqueScreenTarget(rootBefore, wanted)
+        if (selectedBefore != null) {
+            val expected = controlSnapshot(selectedBefore.node, selectedBefore.bounds)
+            if (expected == null) {
+                callback(false)
+                return
+            }
+            val rootCurrent = service.currentApplicationRoot() ?: run {
+                callback(false)
+                return
+            }
+            if (rootCurrent.packageName?.toString() != packageBefore ||
+                screenFingerprint() != signatureBefore
+            ) {
+                callback(false)
+                return
+            }
+            val selected = resolveUniqueScreenTarget(rootCurrent, wanted)
+            if (selected == null ||
+                controlSnapshot(selected.node, selected.bounds) != expected ||
+                !selected.node.isVisibleToUser || !selected.node.isEnabled ||
+                selected.node.isPassword
+            ) {
+                callback(false)
+                return
+            }
+            if (selected.node.isClickable &&
+                selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            ) {
+                callback(true)
+            } else {
+                dispatchTapAsync(Rect(selected.bounds), callback)
+            }
+            return
+        }
+
+        // A learned visual alias is usable only when its fresh screen binding
+        // still resolves to the same live Accessibility node.
+        if (clickLearnedVisualTarget(target)) {
+            callback(true)
+            return
+        }
+
+        val rootCurrent = service.currentApplicationRoot() ?: run {
+            callback(false)
+            return
+        }
+        if (rootCurrent.packageName?.toString() != packageBefore ||
+            screenFingerprint() != signatureBefore
+        ) {
+            callback(false)
+            return
+        }
+        AccessibilityOcrTargetMapper.clickAsync(
+            root = rootCurrent,
+            target = target,
+            screenSignature = signatureBefore,
+            metrics = service.resources.displayMetrics,
+            dispatchClick = ::dispatchTapAsync,
+            callback = callback
+        )
+    }
+
     fun clickByLabel(target: String): Boolean {
         val root = service.currentApplicationRoot() ?: return false
         val accessibilityResult = clickUniqueMatchingNode(root, normalizeLabel(target))
@@ -622,6 +746,39 @@ internal class AccessibilityInteractionController(
             moveTo(selected.bounds.exactCenterX(), selected.bounds.exactCenterY())
         }
         return dispatchTap(path)
+    }
+
+    private fun boundsOf(node: AccessibilityNodeInfo): Rect =
+        Rect().also(node::getBoundsInScreen)
+
+    private fun dispatchTapAsync(bounds: Rect, callback: (Boolean) -> Unit) {
+        if (bounds.width() <= 0 || bounds.height() <= 0) {
+            callback(false)
+            return
+        }
+        val path = Path().apply {
+            moveTo(bounds.exactCenterX(), bounds.exactCenterY())
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
+            .build()
+        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val dispatched = runCatching {
+            service.dispatchGesture(
+                gesture,
+                object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        if (completed.compareAndSet(false, true)) callback(true)
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        if (completed.compareAndSet(false, true)) callback(false)
+                    }
+                },
+                null
+            )
+        }.getOrDefault(false)
+        if (!dispatched && completed.compareAndSet(false, true)) callback(false)
     }
 
     private fun dispatchTap(path: Path): Boolean = service.dispatchGesture(
