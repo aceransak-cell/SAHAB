@@ -87,7 +87,10 @@ internal object FieldObservationPolicy {
     )
 
     fun screenSignature(snapshot: ScreenSemanticSnapshot): String = digest(
-        (listOf(snapshot.packageName, snapshot.windowClass) +
+        (listOf(
+            snapshot.packageName, snapshot.windowClass,
+            snapshot.screenWidth.toString(), snapshot.screenHeight.toString(), snapshot.density.toString()
+        ) +
             snapshot.elements.asSequence()
                 .filter { belongsToPrimaryApp(snapshot, it) && it.visible }
                 .map { element ->
