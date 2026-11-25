@@ -125,7 +125,11 @@ internal object GeminiSearchClient {
                     outcome.answer.text,
                     validIds
                 )
-                if (safeText.isBlank()) {
+                val quoteCheckedText = NotebookQuestionComposer.markUnverifiedDirectQuotes(
+                    safeText,
+                    evidence.passages
+                )
+                if (quoteCheckedText.isBlank()) {
                     callback(Outcome.Failure("لم يُرجع Gemini إجابة مرتبطة بمقاطع نصية صالحة أو بملفات PDF المرفقة."))
                 } else {
                     val index = NotebookQuestionComposer.formatEvidenceIndex(evidence.passages)
