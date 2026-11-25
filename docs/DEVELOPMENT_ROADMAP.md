@@ -350,3 +350,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Revalidate the exact focused query and target generation before the visible Search-button fallback when IME Enter is rejected.
 
 - [x] Require the intended foreground package for every transactional search write; remove unbound/default entry points.
+
+- [x] Bind generic and ChatGPT-composer task text transactions to the package captured before writing; reject app changes before mutation and treat post-accept package changes as ambiguous.
