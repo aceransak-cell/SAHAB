@@ -18,11 +18,18 @@ internal class AccessibilityInteractionController(
     private val screenFingerprint: () -> String
 ) {
     /** Reports actual Android gesture completion for ordinal targets. */
-    fun clickOrdinalAsync(index: Int, callback: (Boolean) -> Unit) {
+    fun clickOrdinalAsync(
+        index: Int,
+        expectedPackage: String?,
+        expectedScreenSignature: String,
+        callback: (Boolean) -> Unit
+    ) {
         val rootBefore = service.currentApplicationRoot()
         val packageBefore = rootBefore?.packageName?.toString().orEmpty()
         val signatureBefore = screenFingerprint()
-        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank()) {
+        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank() ||
+            packageBefore != expectedPackage || signatureBefore != expectedScreenSignature
+        ) {
             callback(false)
             return
         }
@@ -331,6 +338,8 @@ internal class AccessibilityInteractionController(
     fun dragBetweenLabelsAsync(
         source: String,
         destination: String,
+        expectedPackage: String?,
+        expectedScreenSignature: String,
         callback: (Boolean) -> Unit
     ) {
         val sourceLabel = normalizeLabel(source)
@@ -343,6 +352,7 @@ internal class AccessibilityInteractionController(
         val startIdentity = startBefore?.let { controlSnapshot(it.node, it.bounds) }
         val endIdentity = endBefore?.let { controlSnapshot(it.node, it.bounds) }
         if (packageBefore.isBlank() || signatureBefore.isBlank() ||
+            packageBefore != expectedPackage || signatureBefore != expectedScreenSignature ||
             startBefore == null || endBefore == null ||
             startBefore.node.packageName?.toString() != packageBefore ||
             endBefore.node.packageName?.toString() != packageBefore ||
@@ -422,14 +432,21 @@ internal class AccessibilityInteractionController(
     }
 
     /** Reports actual Android gesture completion, not only queue acceptance. */
-    fun longPressByLabelAsync(target: String, callback: (Boolean) -> Unit) {
+    fun longPressByLabelAsync(
+        target: String,
+        expectedPackage: String?,
+        expectedScreenSignature: String,
+        callback: (Boolean) -> Unit
+    ) {
         val wanted = normalizeLabel(target)
         val rootBefore = service.currentApplicationRoot()
         val packageBefore = rootBefore?.packageName?.toString().orEmpty()
         val signatureBefore = screenFingerprint()
         val selectedBefore = rootBefore?.let { resolveUniqueScreenTarget(it, wanted) }
         val expected = selectedBefore?.let { controlSnapshot(it.node, it.bounds) }
-        if (packageBefore.isBlank() || signatureBefore.isBlank() || selectedBefore == null ||
+        if (packageBefore.isBlank() || signatureBefore.isBlank() ||
+            packageBefore != expectedPackage || signatureBefore != expectedScreenSignature ||
+            selectedBefore == null ||
             expected == null || selectedBefore.node.packageName?.toString() != packageBefore ||
             !selectedBefore.node.isVisibleToUser ||
             !selectedBefore.node.isEnabled || selectedBefore.node.isPassword
@@ -524,11 +541,18 @@ internal class AccessibilityInteractionController(
     }
 
     /** Completion-aware click by Android view ID with same-screen node re-resolution. */
-    fun clickByViewIdAsync(viewId: String, callback: (Boolean) -> Unit) {
+    fun clickByViewIdAsync(
+        viewId: String,
+        expectedPackage: String?,
+        expectedScreenSignature: String,
+        callback: (Boolean) -> Unit
+    ) {
         val rootBefore = service.currentApplicationRoot()
         val packageBefore = rootBefore?.packageName?.toString().orEmpty()
         val signatureBefore = screenFingerprint()
-        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank()) {
+        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank() ||
+            packageBefore != expectedPackage || signatureBefore != expectedScreenSignature
+        ) {
             callback(false)
             return
         }
@@ -564,7 +588,12 @@ internal class AccessibilityInteractionController(
     }
 
     /** Completion-aware click from fresh visual bounds; coordinates alone never authorize a tap. */
-    fun clickByBoundsAsync(expected: ScreenElementBounds, callback: (Boolean) -> Unit) {
+    fun clickByBoundsAsync(
+        expected: ScreenElementBounds,
+        expectedPackage: String?,
+        expectedScreenSignature: String,
+        callback: (Boolean) -> Unit
+    ) {
         if (!expected.isValid) {
             callback(false)
             return
@@ -687,13 +716,19 @@ internal class AccessibilityInteractionController(
     }
 
     /** Completion-aware variant used by direct voice tap commands. */
-    fun clickByLabelAsync(target: String, callback: (Boolean) -> Unit) {
+    fun clickByLabelAsync(
+        target: String,
+        expectedPackage: String?,
+        expectedScreenSignature: String,
+        callback: (Boolean) -> Unit
+    ) {
         val wanted = normalizeLabel(target)
         val rootBefore = service.currentApplicationRoot()
         val packageBefore = rootBefore?.packageName?.toString().orEmpty()
         val signatureBefore = screenFingerprint()
         if (rootBefore == null || packageBefore.isBlank() || wanted.isBlank() ||
-            signatureBefore.isBlank()
+            signatureBefore.isBlank() || packageBefore != expectedPackage ||
+            signatureBefore != expectedScreenSignature
         ) {
             callback(false)
             return
