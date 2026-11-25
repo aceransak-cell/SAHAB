@@ -99,3 +99,4 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Change the focused editor text after the Send precheck but before dispatch; confirm the sender refuses unless the live text exactly matches the expected payload.
 - [ ] Switch apps or focus another editor between verified search typing and submission; confirm search submission refuses unless package, target generation, unique focused field, and exact query still match.
 - [ ] Force an accepted-but-unverified search text mutation; confirm neither current-app search nor named-app search retries the write or submits it.
+- [ ] Keep a browser open on an unrelated URL, request a different site, and confirm the task is not reported successful unless the foreground browser exposes a changed or already-matching requested URL.
