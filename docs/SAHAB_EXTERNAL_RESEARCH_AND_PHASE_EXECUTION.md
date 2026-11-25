@@ -44,7 +44,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - A heads-up notification delivers the short summary while the user remains in the foreground app. Tapping it opens a full SAHAB result page with source links.
 - The Gemini key is user-provided, never committed to Git, and stored encrypted using Android Keystore AES-GCM. Article URL Context rejects localhost, private-network IPs, IPv6 literals and local/internal/test hostnames before sending URLs to Google.
 - Search and summary requests have bounded timeouts/retries and explicit messages for missing key, offline, quota, authentication and provider failures.
-- Public article extraction scrolls incrementally to trigger lazy-loaded sections, waits for stable content at the bottom, and refuses paywalled/login-gated pages rather than bypassing access controls.
+- Public article extraction scrolls incrementally to trigger lazy-loaded sections, waits for stable content at the bottom, uses Schema.org Article.articleBody JSON-LD when the visible DOM lacks a suitable article node, and honors paywall/isAccessibleForFree=false signals rather than bypassing access controls.
 - The complete generated summary is saved as summary text; the original article body is not persisted.
 
 ### Source-level work committed in this checkpoint
