@@ -679,3 +679,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Long-press and drag now wait for Android's actual `GestureResultCallback` completion before reading the post-action screen. Cancellation is a verified failure; a missing callback times out as ambiguous; a completed gesture still needs a same-package screen postcondition to count as success. Both source and destination/target identities are re-resolved against the same unchanged screen before dispatch.
 
 - Label, ordinal and reference taps now use completion-aware dispatch too. If Android falls back from `ACTION_CLICK` to a touch gesture, SAHAB waits for the gesture callback; OCR-mapped taps still require a unique live Accessibility clickable container. Only then does the same-package screen postcondition run.
+
+- Planned `ClickScreenElement` tasks now use the same completion-aware typed tap path as direct voice commands; stale task generations discard callbacks and do not advance the plan.
