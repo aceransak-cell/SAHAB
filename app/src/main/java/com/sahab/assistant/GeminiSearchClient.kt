@@ -443,7 +443,7 @@ internal object GeminiSearchClient {
         return indicators.any { message.contains(it, ignoreCase = true) }
     }
 
-    private fun sameHost(first: String, second: String): Boolean = runCatching {
+    internal fun sameHost(first: String, second: String): Boolean = runCatching {
         val firstHost = URI(first).host ?: return false
         val secondHost = URI(second).host ?: return false
         firstHost.equals(secondHost, ignoreCase = true)
