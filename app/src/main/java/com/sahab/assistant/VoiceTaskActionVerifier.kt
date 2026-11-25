@@ -128,7 +128,9 @@ internal object VoiceTaskActionVerifier {
         externalWindowVisible: Boolean,
         beforeUrl: String?,
         afterUrl: String?,
-        requestedUrl: String
+        requestedUrl: String,
+        beforeScreenSignature: String?,
+        afterScreenSignature: String?
     ): Boolean {
         if (!openAccepted || !externalWindowVisible ||
             afterUrl.isNullOrBlank() || requestedUrl.isBlank()
@@ -137,13 +139,19 @@ internal object VoiceTaskActionVerifier {
         fun host(url: String): String? = runCatching {
             java.net.URI(url).host?.lowercase()?.removePrefix("www.")
         }.getOrNull()
+        fun normalized(url: String?): String? =
+            url?.trim()?.trimEnd('/')?.takeIf { it.isNotBlank() }
 
         val requestedHost = host(requestedUrl) ?: return false
         val visibleHost = host(afterUrl) ?: return false
         if (requestedHost != visibleHost) return false
 
-        val normalizedAfter = afterUrl.trim().trimEnd('/')
-        val normalizedRequested = requestedUrl.trim().trimEnd('/')
-        return afterUrl != beforeUrl || normalizedAfter == normalizedRequested
+        val alreadyAtRequestedUrl =
+            normalized(beforeUrl) == normalized(requestedUrl) &&
+                normalized(afterUrl) == normalized(requestedUrl)
+        val screenChanged = !beforeScreenSignature.isNullOrBlank() &&
+            !afterScreenSignature.isNullOrBlank() &&
+            beforeScreenSignature != afterScreenSignature
+        return alreadyAtRequestedUrl || (afterUrl != beforeUrl && screenChanged)
     }
 }
