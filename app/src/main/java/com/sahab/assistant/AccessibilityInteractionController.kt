@@ -72,7 +72,6 @@ internal class AccessibilityInteractionController(
             node.viewIdResourceName.orEmpty()
         ).joinToString(" ").lowercase()
 
-        val searchTerms = listOf("search", "بحث", "ابحث", "query", "find")
         // A prior role is considered only when it maps uniquely to the exact
         // live field in the same package/version/screen. It never bypasses the
         // normal focus, visibility, sensitivity, or target-generation checks.
@@ -96,7 +95,8 @@ internal class AccessibilityInteractionController(
             }
         }
         fun isSearchField(node: AccessibilityNodeInfo): Boolean =
-            searchTerms.any(label(node)::contains) || hasObservedSearchRole(node)
+            SearchFieldDiscoveryPolicy.isSearchField(label(node), null) ||
+                hasObservedSearchRole(node)
         val ranked = candidates.filter { node ->
             node.isEditable && node.isEnabled && node.isVisibleToUser && !node.isPassword
         }.map { node ->
