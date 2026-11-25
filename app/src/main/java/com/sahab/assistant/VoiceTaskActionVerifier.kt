@@ -33,7 +33,8 @@ internal enum class ActionOutcome {
 internal data class ActionVerificationResult(
     val outcome: ActionOutcome,
     val evidenceSource: ActionEvidenceSource,
-    val reasonCode: String
+    val reasonCode: String,
+    val action: UniversalInteractionAction? = null
 ) {
     val isVerifiedSuccess: Boolean
         get() = outcome == ActionOutcome.VERIFIED_SUCCESS
@@ -59,7 +60,8 @@ internal object VoiceTaskActionVerifier {
         postconditionVerified: Boolean?,
         evidenceFresh: Boolean,
         evidenceSource: ActionEvidenceSource,
-        reasonCode: String
+        reasonCode: String,
+        action: UniversalInteractionAction? = null
     ): ActionVerificationResult {
         val outcome = when {
             !actionAccepted -> ActionOutcome.VERIFIED_FAILURE
@@ -71,7 +73,8 @@ internal object VoiceTaskActionVerifier {
         return ActionVerificationResult(
             outcome = outcome,
             evidenceSource = if (actionAccepted) evidenceSource else ActionEvidenceSource.NONE,
-            reasonCode = reasonCode
+            reasonCode = reasonCode,
+            action = action
         )
     }
 
