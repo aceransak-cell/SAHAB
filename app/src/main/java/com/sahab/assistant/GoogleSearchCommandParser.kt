@@ -5,14 +5,46 @@ internal object GoogleSearchCommandParser {
         val text = ArabicCommandVocabulary.normalize(raw).trim()
         if (text.isBlank()) return null
         if (listOf(" ثم ", " وبعدها ", " وبعد ذلك ").any(text::contains)) return null
-        val patterns = listOf(
+
+        val explicitPatterns = listOf(
             Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:في|داخل)\\s+(?:قوقل|جوجل|غوغل|google)\\s+(?:عن\\s+)?(.+)$"),
             Regex("^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+?)\\s+(?:في|على|داخل)\\s+(?:قوقل|جوجل|غوغل|google)$"),
             Regex("^(?:google\\s+search|search\\s+google\\s+for|search\\s+the\\s+web\\s+for)\\s+(.+)$")
         )
-        val query = patterns.firstNotNullOfOrNull { it.find(text)?.groupValues?.getOrNull(1) }
-            ?.trim()?.takeIf { it.length >= 2 } ?: return null
-        return SahabCommand.SearchWeb(VoiceCommandParser.removeEmoji(query).trim())
-            .takeIf { it.query.isNotBlank() }
+        val explicitQuery = explicitPatterns.firstNotNullOfOrNull {
+            it.find(text)?.groupValues?.getOrNull(1)
+        }?.trim()
+        if (!explicitQuery.isNullOrBlank()) return command(explicitQuery)
+
+        val genericQuery = Regex(
+            "^(?:ابحث|دور|فتش)(?:\\s+لي)?\\s+(?:عن|على|علي)\\s+(.+)$"
+        ).find(text)?.groupValues?.get(1)?.trim()
+            ?: Regex("^(?:search|look up|find)\\s+(.+)$", RegexOption.IGNORE_CASE)
+                .find(text)?.groupValues?.get(1)?.trim()
+            ?: return null
+
+        if (isExplicitInAppSearch(text, genericQuery)) return null
+        return command(genericQuery)
     }
+
+    private fun isExplicitInAppSearch(fullText: String, query: String): Boolean {
+        if (listOf("التطبيق الحالي", "التطبيق المفتوح", "الشاشة الحالية", "داخل التطبيق", "في التطبيق").any(fullText::contains)) {
+            return true
+        }
+        val suffix = Regex("\\s+(?:في|داخل)\\s+(.+)$")
+            .find(query)?.groupValues?.get(1)?.trim()
+            ?: return false
+        val aliases = AppAliasCatalog.aliases.keys + AppAliasCatalog.aliases.values
+        val normalizedSuffix = AppCatalog.normalize(suffix)
+        if (aliases.any { AppCatalog.normalize(it) == normalizedSuffix }) return true
+        val parts = suffix.split(Regex("\\s+و\\s*")).map(AppCatalog::normalize)
+        return parts.size in 2..4 && parts.all { part ->
+            aliases.any { AppCatalog.normalize(it) == part }
+        }
+    }
+
+    private fun command(query: String): SahabCommand.SearchWeb? =
+        VoiceCommandParser.removeEmoji(query).trim()
+            .takeIf { it.length >= 2 }
+            ?.let(SahabCommand::SearchWeb)
 }
