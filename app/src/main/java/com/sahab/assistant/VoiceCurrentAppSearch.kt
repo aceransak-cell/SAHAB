@@ -23,8 +23,15 @@ internal class VoiceCurrentAppSearch(
         completion: (String, Boolean) -> Unit
     ) {
         val requestedPackage = SahabAccessibilityService.currentPackage().orEmpty()
+        val expectedPackage = taskState.expectedPackage() ?: requestedPackage.also {
+            if (it.isNotBlank()) taskState.bindExpectedPackage(it)
+        }
         if (requestedPackage.isBlank()) {
             completion("لا يوجد تطبيق واضح في المقدمة لبدء البحث.", false)
+            return
+        }
+        if (requestedPackage != expectedPackage) {
+            completion("تغير التطبيق عن هدف المهمة؛ أوقفت البحث دون نقله إلى تطبيق آخر.", false)
             return
         }
 
