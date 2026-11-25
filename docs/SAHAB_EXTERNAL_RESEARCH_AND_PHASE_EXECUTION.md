@@ -168,3 +168,10 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - The prompt includes untrusted-source/instruction-injection handling and strict size limits. Citation indices outside the selected-source list are removed.
 - Source references are model-suggested and are not passage-level verified quotations. URL/PDF/office/image/audio ingestion, File Search Store indexing, export/import and enterprise Notebook APIs remain future work.
 - No build, tests, API calls or device validation were run. See docs/SAHAB_RESEARCH_AND_NOTEBOOK_ARCHITECTURE.md for official API and licensing boundaries.
+
+## N2 — Android automation external benchmark (2026-11-26)
+
+- Added `docs/ANDROID_AUTOMATION_EXTERNAL_BENCHMARKS.md` with a source-grounded comparison of Android Accessibility/IME APIs, Huawei HarmonyOS UITest, Appium UiAutomator2, and Chinese-origin OpenAutojs/Auto.js projects.
+- The comparison separates production Android APIs from test-only frameworks and cross-platform references; it does not recommend embedding Appium or HarmonyOS test APIs into the Android runtime.
+- Adopted engineering rules: fresh semantic target resolution, stale-node invalidation, asynchronous gesture completion, postcondition verification, one transaction owner across Accessibility/IME, and privacy-minimized learning from verified outcomes only.
+- This is a documentation/research checkpoint, not a code implementation claim. No build, tests, APK installation or device validation were run.
