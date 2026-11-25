@@ -149,6 +149,15 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun bareWriteRequestStartsContinuousDictationWithoutRepeatingWritePrefix() {
+        listOf("اكتب", "اكتب لي", "خلني اكتب", "ابدأ الكتابة", "شغل الكتابة").forEach { phrase ->
+            assertEquals("phrase: $phrase", SahabCommand.StartDictation, VoiceCommandParser.parse(phrase))
+        }
+        assertEquals(SahabCommand.StopDictation, VoiceCommandParser.parse("انهاء الاملاء"))
+        assertEquals(SahabCommand.TypeText("اكتب تقريراً عن الطاقة"), VoiceCommandParser.parse("اكتب تقريراً عن الطاقة"))
+    }
+
+    @Test
     fun removesEmojiButPreservesExactTypedText() {
         assertEquals(SahabCommand.TypeText("مرحباً بالعالم"), VoiceCommandParser.parse("اكتب مرحباً بالعالم"))
         assertEquals(SahabCommand.TypeText("مرحباً"), VoiceCommandParser.parse("اكتب مرحباً ❤️ 👍🏽"))
