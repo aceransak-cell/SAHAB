@@ -35,7 +35,7 @@ internal class AccessibilityScrollController(
         }
         var started = false
         fun performNext(remaining: Int) {
-            val currentRoot = service.rootInActiveWindow ?: return
+            val currentRoot = service.currentApplicationRoot() ?: return
             val scrollable = AccessibilityNodeQueries.findScrollableNode(currentRoot) ?: currentRoot
             if (!scrollable.performAction(action)) return
             started = true
@@ -107,7 +107,7 @@ internal class AccessibilityScrollController(
                 finish()
                 return
             }
-            val currentRoot = service.rootInActiveWindow
+            val currentRoot = service.currentApplicationRoot()
             if (currentRoot?.packageName?.toString() != targetPackage) {
                 finish()
                 return
@@ -225,7 +225,7 @@ internal class AccessibilityScrollController(
             if (finished || !isServiceActive()) {
                 finish()
             } else {
-                val root = service.rootInActiveWindow
+                val root = service.currentApplicationRoot()
                 if (root == null || root.packageName?.toString() != targetPackage) {
                     finish()
                 } else {
