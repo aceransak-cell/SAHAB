@@ -98,7 +98,7 @@ class KnowledgeNotebookActivity : Activity() {
         val root = page()
         root.addView(title(notebook.title))
         root.addView(paragraph(
-            "المصادر محفوظة محلياً داخل مساحة التطبيق. عند طرح سؤال، سترى أسماء المصادر المحددة وتوافق قبل إرسال محتواها إلى Gemini."
+            "المصادر محفوظة محلياً ومشفّرة على الجهاز. عند طرح سؤال، سترى أسماء المصادر المحددة وتوافق قبل إرسال محتواها إلى Gemini."
         ))
         root.addView(actionButton("إضافة نص أو ملاحظة") { showAddTextDialog(id) })
         root.addView(actionButton("استيراد ملف TXT أو Markdown") { chooseTextFile() })
@@ -273,6 +273,17 @@ class KnowledgeNotebookActivity : Activity() {
             return
         }
         val displayName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "مستند نصي"
+        val mimeType = contentResolver.getType(uri)?.lowercase().orEmpty()
+        val supportedName = displayName.lowercase().endsWith(".txt") ||
+            displayName.lowercase().endsWith(".md") ||
+            displayName.lowercase().endsWith(".markdown")
+        val supportedMime = mimeType == "text/plain" ||
+            mimeType == "text/markdown" ||
+            mimeType == "text/x-markdown"
+        if (!supportedName && !supportedMime) {
+            toast("يدعم الاستيراد حالياً ملفات TXT وMarkdown فقط.")
+            return
+        }
         val saved = store.addTextSource(id, displayName, text, KnowledgeNotebookStore.SOURCE_FILE)
         if (saved == null) {
             toast("لم يُحفظ الملف؛ قد يتجاوز حدود المصدر أو مساحة الدفتر.")
