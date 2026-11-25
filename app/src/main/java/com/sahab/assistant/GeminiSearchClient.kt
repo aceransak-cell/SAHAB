@@ -134,7 +134,12 @@ internal object GeminiSearchClient {
                 retrieval?.status == "error" ->
                     Outcome.Failure("تعذر على Google جلب متن المقالة من الرابط. تحقق من الرابط أو افتح نسخة عامة منه.")
                 remote is Outcome.Failure && isProviderUnavailable(remote.message) -> remote
-                allowExtractedTextFallback && extractedBody.length >= MIN_ARTICLE_CHARS ->
+                shouldUseExtractedArticleFallback(
+                    retrievalStatus = retrieval?.status,
+                    providerFailure = (remote as? Outcome.Failure)?.message,
+                    allowFallback = allowExtractedTextFallback,
+                    extractedChars = extractedBody.length
+                ) ->
                     summarizeExtractedText(
                         apiKey,
                         title,
@@ -457,6 +462,17 @@ internal object GeminiSearchClient {
             urlContextResults.distinctBy { it.url to it.status }
         )
     }.getOrNull()
+
+    internal fun shouldUseExtractedArticleFallback(
+        retrievalStatus: String?,
+        providerFailure: String?,
+        allowFallback: Boolean,
+        extractedChars: Int
+    ): Boolean {
+        if (retrievalStatus in setOf("paywall", "unsafe", "error")) return false
+        if (providerFailure != null && isProviderUnavailable(providerFailure)) return false
+        return allowFallback && extractedChars >= MIN_ARTICLE_CHARS
+    }
 
     private fun isProviderUnavailable(message: String): Boolean {
         val indicators = listOf(
