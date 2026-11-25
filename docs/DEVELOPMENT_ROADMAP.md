@@ -306,6 +306,7 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Add an exact app/version/screen/field-scoped read-only lookup for previously observed field roles, requiring two observations within a 90-day freshness window.
 - [x] Allow the in-app search resolver to consult a prior `search` role only when the live Accessibility field maps uniquely to the exact observed field; preserve all live target and sensitivity gates.
 - [x] Strengthen search-result verification so unchanged pre-existing results cannot prove a new search succeeded.
+- [x] Bind search typing and submission to the intended package, exact focused field snapshot, and exact query; refuse stale target/app changes and do not retry ambiguous accepted writes.
 - [x] Strengthen task-driven and direct explicit-send verification so visible text remaining in the composer cannot be mistaken for a sent message; require the composer to clear as independent evidence.
 - [x] Resolve Send controls from the foreground application window (not the IME/system active window) and require one unique focused safe editor before dispatch.
 - [x] Bind task-driven Send dispatch to the exact package verified before the irreversible action, closing the precheck-to-dispatch app-switch race.
