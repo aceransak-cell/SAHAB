@@ -47,12 +47,12 @@ The Gemini Interactions API is Google's recommended interface for new integratio
 
 ### DeepSeek API
 
-The official DeepSeek changelog dated 2026-11-13 describes the opening of application APIs for web search, file input, URL reading and related conversation features. The current API documentation describes:
-- Responses API with `deepseek-flash` and `deepseek-v4-pro`, stateless request semantics and structured JSON/JSON Schema output.
-- Server-side web search and URL reading tools; the model can search and cite sources, and deep-thinking search can open pages and find text.
-- Standalone Search and Fetch endpoints for applications that need structured results/page content.
-- Function calling and tool-use flows; all tool arguments and any proposed Android action must still be schema-validated and policy-checked by SAHAB.
-- Image inputs in supported API formats. Do not assume that every model/endpoint supports the same modalities or tools.
+The official DeepSeek changelog dated 2026-11-13 describes the opening of application APIs for web search, file input, URL reading and related conversation features:
+- The `deepseek-flash` alias supports web search, deep-thinking search, file input and URL reading across Messages, Responses and Chat Completions APIs, according to the changelog.
+- Standalone Search and Fetch endpoints return structured search results/page Markdown. Search results can include title, URL, snippet, summary, publication date and authority score.
+- Standalone OCR, ASR and TTS APIs are listed in the same changelog; the 2026-09-10 V4.1 Flash release describes native multimodal visual understanding.
+- Function calling, thinking/tool-use flows and structured output are available, but model/tool compatibility must be verified per endpoint.
+- **Reference mismatch to resolve before coding:** the 2026-11-13 changelog documents `deepseek-flash` on Responses, while the currently fetched Responses API reference still lists `deepseek-v4-flash` as its supported model. Use the standalone Search/Fetch API contracts for a first adapter or run an explicit authenticated endpoint smoke test before relying on the Responses tool schema. Do not guess the model alias.
 
 **Integration boundary:** DeepSeek is an optional independent provider, not an automatic recipient of every user's screen, messages, contacts, voice transcript or notebook document. Send only the minimum content needed for the user's explicit task. Keep API keys encrypted locally and never commit them.
 
