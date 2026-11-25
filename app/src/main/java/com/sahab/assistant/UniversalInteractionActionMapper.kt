@@ -10,10 +10,10 @@ internal object UniversalInteractionActionMapper {
     fun fromTaskAction(action: SahabTaskAction): UniversalInteractionAction =
         when (action) {
             SahabTaskAction.OpenChatGPT,
-            is SahabTaskAction.OpenInstalledApp,
-            is SahabTaskAction.ClickScreenElement,
-            is SahabTaskAction.OpenUrl -> UniversalInteractionAction.NAVIGATE
+            is SahabTaskAction.OpenInstalledApp -> UniversalInteractionAction.OPEN_APP
 
+            is SahabTaskAction.ClickScreenElement -> UniversalInteractionAction.CLICK
+            is SahabTaskAction.OpenUrl -> UniversalInteractionAction.OPEN_URL
             is SahabTaskAction.TypeText -> UniversalInteractionAction.WRITE
             SahabTaskAction.SendMessage -> UniversalInteractionAction.SEND
             is SahabTaskAction.SearchInApp,
@@ -38,12 +38,13 @@ internal object UniversalInteractionActionMapper {
             is SahabCommand.FormatText -> UniversalInteractionAction.FORMAT
             is SahabCommand.Tap,
             SahabCommand.TapReference,
-            is SahabCommand.LongPress,
-            is SahabCommand.Drag,
-            is SahabCommand.TapOrdinal,
+            is SahabCommand.TapOrdinal -> UniversalInteractionAction.CLICK
+            is SahabCommand.LongPress -> UniversalInteractionAction.LONG_PRESS
+            is SahabCommand.Drag -> UniversalInteractionAction.DRAG
+            is SahabCommand.Scroll -> UniversalInteractionAction.SCROLL
             SahabCommand.OpenChatGPT,
             SahabCommand.OpenChatGPTAndTermux,
-            SahabCommand.ReturnToPreviousApp,
+            SahabCommand.ReturnToPreviousApp -> UniversalInteractionAction.OPEN_APP
             is SahabCommand.Navigate -> UniversalInteractionAction.NAVIGATE
             else -> null
         }
