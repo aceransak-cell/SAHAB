@@ -108,7 +108,7 @@ object VoiceCommandParser {
             "ارجع للتطبيق الاخير", "التطبيق الذي كنت فيه"
         ).any { text == it || text.contains(it) }) return SahabCommand.ReturnToPreviousApp
         if (listOf("انهي الاملاء", "انهاء الاملاء", "وقف الاملاء", "اوقف الاملاء", "خلاص املاء", "خلاص كتابة", "انهاء الكتابة الصوتية", "وقف الكتابة الصوتية").any(text::contains)) return SahabCommand.StopDictation
-        if (listOf("ابدأ الاملاء", "ابدا الاملاء", "شغل الاملاء", "فعل الاملاء", "خليني املي", "خلني املي", "ابدأ الكتابة الصوتية", "ابدا الكتابة الصوتية", "ادخل وضع الاملاء", "وضع الاملاء").any(text::contains)) return SahabCommand.StartDictation
+        if (text in setOf("اكتب", "اكتب لي", "خلني اكتب", "خليني اكتب", "ابدأ الكتابة", "ابدا الكتابة", "شغل الكتابة", "وضع الكتابة") || listOf("ابدأ الاملاء", "ابدا الاملاء", "شغل الاملاء", "فعل الاملاء", "خليني املي", "خلني املي", "ابدأ الكتابة الصوتية", "ابدا الكتابة الصوتية", "ادخل وضع الاملاء", "وضع الاملاء").any(text::contains)) return SahabCommand.StartDictation
 
         // Search for a requested song in an installed music app. Keep this
         // ahead of generic app-launch rules so "شغل أغنية ..." is not treated
