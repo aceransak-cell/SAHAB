@@ -77,6 +77,18 @@ class GeminiSearchClientTest {
         assertNull(GeminiSearchClient.parseResponse("""{"steps":"wrong-shape"}"""))
     }
 
+
+    @Test
+    fun onlyPublicHttpsArticleUrlsAreAccepted() {
+        assertTrue(GeminiSearchClient.isSafeHttpsUrl("https://example.com/article"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("http://example.com/article"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://localhost/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://router.local"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://127.0.0.1/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://192.168.1.1/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://10.0.0.5/admin"))
+    }
+
     @Test
     fun chunkingPreservesLongParagraphCharactersWithoutTruncation() {
         val source = "abcdefghijklmnopqrstuvwxyz"
