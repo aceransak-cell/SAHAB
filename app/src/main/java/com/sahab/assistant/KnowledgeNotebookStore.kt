@@ -138,6 +138,7 @@ internal class KnowledgeNotebookStore(context: Context) :
         if (cleanTitle.isBlank() || cleanContent.isBlank() || cleanContent.length > MAX_SOURCE_CHARS) {
             return null
         }
+        val encryptedContent = KnowledgeNotebookCrypto.encrypt(cleanContent) ?: return null
         val db = writableDatabase
         val notebook = getNotebook(notebookId) ?: return null
         val currentSources = listSources(notebookId)
@@ -160,7 +161,7 @@ internal class KnowledgeNotebookStore(context: Context) :
             put("notebook_id", notebookId)
             put("title", cleanTitle)
             put("kind", kind)
-            put("content", cleanContent)
+            put("content", encryptedContent)
             put("created_at", now)
             put("selected", 1)
         })
@@ -189,7 +190,7 @@ internal class KnowledgeNotebookStore(context: Context) :
                     notebookId = cursor.getString(1),
                     title = cursor.getString(2),
                     kind = cursor.getString(3),
-                    content = cursor.getString(4),
+                    content = KnowledgeNotebookCrypto.decrypt(cursor.getString(4)).orEmpty(),
                     createdAtMillis = cursor.getLong(5),
                     selected = cursor.getInt(6) == 1
                 )
