@@ -775,7 +775,7 @@ internal class AccessibilityInteractionController(
 
         // A learned visual alias is usable only when its fresh screen binding
         // still resolves to the same live Accessibility node.
-        if (clickLearnedVisualTarget(target)) {
+        if (clickLearnedVisualTarget(target, expectedPackage, expectedScreenSignature)) {
             callback(true)
             return
         }
@@ -818,10 +818,17 @@ internal class AccessibilityInteractionController(
      * is ever dispatched; the node path, package, window, class and bounds are
      * rechecked before Android receives ACTION_CLICK.
      */
-    private fun clickLearnedVisualTarget(spokenTarget: String): Boolean {
+    private fun clickLearnedVisualTarget(
+        spokenTarget: String,
+        expectedPackage: String? = null,
+        expectedScreenSignature: String? = null
+    ): Boolean {
         val root = service.currentApplicationRoot() ?: return false
         val packageName = root.packageName?.toString().orEmpty()
         val signature = screenFingerprint()
+        if ((!expectedPackage.isNullOrBlank() && packageName != expectedPackage) ||
+            (!expectedScreenSignature.isNullOrBlank() && signature != expectedScreenSignature)
+        ) return false
         val learned = ScreenVisionMemory.resolve(packageName, signature, spokenTarget) ?: return false
         val currentRoot = service.currentApplicationRoot() ?: return false
         if (currentRoot.packageName?.toString() != packageName) return false
