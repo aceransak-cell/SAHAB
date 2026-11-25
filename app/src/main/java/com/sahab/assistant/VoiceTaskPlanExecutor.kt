@@ -67,6 +67,7 @@ internal class VoiceTaskPlanExecutor(
         val actionExecutor = VoiceTaskActionExecutor(
             context,
             handler,
+            taskState,
             isCurrentTask,
             saveStatus,
             openWebUrl
