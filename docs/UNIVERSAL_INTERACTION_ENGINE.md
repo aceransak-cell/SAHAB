@@ -685,3 +685,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - A multi-step scroll is no longer reported as fully verified after only partial movement: all requested steps must complete with observed movement. Partial progress remains accepted-but-ambiguous and is not automatically repeated.
 
 - View-ID and visually grounded bounds clicks now have completion-aware typed APIs. Both re-resolve one unique live clickable node in the same app/screen before dispatch; raw coordinates alone remain insufficient.
+
+- App-defined custom Accessibility actions also have a typed verified API. The action label and node identity are re-resolved immediately before invocation, and the postcondition must be a same-package screen change; the legacy Boolean entry point remains compatibility-only.
