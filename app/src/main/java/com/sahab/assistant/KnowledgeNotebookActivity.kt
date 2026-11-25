@@ -586,21 +586,21 @@ class KnowledgeNotebookActivity : Activity() {
                     val answer = outcome.answer.text
                     val refs = buildString {
                         if (textInputs.isNotEmpty()) {
-                            append("مصادر النصوص ومقاطع OCR (ترقيمها يطابق فهرس الأدلة):\\n")
+                            append("مصادر النصوص ومقاطع OCR (ترقيمها يطابق فهرس الأدلة):\n")
                             append(textInputs.mapIndexed { index, source ->
                                 "[${index + 1}] ${source.title}"
-                            }.joinToString("\\n"))
+                            }.joinToString("\n"))
                         }
                         if (selectedPdfSources.isNotEmpty()) {
-                            if (isNotEmpty()) append("\\n\\n")
-                            append("ملفات PDF المرفقة مباشرة إلى Gemini:\\n")
-                            append(selectedPdfSources.joinToString("\\n") { "• ${it.title}" })
+                            if (isNotEmpty()) append("\n\n")
+                            append("ملفات PDF المرفقة مباشرة إلى Gemini:\n")
+                            append(selectedPdfSources.joinToString("\n") { "• ${it.title}" })
                         }
                     }
                     AlertDialog.Builder(this)
                         .setTitle("إجابة دفتر المعرفة")
                         .setMessage(
-                            "$answer\n\nالمصادر المحددة:\n$refs" +
+                            "$answer\n\nالمصادر المرسلة:\n$refs" +
                                 "\n\nتنبيه: أرقام المصادر وأرقام الصفحات التي يذكرها النموذج ليست اقتباسات حرفية تم التحقق منها آلياً؛ راجع المستند الأصلي قبل الاعتماد عليها."
                         )
                         .setNegativeButton("إغلاق", null)
@@ -608,7 +608,7 @@ class KnowledgeNotebookActivity : Activity() {
                             val note = buildString {
                                 append("السؤال: ").append(question)
                                 append("\n\nالإجابة:\n").append(answer)
-                                append("\n\nالمصادر التي اختارها المستخدم:\n").append(refs)
+                                append("\n\nالمصادر المرسلة:\n").append(refs)
                                 append("\n\nتنبيه: هذه إجابة مولدة وليست اقتباساً حرفياً موثقاً.")
                             }
                             val saved = store.addTextSource(
