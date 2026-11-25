@@ -339,8 +339,11 @@ class SahabAccessibilityService : AccessibilityService() {
     fun typeIntoSearchField(value: String): Boolean =
         interactionController.typeIntoSearchField(value)
 
-    internal fun typeIntoSearchFieldTransaction(value: String): UniversalInteractionResult =
-        interactionController.typeIntoSearchFieldTransaction(value)
+    internal fun typeIntoSearchFieldTransaction(
+        value: String,
+        expectedPackage: String? = null
+    ): UniversalInteractionResult =
+        interactionController.typeIntoSearchFieldTransaction(value, expectedPackage)
 
     fun dragBetweenLabels(source: String, destination: String): Boolean =
         interactionController.dragBetweenLabels(source, destination)
@@ -605,8 +608,11 @@ class SahabAccessibilityService : AccessibilityService() {
             if (service == null) callback(false, false) else service.clickReferenceVerified(callback)
         }
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
-        internal fun typeSearchTextTransaction(value: String): UniversalInteractionResult? =
-            instance?.typeIntoSearchFieldTransaction(value)
+        internal fun typeSearchTextTransaction(
+            value: String,
+            expectedPackage: String? = null
+        ): UniversalInteractionResult? =
+            instance?.typeIntoSearchFieldTransaction(value, expectedPackage)
         fun submitSearch(
             expectedText: String? = null,
             expectedPackage: String? = null,
