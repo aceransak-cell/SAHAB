@@ -138,7 +138,7 @@ internal object AccessibilityScreenSnapshotReader {
                         checkable = node.isCheckable, checked = node.isChecked,
                         selected = node.isSelected, scrollable = node.isScrollable,
                         importantForAccessibility = node.isImportantForAccessibility,
-                        actions = actionNames(node), collectionInfo = null,
+                        actions = actionNames(node), customActions = customActionSnapshots(node), collectionInfo = null,
                         collectionItemInfo = null, rangeInfo = null,
                         windowId = windowId
                     )
@@ -166,6 +166,7 @@ internal object AccessibilityScreenSnapshotReader {
                 stateDescription.isNotBlank() || node.isClickable || node.isLongClickable ||
                 node.isFocusable || editable || node.isScrollable || node.isCheckable ||
                 actions.any { action -> action in ACTIONABLE_ACTION_NAMES } ||
+                customActionSnapshots(node).isNotEmpty() ||
                 (isImage && hasUsefulBounds)
 
             if (relevant) {
@@ -185,7 +186,7 @@ internal object AccessibilityScreenSnapshotReader {
                         checkable = node.isCheckable, checked = node.isChecked,
                         selected = node.isSelected, scrollable = node.isScrollable,
                         importantForAccessibility = node.isImportantForAccessibility,
-                        actions = actions, collectionInfo = collectionInfo(node),
+                        actions = actions, customActions = customActionSnapshots(node), collectionInfo = collectionInfo(node),
                         collectionItemInfo = collectionItemInfo(node),
                         rangeInfo = rangeInfo(node),
                         windowId = windowId
@@ -279,6 +280,27 @@ internal object AccessibilityScreenSnapshotReader {
                 else -> null
             }
         }.distinct()
+
+
+    /**
+     * Preserve the labels and IDs of app-defined accessibility actions.
+     * IDs are valid only for a freshly resolved live node and are never stable identities.
+     */
+    private fun customActionSnapshots(node: AccessibilityNodeInfo): List<ScreenCustomActionSnapshot> =
+        node.actionList.asSequence()
+            .filter { it.id >= 0x01000000 }
+            .mapNotNull { action ->
+                val label = action.label?.toString()
+                    ?.replace(Regex("\\\\s+"), " ")
+                    ?.trim()
+                    ?.take(MAX_LABEL_LENGTH)
+                    ?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                ScreenCustomActionSnapshot(action.id, label)
+            }
+            .distinctBy { it.id }
+            .take(12)
+            .toList()
 
     private val ACTIONABLE_ACTION_NAMES = setOf(
         "نقر", "ضغط مطوّل", "تركيز", "تمرير للأمام", "تمرير للخلف",
