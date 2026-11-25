@@ -20,7 +20,12 @@ import java.util.concurrent.atomic.AtomicLong
  */
 internal object GeminiSearchClient {
     data class Source(val title: String, val url: String)
-    data class Answer(val text: String, val sources: List<Source>)
+    data class UrlContextRetrieval(val url: String, val status: String)
+    data class Answer(
+        val text: String,
+        val sources: List<Source>,
+        val urlContextResults: List<UrlContextRetrieval> = emptyList()
+    )
     sealed class Outcome {
         data class Success(val answer: Answer) : Outcome()
         data class Failure(val message: String) : Outcome()
@@ -116,7 +121,10 @@ internal object GeminiSearchClient {
             if (generation != searchGeneration.get()) return@execute
             val remoteAnswer = (remote as? Outcome.Success)?.answer
             val matchingSource = remoteAnswer?.sources?.firstOrNull { sameHost(it.url, cleanUrl) }
-            val verifiedRemote = remoteAnswer != null && matchingSource != null
+            val retrieval = remoteAnswer?.urlContextResults?.firstOrNull { sameHost(it.url, cleanUrl) }
+            val verifiedRemote = remoteAnswer != null &&
+                retrieval?.status == "success" &&
+                matchingSource != null
             val finalOutcome = when {
                 verifiedRemote -> remote
                 remote is Outcome.Failure && isProviderUnavailable(remote.message) -> remote
@@ -133,6 +141,12 @@ internal object GeminiSearchClient {
                     Outcome.Failure(
                         "تعذر التحقق من قراءة المقالة عبر Google URL Context، والنص المحلي المستخرج غير كافٍ. " + remote.message
                     )
+                retrieval?.status == "paywall" ->
+                    Outcome.Failure("أفادت Google أن المقالة محمية باشتراك أو تسجيل دخول. لن أتجاوز الحماية أو أقدّم ملخصاً جزئياً.")
+                retrieval?.status == "unsafe" ->
+                    Outcome.Failure("رفضت Google جلب الرابط باعتباره غير آمن؛ لم أستخدم محتواه.")
+                retrieval?.status == "error" ->
+                    Outcome.Failure("تعذر على Google جلب متن المقالة من الرابط. تحقق من الرابط أو افتح نسخة عامة منه.")
                 else ->
                     Outcome.Failure(
                         if (allowExtractedTextFallback) {
@@ -390,6 +404,7 @@ internal object GeminiSearchClient {
         val steps = root.optJSONArray("steps") ?: JSONArray()
         val textParts = mutableListOf<String>()
         val sources = linkedMapOf<String, Source>()
+        val urlContextResults = mutableListOf<UrlContextRetrieval>()
         for (stepIndex in 0 until steps.length()) {
             val step = steps.optJSONObject(stepIndex) ?: continue
             when (step.optString("type")) {
@@ -398,11 +413,17 @@ internal object GeminiSearchClient {
                     for (resultIndex in 0 until results.length()) {
                         val result = results.optJSONObject(resultIndex) ?: continue
                         val url = result.optString("url")
-                        if (result.optString("status") != "success" || !isSafeHttpsUrl(url)) continue
-                        sources.putIfAbsent(
-                            url,
-                            Source(result.optString("title").ifBlank { hostOf(url) }, url)
-                        )
+                        val status = result.optString("status").lowercase()
+                        if (!isSafeHttpsUrl(url) ||
+                            status !in setOf("success", "error", "paywall", "unsafe")
+                        ) continue
+                        urlContextResults += UrlContextRetrieval(url, status)
+                        if (status == "success") {
+                            sources.putIfAbsent(
+                                url,
+                                Source(result.optString("title").ifBlank { hostOf(url) }, url)
+                            )
+                        }
                     }
                     continue
                 }
@@ -427,7 +448,11 @@ internal object GeminiSearchClient {
                 }
             }
         }
-        Answer(textParts.joinToString("\n\n").trim(), sources.values.toList())
+        Answer(
+            textParts.joinToString("\n\n").trim(),
+            sources.values.toList(),
+            urlContextResults.distinctBy { it.url to it.status }
+        )
     }.getOrNull()
 
     private fun isProviderUnavailable(message: String): Boolean {
