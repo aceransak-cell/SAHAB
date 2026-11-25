@@ -804,3 +804,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Added a guarded invocation primitive exposed through the accessibility service: it resolves one named target, requires exactly one app-defined action with the requested label, re-resolves the same package/window/node identity and bounds immediately before dispatch, then calls the Android accessibility action ID. This is a dispatch acceptance result only; callers must still verify the resulting UI state. It is not yet wired to a dedicated spoken command.
  Unknown icon interpretation still needs a general-purpose trained detector or an explicitly consented multimodal provider; the bundled ONNX classifier remains NAV_001-only.
 - No build, unit tests, APK install, provider call, or OnePlus 13 validation was run. Source-only change; compile/runtime behavior remains unverified.
+
+
+## P0 continuation — consent-gated multimodal screen interpretation (2026-11-25)
+
+- Added an optional Gemini Interactions image-analysis backend for visible controls that remain unlabeled after the local Accessibility map is captured. The fallback is considered only when the current application snapshot contains a visible, enabled, clickable/long-clickable node with no label, hint, state description, or app-defined custom action.
+- Cloud screen analysis is OFF by default and has a dedicated explicit consent checkbox in Gemini settings. The consent copy warns that visible names/messages may remain in the image and may be sent to Google. No screenshot is transmitted while the setting is off or when no Gemini key is configured.
+- The image is copied only after the existing password/verification-code redactor runs, scaled to at most 1280 px on its longest edge, JPEG-compressed under a 1.6 MB byte ceiling, and sent as inline image input with the Accessibility map and OCR text. The request sets store=false. Compression runs on a worker thread and the temporary byte array is zeroed after request completion.
+- The multimodal prompt asks for approximate normalized location, visible shape/context, likely purpose, confidence and supporting evidence. It explicitly treats screen text as untrusted data and forbids issuing taps or treating model output as action authorization. The result is explanatory text only; actual actions still require a fresh, unique live Accessibility target.
+- This is a cloud fallback, not an all-knowing or fully offline general icon detector. The bundled ONNX model remains NAV_001-only; the remote model can still be uncertain or wrong, and no model-generated coordinate can trigger a gesture.
+- Official API basis: Gemini Interactions supports mixed text and inline image content; see https://ai.google.dev/gemini-api/docs/get-started.
+- No build, unit tests, live Gemini request, APK install, or OnePlus 13 validation was run. Source-only integration; compilation and runtime behavior remain unverified.
