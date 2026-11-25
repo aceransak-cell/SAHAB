@@ -1,3 +1,13 @@
+## P1 continuation — optional DeepSeek web-search provider (2026-11-25)
+
+- Added a separate DeepSeek API-key vault using Android Keystore AES-GCM; Gemini and DeepSeek credentials use separate preference stores and key aliases.
+- Added explicit provider preference (Gemini remains the default) and settings actions to save/delete the DeepSeek key and select Gemini or DeepSeek for generic web searches.
+- Added a DeepSeek web-search adapter using the official Search API (`/v1/tools/search`) for structured result retrieval and Chat Completions (`/chat/completions`) with the `deepseek-flash` alias for Arabic synthesis. The answer's citation list is built only from HTTPS URLs in the Search API response; model-generated URLs are not accepted as sources.
+- Added bounded timeouts/retry, safe-URL filtering, error messages for authentication/balance/quota/network failures, and cancellation. Cancel Task now cancels Gemini and DeepSeek work. Article URL reading/summarization remains on the existing Gemini URL Context path; DeepSeek is currently an optional web-search provider only.
+- Added three DeepSeek parser tests for structured results, rejection of unsafe/malformed citations and chat-completion parsing. Tests have not been run.
+- This adapter follows the DeepSeek 2026-11-13 changelog's `deepseek-flash` Chat Completions support and the standalone Search API schema. No live API request has been made; the selected provider will require the user's own DeepSeek API key and account balance. The API reference/changelog mismatch around Responses API model aliases remains documented; this adapter deliberately avoids that uncertain Responses tool path.
+- No build, tests, lint, GitHub Actions, API request, APK installation or OnePlus 13 validation was run. Source integration only; provider behavior remains unverified.
+
 ## P1 continuation — expanded provider research and article fallback safety (2026-11-25)
 
 - Added a new research architecture document covering the official Gemini Notebook (the product formerly named NotebookLM), Gemini API File Search and multimodal tools, DeepSeek's 2026-11-13 application API expansion, Perplexity Agent API, and Claude web-search/PDF capabilities: `docs/SAHAB_RESEARCH_AND_NOTEBOOK_ARCHITECTURE.md`.
