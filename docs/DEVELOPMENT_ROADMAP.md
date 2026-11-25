@@ -289,7 +289,7 @@ Important architecture facts confirmed in current source:
 - InteractionGenerationTracker is connected to SahabAccessibilityService. TYPE_VIEW_SCROLLED now invalidates target generations; text/tree-content events are not blanket invalidators because that would invalidate an active edit while it is being verified.
 - AccessibilityScreenSnapshotReader captures a bounded, ephemeral structural map. It excludes editable field values and masks password values; this is not a permanent per-app field database.
 - ScreenPerceptionFusion can attach visual/OCR evidence to Accessibility elements only after geometric matching. A visual candidate by itself must never trigger a click.
-- The existing notebook SQLite feature is not the proposed SQLite learning/capability database. Drive two-way sync is not implemented.
+- NavigationKnowledgeStore already ships a SQLite app/navigation seed (145+ package records) and records verified app/screen recipes; it is not a comprehensive live field-capability catalog. The notebook has a separate SQLite store. Drive two-way sync is not implemented.
 - APK static inspection data generated externally in Termux is not yet a runtime field-capability catalog inside SAHAB.
 
 Do not check R1–R10 as complete until the mandatory acceptance rule above is met. Source presence, authored tests, or documentation alone is not completion.
