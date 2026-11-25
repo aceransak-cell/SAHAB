@@ -136,19 +136,27 @@ internal object VoiceTaskActionVerifier {
             afterUrl.isNullOrBlank() || requestedUrl.isBlank()
         ) return false
 
-        fun host(url: String): String? = runCatching {
-            java.net.URI(url).host?.lowercase()?.removePrefix("www.")
-        }.getOrNull()
-        fun normalized(url: String?): String? =
-            url?.trim()?.trimEnd('/')?.takeIf { it.isNotBlank() }
+        fun parsed(url: String): java.net.URI? =
+            runCatching { java.net.URI(url) }.getOrNull()
+        fun normalizedHost(uri: java.net.URI): String? =
+            uri.host?.lowercase()?.removePrefix("www.")
+        fun normalizedPath(uri: java.net.URI): String =
+            uri.path.orEmpty().ifBlank { "/" }.trimEnd('/').ifBlank { "/" }
+        fun matchesDestination(url: String): Boolean {
+            val visible = parsed(url) ?: return false
+            val requested = parsed(requestedUrl) ?: return false
+            val sameHost = normalizedHost(visible) != null &&
+                normalizedHost(visible) == normalizedHost(requested)
+            val samePath = normalizedPath(visible) == normalizedPath(requested)
+            val sameQuery = requested.rawQuery.isNullOrBlank() ||
+                visible.rawQuery == requested.rawQuery
+            return sameHost && samePath && sameQuery
+        }
 
-        val requestedHost = host(requestedUrl) ?: return false
-        val visibleHost = host(afterUrl) ?: return false
-        if (requestedHost != visibleHost) return false
-
-        val alreadyAtRequestedUrl =
-            normalized(beforeUrl) == normalized(requestedUrl) &&
-                normalized(afterUrl) == normalized(requestedUrl)
+        val destinationMatches = matchesDestination(afterUrl)
+        if (!destinationMatches) return false
+        val alreadyAtRequestedUrl = !beforeUrl.isNullOrBlank() &&
+            matchesDestination(beforeUrl) && afterUrl == beforeUrl
         val screenChanged = !beforeScreenSignature.isNullOrBlank() &&
             !afterScreenSignature.isNullOrBlank() &&
             beforeScreenSignature != afterScreenSignature
