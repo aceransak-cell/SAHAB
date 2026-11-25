@@ -611,3 +611,13 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - The app includes ScreenPerceptionFusion, OCR engines, screen-vision interpretation/memory, and a visual class catalog. Fusion does not authorize OCR/model-only coordinates: actionable identity must map to live Accessibility evidence.
 - The manifest and service configuration are source facts only. No Gradle build, unit tests, lint, APK install, or OnePlus 13 runtime validation was performed for this reconciliation.
 - This note corrects stale inventory claims; it does not mark R1–R10, the complete engine, or device qualification as finished.
+
+### Live field observation catalog — 2026-11-26
+
+- Added a bounded field-observation table to the existing NavigationKnowledgeStore SQLite database. It is populated asynchronously only when the user explicitly requests screen reading or screen OCR; Accessibility events do not trigger database writes.
+- Eligible observations are visible, enabled, editable, non-password and non-OTP/payment-sensitive fields. A transient semantic classifier maps them to a small role enum (search/message/email/phone/address/name/general).
+- Persistence contains package + app version, a structural screen signature, a one-way field signature, role enum, observation count, and timestamps. It does not persist field labels, hints, values, transcripts, screenshots, OCR text, or message bodies.
+- The field and screen signatures exclude labels/hints and entered text. Sensitive candidates are excluded rather than catalogued.
+- The summary reports the number of observed field candidates separately from app package seed records and verified navigation recipes.
+- Added pure tests for role classification, sensitive-field exclusion, summary reporting, and ensuring signatures do not depend on transient labels/hints. Tests have not been executed.
+- This is a runtime observation catalog, not proof that ACTION_SET_TEXT works in every app. It does not import the Termux APK Inspector JSON, scan unopened apps, or replace live target resolution. Verified write capability counts and device qualification remain future work.
