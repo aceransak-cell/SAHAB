@@ -174,6 +174,47 @@ internal class KnowledgeNotebookStore(context: Context) :
         return source
     }
 
+    fun updateSourceContent(sourceId: String, content: String): Boolean {
+        val cleanContent = content.trim()
+        if (cleanContent.isBlank() || cleanContent.length > MAX_SOURCE_CHARS) return false
+        val db = writableDatabase
+        var notebookId: String? = null
+        var previousContent = ""
+        db.query(
+            "sources",
+            arrayOf("notebook_id", "content"),
+            "id = ?",
+            arrayOf(sourceId),
+            null, null, null
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return false
+            notebookId = cursor.getString(0)
+            previousContent = KnowledgeNotebookCrypto.decrypt(cursor.getString(1)).orEmpty()
+        }
+        val ownerId = notebookId ?: return false
+        val currentTotal = listSources(ownerId).sumOf { it.content.length }
+        if (currentTotal - previousContent.length + cleanContent.length > MAX_TOTAL_CHARS_PER_NOTEBOOK) {
+            return false
+        }
+        val encrypted = KnowledgeNotebookCrypto.encrypt(cleanContent) ?: return false
+        val now = System.currentTimeMillis()
+        val updated = db.update(
+            "sources",
+            ContentValues().apply { put("content", encrypted) },
+            "id = ?",
+            arrayOf(sourceId)
+        ) == 1
+        if (updated) {
+            db.update(
+                "notebooks",
+                ContentValues().apply { put("updated_at", now) },
+                "id = ?",
+                arrayOf(ownerId)
+            )
+        }
+        return updated
+    }
+
     fun listSources(notebookId: String): List<KnowledgeSource> {
         val result = mutableListOf<KnowledgeSource>()
         readableDatabase.query(
