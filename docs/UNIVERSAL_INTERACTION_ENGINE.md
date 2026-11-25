@@ -700,3 +700,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 
 - Verified scrolling captures the initial app package and screen fingerprint before entering the scroll controller. The controller rejects any mismatch before the first gesture, then keeps every step in that same package and requires all requested steps to complete.
 - Scroll discovery and per-step postconditions now read the primary application window rather than `rootInActiveWindow`, preventing the keyboard/IME window from being mistaken for the app's scroll target.
+
+- A multi-step task now retains the last verified foreground package after OpenChatGPT/OpenInstalledApp/OpenUrl. Later `ClickScreenElement` steps must match that package and the screen signature captured at dispatch entry; they stop rather than following an unexpected user/app switch.
