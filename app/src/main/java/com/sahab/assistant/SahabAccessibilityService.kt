@@ -214,19 +214,33 @@ class SahabAccessibilityService : AccessibilityService() {
         SahabCommand.Navigation.RECENTS -> performGlobalAction(GLOBAL_ACTION_RECENTS)
     }
 
+    private fun actionVerifier() = AccessibilityActionVerifier(
+        scrollHandler,
+        ::screenFingerprint
+    ) {
+        currentApplicationRoot()?.packageName?.toString()
+    }
+
     fun performNavigationVerified(action: SahabCommand.Navigation, callback: (Boolean, Boolean) -> Unit) {
-        AccessibilityActionVerifier(scrollHandler, ::screenFingerprint)
-            .verify(850L, { performNavigation(action) }, callback)
+        actionVerifier().verify(850L, { performNavigation(action) }, callback)
     }
 
     fun longPressVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
-        AccessibilityActionVerifier(scrollHandler, ::screenFingerprint)
-            .verify(850L, { longPressByLabel(target) }, callback)
+        actionVerifier().verify(
+            850L,
+            { longPressByLabel(target) },
+            callback,
+            requireSamePackage = true
+        )
     }
 
     fun dragVerified(source: String, destination: String, callback: (Boolean, Boolean) -> Unit) {
-        AccessibilityActionVerifier(scrollHandler, ::screenFingerprint)
-            .verify(1000L, { dragBetweenLabels(source, destination) }, callback)
+        actionVerifier().verify(
+            1000L,
+            { dragBetweenLabels(source, destination) },
+            callback,
+            requireSamePackage = true
+        )
     }
 
     private val interactionController by lazy(LazyThreadSafetyMode.NONE) {
