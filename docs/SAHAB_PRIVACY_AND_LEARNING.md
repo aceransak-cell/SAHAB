@@ -73,3 +73,11 @@ These are source-level privacy and learning controls. They have not been verifie
 - Field labels, hints, content descriptions, editor values, typed text, transcripts, OCR text, screenshots, clipboard contents and message bodies are not persisted in this table. Transient hint strings are used only to assign a coarse role enum and to reject sensitive fields.
 - The table is capped at 5,000 unique records and new screen reads are queued with a bounded in-memory queue. Observations are discovery evidence only; they do not prove that an app accepts `ACTION_SET_TEXT`, and they never authorize a stale or ambiguous target.
 - This catalog is separate from `SkillMemory` aggregate counters and from verified app/screen task recipes. It is local-only; no Drive sync or cross-device recovery is implemented.
+
+
+### Reusing field-role observations (2026-11-26)
+
+- A prior field role can be consulted only for the exact package name, installed app version, structural screen signature, and field signature.
+- The lookup requires at least two explicit observations and expires evidence after 90 days. Future-dated records, stale records, missing app versions, ambiguous live-node mappings, and sensitive fields are rejected.
+- The only current execution integration is search-field discovery when the app no longer exposes a readable search label. The hint does not authorize a write; the live editor must still pass all current Accessibility, focus, sensitivity, generation, and target-identity checks.
+- No labels, hints, field values, or text are returned from the database lookup. The result is a fixed role enum only.
