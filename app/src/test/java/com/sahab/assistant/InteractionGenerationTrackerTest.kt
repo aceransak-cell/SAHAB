@@ -37,6 +37,16 @@ class InteractionGenerationTrackerTest {
         assertTrue(reconnected > invalidated)
     }
     @Test
+    fun actualAccessibilityScrollEventsInvalidateButTextChangesDoNot() {
+        assertTrue(AccessibilityGenerationEventPolicy.invalidatesTarget(0x00001000))
+        assertTrue(AccessibilityGenerationEventPolicy.invalidatesTarget(0x00000020))
+        assertTrue(AccessibilityGenerationEventPolicy.invalidatesTarget(0x00400000))
+        assertTrue(AccessibilityGenerationEventPolicy.invalidatesTarget(0x00000008))
+        assertFalse(AccessibilityGenerationEventPolicy.invalidatesTarget(0x00000010))
+        assertFalse(AccessibilityGenerationEventPolicy.invalidatesTarget(0x00000800))
+    }
+
+    @Test
     fun scrollChangesInvalidateExistingTargetGeneration() {
         val tracker = InteractionGenerationTracker()
         val beforeScroll = tracker.observe("app", windowOrFocusChanged = false)
