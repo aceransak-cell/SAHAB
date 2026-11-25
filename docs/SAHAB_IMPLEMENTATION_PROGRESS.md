@@ -819,3 +819,12 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Official API basis: Gemini Interactions supports mixed text and inline image content; see https://ai.google.dev/gemini-api/docs/get-started.
 - Added source-level unit tests for app-defined action discovery, JSON parsing, out-of-range coordinate rejection, high-confidence visual-to-live-node mapping, ambiguity rejection, and package/screen-fingerprint scoping. Tests are authored but not executed.
 - No build, unit tests, live Gemini request, APK install, or OnePlus 13 validation was run. Source-only integration; compilation and runtime behavior remain unverified.
+
+## P0 continuation — invalidate stale targets during rootless window transitions (2026-11-26)
+
+- Fixed an Accessibility lifecycle gap in `SahabAccessibilityService.onAccessibilityEvent`: target-generation handling previously returned immediately when `currentApplicationRoot()` was null, so a window/focus transition observed during temporary root loss could leave an earlier target generation current.
+- Accessibility events are now classified before screen capture. The generation observer receives the event package when available; when a target-invalidating event has no usable package/root, it globally invalidates the observed package and advances the generation. Screen capture and app-focus recording still require a live application root.
+- Added `InteractionGenerationTracker.observeEvent` and regression coverage for rootless invalidating and non-invalidating events, package reappearance, and existing generation transitions.
+- This is a source-level stale-target safety fix. It does not claim that every OEM emits all relevant events, nor does it replace live target re-resolution and postcondition verification before a mutation.
+- Android reference: AccessibilityService documents that window content may change and node information may become outdated; it also exposes cache invalidation APIs. See https://developer.android.com/reference/android/accessibilityservice/AccessibilityService.
+- No build, unit tests, lint, GitHub Actions, APK installation, or OnePlus 13 validation was run. Changes remain uncompiled and runtime-unverified.
