@@ -117,6 +117,9 @@ class GeminiSearchSettingsActivity : Activity() {
             Toast.makeText(this, "حُذف مفتاح DeepSeek، وعاد البحث إلى Gemini.", Toast.LENGTH_LONG).show()
         })
         root.addView(selectedProviderStatus)
+        root.addView(button("فتح دفاتر المعرفة المحلية") {
+            startActivity(Intent(this, KnowledgeNotebookActivity::class.java))
+        })
         root.addView(button("السماح بإشعارات البحث والملخصات") {
             requestNotificationPermission()
         })
