@@ -28,7 +28,8 @@ internal object AccessibilityActionEvidencePolicy {
 internal class AccessibilityActionVerifier(
     private val handler: Handler,
     private val screenFingerprint: () -> String,
-    private val currentPackage: () -> String? = { null }
+    private val currentPackage: () -> String? = { null },
+    private val isCurrentService: () -> Boolean = { true }
 ) {
 
     fun verifyResult(
@@ -54,6 +55,19 @@ internal class AccessibilityActionVerifier(
             return
         }
         handler.postDelayed({
+            if (!isCurrentService()) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "ACCESSIBILITY_SERVICE_LIFECYCLE_CHANGED",
+                        action = actionKind
+                    )
+                )
+                return@postDelayed
+            }
             val after = screenFingerprint()
             val afterPackage = currentPackage()
             val samePackage = !beforePackage.isNullOrBlank() &&
