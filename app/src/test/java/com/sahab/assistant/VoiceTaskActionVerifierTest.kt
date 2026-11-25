@@ -189,6 +189,15 @@ class VoiceTaskActionVerifierTest {
         )
         assertFalse(
             VoiceTaskActionVerifier.webNavigationVerified(
+                openAccepted = true,
+                externalWindowVisible = true,
+                beforeUrl = "https://old.example/",
+                afterUrl = "https://unrelated.example/",
+                requestedUrl = "https://new.example/"
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.webNavigationVerified(
                 openAccepted = false,
                 externalWindowVisible = true,
                 beforeUrl = null,
