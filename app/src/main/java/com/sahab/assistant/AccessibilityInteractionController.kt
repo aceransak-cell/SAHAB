@@ -34,11 +34,36 @@ internal class AccessibilityInteractionController(
         return dispatchTap(path)
     }
 
-    fun submitSearch(): Boolean {
+    fun submitSearch(
+        expectedText: String? = null,
+        expectedPackage: String? = null,
+        expectedTarget: InteractionTargetSnapshot? = null
+    ): Boolean {
         val root = service.currentApplicationRoot() ?: return false
-        val field = findFocusedEditable(root, 0)
+        val packageName = root.packageName?.toString().orEmpty()
+        if (packageName.isBlank() ||
+            (!expectedPackage.isNullOrBlank() && packageName != expectedPackage)
+        ) return false
+
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        if (expectedText != null) {
+            val cleanExpected = VoiceCommandParser.removeEmoji(expectedText).trim()
+            if (cleanExpected.isBlank() || field == null ||
+                field.packageName?.toString() != packageName ||
+                !field.isFocused || !field.isVisibleToUser || !field.isEnabled ||
+                field.text?.toString().orEmpty().trim() != cleanExpected
+            ) return false
+        }
+        if (expectedTarget != null) {
+            val currentTarget = service.focusedInteractionTargetSnapshotForPackage(packageName)
+                ?: return false
+            if (!expectedTarget.identifiesSameTarget(currentTarget)) return false
+        }
+
         if (field != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) return true
+            field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+        ) return true
+        if (expectedText != null && field == null) return false
         return clickAnyLabel(listOf("بحث", "Search", "Go", "ابحث"))
     }
 
