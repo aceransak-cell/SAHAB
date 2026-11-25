@@ -100,12 +100,13 @@ internal class AccessibilityInteractionController(
         val root = service.currentApplicationRoot() ?: return false
         val packageName = root.packageName?.toString().orEmpty()
         if (packageName.isBlank() || packageName != expectedPackage) return false
+        val cleanExpected = VoiceCommandParser.removeEmoji(expectedText).trim()
+        if (cleanExpected.isBlank()) return false
 
         val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         if (field.packageName?.toString() != packageName ||
             !field.isFocused || !field.isVisibleToUser || !field.isEnabled ||
-            field.isPassword || field.text?.toString().orEmpty().trim() !=
-                VoiceCommandParser.removeEmoji(expectedText).trim()
+            field.isPassword || field.text?.toString().orEmpty().trim() != cleanExpected
         ) return false
         val currentTarget = service.focusedInteractionTargetSnapshotForPackage(packageName)
             ?: return false
