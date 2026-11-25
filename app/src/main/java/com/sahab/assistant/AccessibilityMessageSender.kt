@@ -1,6 +1,5 @@
 package com.sahab.assistant
 
-import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -9,11 +8,14 @@ import android.view.accessibility.AccessibilityNodeInfo
  * It refuses ambiguous controls and never falls back to OCR for irreversible actions.
  */
 internal class AccessibilityMessageSender(
-    private val service: AccessibilityService
+    private val service: SahabAccessibilityService
 ) {
 
     fun sendCurrentMessage(): Boolean {
-        val root = service.rootInActiveWindow ?: return false
+        // rootInActiveWindow may point to the system IME surface. Resolve the
+        // foreground application window so Send is found in the app, not in
+        // the keyboard or another accessibility window.
+        val root = service.currentApplicationRoot() ?: return false
         val packageName = root.packageName?.toString().orEmpty()
         if (packageName.isBlank() || packageName == service.applicationContext.packageName) return false
 
