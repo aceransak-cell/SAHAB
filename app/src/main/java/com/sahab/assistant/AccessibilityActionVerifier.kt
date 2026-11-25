@@ -145,7 +145,9 @@ internal class AccessibilityActionVerifier(
         ) -> Unit,
         callback: (ActionVerificationResult) -> Unit,
         requireSamePackage: Boolean = false,
-        completionTimeoutMillis: Long = 3_000L
+        completionTimeoutMillis: Long = 3_000L,
+        expectedPackage: String? = null,
+        expectedScreenSignature: String? = null
     ) {
         if (!isCurrentService()) {
             callback(
@@ -158,6 +160,21 @@ internal class AccessibilityActionVerifier(
         }
         val before = screenFingerprint()
         val beforePackage = currentPackage()
+        if ((!expectedPackage.isNullOrBlank() && beforePackage != expectedPackage) ||
+            (!expectedScreenSignature.isNullOrBlank() && before != expectedScreenSignature)
+        ) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "ACCESSIBILITY_TARGET_PRECONDITION_CHANGED",
+                    action = actionKind
+                )
+            )
+            return
+        }
         val completionHandled = java.util.concurrent.atomic.AtomicBoolean(false)
         val watchdog = Runnable {
             if (completionHandled.compareAndSet(false, true)) {
