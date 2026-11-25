@@ -67,10 +67,6 @@ internal object GeminiSearchClient {
             callback(Outcome.Failure("رابط المقالة غير آمن أو غير صالح؛ أحتاج رابط HTTPS واضحاً."))
             return
         }
-        if (extractedBody.length < MIN_ARTICLE_CHARS) {
-            callback(Outcome.Failure("لم أستخرج متن المقالة بشكل كافٍ. تحقّق من الصفحة أو افتح رابطاً عاماً للمقالة."))
-            return
-        }
         val apiKey = GeminiApiKeyVault.read(context.applicationContext)
         if (apiKey.isNullOrBlank()) {
             callback(Outcome.Failure("لم يُضبط مفتاح Google Gemini بعد. افتح إعدادات سحاب ← إعداد البحث الذكي وأضف مفتاحك."))
@@ -93,10 +89,16 @@ internal object GeminiSearchClient {
             val remote = request(apiKey, urlPrompt, toolType = "url_context", requireSources = false)
             val matchingSource = (remote as? Outcome.Success)?.answer?.sources
                 ?.firstOrNull { sameHost(it.url, cleanUrl) }
-            val finalOutcome = if (remote is Outcome.Success && matchingSource != null) {
-                remote
-            } else {
-                summarizeExtractedText(apiKey, title, cleanUrl, extractedBody)
+            val finalOutcome = when {
+                remote is Outcome.Success && matchingSource != null -> remote
+                extractedBody.length >= MIN_ARTICLE_CHARS ->
+                    summarizeExtractedText(apiKey, title, cleanUrl, extractedBody)
+                remote is Outcome.Failure ->
+                    Outcome.Failure(
+                        "تعذر جلب متن المقالة من Google URL Context، كما لم يستخرج قارئ الصفحة نصاً كافياً للتلخيص. " + remote.message
+                    )
+                else ->
+                    Outcome.Failure("لم أتمكن من التحقق من قراءة المقالة من الرابط، والنص المحلي المستخرج غير كافٍ للتلخيص.")
             }
             mainHandler.post { callback(finalOutcome) }
         }
