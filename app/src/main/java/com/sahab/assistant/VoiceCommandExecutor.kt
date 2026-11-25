@@ -99,7 +99,8 @@ internal class VoiceCommandExecutor(
                             "EXPLICIT_SEND_CONFIRMED"
                         } else {
                             "EXPLICIT_SEND_CONFIRMATION_MISSING"
-                        }
+                        },
+                        action = UniversalInteractionAction.SEND
                     )
                     SahabDiagnostics.record(
                         context,
@@ -128,7 +129,8 @@ internal class VoiceCommandExecutor(
                     postconditionVerified = null,
                     evidenceFresh = false,
                     evidenceSource = ActionEvidenceSource.NONE,
-                    reasonCode = if (accepted) "MEDIA_CONTROL_STATE_UNCONFIRMED" else "MEDIA_CONTROL_NOT_ACCEPTED"
+                    reasonCode = if (accepted) "MEDIA_CONTROL_STATE_UNCONFIRMED" else "MEDIA_CONTROL_NOT_ACCEPTED",
+                    action = UniversalInteractionAction.MEDIA_CONTROL
                 )
                 SahabDiagnostics.record(context, "MEDIA_CONTROL", verification.isVerifiedSuccess)
                 saveStatus(
@@ -317,7 +319,8 @@ internal class VoiceCommandExecutor(
                         postconditionVerified = if (termuxForeground) true else null,
                         evidenceFresh = true,
                         evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                        reasonCode = if (termuxForeground) "TERMUX_FOREGROUND" else "TERMUX_FOREGROUND_NOT_CONFIRMED"
+                        reasonCode = if (termuxForeground) "TERMUX_FOREGROUND" else "TERMUX_FOREGROUND_NOT_CONFIRMED",
+                        action = UniversalInteractionAction.OPEN_APP
                     )
                     SahabDiagnostics.record(context, "OPEN_CHATGPT_AND_TERMUX", verification.isVerifiedSuccess)
                     saveStatus(
