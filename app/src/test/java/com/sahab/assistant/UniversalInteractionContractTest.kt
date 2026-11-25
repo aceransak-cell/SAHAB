@@ -1,6 +1,8 @@
 package com.sahab.assistant
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -88,8 +90,6 @@ class UniversalInteractionContractTest {
         assertFalse(base.copy(focused = false).canAccept(UniversalInteractionAction.WRITE))
         assertFalse(base.canAccept(UniversalInteractionAction.SEND))
     }
-}
-
 
     private fun imeEditor(
         inputType: Int = 0x00000001,
@@ -209,7 +209,7 @@ class UniversalInteractionContractTest {
             )
         )
     }
-
+}
 
 class DictationTargetPolicyTest {
     private fun snapshot(
