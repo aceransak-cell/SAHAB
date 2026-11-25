@@ -57,12 +57,16 @@ internal object ScreenVisionMemory {
             .filter { it.bounds.isValid && it.purpose.isNotBlank() }
             .mapNotNull { control ->
                 val match = matchUniqueLiveCandidate(snapshot, control, geometry) ?: return@mapNotNull null
+                val purpose = normalize(control.purpose).removePrefix("ال")
                 val aliases = linkedSetOf(
-                    normalize(control.purpose),
-                    normalize("زر ${control.purpose}"),
-                    normalize("أيقونة ${control.purpose}"),
-                    normalize("زر ${control.purpose} في الشاشة")
-                ).filter { it.isNotBlank() }.toSet()
+                    purpose,
+                    "ال$purpose",
+                    "زر $purpose",
+                    "زر ال$purpose",
+                    "أيقونة $purpose",
+                    "أيقونة ال$purpose",
+                    "زر $purpose في الشاشة"
+                ).map(::normalize).filter { it.isNotBlank() }.toSet()
                 if (aliases.isEmpty()) return@mapNotNull null
                 LearnedTarget(
                     packageName = packageName,
