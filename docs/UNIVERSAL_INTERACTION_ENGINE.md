@@ -670,3 +670,4 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - The delayed accessibility verifier now returns the shared typed result for global navigation, long-press and drag. Compatibility callbacks still exist, while new companion APIs expose action kind, dispatch acceptance, outcome, evidence source and reason code to callers that need structured handling.
 
 - `UniversalInteractionActionMapper` now preserves the actual task/command kind for app launch, URL open, click, long-press, drag, scroll, media control, search, write and Send instead of collapsing screen operations into generic navigation. Field capability admission explicitly rejects these non-editor actions.
+- Delayed navigation/gesture verification is bound to the exact live Accessibility service instance. If the service is unbound or destroyed before evidence collection, the result is ambiguous and cannot report success.
