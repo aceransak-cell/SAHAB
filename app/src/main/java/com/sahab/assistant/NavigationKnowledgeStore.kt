@@ -35,7 +35,7 @@ internal object NavigationKnowledgeSummary {
         append("\nملاحظات شاشات فعلية: ").append(stats.observedScreens)
         append("\nوصفات تنقل متعلمة: ").append(stats.learnedRecipes)
         append("\nوصفات موثقة: ").append(stats.verifiedRecipes)
-        append("\nمرشحات حقول مرصودة: ").append(stats.observedFieldCandidates)
+        append("\nحقول مرصودة فريدة: ").append(stats.observedFieldCandidates)
         if (stats.learnedRecipes == 0) {
             append("\nلم تُسجل وصفات خاصة بواجهات التطبيقات بعد؛ يجب تعلمها من الجهاز والتحقق منها.")
         }
