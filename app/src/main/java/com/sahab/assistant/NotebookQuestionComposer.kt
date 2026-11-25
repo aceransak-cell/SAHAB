@@ -61,40 +61,64 @@ internal object NotebookQuestionComposer {
         val queryTerms = tokenize(cleanQuestion).filterNot { it in arabicStopWords }.toSet()
         if (queryTerms.isEmpty()) return null
 
-        val candidates = mutableListOf<NotebookEvidencePassage>()
+        val candidates = mutableListOf<Pair<NotebookEvidencePassage, List<String>>>()
         sources.forEachIndexed { sourceIndex, source ->
-            val normalizedTitle = normalize(source.title)
-            val titleTerms = tokenize(normalizedTitle).toSet()
-            val chunks = splitIntoPassages(source.content)
-            chunks.forEach { excerpt ->
+            val titleTerms = tokenize(source.title).toSet()
+            splitIntoPassages(source.content).forEach { excerpt ->
                 val terms = tokenize(excerpt)
-                val termSet = terms.toSet()
-                var score = queryTerms.sumOf { term ->
-                    when {
-                        term !in termSet -> 0
-                        terms.count { it == term } > 1 -> 4
-                        else -> 3
-                    }
-                }
-                score += queryTerms.count { it in titleTerms } * 4
-                if (normalize(excerpt).contains(normalize(cleanQuestion))) score += 8
-                if (score > 0) {
+                if (terms.any { it in queryTerms } || titleTerms.any { it in queryTerms }) {
                     candidates += NotebookEvidencePassage(
                         id = "",
                         sourceTitle = source.title.take(160),
                         excerpt = excerpt,
                         sourceIndex = sourceIndex + 1,
-                        relevanceScore = score
-                    )
+                        relevanceScore = 0
+                    ) to terms
                 }
             }
         }
         if (candidates.isEmpty()) return null
 
-        val selected = candidates
+        // IDF rewards distinctive query terms instead of letting common repeated words dominate.
+        val documentFrequency = queryTerms.associateWith { term ->
+            candidates.count { (_, terms) -> term in terms }
+        }
+        val ranked = candidates.map { (passage, terms) ->
+            val termCounts = terms.groupingBy { it }.eachCount()
+            val titleTerms = tokenize(sources[passage.sourceIndex - 1].title).toSet()
+            val lexicalScore = queryTerms.sumOf { term ->
+                val frequency = termCounts[term] ?: 0
+                if (frequency == 0) 0.0 else {
+                    val idf = kotlin.math.ln(
+                        1.0 + (candidates.size - documentFrequency.getValue(term) + 0.5) /
+                            (documentFrequency.getValue(term) + 0.5)
+                    )
+                    val saturatedTf = frequency.toDouble() / (frequency + 1.2)
+                    idf * saturatedTf
+                }
+            }
+            val titleBonus = queryTerms.count { it in titleTerms } * 1.5
+            val phraseBonus = if (normalize(passage.excerpt).contains(normalize(cleanQuestion))) 2.0 else 0.0
+            passage.copy(relevanceScore = ((lexicalScore + titleBonus + phraseBonus) * 100).toInt())
+        }.sortedWith(
+            compareByDescending<NotebookEvidencePassage> { it.relevanceScore }
+                .thenBy { it.sourceIndex }
+        )
+
+        // Reserve room for independent sources before filling remaining evidence slots.
+        val diverse = ranked.groupBy { it.sourceIndex }.values
+            .flatMap { group -> group.take(3) }
             .sortedWith(compareByDescending<NotebookEvidencePassage> { it.relevanceScore }
                 .thenBy { it.sourceIndex })
-            .take(MAX_EVIDENCE_PASSAGES)
+        val selectedCandidates = diverse.take(MAX_EVIDENCE_PASSAGES).toMutableList()
+        if (selectedCandidates.size < MAX_EVIDENCE_PASSAGES) {
+            val selectedKeys = selectedCandidates.map { it.sourceIndex to it.excerpt }.toSet()
+            ranked.asSequence()
+                .filterNot { (it.sourceIndex to it.excerpt) in selectedKeys }
+                .take(MAX_EVIDENCE_PASSAGES - selectedCandidates.size)
+                .forEach(selectedCandidates::add)
+        }
+        val selected = selectedCandidates
             .mapIndexed { index, passage -> passage.copy(id = "E${index + 1}") }
 
         val evidenceText = selected.joinToString("\n\n") { passage ->
