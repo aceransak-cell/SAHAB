@@ -93,7 +93,7 @@ class GeminiSearchClientTest {
         val chunks = GeminiSearchClient.splitIntoChunks(source, maxChars = 22)
 
         assertTrue(chunks.size > 1)
-        assertFalse(chunks.any(String::isBlank))
+        assertFalse(chunks.any { it.isBlank() })
         assertEquals(source, chunks.joinToString("\n\n"))
     }
 }
