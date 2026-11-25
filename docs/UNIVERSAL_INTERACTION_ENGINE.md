@@ -703,4 +703,4 @@ A fresh recursive main tree and source reads supersede several stale statements 
 
 - A multi-step task now retains the last verified foreground package after OpenChatGPT/OpenInstalledApp/OpenUrl. Later `ClickScreenElement` steps must match that package and the screen signature captured at dispatch entry; they stop rather than following an unexpected user/app switch.
 
-- `TaskExecutionState` now owns a content-free, in-memory expected foreground package for the active plan. Verified app-open/URL-open steps update it; text entry, current-app search and screen clicks must remain in that package. It resets on completion/cancellation and is never persisted as task content.
+- `TaskExecutionState` now owns a content-free, in-memory expected foreground package for the active plan. Verified app-open/URL-open steps update it; text entry, current-app search and screen clicks must remain in that package. It resets on completion/cancellation and is not stored as task content or a learning observation. The separate interruption checkpoint may retain a package name only as progress metadata.
