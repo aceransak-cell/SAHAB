@@ -678,7 +678,8 @@ internal class AccessibilityTextEditingController(
 
         val metrics = service.resources.displayMetrics
         val ranked = candidates.filter { node ->
-            node.isEnabled && node.isVisibleToUser && !node.isPassword &&
+            node.packageName?.toString() == expectedPackage &&
+                node.isEnabled && node.isVisibleToUser && !node.isPassword &&
                 node.isEditable && node.isFocused
         }.map { node ->
             val label = contextualLabel(node)
@@ -725,7 +726,8 @@ internal class AccessibilityTextEditingController(
             val candidatesCurrent = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootCurrent, candidatesCurrent, 0)
             val currentMatches = candidatesCurrent.filter { node ->
-                node.isEnabled && node.isVisibleToUser && !node.isPassword &&
+                node.packageName?.toString() == expectedPackage &&
+                    node.isEnabled && node.isVisibleToUser && !node.isPassword &&
                     node.isEditable && node.isFocused
             }
             val currentTargetNode = currentMatches.singleOrNull()
@@ -755,7 +757,8 @@ internal class AccessibilityTextEditingController(
             val candidatesAfter = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootAfter, candidatesAfter, 0)
             val matchingAfter = candidatesAfter.filter { node ->
-                node.isEnabled && node.isVisibleToUser && !node.isPassword &&
+                node.packageName?.toString() == expectedPackage &&
+                    node.isEnabled && node.isVisibleToUser && !node.isPassword &&
                     node.isEditable && node.isFocused && node.text?.toString() == value
             }
             if (matchingAfter.size != 1) {
