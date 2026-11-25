@@ -64,7 +64,7 @@ internal class VoiceCommandExecutor(
                 }
 
                 val beforeSignature = SahabAccessibilityService.currentScreenSignature()
-                val accepted = SahabAccessibilityService.sendMessage()
+                val accepted = SahabAccessibilityService.sendMessage(targetPackage)
                 SahabDiagnostics.record(context, "EXPLICIT_SEND", accepted)
                 if (!accepted) {
                     saveStatus("لم أضغط أي زر؛ لم أجد زر إرسال واحداً واضحاً مع بقاء حقل الكتابة نشطاً.")
@@ -75,16 +75,27 @@ internal class VoiceCommandExecutor(
                 handler.postDelayed({
                     val sameApp = SahabAccessibilityService.currentPackage() == targetPackage
                     val afterSignature = SahabAccessibilityService.currentScreenSignature()
-                    val signatureChanged = afterSignature != null &&
-                        afterSignature != beforeSignature
                     val textVisible = sameApp &&
                         SahabAccessibilityService.screenContainsText(pendingText)
+                    val composerCleared = sameApp &&
+                        SahabAccessibilityService.readFocusedFieldText().orEmpty().isBlank()
+                    val sendVerified = VoiceTaskActionVerifier.messageSendVerified(
+                        beforeSignature,
+                        afterSignature,
+                        pendingText,
+                        textVisible,
+                        composerCleared
+                    )
                     val verification = VoiceTaskActionVerifier.classify(
                         actionAccepted = true,
-                        postconditionVerified = if (sameApp && signatureChanged && textVisible) true else null,
-                        evidenceFresh = sameApp && signatureChanged,
-                        evidenceSource = ActionEvidenceSource.SCREEN_SIGNATURE,
-                        reasonCode = if (sameApp && signatureChanged && textVisible) {
+                        postconditionVerified = if (sendVerified) true else null,
+                        evidenceFresh = afterSignature != null,
+                        evidenceSource = if (sendVerified) {
+                            ActionEvidenceSource.VISIBLE_SCREEN_TEXT
+                        } else {
+                            ActionEvidenceSource.SCREEN_SIGNATURE
+                        },
+                        reasonCode = if (sendVerified) {
                             "EXPLICIT_SEND_CONFIRMED"
                         } else {
                             "EXPLICIT_SEND_CONFIRMATION_MISSING"
