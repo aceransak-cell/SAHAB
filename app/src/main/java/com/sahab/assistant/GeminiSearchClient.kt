@@ -130,7 +130,7 @@ internal object GeminiSearchClient {
                 } else {
                     val index = NotebookQuestionComposer.formatEvidenceIndex(evidence.passages)
                     callback(Outcome.Success(
-                        Answer("$safeText\n\nمقاطع النصوص المرسلة:\n$index", emptyList())
+                        Answer("$quoteCheckedText\n\nمقاطع النصوص المرسلة:\n$index", emptyList())
                     ))
                 }
             }
@@ -164,12 +164,16 @@ internal object GeminiSearchClient {
                         outcome.answer.text,
                         validIds
                     )
-                    if (safeText.isBlank()) {
+                    val quoteCheckedText = NotebookQuestionComposer.markUnverifiedDirectQuotes(
+                        safeText,
+                        evidence.passages
+                    )
+                    if (quoteCheckedText.isBlank()) {
                         callback(Outcome.Failure("لم يُرجع Gemini إجابة قابلة للعرض مع مراجع أدلة صالحة."))
                     } else {
                         val evidenceIndex = NotebookQuestionComposer.formatEvidenceIndex(evidence.passages)
                         callback(Outcome.Success(
-                            Answer("$safeText\n\nمقاطع الأدلة التي أُرسلت:\n$evidenceIndex", emptyList())
+                            Answer("$quoteCheckedText\n\nمقاطع الأدلة التي أُرسلت:\n$evidenceIndex", emptyList())
                         ))
                     }
                 }
