@@ -36,3 +36,15 @@ class AdaptiveScrollPolicyTest {
         assertEquals(false to false, monitor.result())
     }
 }
+
+
+class AccessibilityScrollCompletionPolicyTest {
+    @Test
+    fun fullScrollRequiresAllRequestedStepsAndAtLeastOneObservedMovement() {
+        assertTrue(ScrollCompletionPolicy.isFullyVerified(1, 1, true))
+        assertTrue(ScrollCompletionPolicy.isFullyVerified(4, 4, true))
+        assertFalse(ScrollCompletionPolicy.isFullyVerified(4, 3, true))
+        assertFalse(ScrollCompletionPolicy.isFullyVerified(4, 4, false))
+        assertFalse(ScrollCompletionPolicy.isFullyVerified(0, 0, true))
+    }
+}
