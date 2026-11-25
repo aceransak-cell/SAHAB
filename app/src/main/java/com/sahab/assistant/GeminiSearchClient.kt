@@ -466,7 +466,9 @@ internal object GeminiSearchClient {
             "انتهت مهلة اتصال Google",
             "لا يوجد اتصال بالإنترنت",
             "تعذر الوصول إلى Google",
-            "تعذر الاتصال بخدمة Google"
+            "تعذر الاتصال بخدمة Google",
+            "HTTP 500",
+            "HTTP 502"
         )
         return indicators.any { message.contains(it, ignoreCase = true) }
     }
