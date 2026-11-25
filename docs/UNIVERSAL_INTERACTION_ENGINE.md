@@ -618,7 +618,7 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Eligible observations are visible, enabled, editable, non-password and non-OTP/payment-sensitive fields. A transient semantic classifier maps them to a small role enum (search/message/email/phone/address/name/general).
 - Persistence contains package + app version, a structural screen signature, a one-way field signature, role enum, observation count, and timestamps. It does not persist field labels, hints, values, transcripts, screenshots, OCR text, or message bodies.
 - The field and screen signatures exclude labels/hints and entered text. Sensitive candidates are excluded rather than catalogued.
-- The summary reports the number of observed field candidates separately from app package seed records and verified navigation recipes.
+- The summary reports the number of unique observed field records separately from app package seed records and verified navigation recipes.
 - Added pure tests for role classification, sensitive-field exclusion, summary reporting, and ensuring signatures do not depend on transient labels/hints. Tests have not been executed.
 - This is a runtime observation catalog, not proof that ACTION_SET_TEXT works in every app. It does not import the Termux APK Inspector JSON, scan unopened apps, or replace live target resolution. Verified write capability counts and device qualification remain future work.
 
