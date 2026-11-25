@@ -23,7 +23,7 @@ Official product capabilities documented in the current help center include:
 - Audio Overviews, mind maps, study guides, briefing documents, reports, data tables, flashcards, quizzes, slide decks and infographics.
 - Research/import workflows and source organization/labels.
 
-**Integration boundary:** Do not assume Gemini Notebook has a public API for creating or managing its notebooks. SAHAB must not automate private app endpoints or scrape authenticated NotebookLM/Gemini Notebook sessions. Build a native SAHAB notebook using supported Gemini API File Search and local source metadata. Offer an explicit open-in-Gemini-Notebook handoff only when the user wants the first-party product.
+**Integration boundary:** The personal Gemini Notebook product and Gemini Notebook for business expose different integration surfaces. Official Cloud documentation now describes business notebook and source-management APIs, but they require a Google Cloud project, authenticated user, IAM role and active business license; they are not a general consumer NotebookLM API and must not be assumed to work with a standard Gemini API key. SAHAB must not automate private app endpoints or scrape authenticated sessions. Build a native SAHAB notebook first, then offer the business API as an optional connector for eligible accounts.
 
 ### Gemini API
 
@@ -183,7 +183,6 @@ Do not mark a slice complete from source presence alone. Follow the existing roa
 - File Search Stores REST API: https://ai.google.dev/api/file-search/file-search-stores
 - File Search Documents REST API: https://ai.google.dev/api/file-search/documents
 - Gemini API pricing: https://ai.google.dev/gemini-api/docs/pricing
-- File Search Documents REST API: https://ai.google.dev/api/file-search/documents
 - URL Context: https://ai.google.dev/gemini-api/docs/url-context
 - Google Search grounding: https://ai.google.dev/gemini-api/docs/google-search
 - Function calling: https://ai.google.dev/gemini-api/docs/function-calling
