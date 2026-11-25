@@ -326,3 +326,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 
 - [x] Add typed delayed-verification results for Home/Back/Recents, long-press and drag, while retaining compatibility callbacks for existing clients.
 - [ ] Migrate every direct gesture/navigation command caller to consume typed results and add lifecycle cancellation for delayed verification callbacks.
+
+- [x] Map parser and task actions to distinct app-open, URL-open, click, long-press, drag, scroll, media, search, write and Send action kinds; reject non-editor actions from field capability admission.
