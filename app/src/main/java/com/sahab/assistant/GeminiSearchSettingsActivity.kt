@@ -1,7 +1,10 @@
 package com.sahab.assistant
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -15,6 +18,10 @@ import android.widget.TextView
 import android.widget.Toast
 
 class GeminiSearchSettingsActivity : Activity() {
+    private companion object {
+        const val REQUEST_NOTIFICATIONS = 8102
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
@@ -51,10 +58,8 @@ class GeminiSearchSettingsActivity : Activity() {
         root.addView(button("إنشاء أو إدارة مفتاح Google") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
         })
-        root.addView(button("تفعيل إشعارات نتائج البحث") {
-            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-            })
+        root.addView(button("السماح بإشعارات البحث والملخصات") {
+            requestNotificationPermission()
         })
         root.addView(button("حذف المفتاح المحفوظ") {
             GeminiApiKeyVault.clear(this)
@@ -66,6 +71,41 @@ class GeminiSearchSettingsActivity : Activity() {
             13f, false
         ).apply { setPadding(0, dp(18), 0, 0) })
         setContentView(root)
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_NOTIFICATIONS
+            )
+        } else {
+            openNotificationSettings()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_NOTIFICATIONS) return
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        Toast.makeText(
+            this,
+            if (granted) "تم السماح بإشعارات سحاب." else "لم يُمنح إذن الإشعارات؛ يمكنك تفعيله من إعدادات التطبيق.",
+            Toast.LENGTH_LONG
+        ).show()
+        if (!granted) openNotificationSettings()
+    }
+
+    private fun openNotificationSettings() {
+        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        })
     }
 
     private fun label(value: String, size: Float, bold: Boolean) = TextView(this).apply {
