@@ -628,3 +628,9 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Password input variations remain rejected by input-type flags. Password hints, OTP/verification/security-code hints, and payment-card/CVV/IBAN/PIN hints map to protected sensitivity classes and are rejected by `canCommitText`.
 - These metadata strings are used only for the in-memory admission decision; they are not added to `InputMethodEditorSnapshot`, diagnostics, or the field-observation database.
 - Tests were added for Arabic and English sensitive labels and ordinary search fields. They are authored but not executed in this session.
+
+### Shared Accessibility/IME sensitive-field gate — 2026-11-26
+
+- `InteractionFieldSensitivityPolicy` is now the shared classifier used by the Accessibility focused-editor resolver, automatic field-focus path, legacy focused-editor query, field-observation filter, and IME EditorInfo admission.
+- It rejects recognized password, OTP/verification, payment-card, CVV/CVC, IBAN, and PIN metadata before a field is selected for typing. Password input-type flags are independently rejected in the IME route.
+- The policy inspects hint/description/resource identifiers only transiently. It does not persist or log them. Unknown labels cannot guarantee detection of an OTP field if the target app exposes no semantic signal; this remains a documented platform limitation.
