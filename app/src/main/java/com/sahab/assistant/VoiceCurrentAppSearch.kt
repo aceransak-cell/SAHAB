@@ -5,6 +5,9 @@ import android.os.Handler
 
 /**
  * Executes a bounded search in the currently active app without browser fallback.
+ *
+ * Search typing and submission are bound to one package and one Accessibility
+ * editor snapshot. An accepted-but-unverified text mutation is never repeated.
  */
 internal class VoiceCurrentAppSearch(
     private val context: Context,
@@ -19,6 +22,12 @@ internal class VoiceCurrentAppSearch(
         retryBudget: Int,
         completion: (String, Boolean) -> Unit
     ) {
+        val requestedPackage = SahabAccessibilityService.currentPackage().orEmpty()
+        if (requestedPackage.isBlank()) {
+            completion("لا يوجد تطبيق واضح في المقدمة لبدء البحث.", false)
+            return
+        }
+
         fun attempt(number: Int, searchFieldOpened: Boolean = false) {
             if (!isCurrentTask(generation)) return
             val modalState = SahabAccessibilityService.currentModalState()
@@ -31,50 +40,102 @@ internal class VoiceCurrentAppSearch(
                 return
             }
 
-            fun typeAndSubmit(alreadyTyped: Boolean = false) {
+            val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
+            if (targetPackage != requestedPackage) {
+                completion("تغير التطبيق أثناء البحث؛ أوقفت العملية ولم أنقلها إلى تطبيق آخر.", false)
+                return
+            }
+
+            fun typeAndSubmit() {
                 if (!isCurrentTask(generation)) return
-                val typed = alreadyTyped || SahabAccessibilityService.typeSearchText(query)
-                if (!typed) {
-                    if (!taskState.retry(retryBudget)) {
-                        completion("بلغ البحث حد إعادة المحاولة الآمن.", false)
-                        return
+                val transaction = SahabAccessibilityService.typeSearchTextTransaction(query)
+                if (transaction == null) {
+                    completion("خدمة التفاعل غير متاحة؛ لم أنفذ البحث.", false)
+                    return
+                }
+                if (!transaction.isVerifiedSuccess) {
+                    val retryableBeforeMutation =
+                        transaction.outcome == ActionOutcome.VERIFIED_FAILURE &&
+                            transaction.reasonCode in setOf(
+                                "SEARCH_FIELD_NOT_IDENTIFIED",
+                                "SEARCH_FOCUS_REJECTED",
+                                "NO_ACTIVE_WINDOW"
+                            )
+                    if (retryableBeforeMutation && taskState.retry(retryBudget)) {
+                        taskState.waiting()
+                        handler.postDelayed({ attempt(number + 1, searchFieldOpened = true) }, 500L)
+                    } else {
+                        val message = when (transaction.outcome) {
+                            ActionOutcome.AMBIGUOUS ->
+                                "وصل طلب الكتابة لكن تعذر التحقق من الحقل نفسه؛ أوقفت البحث دون إعادة الكتابة أو الإرسال."
+                            ActionOutcome.VERIFIED_FAILURE ->
+                                "لم أتمكن من تحديد خانة بحث آمنة (${transaction.reasonCode}). لم أنفذ البحث."
+                            ActionOutcome.VERIFIED_SUCCESS -> "تم التحقق من عبارة البحث."
+                            ActionOutcome.NOT_APPLICABLE -> "تعذر تحديد نتيجة إدخال البحث."
+                        }
+                        completion(message, false)
                     }
-                    taskState.waiting()
-                    handler.postDelayed({ attempt(number + 1, searchFieldOpened = true) }, 500L)
+                    return
+                }
+
+                val searchTarget = transaction.target
+                if (searchTarget == null) {
+                    completion("تم إدخال النص لكن هوية حقل البحث غير متاحة؛ أوقفت التنفيذ دون إرسال.", false)
                     return
                 }
 
                 handler.postDelayed({
                     if (!isCurrentTask(generation)) return@postDelayed
-                    val submitted = SahabAccessibilityService.submitSearch()
-                    SahabDiagnostics.record(context, "CURRENT_APP_SEARCH", submitted)
-                    val visibleResults =
-                        if (submitted) SahabAccessibilityService.readInteractiveResults() else emptyList()
-                    val verified = submitted && visibleResults.isNotEmpty()
-                    completion(
-                        when {
-                            !submitted -> "كتبت عبارة البحث، لكن تعذر تنفيذ البحث تلقائياً."
-                            verified -> "نفذت البحث داخل التطبيق الحالي وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
-                            else -> "أرسلت البحث، لكن لم أتحقق من ظهور نتائج قابلة للقراءة."
-                        },
-                        verified
+                    if (SahabAccessibilityService.currentPackage() != targetPackage) {
+                        completion("تغير التطبيق قبل تنفيذ البحث؛ لم أرسل عبارة البحث إلى تطبيق آخر.", false)
+                        return@postDelayed
+                    }
+                    val resultsBeforeSubmit = SahabAccessibilityService.readInteractiveResults()
+                    val submitted = SahabAccessibilityService.submitSearch(
+                        expectedText = query,
+                        expectedPackage = targetPackage,
+                        expectedTarget = searchTarget
                     )
+                    SahabDiagnostics.record(context, "CURRENT_APP_SEARCH", submitted)
+                    if (!submitted) {
+                        completion("كتبت عبارة البحث، لكن الحقل أو التطبيق تغيّر قبل الإرسال؛ لم أكرر العملية.", false)
+                        return@postDelayed
+                    }
+
+                    handler.postDelayed({
+                        if (!isCurrentTask(generation)) return@postDelayed
+                        val samePackage = SahabAccessibilityService.currentPackage() == targetPackage
+                        val visibleResults = if (samePackage) {
+                            SahabAccessibilityService.readInteractiveResults()
+                        } else {
+                            emptyList()
+                        }
+                        val verified = samePackage &&
+                            VoiceTaskActionVerifier.searchResultsVerified(
+                                submitted = true,
+                                beforeResults = resultsBeforeSubmit,
+                                afterResults = visibleResults
+                            )
+                        completion(
+                            when {
+                                verified -> "نفذت البحث داخل التطبيق الحالي وتعرفت على ${visibleResults.size} نتيجة جديدة ظاهرة."
+                                !samePackage -> "تغير التطبيق بعد تنفيذ البحث؛ لم أعتبر النتائج دليلاً على نجاحه."
+                                else -> "أرسلت البحث، لكن لم أتحقق من تغير النتائج عن القائمة السابقة. لن أكرر البحث تلقائياً."
+                            },
+                            verified
+                        )
+                    }, 700L)
                 }, 450L)
             }
 
-            val currentPackage = SahabAccessibilityService.currentPackage().orEmpty()
-            val opened = searchFieldOpened || SahabAccessibilityService.clickAnyScreenElement(
-                AppInteractionProfiles.searchLabels(currentPackage)
-            )
-            if (opened) {
+            val searchOpened = searchFieldOpened ||
+                SahabAccessibilityService.clickAnyScreenElement(
+                    AppInteractionProfiles.searchLabels(targetPackage)
+                )
+            if (searchOpened) {
                 handler.postDelayed({ typeAndSubmit() }, 550L)
-            } else if (SahabAccessibilityService.typeSearchText(query)) {
-                typeAndSubmit(true)
-            } else if (taskState.retry(retryBudget)) {
-                taskState.waiting()
-                handler.postDelayed({ attempt(number + 1) }, 600L)
             } else {
-                completion("بلغ البحث حد إعادة المحاولة الآمن.", false)
+                typeAndSubmit()
             }
         }
 
