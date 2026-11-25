@@ -657,3 +657,4 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - The message sender API now requires both the expected foreground package and exact prechecked message text; there is no unbound/default send entry point. The live editor is re-resolved as a unique safe field in that same application window immediately before the click.
 
 - Explicit web navigation now requires the browser's visible URL to change from the prior URL or already equal the requested URL, as well as an external window. Merely opening or finding any external window is no longer treated as proof that the requested page loaded.
+- URL verification is constrained to the requested host (allowing the common `www` alias) and requires a changed screen signature for a newly navigated URL; an already-open exact destination is accepted as the existing desired state.
