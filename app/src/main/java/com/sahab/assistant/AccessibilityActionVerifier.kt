@@ -125,7 +125,11 @@ internal class AccessibilityActionVerifier(
     fun verifyAsyncResult(
         actionKind: UniversalInteractionAction,
         delayMillis: Long,
-        dispatch: (completion: (Boolean) -> Unit) -> Unit,
+        dispatch: (
+            expectedPackage: String?,
+            expectedScreenSignature: String,
+            completion: (Boolean) -> Unit
+        ) -> Unit,
         callback: (ActionVerificationResult) -> Unit,
         requireSamePackage: Boolean = false,
         completionTimeoutMillis: Long = 3_000L
@@ -155,7 +159,7 @@ internal class AccessibilityActionVerifier(
         }
         handler.postDelayed(watchdog, completionTimeoutMillis.coerceIn(500L, 10_000L))
         try {
-            dispatch { completed ->
+            dispatch(beforePackage, before) { completed ->
                 if (!completionHandled.compareAndSet(false, true)) return@dispatch
                 handler.removeCallbacks(watchdog)
                 if (!completed) {
