@@ -26,7 +26,8 @@ internal class AccessibilityTextEditingController(
         AccessibilityNodeQueries.collectEditableCandidates(rootBefore, candidates, 0)
         val eligible = candidates.filter { node ->
             node.isVisibleToUser && node.isEnabled && node.isEditable &&
-                node.isFocusable && !node.isPassword
+                node.isFocusable &&
+                AccessibilityNodeQueries.editableFieldSensitivity(node) == InteractionFieldSensitivity.NORMAL
         }
         val selected = eligible.singleOrNull() ?: return false
         val targetBefore = snapshotFor(selected, rootBefore) ?: return false
