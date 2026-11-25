@@ -300,7 +300,9 @@ internal class AccessibilityClipboardController(
                 observedText = fieldAfter.text?.toString(),
                 expectedCursor = start.toLong() + pastedText.length,
                 observedSelectionStart = fieldAfter.textSelectionStart,
-                observedSelectionEnd = fieldAfter.textSelectionEnd
+                observedSelectionEnd = fieldAfter.textSelectionEnd,
+                expectedPayloadStart = start,
+                expectedPayloadLength = pastedText.length
             )
             return if (verified) {
                 result(ActionOutcome.VERIFIED_SUCCESS, acceptedTarget, ActionEvidenceSource.FOCUSED_TEXT, "${reasonPrefix}_TEXT_AND_SELECTION_VERIFIED")
