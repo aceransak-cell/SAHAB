@@ -683,3 +683,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Planned `ClickScreenElement` tasks now use the same completion-aware typed tap path as direct voice commands; stale task generations discard callbacks and do not advance the plan.
 
 - A multi-step scroll is no longer reported as fully verified after only partial movement: all requested steps must complete with observed movement. Partial progress remains accepted-but-ambiguous and is not automatically repeated.
+
+- View-ID and visually grounded bounds clicks now have completion-aware typed APIs. Both re-resolve one unique live clickable node in the same app/screen before dispatch; raw coordinates alone remain insufficient.
