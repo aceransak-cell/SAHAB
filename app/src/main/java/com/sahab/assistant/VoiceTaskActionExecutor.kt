@@ -163,23 +163,33 @@ internal class VoiceTaskActionExecutor(
                 }
             }
             is SahabTaskAction.OpenUrl -> {
-                if (openWebUrl(action.url)) handler.postDelayed({
+                val beforeUrl = SahabAccessibilityService.currentWebUrl()
+                val openAccepted = openWebUrl(action.url)
+                if (openAccepted) handler.postDelayed({
                     if (!isCurrentTask(generation)) return@postDelayed
+                    val afterUrl = SahabAccessibilityService.currentWebUrl()
                     val externalWindow = SahabAccessibilityService.hasExternalWindow()
+                    val navigationVerified = VoiceTaskActionVerifier.webNavigationVerified(
+                        openAccepted = true,
+                        externalWindowVisible = externalWindow,
+                        beforeUrl = beforeUrl,
+                        afterUrl = afterUrl,
+                        requestedUrl = action.url
+                    )
                     val verification = VoiceTaskActionVerifier.classify(
                         actionAccepted = true,
-                        postconditionVerified = if (externalWindow) true else null,
-                        evidenceFresh = true,
-                        evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                        reasonCode = if (externalWindow) "EXTERNAL_WINDOW_VISIBLE" else "EXTERNAL_WINDOW_NOT_CONFIRMED"
+                        postconditionVerified = if (navigationVerified) true else null,
+                        evidenceFresh = !afterUrl.isNullOrBlank(),
+                        evidenceSource = ActionEvidenceSource.WEB_URL,
+                        reasonCode = if (navigationVerified) "WEB_URL_VISIBLE_AFTER_OPEN" else "WEB_URL_NOT_CONFIRMED"
                     )
                     if (verification.isVerifiedSuccess && index + 1 < totalSteps) {
-                        saveStatus("فتحت ${action.label} وتأكدت من ظهور الصفحة. أتابع الخطوة التالية...")
+                        saveStatus("فتحت ${action.label} وتحققت من عنوان الصفحة في المتصفح. أتابع الخطوة التالية...")
                         runStep(index + 1)
                     } else {
                         finish(
-                            if (verification.isVerifiedSuccess) "فتحت ${action.label} وظهرت شاشة خارج سحاب."
-                            else "أرسلت طلب فتح ${action.label} لكن لم أتحقق من ظهور الصفحة.",
+                            if (verification.isVerifiedSuccess) "فتحت ${action.label} وتحققت من عنوان الصفحة."
+                            else "أرسلت طلب فتح ${action.label}، لكن لم أتحقق من عنوان الصفحة. لم أعتبر مجرد ظهور نافذة خارجية دليلاً على النجاح.",
                             when (verification.outcome) {
                                 ActionOutcome.VERIFIED_SUCCESS -> true
                                 ActionOutcome.VERIFIED_FAILURE -> false
