@@ -116,13 +116,25 @@ internal class VoiceCurrentAppSearch(
                                 beforeResults = resultsBeforeSubmit,
                                 afterResults = visibleResults
                             )
+                        val verification = VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = if (verified) true else null,
+                            evidenceFresh = samePackage,
+                            evidenceSource = ActionEvidenceSource.SEARCH_RESULTS,
+                            reasonCode = when {
+                                verified -> "CURRENT_APP_SEARCH_RESULTS_VISIBLE"
+                                !samePackage -> "CURRENT_APP_CHANGED_AFTER_SEARCH"
+                                else -> "CURRENT_APP_SEARCH_RESULTS_NOT_CONFIRMED"
+                            },
+                            action = UniversalInteractionAction.SEARCH
+                        )
                         completion(
                             when {
-                                verified -> "نفذت البحث داخل التطبيق الحالي وتعرفت على ${visibleResults.size} نتيجة جديدة ظاهرة."
+                                verification.isVerifiedSuccess -> "نفذت البحث داخل التطبيق الحالي وتعرفت على ${visibleResults.size} نتيجة جديدة ظاهرة."
                                 !samePackage -> "تغير التطبيق بعد تنفيذ البحث؛ لم أعتبر النتائج دليلاً على نجاحه."
                                 else -> "أرسلت البحث، لكن لم أتحقق من تغير النتائج عن القائمة السابقة. لن أكرر البحث تلقائياً."
                             },
-                            verified
+                            verification.isVerifiedSuccess
                         )
                     }, 700L)
                 }, 450L)
