@@ -295,7 +295,7 @@ internal class AccessibilityInteractionController(
         val root = service.currentApplicationRoot() ?: return false
         val accessibilityResult = clickUniqueMatchingNode(root, normalizeLabel(target))
         if (accessibilityResult != null) return accessibilityResult
-        if (clickLearnedVisualTarget(root, target)) return true
+        if (clickLearnedVisualTarget(target)) return true
         return clickOcrMappedTarget(root, target)
     }
 
@@ -305,14 +305,14 @@ internal class AccessibilityInteractionController(
      * is ever dispatched; the node path, package, window, class and bounds are
      * rechecked before Android receives ACTION_CLICK.
      */
-    private fun clickLearnedVisualTarget(
-        root: AccessibilityNodeInfo,
-        spokenTarget: String
-    ): Boolean {
+    private fun clickLearnedVisualTarget(spokenTarget: String): Boolean {
+        val root = service.currentApplicationRoot() ?: return false
         val packageName = root.packageName?.toString().orEmpty()
         val signature = screenFingerprint()
         val learned = ScreenVisionMemory.resolve(packageName, signature, spokenTarget) ?: return false
-        val node = AccessibilityNodeQueries.findBySnapshotId(root, learned.elementId) ?: return false
+        val currentRoot = service.currentApplicationRoot() ?: return false
+        if (currentRoot.packageName?.toString() != packageName) return false
+        val node = AccessibilityNodeQueries.findBySnapshotId(currentRoot, learned.elementId) ?: return false
         if (node.packageName?.toString() != packageName ||
             node.windowId != learned.windowId ||
             node.className?.toString().orEmpty() != learned.className ||
