@@ -126,7 +126,7 @@ class GeminiSearchSettingsActivity : Activity() {
             Toast.makeText(this, "حُذف المفتاح المحفوظ من سحاب.", Toast.LENGTH_LONG).show()
         })
         root.addView(label(
-            "تنبيه: المفتاح لا يُرفع إلى مستودع SAHAB ويُخزّن مشفّراً باستخدام Android Keystore. استخدام Gemini API قد يخضع لحدود أو رسوم Google حسب حسابك وخطتك.",
+            "تنبيه: مفاتيح API لا تُرفع إلى مستودع SAHAB وتُخزّن مشفّرة باستخدام Android Keystore. استخدام Gemini أو DeepSeek API قد يخضع لحدود أو رسوم منفصلة حسب حسابك وخطتك؛ راجع الأسعار قبل الاستخدام.",
             13f, false
         ).apply { setPadding(0, dp(18), 0, 0) })
         setContentView(root)
