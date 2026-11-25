@@ -332,7 +332,24 @@ class SahabAccessibilityService : AccessibilityService() {
         fraction: Float,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        scrollController.scrollVerified(direction, steps, fraction) { accepted, changed ->
+        val expectedPackage = currentApplicationRoot()?.packageName?.toString()
+        val expectedSignature = screenFingerprint()
+        if (expectedPackage.isNullOrBlank() || expectedSignature.isBlank()) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "NO_ACTIVE_SCROLL_TARGET",
+                    action = UniversalInteractionAction.SCROLL
+                )
+            )
+            return
+        }
+        scrollController.scrollVerified(
+            direction, steps, fraction, expectedPackage, expectedSignature
+        ) { accepted, changed ->
             callback(screenActionResult(UniversalInteractionAction.SCROLL, accepted, changed, "SCROLL"))
         }
     }
