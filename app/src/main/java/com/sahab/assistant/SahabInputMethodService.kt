@@ -269,6 +269,7 @@ class SahabInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        if (dictationTarget != null) stopDictation()
         inputSessionActive = false
         dictationTarget = null
         if (instance === this) instance = null
