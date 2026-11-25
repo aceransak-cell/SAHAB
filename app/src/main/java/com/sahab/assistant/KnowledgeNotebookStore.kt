@@ -218,6 +218,7 @@ internal class KnowledgeNotebookStore(context: Context) :
     companion object {
         const val SOURCE_TEXT = "text"
         const val SOURCE_FILE = "file"
+        const val SOURCE_ARTICLE_SUMMARY = "article_summary"
         const val MAX_SOURCE_CHARS = 30_000
         const val MAX_TOTAL_CHARS_PER_NOTEBOOK = 120_000
         const val MAX_SOURCES_PER_NOTEBOOK = 30
