@@ -353,3 +353,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 
 - [x] Bind generic and ChatGPT-composer task text transactions to the package captured before writing; reject app changes before mutation and treat post-accept package changes as ambiguous.
 - [x] Bind task text writes to the package captured before the transaction and recheck it before and after the write; app switches cannot redirect a task to another foreground app.
+
+- [x] Bind verified scrolling to the verifier's original app package and screen fingerprint before the first step; subsequent steps remain in the same package.
