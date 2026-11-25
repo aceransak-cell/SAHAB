@@ -358,3 +358,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Use the primary application window, not the IME/overlay active root, for scroll target discovery and per-step verification.
 
 - [x] Preserve the last verified foreground package across multi-step task app-open and URL-open steps; ClickScreenElement refuses a package/screen change instead of continuing in an unrelated app.
+
+- [x] Share one content-free task-scoped foreground package across app-open, URL-open, search, text-write and screen-click handlers; reset it on task completion/cancellation and never persist it.
