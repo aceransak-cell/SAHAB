@@ -10,6 +10,8 @@ import java.net.URI
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Uses Google's Gemini Interactions API.
@@ -35,6 +37,17 @@ internal object GeminiSearchClient {
     private val retryableCodes = setOf(429, 500, 502, 503, 504)
     private val executor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val searchGeneration = AtomicLong(0L)
+    private val searchRequestIds = AtomicLong(0L)
+    private val activeSearchConnections = ConcurrentHashMap<Long, HttpURLConnection>()
+
+    fun cancelPendingSearches() {
+        searchGeneration.incrementAndGet()
+        activeSearchConnections.values.toList().forEach { connection ->
+            runCatching { connection.disconnect() }
+        }
+        activeSearchConnections.clear()
+    }
 
     fun search(context: Context, query: String, callback: (Outcome) -> Unit) {
         val cleanQuery = query.trim().take(500)
@@ -214,9 +227,20 @@ internal object GeminiSearchClient {
             callback(Outcome.Failure("لم يُضبط مفتاح Google Gemini بعد. افتح إعدادات سحاب ← إعداد البحث الذكي وأضف مفتاحك."))
             return
         }
+        val generation = searchGeneration.get()
+        val requestId = searchRequestIds.incrementAndGet()
         executor.execute {
-            val outcome = request(apiKey, prompt, toolType, requireSources)
-            mainHandler.post { callback(outcome) }
+            val outcome = request(
+                apiKey,
+                prompt,
+                toolType,
+                requireSources,
+                requestId = requestId,
+                requestGeneration = generation
+            )
+            if (generation == searchGeneration.get()) {
+                mainHandler.post { callback(outcome) }
+            }
         }
     }
 
@@ -224,10 +248,15 @@ internal object GeminiSearchClient {
         apiKey: String,
         prompt: String,
         toolType: String?,
-        requireSources: Boolean
+        requireSources: Boolean,
+        requestId: Long? = null,
+        requestGeneration: Long? = null
     ): Outcome {
         var lastMessage = "تعذر الاتصال بخدمة Google."
         for (attempt in 0..MAX_RETRIES) {
+            if (requestGeneration != null && requestGeneration != searchGeneration.get()) {
+                return Outcome.Failure("أُلغي البحث قبل اكتمال الاتصال.")
+            }
             var connection: HttpURLConnection? = null
             try {
                 connection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
@@ -238,6 +267,10 @@ internal object GeminiSearchClient {
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("x-goog-api-key", apiKey)
+                }
+                if (requestId != null) activeSearchConnections[requestId] = connection
+                if (requestGeneration != null && requestGeneration != searchGeneration.get()) {
+                    return Outcome.Failure("أُلغي البحث قبل إرسال الطلب.")
                 }
                 val payload = JSONObject().put("model", MODEL).put("input", prompt)
                 if (!toolType.isNullOrBlank()) {
@@ -276,8 +309,14 @@ internal object GeminiSearchClient {
                     is java.net.UnknownHostException -> "لا يوجد اتصال بالإنترنت أو تعذر الوصول إلى Google."
                     else -> "تعذر إكمال طلب Google: ${error.javaClass.simpleName}"
                 }
+                if (requestGeneration != null && requestGeneration != searchGeneration.get()) {
+                    return Outcome.Failure("أُلغي البحث أثناء الاتصال.")
+                }
                 if (attempt == MAX_RETRIES) return Outcome.Failure(lastMessage)
             } finally {
+                if (requestId != null && connection != null) {
+                    activeSearchConnections.remove(requestId, connection)
+                }
                 connection?.disconnect()
             }
             try {
