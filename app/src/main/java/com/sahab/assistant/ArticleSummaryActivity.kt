@@ -89,8 +89,10 @@ class ArticleSummaryActivity : Activity() {
             setTextColor(0xFF174EA6.toInt())
             setTextIsSelectable(true)
             setOnClickListener {
-                runCatching {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(summary.sourceUrl)))
+                if (GeminiSearchClient.isSafeHttpsUrl(summary.sourceUrl)) {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(summary.sourceUrl)))
+                    }
                 }
             }
         }, matchWrap())
