@@ -75,8 +75,9 @@ internal object AccessibilityNodeQueries {
     }
 
     fun findFocusedEditable(node: AccessibilityNodeInfo, depth: Int = 0): AccessibilityNodeInfo? {
-        if (depth > 30 || node.isPassword) return null
-        if (node.isEditable && node.isFocused) return node
+        if (depth > 30) return null
+        if (node.isEditable && editableFieldSensitivity(node) != InteractionFieldSensitivity.NORMAL) return null
+        if (node.isEditable && node.isFocused && node.isVisibleToUser && node.isEnabled) return node
 
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
@@ -135,7 +136,9 @@ internal object AccessibilityNodeQueries {
         depth: Int = 0
     ) {
         if (depth > 30 || output.size >= 30) return
-        if (node.isEditable && !node.isPassword && node.isVisibleToUser) output.add(node)
+        if (node.isEditable && node.isVisibleToUser && node.isEnabled &&
+            editableFieldSensitivity(node) == InteractionFieldSensitivity.NORMAL
+        ) output.add(node)
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
             collectEditableCandidates(child, output, depth + 1)
