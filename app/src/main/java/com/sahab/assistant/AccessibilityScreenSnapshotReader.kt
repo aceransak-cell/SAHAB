@@ -159,6 +159,7 @@ internal object AccessibilityScreenSnapshotReader {
             val label = combineLabels(rawText, contentDescription)
             val safeHint = combineLabels(hint, tooltip)
             val actions = actionNames(node)
+            val customActions = customActionSnapshots(node)
             val role = roleFor(node.className?.toString().orEmpty(), editable)
             val isImage = role == "صورة" || role == "زر صورة"
             val hasUsefulBounds = bounds.width() > 0 && bounds.height() > 0
@@ -166,7 +167,7 @@ internal object AccessibilityScreenSnapshotReader {
                 stateDescription.isNotBlank() || node.isClickable || node.isLongClickable ||
                 node.isFocusable || editable || node.isScrollable || node.isCheckable ||
                 actions.any { action -> action in ACTIONABLE_ACTION_NAMES } ||
-                customActionSnapshots(node).isNotEmpty() ||
+                customActions.isNotEmpty() ||
                 (isImage && hasUsefulBounds)
 
             if (relevant) {
@@ -186,7 +187,7 @@ internal object AccessibilityScreenSnapshotReader {
                         checkable = node.isCheckable, checked = node.isChecked,
                         selected = node.isSelected, scrollable = node.isScrollable,
                         importantForAccessibility = node.isImportantForAccessibility,
-                        actions = actions, customActions = customActionSnapshots(node), collectionInfo = collectionInfo(node),
+                        actions = actions, customActions = customActions, collectionInfo = collectionInfo(node),
                         collectionItemInfo = collectionItemInfo(node),
                         rangeInfo = rangeInfo(node),
                         windowId = windowId
@@ -287,20 +288,22 @@ internal object AccessibilityScreenSnapshotReader {
      * IDs are valid only for a freshly resolved live node and are never stable identities.
      */
     private fun customActionSnapshots(node: AccessibilityNodeInfo): List<ScreenCustomActionSnapshot> =
-        node.actionList.asSequence()
-            .filter { it.id >= 0x01000000 }
-            .mapNotNull { action ->
-                val label = action.label?.toString()
-                    ?.replace(Regex("\\s+"), " ")
-                    ?.trim()
-                    ?.take(MAX_LABEL_LENGTH)
-                    ?.takeIf { it.isNotBlank() }
-                    ?: return@mapNotNull null
-                ScreenCustomActionSnapshot(action.id, label)
-            }
-            .distinctBy { it.id }
-            .take(12)
-            .toList()
+        runCatching {
+            node.actionList.asSequence()
+                .filter { it.id >= 0x01000000 }
+                .mapNotNull { action ->
+                    val label = action.label?.toString()
+                        ?.replace(Regex("\\s+"), " ")
+                        ?.trim()
+                        ?.take(MAX_LABEL_LENGTH)
+                        ?.takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
+                    ScreenCustomActionSnapshot(action.id, label)
+                }
+                .distinctBy { it.id }
+                .take(12)
+                .toList()
+        }.getOrDefault(emptyList())
 
     private val ACTIONABLE_ACTION_NAMES = setOf(
         "نقر", "ضغط مطوّل", "تركيز", "تمرير للأمام", "تمرير للخلف",
