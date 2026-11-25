@@ -175,3 +175,11 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - The comparison separates production Android APIs from test-only frameworks and cross-platform references; it does not recommend embedding Appium or HarmonyOS test APIs into the Android runtime.
 - Adopted engineering rules: fresh semantic target resolution, stale-node invalidation, asynchronous gesture completion, postcondition verification, one transaction owner across Accessibility/IME, and privacy-minimized learning from verified outcomes only.
 - This is a documentation/research checkpoint, not a code implementation claim. No build, tests, APK installation or device validation were run.
+
+## N3 — rootless Accessibility lifecycle invalidation (2026-11-26)
+
+- External Android API review confirmed that Accessibility window/node data can become stale as window content changes, and that Android exposes explicit cache invalidation APIs (API 33+).
+- SAHAB now invalidates its own short-lived target generation on window/focus transitions even if the application root is temporarily unavailable; capture and learning remain gated on a live app root.
+- Regression tests were added for rootless invalidation and package reappearance. This closes a lifecycle gap in SAHAB's target identity tracking; it is not proof of OEM-wide event coverage or device runtime behavior.
+- Reference: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService.
+- Source-only checkpoint; no build or tests were run.
