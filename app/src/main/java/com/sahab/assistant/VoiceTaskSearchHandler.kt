@@ -23,6 +23,14 @@ internal class VoiceTaskSearchHandler(
         finish: (String, Boolean?) -> Unit
     ) {
         SahabDiagnostics.record(context, "CURRENT_APP_SEARCH")
+        val currentPackage = SahabAccessibilityService.currentPackage().orEmpty()
+        val expectedPackage = taskState.expectedPackage() ?: currentPackage.also {
+            if (it.isNotBlank()) taskState.bindExpectedPackage(it)
+        }
+        if (expectedPackage.isBlank() || currentPackage != expectedPackage) {
+            finish("تغير التطبيق عن هدف المهمة؛ أوقفت البحث دون نقل الأمر إلى تطبيق آخر.", false)
+            return
+        }
         searchCurrentApp(query, generation, retryBudget) { message, verified ->
             if (verified) onVerifiedSuccess(message) else finish(message, false)
         }
@@ -87,6 +95,7 @@ internal class VoiceTaskSearchHandler(
                     }
                     return
                 }
+                taskState.bindExpectedPackage(installed.packageName)
                 fun typeAndSubmit() {
                     if (!isCurrentTask(generation)) return
                     val transaction = SahabAccessibilityService.typeSearchTextTransaction(action.query, installed.packageName)
