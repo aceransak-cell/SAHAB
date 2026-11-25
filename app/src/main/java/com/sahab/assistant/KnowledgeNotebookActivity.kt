@@ -43,10 +43,13 @@ class KnowledgeNotebookActivity : Activity() {
     @Deprecated("Uses the platform document picker result contract for API 26 compatibility.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_TEXT_FILE || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         val id = notebookId ?: return
-        importTextFile(id, uri)
+        when (requestCode) {
+            REQUEST_TEXT_FILE -> importTextFile(id, uri)
+            REQUEST_PDF_FILE -> importPdfFile(id, uri)
+        }
     }
 
     private fun render() {
@@ -102,6 +105,8 @@ class KnowledgeNotebookActivity : Activity() {
         ))
         root.addView(actionButton("إضافة نص أو ملاحظة") { showAddTextDialog(id) })
         root.addView(actionButton("استيراد ملف TXT أو Markdown") { chooseTextFile() })
+        root.addView(actionButton("استيراد ملف PDF مشفّر") { choosePdfFile() })
+        root.addView(paragraph("ملفات PDF تُحفظ مشفّرة محلياً حالياً. استخراج النص وإرسالها إلى Gemini غير متاحين بعد."))
         root.addView(actionButton("إضافة ملخص من المقالات المحفوظة") { showSavedArticleSummaries(notebook) })
         root.addView(actionButton("اسأل المصادر المحددة عبر Gemini") { showQuestionDialog(notebook) })
         root.addView(actionButton("إعادة تسمية الدفتر") { showRenameDialog(notebook) })
@@ -133,6 +138,7 @@ class KnowledgeNotebookActivity : Activity() {
                 val sourceKindLabel = when (source.kind) {
                     KnowledgeNotebookStore.SOURCE_FILE -> "ملف نصي"
                     KnowledgeNotebookStore.SOURCE_ARTICLE_SUMMARY -> "ملخص مقال محفوظ"
+                    KnowledgeNotebookStore.SOURCE_PDF -> "ملف PDF مشفّر محلياً"
                     else -> "نص / ملاحظة"
                 }
                 row.addView(paragraph("$sourceKindLabel · ${source.content.length} حرفاً"))
@@ -141,6 +147,9 @@ class KnowledgeNotebookActivity : Activity() {
                         .setMessage("حذف المصدر «${source.title}» من هذا الدفتر؟")
                         .setNegativeButton("إلغاء", null)
                         .setPositiveButton("حذف") { _, _ ->
+                            if (source.kind == KnowledgeNotebookStore.SOURCE_PDF) {
+                                pdfIdFromDescriptor(source.content)?.let { KnowledgeNotebookPdfVault.delete(this, it) }
+                            }
                             store.deleteSource(source.id)
                             renderNotebookDetail(id)
                         }
@@ -198,6 +207,11 @@ class KnowledgeNotebookActivity : Activity() {
             .setMessage("سيُحذف دفتر «${notebook.title}» وجميع مصادره المحلية. لا يمكن التراجع.")
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("حذف الدفتر") { _, _ ->
+                store.listSources(notebook.id)
+                    .filter { it.kind == KnowledgeNotebookStore.SOURCE_PDF }
+                    .forEach { source ->
+                        pdfIdFromDescriptor(source.content)?.let { KnowledgeNotebookPdfVault.delete(this, it) }
+                    }
                 store.deleteNotebook(notebook.id)
                 notebookId = null
                 renderNotebookList()
@@ -251,6 +265,41 @@ class KnowledgeNotebookActivity : Activity() {
         }
         startActivityForResult(intent, REQUEST_TEXT_FILE)
     }
+
+    private fun choosePdfFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/pdf"
+        }
+        startActivityForResult(intent, REQUEST_PDF_FILE)
+    }
+
+    private fun importPdfFile(id: String, uri: Uri) {
+        val displayName = queryDisplayName(uri) ?: "document.pdf"
+        if (!displayName.lowercase().endsWith(".pdf") &&
+            contentResolver.getType(uri)?.lowercase() != "application/pdf"
+        ) {
+            toast("الملف المحدد ليس PDF.")
+            return
+        }
+        val saved = KnowledgeNotebookPdfVault.import(this, uri, displayName)
+        if (saved == null) {
+            toast("تعذر استيراد PDF. تحقق من سلامة الملف وأن حجمه لا يتجاوز 12 MB.")
+            return
+        }
+        val descriptor = "PDF_LOCAL_ONLY:${saved.id}:${saved.sizeBytes}:${saved.sha256}"
+        val source = store.addTextSource(id, saved.displayName, descriptor, KnowledgeNotebookStore.SOURCE_PDF)
+        if (source == null) {
+            KnowledgeNotebookPdfVault.delete(this, saved.id)
+            toast("لم يُحفظ PDF؛ تحقق من حدود الدفتر.")
+        } else {
+            toast("حُفظ ملف PDF مشفّراً على الجهاز. لم يُرسل إلى Google.")
+            renderNotebookDetail(id)
+        }
+    }
+
+    private fun pdfIdFromDescriptor(value: String): String? =
+        value.takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(1)
 
     private fun importTextFile(id: String, uri: Uri) {
         val bytes = runCatching {
@@ -344,7 +393,11 @@ class KnowledgeNotebookActivity : Activity() {
     }
 
     private fun showQuestionDialog(notebook: KnowledgeNotebook) {
-        val selected = store.listSources(notebook.id).filter { it.selected }
+        val allSelected = store.listSources(notebook.id).filter { it.selected }
+        val selected = allSelected.filter { it.kind != KnowledgeNotebookStore.SOURCE_PDF }
+        if (allSelected.any { it.kind == KnowledgeNotebookStore.SOURCE_PDF }) {
+            toast("ملفات PDF محفوظة محلياً، لكن تحليلها داخل Gemini لم يُفعّل بعد. أزل تحديد ملفات PDF للسؤال عن بقية المصادر.")
+        }
         if (selected.isEmpty()) {
             toast("حدد مصدراً واحداً على الأقل أولاً.")
             return
@@ -495,6 +548,7 @@ class KnowledgeNotebookActivity : Activity() {
     companion object {
         const val EXTRA_NOTEBOOK_ID = "com.sahab.assistant.extra.NOTEBOOK_ID"
         private const val REQUEST_TEXT_FILE = 9201
+        private const val REQUEST_PDF_FILE = 9202
         private const val MAX_IMPORT_BYTES = 120_000
     }
 }
