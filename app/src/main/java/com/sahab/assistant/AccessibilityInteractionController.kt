@@ -601,7 +601,9 @@ internal class AccessibilityInteractionController(
         val rootBefore = service.currentApplicationRoot()
         val packageBefore = rootBefore?.packageName?.toString().orEmpty()
         val signatureBefore = screenFingerprint()
-        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank()) {
+        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank() ||
+            packageBefore != expectedPackage || signatureBefore != expectedScreenSignature
+        ) {
             callback(false)
             return
         }
