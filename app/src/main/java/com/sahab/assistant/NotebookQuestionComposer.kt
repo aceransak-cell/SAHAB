@@ -25,11 +25,11 @@ internal data class NotebookEvidencePrompt(
 
 internal object NotebookQuestionComposer {
     private const val MAX_QUESTION_CHARS = 1_000
-    private const val MAX_SOURCE_COUNT = 20
-    private const val MAX_TOTAL_SOURCE_CHARS = 24_000
+    private const val MAX_SOURCE_COUNT = 30
+    private const val MAX_TOTAL_SOURCE_CHARS = 120_000
     private const val PASSAGE_CHARS = 900
     private const val PASSAGE_OVERLAP = 120
-    private const val MAX_CANDIDATE_PASSAGES = 120
+    private const val MAX_CANDIDATE_PASSAGES = 240
     private const val MAX_EVIDENCE_PASSAGES = 10
     private const val MAX_PROMPT_CHARS = 16_000
 
