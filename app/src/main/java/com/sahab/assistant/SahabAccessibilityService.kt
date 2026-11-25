@@ -543,7 +543,7 @@ class SahabAccessibilityService : AccessibilityService() {
 
     internal fun typeIntoSearchFieldTransaction(
         value: String,
-        expectedPackage: String? = null
+        expectedPackage: String
     ): UniversalInteractionResult =
         interactionController.typeIntoSearchFieldTransaction(value, expectedPackage)
 
@@ -922,7 +922,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
         internal fun typeSearchTextTransaction(
             value: String,
-            expectedPackage: String? = null
+            expectedPackage: String
         ): UniversalInteractionResult? =
             instance?.typeIntoSearchFieldTransaction(value, expectedPackage)
         fun submitSearch(
