@@ -31,6 +31,35 @@ class DeepSeekSearchClientTest {
     }
 
     @Test
+    fun keepsFullExtractedPageContentWhenSearchReturnsIt() {
+        val raw = """
+            {
+              "results": [
+                {
+                  "title": "Full page",
+                  "url": "https://example.com/full",
+                  "content": "The complete extracted article body.",
+                  "summary": "",
+                  "authority": 4
+                }
+              ]
+            }
+        """.trimIndent()
+        val result = DeepSeekSearchClient.verifiedSearchResults(raw).single()
+        assertEquals("The complete extracted article body.", result.content)
+    }
+
+    @Test
+    fun parsesFetchedMarkdownPageAndRejectsEmptyContent() {
+        val page = DeepSeekSearchClient.parseFetchedPage(
+            """{"title":"Fetched title","content":"# Article\n\nFull page text"}"""
+        )
+        assertEquals("Fetched title", page?.title)
+        assertTrue(page?.content?.contains("Full page text") == true)
+        assertEquals(null, DeepSeekSearchClient.parseFetchedPage("""{"title":"Empty","content":""}"""))
+    }
+
+    @Test
     fun rejectsUnsafeOrMalformedSearchCitations() {
         val raw = """
             {
