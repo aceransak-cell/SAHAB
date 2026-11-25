@@ -93,3 +93,19 @@ Binary source bytes must be encrypted at rest with an independent per-install ke
 - Gemini File Search Documents REST API: https://ai.google.dev/api/file-search/documents
 - File Search multimodal support and page-level citations announcement (2026-05-05): https://blog.google/innovation-and-ai/technology/developers-tools/expanded-gemini-api-file-search-multimodal-rag/
 - File slicing controls and Office/OpenDocument inputs announcement (2026-11-23): https://blog.google/innovation-and-ai/technology/developers-tools/file-slicing-controls/
+
+## Implemented local PDF OCR path (source-level, 2026-11-25)
+
+The notebook now has an explicit **Extract text locally** action for an imported encrypted PDF:
+
+1. Verify authenticated local decryption and the import-time SHA-256.
+2. Create a temporary plaintext file in the app-private cache solely because Android `PdfRenderer` requires a seekable file descriptor; delete it in a `finally` block.
+3. Render pages and run the existing Tesseract Arabic/English OCR engine.
+4. Store page-tagged OCR text inside the same encrypted source body, next to the original PDF descriptor. Re-extraction replaces the prior OCR payload.
+5. When that PDF source is selected for a question, include its OCR text in local passage retrieval and still attach the original PDF only after the existing explicit Gemini consent dialog.
+
+Current bounds are 20 pages, 1,800 pixels maximum rendered dimension, 90 seconds per page, and 26,000 OCR characters. The source and notebook storage limits remain authoritative. First use may download the existing Tesseract Arabic/English models. This is image OCR, not native PDF text-layer extraction; the OCR may contain errors and page tags identify renderer page indices, not independently verified quotations. There is no page-range picker, cancellation, preview, or verified Gemini grounding metadata yet.
+
+This path uses a temporary plaintext file in private app cache. It is not placed in shared storage, but a process crash can leave a temporary cache file until app/OS cleanup. No secure-erasure claim is made.
+
+The current implementation is source-only: no build, tests, live API call, APK installation, or device validation has been performed. Treat runtime/compile compatibility as unverified until those gates are explicitly run.
