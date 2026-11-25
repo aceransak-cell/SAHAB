@@ -132,6 +132,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 11. Android WebView evaluateJavascript contract: https://developer.android.com/reference/android/webkit/WebView
 12. Schema.org Article.articleBody definition: https://schema.org/articleBody
 13. Schema.org Article and NewsArticle types: https://schema.org/Article and https://schema.org/NewsArticle
+14. Google Search Central Article structured-data guidance: https://developers.google.com/search/docs/appearance/structured-data/article
 
 ## Change and verification discipline
 
