@@ -59,6 +59,19 @@ internal class AccessibilityActionVerifier(
         callback: (ActionVerificationResult) -> Unit,
         requireSamePackage: Boolean = false
     ) {
+        if (!isCurrentService()) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "ACCESSIBILITY_SERVICE_UNAVAILABLE",
+                    action = actionKind
+                )
+            )
+            return
+        }
         val before = screenFingerprint()
         val beforePackage = currentPackage()
         if (!action()) {
