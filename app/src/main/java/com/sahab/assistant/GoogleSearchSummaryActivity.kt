@@ -33,7 +33,7 @@ class GoogleSearchSummaryActivity : Activity() {
             val source = sources.optJSONObject(index) ?: continue
             val title = source.optString("title").ifBlank { "فتح المصدر " + (index + 1) }
             val url = source.optString("url")
-            if (!isSafeHttpsUrl(url)) continue
+            if (!GeminiSearchClient.isSafeHttpsUrl(url)) continue
             content.addView(text((index + 1).toString() + ". " + title, 15f, true).apply {
                 setTextColor(0xFF174EA6.toInt())
                 setPadding(0, dp(8), 0, dp(8))
@@ -53,11 +53,6 @@ class GoogleSearchSummaryActivity : Activity() {
         setLineSpacing(dp(4).toFloat(), 1.05f)
         setTextIsSelectable(true)
     }
-
-    private fun isSafeHttpsUrl(value: String): Boolean = runCatching {
-        val uri = java.net.URI(value)
-        uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()
-    }.getOrDefault(false)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
