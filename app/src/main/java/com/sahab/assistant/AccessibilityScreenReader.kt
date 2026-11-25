@@ -111,7 +111,7 @@ internal class AccessibilityScreenReader(
                             ScreenOnnxUiClassifier.classifyAsync(service, classifierBitmap, snapshot) { classification ->
                                 if (!classifierBitmap.isRecycled) classifierBitmap.recycle()
                                 if (!classification.available || classification.candidates.isEmpty()) {
-                                    publishWithCloudVision(baseText, accessibilityText, ocrResult.text, cloudVisionBitmap, callback)
+                                    publishWithCloudVision(baseText, accessibilityText, ocrResult.text, cloudVisionBitmap, snapshot, capturedSignature, callback)
                                     return@classifyAsync
                                 }
 
