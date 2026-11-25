@@ -344,3 +344,4 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Require all requested scroll steps to complete with observed movement before reporting full scroll success; partial movement is ambiguous and never auto-replayed.
 
 - [x] Add completion-aware typed click APIs for Android view IDs and visually grounded bounds with same-app/screen node re-resolution.
+- [x] Pass the verifier's original foreground package and screen signature into asynchronous target resolution; reject any change before click/gesture dispatch.
