@@ -331,3 +331,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Map parser and task actions to distinct app-open, URL-open, click, long-press, drag, scroll, media, search, write and Send action kinds; reject non-editor actions from field capability admission.
 
 - [x] Migrate the direct voice screen-command executor to typed results for scroll, label/ordinal/reference taps, long-press, drag and Home/Back/Recents.
+
+- [x] Apply the shared typed search result to current-app search as well as named-app search; preserve same-package and changed-result requirements.
