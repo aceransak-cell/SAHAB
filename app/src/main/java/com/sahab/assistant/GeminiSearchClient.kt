@@ -6,13 +6,15 @@ import android.os.Looper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 
 /**
- * Uses Google's Gemini Interactions API with the supported Google Search tool.
- * Search answers require real URL citations; ungrounded output is not presented as search.
+ * Uses Google's Gemini Interactions API.
+ * Search is grounded with Google Search; public article URLs are fetched with URL Context.
+ * Extracted WebView text is a fallback, summarized in bounded chunks to avoid silent truncation.
  */
 internal object GeminiSearchClient {
     data class Source(val title: String, val url: String)
@@ -28,7 +30,8 @@ internal object GeminiSearchClient {
     private const val READ_TIMEOUT_MS = 60_000
     private const val MAX_RETRIES = 2
     private const val MIN_ARTICLE_CHARS = 500
-    private const val MAX_ARTICLE_CHARS = 30_000
+    private const val MAX_CHUNK_CHARS = 12_000
+    private const val MAX_CHUNKS = 20
     private val retryableCodes = setOf(429, 500, 502, 503, 504)
     private val executor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -48,7 +51,7 @@ internal object GeminiSearchClient {
             لا تخترع أسماء أو أرقاماً أو تواريخ أو روابط. إذا تعارضت المصادر فاشرح التعارض.
             أعد نص الملخص فقط؛ ستُعرض روابط المصادر الحقيقية التي يعيدها محرك البحث بشكل منفصل.
         """.trimIndent()
-        execute(context, prompt, useGoogleSearch = true, requireSources = true, callback)
+        execute(context, prompt, toolType = "google_search", requireSources = true, callback)
     }
 
     fun summarizeArticle(
@@ -58,34 +61,141 @@ internal object GeminiSearchClient {
         articleText: String,
         callback: (Outcome) -> Unit
     ) {
-        val body = articleText.trim().take(MAX_ARTICLE_CHARS)
-        if (body.length < MIN_ARTICLE_CHARS) {
-            callback(Outcome.Failure("النص المستخرج من المقالة أقصر من الحد اللازم لتلخيص موثوق."))
+        val cleanUrl = sourceUrl.trim()
+        val extractedBody = articleText.trim()
+        if (!isSafeHttpsUrl(cleanUrl)) {
+            callback(Outcome.Failure("رابط المقالة غير آمن أو غير صالح؛ أحتاج رابط HTTPS واضحاً."))
             return
         }
-        val prompt = """
-            لخّص المقالة التالية اعتماداً حصرياً على النص المرفق، ولا تستخدم معلومات من ذاكرتك لإكمال أي نقص.
-            العنوان: ${title.take(300)}
-            رابط المصدر: $sourceUrl
+        if (extractedBody.length < MIN_ARTICLE_CHARS) {
+            callback(Outcome.Failure("لم أستخرج متن المقالة بشكل كافٍ. تحقّق من الصفحة أو افتح رابطاً عاماً للمقالة."))
+            return
+        }
+        val apiKey = GeminiApiKeyVault.read(context.applicationContext)
+        if (apiKey.isNullOrBlank()) {
+            callback(Outcome.Failure("لم يُضبط مفتاح Google Gemini بعد. افتح إعدادات سحاب ← إعداد البحث الذكي وأضف مفتاحك."))
+            return
+        }
 
-            أخرج ملخصاً عربياً واضحاً:
-            - عنوان موجز.
-            - من 4 إلى 7 نقاط تغطي الأفكار الأساسية.
-            - فقرة بعنوان "الخلاصة".
-            - اذكر الأرقام والأسماء كما وردت فقط.
-            - إذا كان النص مبتوراً أو لا يحتوي على متن المقالة، صرّح بذلك ولا تخمّن.
-            لا تضع روابط أو مراجع غير موجودة في النص.
+        executor.execute {
+            val urlPrompt = """
+                افتح واقرأ المقالة العامة الموجودة على الرابط التالي باستخدام أداة URL Context:
+                $cleanUrl
 
-            نص المقالة:
-            $body
+                عنوان الصفحة المتوقع: ${title.take(300)}
+                لخّص متن هذه المقالة وحدها بالعربية:
+                - عنوان موجز.
+                - من 4 إلى 7 نقاط تغطي الأفكار الأساسية.
+                - فقرة بعنوان "الخلاصة".
+                لا تلخّص صفحة البحث أو التعليقات أو الإعلانات. لا تستخدم معلومات خارج المقالة.
+                إذا تعذر الوصول إلى متن المقالة أو كانت محمية بتسجيل دخول/اشتراك، صرّح بذلك ولا تخمّن.
+            """.trimIndent()
+            val remote = request(apiKey, urlPrompt, toolType = "url_context", requireSources = false)
+            val matchingSource = (remote as? Outcome.Success)?.answer?.sources
+                ?.firstOrNull { sameHost(it.url, cleanUrl) }
+            val finalOutcome = if (remote is Outcome.Success && matchingSource != null) {
+                remote
+            } else {
+                summarizeExtractedText(apiKey, title, cleanUrl, extractedBody)
+            }
+            mainHandler.post { callback(finalOutcome) }
+        }
+    }
+
+    private fun summarizeExtractedText(
+        apiKey: String,
+        title: String,
+        sourceUrl: String,
+        body: String
+    ): Outcome {
+        val chunks = splitIntoChunks(body, MAX_CHUNK_CHARS)
+        if (chunks.isEmpty()) return Outcome.Failure("لم أجد نصاً قابلاً للتلخيص في المقالة.")
+        if (chunks.size > MAX_CHUNKS) {
+            return Outcome.Failure("المقالة أطول من الحد الآمن للمعالجة حالياً؛ لم أختصرها بصمت ولم أنشئ ملخصاً جزئياً.")
+        }
+
+        val chunkSummaries = mutableListOf<String>()
+        chunks.forEachIndexed { index, chunk ->
+            val prompt = """
+                لخّص هذا الجزء فقط من مقالة بعنوان: ${title.take(300)}
+                رابط المصدر: $sourceUrl
+                هذا الجزء رقم ${index + 1} من ${chunks.size}.
+                أخرج 3 إلى 5 نقاط تحفظ الحقائق والأسماء والأرقام والتسلسل كما وردت.
+                لا تضف معلومات خارج النص، ولا تستنتج خاتمة للمقالة من جزء واحد.
+                إذا كان الجزء غير مفهوم فاذكر ذلك بوضوح.
+
+                نص الجزء:
+                $chunk
+            """.trimIndent()
+            when (val result = request(apiKey, prompt, toolType = null, requireSources = false)) {
+                is Outcome.Success -> chunkSummaries += result.answer.text
+                is Outcome.Failure -> return Outcome.Failure(
+                    "تعذر تلخيص الجزء ${index + 1} من ${chunks.size}: ${result.message}"
+                )
+            }
+        }
+
+        if (chunkSummaries.size == 1) {
+            return Outcome.Success(Answer(chunkSummaries.first(), listOf(Source("المقالة الأصلية", sourceUrl))))
+        }
+
+        val synthesisPrompt = """
+            اجمع ملخصات أجزاء المقالة التالية في ملخص عربي واحد متماسك وكامل.
+            المقالة: ${title.take(300)}
+            المصدر: $sourceUrl
+            هذه ملخصات متتابعة لأجزاء المقالة نفسها، وليست مصادر مستقلة.
+            احذف التكرار فقط، ولا تحذف فكرة فريدة أو رقماً أو اسماً مهماً.
+            أخرج عنواناً موجزاً، ثم 5 إلى 9 نقاط، ثم فقرة بعنوان "الخلاصة".
+            لا تضف حقائق غير موجودة في الملخصات، ولا تدّعِ أن جزءاً غير مذكور قد تمت قراءته.
+
+            ملخصات الأجزاء:
+            ${chunkSummaries.mapIndexed { index, summary -> "الجزء ${index + 1}:\n$summary" }.joinToString("\n\n")}
         """.trimIndent()
-        execute(context, prompt, useGoogleSearch = false, requireSources = false, callback)
+        return when (val result = request(apiKey, synthesisPrompt, toolType = null, requireSources = false)) {
+            is Outcome.Success -> Outcome.Success(
+                Answer(result.answer.text, listOf(Source("المقالة الأصلية", sourceUrl)))
+            )
+            is Outcome.Failure -> Outcome.Failure("تعذر دمج ملخصات أجزاء المقالة: ${result.message}")
+        }
+    }
+
+    private fun splitIntoChunks(text: String, maxChars: Int): List<String> {
+        val paragraphs = text.split(Regex("\\n\\s*\\n+"))
+            .map(String::trim)
+            .filter(String::isNotBlank)
+        val chunks = mutableListOf<String>()
+        val current = StringBuilder()
+
+        fun flush() {
+            if (current.isNotEmpty()) {
+                chunks += current.toString().trim()
+                current.setLength(0)
+            }
+        }
+
+        for (paragraph in paragraphs.ifEmpty { listOf(text) }) {
+            if (paragraph.length > maxChars) {
+                flush()
+                var offset = 0
+                while (offset < paragraph.length) {
+                    val end = (offset + maxChars).coerceAtMost(paragraph.length)
+                    chunks += paragraph.substring(offset, end)
+                    offset = end
+                }
+                continue
+            }
+            if (current.isNotEmpty() && current.length + paragraph.length + 2 > maxChars) flush()
+            if (current.isNotEmpty()) current.append("\n\n")
+            current.append(paragraph)
+        }
+        flush()
+        return chunks
     }
 
     private fun execute(
         context: Context,
         prompt: String,
-        useGoogleSearch: Boolean,
+        toolType: String?,
         requireSources: Boolean,
         callback: (Outcome) -> Unit
     ) {
@@ -95,7 +205,7 @@ internal object GeminiSearchClient {
             return
         }
         executor.execute {
-            val outcome = request(apiKey, prompt, useGoogleSearch, requireSources)
+            val outcome = request(apiKey, prompt, toolType, requireSources)
             mainHandler.post { callback(outcome) }
         }
     }
@@ -103,10 +213,10 @@ internal object GeminiSearchClient {
     private fun request(
         apiKey: String,
         prompt: String,
-        useGoogleSearch: Boolean,
+        toolType: String?,
         requireSources: Boolean
     ): Outcome {
-        var lastMessage = "تعذر الاتصال بخدمة البحث."
+        var lastMessage = "تعذر الاتصال بخدمة Google."
         for (attempt in 0..MAX_RETRIES) {
             var connection: HttpURLConnection? = null
             try {
@@ -120,8 +230,8 @@ internal object GeminiSearchClient {
                     setRequestProperty("x-goog-api-key", apiKey)
                 }
                 val payload = JSONObject().put("model", MODEL).put("input", prompt)
-                if (useGoogleSearch) {
-                    payload.put("tools", JSONArray().put(JSONObject().put("type", "google_search")))
+                if (!toolType.isNullOrBlank()) {
+                    payload.put("tools", JSONArray().put(JSONObject().put("type", toolType)))
                 }
                 connection.outputStream.use {
                     it.write(payload.toString().toByteArray(StandardCharsets.UTF_8))
@@ -154,7 +264,7 @@ internal object GeminiSearchClient {
                 lastMessage = when (error) {
                     is java.net.SocketTimeoutException -> "انتهت مهلة اتصال Google قبل وصول النتيجة."
                     is java.net.UnknownHostException -> "لا يوجد اتصال بالإنترنت أو تعذر الوصول إلى Google."
-                    else -> "تعذر إكمال طلب البحث: ${error.javaClass.simpleName}"
+                    else -> "تعذر إكمال طلب Google: ${error.javaClass.simpleName}"
                 }
                 if (attempt == MAX_RETRIES) return Outcome.Failure(lastMessage)
             } finally {
@@ -199,11 +309,21 @@ internal object GeminiSearchClient {
         Answer(textParts.joinToString("\n\n").trim(), sources.values.toList())
     }.getOrNull()
 
+    private fun sameHost(first: String, second: String): Boolean = runCatching {
+        val firstHost = URI(first).host ?: return false
+        val secondHost = URI(second).host ?: return false
+        firstHost.equals(secondHost, ignoreCase = true) ||
+            firstHost.endsWith("." + secondHost, ignoreCase = true) ||
+            secondHost.endsWith("." + firstHost, ignoreCase = true)
+    }.getOrDefault(false)
+
     private fun isSafeHttpsUrl(value: String): Boolean = runCatching {
-        val uri = java.net.URI(value)
-        uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()
+        val uri = URI(value)
+        uri.scheme.equals("https", true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.userInfo.isNullOrBlank()
     }.getOrDefault(false)
 
     private fun hostOf(value: String): String =
-        runCatching { java.net.URI(value).host.orEmpty() }.getOrDefault("المصدر")
+        runCatching { URI(value).host.orEmpty() }.getOrDefault("المصدر")
 }
