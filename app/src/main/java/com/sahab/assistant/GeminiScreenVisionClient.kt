@@ -162,7 +162,7 @@ internal object GeminiScreenVisionClient {
     }
 
 
-    private fun parseStructuredAnswer(raw: String): Pair<String, List<ScreenVisionControl>> {
+    internal fun parseStructuredAnswer(raw: String): Pair<String, List<ScreenVisionControl>> {
         val start = raw.indexOf('{')
         val end = raw.lastIndexOf('}')
         if (start < 0 || end <= start) return raw to emptyList()
