@@ -15,6 +15,7 @@ internal enum class UniversalInteractionAction {
     SCROLL,
     OPEN_APP,
     OPEN_URL,
+    MEDIA_CONTROL,
     REPLACE,
     APPEND,
     INSERT,
