@@ -150,32 +150,38 @@ class VoiceTaskActionVerifierTest {
     }
 
     @Test
-    fun webNavigationRequiresVisibleUrlAndExternalWindow() {
+    fun webNavigationRequiresMatchingHostAndFreshPageEvidence() {
         assertTrue(
             VoiceTaskActionVerifier.webNavigationVerified(
                 openAccepted = true,
                 externalWindowVisible = true,
-                beforeUrl = "https://old.example/",
-                afterUrl = "https://new.example/",
-                requestedUrl = "https://new.example/"
+                beforeUrl = "https://example.com/old",
+                afterUrl = "https://example.com/new",
+                requestedUrl = "https://example.com/new",
+                beforeScreenSignature = "screen-before",
+                afterScreenSignature = "screen-after"
             )
         )
         assertTrue(
             VoiceTaskActionVerifier.webNavigationVerified(
                 openAccepted = true,
                 externalWindowVisible = true,
-                beforeUrl = "https://same.example/",
-                afterUrl = "https://same.example/",
-                requestedUrl = "https://same.example/"
+                beforeUrl = "https://example.com/new/",
+                afterUrl = "https://example.com/new",
+                requestedUrl = "https://example.com/new/",
+                beforeScreenSignature = "same-screen",
+                afterScreenSignature = "same-screen"
             )
         )
         assertFalse(
             VoiceTaskActionVerifier.webNavigationVerified(
                 openAccepted = true,
                 externalWindowVisible = true,
-                beforeUrl = "https://old.example/",
-                afterUrl = "https://old.example/",
-                requestedUrl = "https://new.example/"
+                beforeUrl = "https://example.com/old",
+                afterUrl = "https://example.com/old",
+                requestedUrl = "https://example.com/new",
+                beforeScreenSignature = "same-screen",
+                afterScreenSignature = "same-screen"
             )
         )
         assertFalse(
@@ -183,17 +189,21 @@ class VoiceTaskActionVerifierTest {
                 openAccepted = true,
                 externalWindowVisible = false,
                 beforeUrl = null,
-                afterUrl = "https://new.example/",
-                requestedUrl = "https://new.example/"
+                afterUrl = "https://example.com/new",
+                requestedUrl = "https://example.com/new",
+                beforeScreenSignature = null,
+                afterScreenSignature = "screen-after"
             )
         )
         assertFalse(
             VoiceTaskActionVerifier.webNavigationVerified(
                 openAccepted = true,
                 externalWindowVisible = true,
-                beforeUrl = "https://old.example/",
-                afterUrl = "https://unrelated.example/",
-                requestedUrl = "https://new.example/"
+                beforeUrl = "https://example.com/old",
+                afterUrl = "https://unrelated.example/new",
+                requestedUrl = "https://example.com/new",
+                beforeScreenSignature = "screen-before",
+                afterScreenSignature = "screen-after"
             )
         )
         assertFalse(
@@ -201,8 +211,10 @@ class VoiceTaskActionVerifierTest {
                 openAccepted = false,
                 externalWindowVisible = true,
                 beforeUrl = null,
-                afterUrl = "https://new.example/",
-                requestedUrl = "https://new.example/"
+                afterUrl = "https://example.com/new",
+                requestedUrl = "https://example.com/new",
+                beforeScreenSignature = null,
+                afterScreenSignature = "screen-after"
             )
         )
     }
