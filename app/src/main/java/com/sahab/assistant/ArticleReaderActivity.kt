@@ -191,13 +191,14 @@ class ArticleReaderActivity : Activity() {
         extractionStarted = true
         val generation = extractionGeneration
         status.text = "أقرأ متن المقالة وأنزل تدريجياً حتى نهايتها..."
-        readPass(generation, pass = 0, previousLength = -1, stablePasses = 0)
+        readPass(generation, pass = 0, previousLength = -1, previousHeight = -1, stablePasses = 0)
     }
 
     private fun readPass(
         generation: Int,
         pass: Int,
         previousLength: Int,
+        previousHeight: Int,
         stablePasses: Int
     ) {
         if (isFinishing || isDestroyed || generation != extractionGeneration) return
@@ -217,8 +218,14 @@ class ArticleReaderActivity : Activity() {
             val url = data.optString("url").ifBlank { lastUrl }
             val atBottom = data.optBoolean("atBottom")
             val loadMoreClicked = data.optBoolean("loadMoreClicked")
+            val documentHeight = data.optInt("documentHeight", -1)
             val lengthStable = articleText.length <= previousLength + 20
-            val nextStable = if (!loadMoreClicked && atBottom && lengthStable) stablePasses + 1 else 0
+            val heightStable = previousHeight < 0 ||
+                documentHeight < 0 ||
+                documentHeight <= previousHeight + 8
+            val nextStable = if (
+                !loadMoreClicked && atBottom && lengthStable && heightStable
+            ) stablePasses + 1 else 0
 
             if (atBottom && nextStable >= REQUIRED_STABLE_PASSES) {
                 finishReading(title, url, articleText, generation)
@@ -231,7 +238,7 @@ class ArticleReaderActivity : Activity() {
                 )
                 status.text = "قرأت ${articleText.length} حرفاً من متن المقالة؛ أتحقق من المحتوى المحمّل..."
                 handler.postDelayed({
-                    readPass(generation, pass + 1, articleText.length, nextStable)
+                    readPass(generation, pass + 1, articleText.length, documentHeight, nextStable)
                 }, READ_PASS_DELAY_MS)
             }
         }
@@ -296,7 +303,7 @@ class ArticleReaderActivity : Activity() {
     companion object {
         const val EXTRA_URL = "com.sahab.assistant.extra.ARTICLE_URL"
         private const val MAX_READ_PASSES = 60
-        private const val REQUIRED_STABLE_PASSES = 2
+        private const val REQUIRED_STABLE_PASSES = 3
         private const val READ_PASS_DELAY_MS = 800L
     }
 }
