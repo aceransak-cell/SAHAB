@@ -347,6 +347,10 @@ class SahabAccessibilityService : AccessibilityService() {
         val accepted = clickOrdinal(index)
         if (!accepted) { callback(false, false); return }
         scrollHandler.postDelayed({
+            if (instance !== this) {
+                callback(true, false)
+                return@postDelayed
+            }
             val after = screenFingerprint()
             val afterPackage = currentApplicationRoot()?.packageName?.toString()
             val changed = AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
@@ -381,6 +385,10 @@ class SahabAccessibilityService : AccessibilityService() {
         // to one live clickable node. OCR coordinates alone never authorize
         // a tap; the mapper rechecks the current node bounds and uniqueness.
         screenReader.readWithOcr {
+            if (instance !== this) {
+                callback(false, false)
+                return@readWithOcr
+            }
             val currentRoot = currentApplicationRoot()
             val currentPackage = currentRoot?.packageName?.toString().orEmpty()
             val currentSignature = screenFingerprint()
@@ -405,6 +413,10 @@ class SahabAccessibilityService : AccessibilityService() {
         callback: (Boolean, Boolean) -> Unit
     ) {
         scrollHandler.postDelayed({
+            if (instance !== this) {
+                callback(true, false)
+                return@postDelayed
+            }
             val after = screenFingerprint()
             val afterPackage = currentApplicationRoot()?.packageName?.toString()
             val changed = AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
