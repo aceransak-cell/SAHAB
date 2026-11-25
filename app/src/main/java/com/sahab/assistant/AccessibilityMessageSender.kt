@@ -11,13 +11,15 @@ internal class AccessibilityMessageSender(
     private val service: SahabAccessibilityService
 ) {
 
-    fun sendCurrentMessage(): Boolean {
+    fun sendCurrentMessage(expectedPackage: String? = null): Boolean {
         // rootInActiveWindow may point to the system IME surface. Resolve the
         // foreground application window so Send is found in the app, not in
         // the keyboard or another accessibility window.
         val root = service.currentApplicationRoot() ?: return false
         val packageName = root.packageName?.toString().orEmpty()
-        if (packageName.isBlank() || packageName == service.applicationContext.packageName) return false
+        if (packageName.isBlank() || packageName == service.applicationContext.packageName ||
+            (!expectedPackage.isNullOrBlank() && packageName != expectedPackage)
+        ) return false
 
         val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         if (!field.isEnabled || !field.isVisibleToUser || field.isPassword) return false
