@@ -10,6 +10,25 @@ import android.view.accessibility.AccessibilityNodeInfo
 internal object AccessibilityNodeQueries {
 
     /**
+     * Re-resolves a snapshot path (n0.2.1) against the current live tree.
+     * The caller must still validate package, window, bounds and node state.
+     */
+    fun findBySnapshotId(root: AccessibilityNodeInfo, snapshotId: String): AccessibilityNodeInfo? {
+        if (snapshotId == "n0") return root
+        if (!snapshotId.startsWith("n0.")) return null
+        val indices = snapshotId.removePrefix("n0.")
+            .split('.')
+            .map { it.toIntOrNull() ?: return null }
+        if (indices.size > 50 || indices.any { it < 0 }) return null
+        var current = root
+        for (index in indices) {
+            if (index !in 0 until current.childCount) return null
+            current = current.getChild(index) ?: return null
+        }
+        return current
+    }
+
+    /**
      * Returns a focused editor only when exactly one visible, enabled,
      * non-sensitive editable exists in the active tree. The legacy first-match
      * resolver remains available until individual callers are migrated.
