@@ -211,21 +211,21 @@ The Accessibility service exposes focused-field operations for deleting, clearin
 
 ### Phase A implementation risks ranked for remediation
 
-**P0 — correctness / wrong-target protection**
-1. No stable target identity or window/screen generation is carried across discovery → mutation → verification.
-2. Focused editable lookup is first-match rather than a uniqueness-checked target resolver; common caller checks are inconsistent.
-3. Search field entry changes focus and writes but does not verify the postcondition or confirm the same field remained targeted.
-4. The task type path retries after a failed Boolean result; the underlying write helper must distinguish definitely rejected from accepted-but-unverified before retrying to avoid duplicate/partial text.
+**P0 — correctness / wrong-target protection (remaining gaps at 2026-11-26)**
+1. Stable target identity and generation now protect focused WRITE/APPEND/edit/paste/selection paths and the voice-first IME; click, long-press, gesture, and some legacy facades still lack one uniform transaction/result contract.
+2. The primary focused-editor resolver now requires a unique visible, enabled, NORMAL-sensitivity target. Legacy compatibility helpers remain and need a caller-by-caller audit.
+3. Search-field text entry has a target-bound transaction and same-target text verification; search submission still reports accepted IME-enter/click rather than confirmed changed results.
+4. Planned-task typing uses the one-shot target-bound write transaction. Accepted-but-unverified writes stop without retry; remaining legacy write callers still need migration.
 
 **P1 — behavior / observability**
-5. Direct command, planned-task, dictation, search, and clipboard routes expose different result semantics and diagnostic detail.
-6. Search submission currently verifies action acceptance rather than changed results.
-7. Legacy Boolean facades blur target-not-found, unsupported-action, action-rejected, and postcondition-unavailable cases.
-8. Clipboard handling needs explicit lifecycle/privacy policy and a stable target/session check.
+5. Direct command, planned-task, dictation, search, and clipboard routes still expose different result semantics and diagnostic detail.
+6. Search submission does not yet verify that the result set changed.
+7. Legacy Boolean facades still blur target-not-found, unsupported-action, action-rejected, and postcondition-unavailable cases.
+8. Clipboard paste now uses target/session-bound mutation checks; clipboard restore/expiry policy and full lifecycle qualification remain open.
 
 **P2 — platform and extensibility**
-9. No registered IME or InputConnection lifecycle path exists in the inspected manifest/source baseline.
-10. Current learning counters are not a structured capability/strategy evidence store and have no Drive two-way sync.
+9. The optional voice-first IME is registered and source-implemented, but not device-qualified across apps/OEM keyboards.
+10. SQLite now stores app/screen recipes and bounded field observations; comprehensive route/field capability evidence, user review/reset controls, and Drive two-way sync remain absent.
 
 No finding above is permission to patch broadly. The remediation plan must preserve all existing voice/navigation paths and isolate changes behind compatibility adapters with regression tests.
 
@@ -424,7 +424,7 @@ Added `app/src/main/java/com/sahab/assistant/UniversalInteractionContract.kt` wi
 - Each transaction re-resolves the current target and checks identity/generation after acquiring the lease and before dispatch. A busy session returns a typed failure; no mutation is attempted.
 - The coordinator guarantees release in a finally block, including exceptional exits. Its pure policy has unit tests for exclusivity, stale release, invalid targets, busy behavior, and exception cleanup; tests are authored but not run.
 - The current policy serializes all editor mutations within the SAHAB process, not merely operations on the same target. This conservative global lease is intentional until measured contention justifies finer-grained locking.
-- Future IME and other in-process input adapters must acquire this same lease before mutating an editor.
+- The registered voice-first IME now acquires this same process-local lease before mutating its bound editor; any future in-process input adapter must do likewise.
 
 
 ### Mutation call-site audit — 2026-11-24
