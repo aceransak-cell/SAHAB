@@ -46,6 +46,7 @@ internal class AccessibilityInteractionController(
         ) return false
 
         val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root)
+        if (field != null && field.packageName?.toString() != packageName) return false
         if (expectedText != null) {
             val cleanExpected = VoiceCommandParser.removeEmoji(expectedText).trim()
             if (cleanExpected.isBlank() || field == null ||
