@@ -625,7 +625,11 @@ internal class AccessibilityInteractionController(
             screenSignature = signatureBefore,
             metrics = service.resources.displayMetrics,
             dispatchClick = ::dispatchTapAsync,
-            callback = callback
+            callback = callback,
+            isStillCurrent = {
+                service.currentApplicationRoot()?.packageName?.toString() == packageBefore &&
+                    screenFingerprint() == signatureBefore
+            }
         )
     }
 
