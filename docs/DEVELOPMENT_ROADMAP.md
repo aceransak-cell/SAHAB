@@ -276,7 +276,7 @@ Current source baseline reviewed on main: 0.43.11 / versionCode 58. This is a so
 | R2 Multimodal perception | AccessibilityScreenSnapshotReader, OCR engines, ScreenPerceptionFusion, visual interpretation/memory | No device-qualified full visual model pipeline; OCR/model-only geometry is not actionable without fresh unique Accessibility identity. |
 | R3 Unified verification | VoiceTaskActionVerifier and target-bound one-shot write/search/edit/paste/selection transactions | Audit every action/caller including click, scroll, send, submit, navigation, and lifecycle outcomes. |
 | R4 Evidence-based learning | SkillMemory, SkillLearningPolicy, NavigationKnowledgeStore and app/screen freshness rules | No dedicated SQLite capability/strategy store or user review/reset workflow for all learned recipes; Drive sync absent. |
-| R5 Application adapters | AppInteractionProfiles and app-aware task/search/composer paths | Profiles are sparse and not a versioned adapter framework; compatibility matrix and fail-closed behavior per supported app remain. |
+| R5 Application adapters | AppInteractionProfiles, app-aware task/search/composer paths, and an asynchronous SQLite catalog of live field candidates observed during explicit screen reads | Candidate discovery is not verified write capability; APK Inspector JSON import, broader per-app adapters, and compatibility evidence remain. |
 | R6 Regression/device testing | Broad pure JVM test source and MANUAL_TEST_MATRIX.md | Tests have not been run in this review; instrumentation/UI coverage and real device/app matrix remain. |
 | R7 Speech understanding | Existing Android SpeechRecognizer lifecycle, Arabic normalization, parser and retry policies | Dialect/noise/provider/offline and long-utterance evaluation dataset plus OnePlus 13 evidence remain. |
 | R8 Task context | Task generation guards, route-bound dictation, ephemeral screen/result context | Verify expiry/invalidation across every task and process interruption; never resume unknown non-idempotent work. |
@@ -290,6 +290,7 @@ Important architecture facts confirmed in current source:
 - AccessibilityScreenSnapshotReader captures a bounded, ephemeral structural map. It excludes editable field values and masks password values; this is not a permanent per-app field database.
 - ScreenPerceptionFusion can attach visual/OCR evidence to Accessibility elements only after geometric matching. A visual candidate by itself must never trigger a click.
 - NavigationKnowledgeStore already ships a SQLite app/navigation seed (145+ package records) and records verified app/screen recipes; it is not a comprehensive live field-capability catalog. The notebook has a separate SQLite store. Drive two-way sync is not implemented.
-- APK static inspection data generated externally in Termux is not yet a runtime field-capability catalog inside SAHAB.
+- An asynchronous SQLite field-observation catalog is now populated during explicit screen reads/OCR. It stores only package/version, structural hashes, a coarse field-role enum, counts, and timestamps; it excludes labels, hints, values, transcripts, screenshots, and sensitive fields. It is an observed-candidate catalog, not proof of write capability.
+- APK static inspection data generated externally in Termux is still not imported into SAHAB; the runtime catalog only learns fields on screens SAHAB is explicitly asked to read.
 
 Do not check R1–R10 as complete until the mandatory acceptance rule above is met. Source presence, authored tests, or documentation alone is not completion.
