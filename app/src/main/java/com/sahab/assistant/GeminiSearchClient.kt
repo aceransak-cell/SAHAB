@@ -299,7 +299,15 @@ internal object GeminiSearchClient {
                 }.getOrDefault("")
                 lastMessage = when (status) {
                     400 -> "رفضت Google صيغة الطلب: ${detail.ifBlank { "طلب غير صالح" }}"
-                    401, 403 -> "مفتاح Google Gemini غير صالح أو لا يملك صلاحية استخدام الخدمة."
+                    401 -> "مفتاح Google Gemini غير صالح أو لا يملك صلاحية استخدام الخدمة."
+                    403 -> if (
+                        detail.contains("url_context", ignoreCase = true) ||
+                        detail.contains("URL Context", ignoreCase = true)
+                    ) {
+                        "رفضت Google جلب الصفحة عبر أداة URL Context: " + detail.take(160)
+                    } else {
+                        "مفتاح Google Gemini غير صالح أو لا يملك صلاحية استخدام الخدمة."
+                    }
                     429 -> "وصلت إلى حد الطلبات المسموح به مؤقتاً في Google Gemini."
                     503, 504 -> "خدمة Google Gemini مشغولة أو لم تستجب في الوقت المحدد."
                     else -> "فشل طلب Google (HTTP $status): ${detail.take(180)}"
