@@ -472,11 +472,6 @@ internal class AccessibilityInteractionController(
         null
     )
 
-    private fun findFocusedEditable(
-        node: AccessibilityNodeInfo,
-        depth: Int
-    ): AccessibilityNodeInfo? = AccessibilityNodeQueries.findFocusedEditable(node, depth)
-
     private fun normalizeLabel(value: String): String =
         AccessibilityTargetResolver.normalizeLabel(value)
 }
