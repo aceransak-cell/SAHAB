@@ -1,0 +1,97 @@
+package com.sahab.assistant
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GeminiSearchClientTest {
+    @Test
+    fun parsesGroundedTextAndHttpsUrlCitations() {
+        val response = """
+            {
+              "steps": [
+                {
+                  "type": "model_output",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "هذا ملخص موثق.",
+                      "annotations": [
+                        {
+                          "type": "url_citation",
+                          "title": "مصدر موثوق",
+                          "url": "https://example.com/article",
+                          "start_index": 0,
+                          "end_index": 18
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val answer = GeminiSearchClient.parseResponse(response)
+        assertNotNull(answer)
+        assertEquals("هذا ملخص موثق.", answer?.text)
+        assertEquals(1, answer?.sources?.size)
+        assertEquals("https://example.com/article", answer?.sources?.first()?.url)
+    }
+
+    @Test
+    fun ignoresUnsafeCitationSchemes() {
+        val response = """
+            {
+              "steps": [
+                {
+                  "type": "model_output",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "نص",
+                      "annotations": [
+                        {"type": "url_citation", "url": "javascript:alert(1)", "title": "unsafe"},
+                        {"type": "url_citation", "url": "http://example.com", "title": "not https"}
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val answer = GeminiSearchClient.parseResponse(response)
+        assertNotNull(answer)
+        assertTrue(answer?.sources.isNullOrEmpty())
+    }
+
+    @Test
+    fun malformedResponseDoesNotBecomeAnAnswer() {
+        assertNull(GeminiSearchClient.parseResponse("{not-json"))
+        assertNull(GeminiSearchClient.parseResponse("""{"steps":"wrong-shape"}"""))
+    }
+
+    @Test
+    fun chunkingPreservesLongParagraphCharactersWithoutTruncation() {
+        val source = "abcdefghijklmnopqrstuvwxyz"
+        val chunks = GeminiSearchClient.splitIntoChunks(source, maxChars = 7)
+
+        assertTrue(chunks.size > 1)
+        assertTrue(chunks.all { it.length <= 7 })
+        assertEquals(source, chunks.joinToString(""))
+    }
+
+    @Test
+    fun chunkingPreservesParagraphBoundariesAndAllText() {
+        val source = "First paragraph.\n\nSecond paragraph.\n\nThird paragraph."
+        val chunks = GeminiSearchClient.splitIntoChunks(source, maxChars = 22)
+
+        assertTrue(chunks.size > 1)
+        assertFalse(chunks.any(String::isBlank))
+        assertEquals(source, chunks.joinToString("\n\n"))
+    }
+}
