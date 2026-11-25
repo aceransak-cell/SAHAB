@@ -92,7 +92,7 @@ internal object GeminiSearchClient {
         }
         val textPrompt = NotebookQuestionComposer.buildPrompt(notebookTitle, question, selectedSources)
         val prompt = if (textPrompt != null) {
-            textPrompt + "\\n\\n" +
+            textPrompt + "\n\n" +
                 "أرفق المستخدم ملفات PDF التالية ضمن السؤال نفسه: " +
                 selectedPdfs.joinToString("، ") { it.title.take(120) } +
                 ". افحص محتوى الملفات بصرياً ونصياً، بما في ذلك الجداول والرسوم والصفحات المصورة. " +
