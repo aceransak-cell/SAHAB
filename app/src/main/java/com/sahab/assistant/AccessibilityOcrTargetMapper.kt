@@ -115,10 +115,15 @@ internal object AccessibilityOcrTargetMapper {
         screenSignature: String,
         metrics: DisplayMetrics,
         dispatchClick: (Rect, (Boolean) -> Unit) -> Unit,
-        callback: (Boolean) -> Unit
+        callback: (Boolean) -> Unit,
+        isStillCurrent: () -> Boolean = { true }
     ) {
         val selected = resolve(root, target, screenSignature, metrics)
-        if (selected == null) {
+        if (selected == null || !isStillCurrent()) {
+            callback(false)
+            return
+        }
+        if (!isStillCurrent()) {
             callback(false)
             return
         }
