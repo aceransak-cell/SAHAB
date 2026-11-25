@@ -325,6 +325,7 @@ class TypedActionVerificationResultTest {
         )
         assertEquals(ActionOutcome.VERIFIED_SUCCESS, click.outcome)
         assertEquals(UniversalInteractionAction.CLICK, click.action)
+        assertTrue(click.actionAccepted)
 
         val uncertainSend = VoiceTaskActionVerifier.classify(
             actionAccepted = true,
@@ -336,6 +337,7 @@ class TypedActionVerificationResultTest {
         )
         assertEquals(ActionOutcome.AMBIGUOUS, uncertainSend.outcome)
         assertEquals(UniversalInteractionAction.SEND, uncertainSend.action)
+        assertTrue(uncertainSend.actionAccepted)
 
         val rejectedSearch = VoiceTaskActionVerifier.classify(
             actionAccepted = false,
@@ -348,5 +350,6 @@ class TypedActionVerificationResultTest {
         assertEquals(ActionOutcome.VERIFIED_FAILURE, rejectedSearch.outcome)
         assertEquals(ActionEvidenceSource.NONE, rejectedSearch.evidenceSource)
         assertEquals(UniversalInteractionAction.SEARCH, rejectedSearch.action)
+        assertFalse(rejectedSearch.actionAccepted)
     }
 }
