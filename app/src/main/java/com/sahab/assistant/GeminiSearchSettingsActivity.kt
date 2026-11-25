@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
@@ -49,6 +50,11 @@ class GeminiSearchSettingsActivity : Activity() {
         })
         root.addView(button("إنشاء أو إدارة مفتاح Google") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
+        })
+        root.addView(button("تفعيل إشعارات نتائج البحث") {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            })
         })
         root.addView(button("حذف المفتاح المحفوظ") {
             GeminiApiKeyVault.clear(this)
