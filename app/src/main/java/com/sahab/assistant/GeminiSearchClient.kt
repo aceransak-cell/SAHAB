@@ -159,7 +159,7 @@ internal object GeminiSearchClient {
         }
     }
 
-    private fun splitIntoChunks(text: String, maxChars: Int): List<String> {
+    internal fun splitIntoChunks(text: String, maxChars: Int): List<String> {
         val paragraphs = text.split(Regex("\\n\\s*\\n+"))
             .map(String::trim)
             .filter(String::isNotBlank)
@@ -280,7 +280,7 @@ internal object GeminiSearchClient {
         return Outcome.Failure(lastMessage)
     }
 
-    private fun parseResponse(raw: String): Answer? = runCatching {
+    internal fun parseResponse(raw: String): Answer? = runCatching {
         val root = JSONObject(raw)
         val steps = root.optJSONArray("steps") ?: JSONArray()
         val textParts = mutableListOf<String>()
