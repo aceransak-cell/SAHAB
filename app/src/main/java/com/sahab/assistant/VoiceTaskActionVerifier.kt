@@ -147,10 +147,20 @@ internal object VoiceTaskActionVerifier {
             val requested = parsed(requestedUrl) ?: return false
             val sameHost = normalizedHost(visible) != null &&
                 normalizedHost(visible) == normalizedHost(requested)
+            val sameScheme = visible.scheme.equals(requested.scheme, ignoreCase = true)
+            fun effectivePort(uri: java.net.URI): Int = when {
+                uri.port >= 0 -> uri.port
+                uri.scheme.equals("https", ignoreCase = true) -> 443
+                uri.scheme.equals("http", ignoreCase = true) -> 80
+                else -> -1
+            }
+            val samePort = effectivePort(visible) == effectivePort(requested)
             val samePath = normalizedPath(visible) == normalizedPath(requested)
-            val sameQuery = requested.rawQuery.isNullOrBlank() ||
-                visible.rawQuery == requested.rawQuery
-            return sameHost && samePath && sameQuery
+            val sameQuery = visible.rawQuery == requested.rawQuery
+            val sameRequestedFragment = requested.rawFragment.isNullOrBlank() ||
+                visible.rawFragment == requested.rawFragment
+            return sameHost && sameScheme && samePort && samePath &&
+                sameQuery && sameRequestedFragment
         }
 
         val destinationMatches = matchesDestination(afterUrl)
