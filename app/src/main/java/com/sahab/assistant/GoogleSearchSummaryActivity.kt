@@ -25,7 +25,7 @@ class GoogleSearchSummaryActivity : Activity() {
             setPadding(dp(20), dp(24), dp(20), dp(32))
             setBackgroundColor(Color.WHITE)
         }
-        content.addView(text("بحث سحاب في Google", 24f, true))
+        content.addView(text("نتائج بحث سحاب", 24f, true))
         content.addView(text(query, 16f, true).apply { setPadding(0, dp(12), 0, dp(18)) })
         content.addView(text(summary, 17f, false))
         content.addView(text("المصادر", 19f, true).apply { setPadding(0, dp(24), 0, dp(8)) })
