@@ -299,3 +299,14 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - Accessibility and IME now share `InteractionFieldSensitivityPolicy`; the same classifier gates focused-editor resolution, automatic field focus, legacy editor lookup, field observation, and EditorInfo-based dictation admission.
 - Recognized password, OTP/verification, PIN, payment-card, CVV/CVC and IBAN hints are excluded. Apps that expose no semantic hint for a sensitive field remain a device/app qualification limitation.
 - IME destruction now stops any active bound dictation session instead of only clearing its local target.
+
+
+## Follow-up source hardening — 2026-11-26
+
+- [x] Add an exact app/version/screen/field-scoped read-only lookup for previously observed field roles, requiring two observations within a 90-day freshness window.
+- [x] Allow the in-app search resolver to consult a prior `search` role only when the live Accessibility field maps uniquely to the exact observed field; preserve all live target and sensitivity gates.
+- [x] Strengthen search-result verification so unchanged pre-existing results cannot prove a new search succeeded.
+- [x] Strengthen send verification so visible text remaining in the composer cannot be mistaken for a sent message; require the composer to clear as independent evidence.
+- [x] Add pure JVM test source for these policies. Test execution remains pending and is not claimed.
+- [ ] Extend role-hint reuse to additional field roles only after each action path has an independently verified, same-target transaction; do not broaden the hint into a generic write authorization.
+- [ ] Complete the audit of click, long-press, drag, scroll, submit, navigation, and lifecycle outcomes under one typed action-result contract.
