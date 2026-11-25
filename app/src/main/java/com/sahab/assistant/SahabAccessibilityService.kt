@@ -281,8 +281,17 @@ class SahabAccessibilityService : AccessibilityService() {
         if (!accepted) { callback(false, false); return }
         scrollHandler.postDelayed({
             val after = screenFingerprint()
-            val changed = before.isNotBlank() && after.isNotBlank() && before != after
-            if (!changed && targetLabel != null) ScreenResultMemory.rememberTarget(packageName, after, targetLabel)
+            val afterPackage = currentApplicationRoot()?.packageName?.toString()
+            val changed = AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
+                beforeSignature = before,
+                afterSignature = after,
+                beforePackage = packageName,
+                afterPackage = afterPackage,
+                requireSamePackage = true
+            )
+            if (afterPackage == packageName && !changed && targetLabel != null) {
+                ScreenResultMemory.rememberTarget(packageName, after, targetLabel)
+            }
             callback(true, changed)
         }, 700L)
     }
@@ -330,8 +339,17 @@ class SahabAccessibilityService : AccessibilityService() {
     ) {
         scrollHandler.postDelayed({
             val after = screenFingerprint()
-            val changed = before.isNotBlank() && after.isNotBlank() && before != after
-            if (!changed) ScreenResultMemory.rememberTarget(packageName, after, target)
+            val afterPackage = currentApplicationRoot()?.packageName?.toString()
+            val changed = AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
+                beforeSignature = before,
+                afterSignature = after,
+                beforePackage = packageName,
+                afterPackage = afterPackage,
+                requireSamePackage = true
+            )
+            if (afterPackage == packageName && !changed) {
+                ScreenResultMemory.rememberTarget(packageName, after, target)
+            }
             callback(true, changed)
         }, 700L)
     }
