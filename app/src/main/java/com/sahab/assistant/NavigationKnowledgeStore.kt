@@ -223,7 +223,7 @@ internal object NavigationKnowledgeStore {
      */
     private val fieldObservationExecutor = ThreadPoolExecutor(
         1, 1, 0L, TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue(1),
+        ArrayBlockingQueue<Runnable>(1),
         ThreadPoolExecutor.DiscardOldestPolicy()
     )
 
