@@ -163,7 +163,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 ## N1 — Native knowledge notebook source implementation (2026-11-25)
 
 - Added local SQLite notebooks and source registry, with source bodies encrypted at rest using Android Keystore AES-GCM.
-- Users can create, rename and delete notebooks; add pasted text/notes or import UTF-8 TXT/Markdown; select which sources are used for a question.
+- Users can create, rename and delete notebooks; add pasted text/notes, import UTF-8 TXT/Markdown, or add a previously saved article summary; select which sources are used for a question. A Gemini answer can be saved back into the notebook as a local note.
 - Gemini Q&A uses selected sources only, no web or File Search tool, and store=false. A separate confirmation lists the exact sources before sending their content to Google.
 - The prompt includes untrusted-source/instruction-injection handling and strict size limits. Citation indices outside the selected-source list are removed.
 - Source references are model-suggested and are not passage-level verified quotations. URL/PDF/office/image/audio ingestion, File Search Store indexing, export/import and enterprise Notebook APIs remain future work.
