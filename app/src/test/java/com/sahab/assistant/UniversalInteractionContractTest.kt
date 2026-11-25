@@ -89,6 +89,14 @@ class UniversalInteractionContractTest {
         assertFalse(base.copy(enabled = false).canAccept(UniversalInteractionAction.WRITE))
         assertFalse(base.copy(focused = false).canAccept(UniversalInteractionAction.WRITE))
         assertFalse(base.canAccept(UniversalInteractionAction.SEND))
+        assertFalse(
+            base.copy(supportedActions = setOf(UniversalInteractionAction.CLICK))
+                .canAccept(UniversalInteractionAction.CLICK)
+        )
+        assertFalse(
+            base.copy(supportedActions = setOf(UniversalInteractionAction.OPEN_URL))
+                .canAccept(UniversalInteractionAction.OPEN_URL)
+        )
     }
 
     private fun imeEditor(
