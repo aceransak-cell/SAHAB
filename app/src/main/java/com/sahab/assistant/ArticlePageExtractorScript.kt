@@ -31,7 +31,9 @@ internal object ArticlePageExtractorScript {
           const selectors = [
             'article','main','[role="main"]',
             '.article-body','.article-content','.post-content','.entry-content',
-            '.story-body','.article__body','.post-body','.content-article'
+            '.story-body','.article__body','.post-body','.content-article',
+            '.article__content','.story-content','.post__content','.entry__content',
+            '[itemprop="articleBody"]','[data-article-body]'
           ];
           const candidates = [];
           selectors.forEach(function(selector) {
@@ -47,6 +49,49 @@ internal object ArticlePageExtractorScript {
             });
           });
           let chosen = candidates.sort(function(a,b) { return b.score-a.score; })[0];
+
+          // Schema.org JSON-LD Article.articleBody is a standards-based fallback
+          // for pages whose visible DOM does not expose a conventional article node.
+          const structuredBodies = [];
+          let structuredNodesVisited = 0;
+          function collectStructuredArticle(value, depth) {
+            if (depth > 10 || structuredNodesVisited++ > 1500 || value == null) return;
+            if (Array.isArray(value)) {
+              value.forEach(function(item) { collectStructuredArticle(item, depth + 1); });
+              return;
+            }
+            if (typeof value !== 'object') return;
+            const typeValue = value['@type'];
+            const typeNames = (Array.isArray(typeValue) ? typeValue : [typeValue])
+              .filter(Boolean).map(String).join(' ').toLowerCase();
+            if (/article|blogposting|report/.test(typeNames) &&
+                typeof value.articleBody === 'string') {
+              const body = value.articleBody
+                .replace(/<[^>]*>/g, ' ')
+                .replace(/\u00a0/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+              if (body.length >= 240) {
+                structuredBodies.push({
+                  text: body,
+                  title: String(value.headline || value.name || '').trim()
+                });
+              }
+            }
+            Object.keys(value).forEach(function(key) {
+              if (key !== 'articleBody') collectStructuredArticle(value[key], depth + 1);
+            });
+          }
+          document.querySelectorAll('script[type="application/ld+json"]').forEach(function(script) {
+            try { collectStructuredArticle(JSON.parse(script.textContent || ''), 0); } catch (_) {}
+          });
+          const structuredArticle = structuredBodies.sort(function(a,b) {
+            return b.text.length - a.text.length;
+          })[0] || null;
+
+          if (structuredArticle && (!chosen || structuredArticle.text.length > chosen.text.length)) {
+            chosen = {node: null, text: structuredArticle.text};
+          }
           if (!chosen) {
             const fallback = document.querySelector('main') || document.body;
             const text = cleanedText(fallback);
@@ -77,6 +122,7 @@ internal object ArticlePageExtractorScript {
           const titleNode = chosen.node && chosen.node.querySelector
             ? chosen.node.querySelector('h1') : null;
           const title = (titleNode && titleNode.innerText) ||
+            (structuredArticle && structuredArticle.title) ||
             (document.querySelector('meta[property="og:title"]') || {}).content ||
             document.title || 'مقالة بدون عنوان';
           const text = chosen.text || '';
