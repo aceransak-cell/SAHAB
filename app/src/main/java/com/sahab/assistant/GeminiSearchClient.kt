@@ -116,9 +116,7 @@ internal object GeminiSearchClient {
             if (generation != searchGeneration.get()) return@execute
             val remoteAnswer = (remote as? Outcome.Success)?.answer
             val matchingSource = remoteAnswer?.sources?.firstOrNull { sameHost(it.url, cleanUrl) }
-            val verifiedRemote = remoteAnswer != null &&
-                matchingSource != null &&
-                !looksLikeRetrievalFailure(remoteAnswer.text)
+            val verifiedRemote = remoteAnswer != null && matchingSource != null
             val finalOutcome = when {
                 verifiedRemote -> remote
                 remote is Outcome.Failure && isProviderUnavailable(remote.message) -> remote
@@ -394,7 +392,23 @@ internal object GeminiSearchClient {
         val sources = linkedMapOf<String, Source>()
         for (stepIndex in 0 until steps.length()) {
             val step = steps.optJSONObject(stepIndex) ?: continue
-            if (step.optString("type") != "model_output") continue
+            when (step.optString("type")) {
+                "url_context_result" -> {
+                    val results = step.optJSONArray("result") ?: JSONArray()
+                    for (resultIndex in 0 until results.length()) {
+                        val result = results.optJSONObject(resultIndex) ?: continue
+                        val url = result.optString("url")
+                        if (result.optString("status") != "success" || !isSafeHttpsUrl(url)) continue
+                        sources.putIfAbsent(
+                            url,
+                            Source(result.optString("title").ifBlank { hostOf(url) }, url)
+                        )
+                    }
+                    continue
+                }
+                "model_output" -> Unit
+                else -> continue
+            }
             val blocks = step.optJSONArray("content") ?: continue
             for (blockIndex in 0 until blocks.length()) {
                 val block = blocks.optJSONObject(blockIndex) ?: continue
@@ -415,6 +429,19 @@ internal object GeminiSearchClient {
         }
         Answer(textParts.joinToString("\n\n").trim(), sources.values.toList())
     }.getOrNull()
+
+    private fun isProviderUnavailable(message: String): Boolean {
+        val indicators = listOf(
+            "مفتاح Google Gemini غير صالح",
+            "حد الطلبات المسموح به",
+            "خدمة Google Gemini مشغولة",
+            "انتهت مهلة اتصال Google",
+            "لا يوجد اتصال بالإنترنت",
+            "تعذر الوصول إلى Google",
+            "تعذر الاتصال بخدمة Google"
+        )
+        return indicators.any { message.contains(it, ignoreCase = true) }
+    }
 
     private fun sameHost(first: String, second: String): Boolean = runCatching {
         val firstHost = URI(first).host ?: return false
