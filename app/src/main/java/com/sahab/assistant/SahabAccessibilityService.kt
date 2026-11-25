@@ -206,7 +206,7 @@ class SahabAccessibilityService : AccessibilityService() {
     fun readCurrentScreen(): String = screenReader.readCurrentScreen()
 
     fun readCurrentScreenWithOcr(callback: (String) -> Unit) {
-        screenReader.readWithOcr(callback)
+        screenReader.readWithOcr(callback, recordFieldObservations = true)
     }
 
     fun performNavigation(action: SahabCommand.Navigation): Boolean = when (action) {
