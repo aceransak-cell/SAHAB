@@ -91,6 +91,52 @@ internal data class InteractionTargetSnapshot(
     }
 }
 
+/** Content-free identity for an irreversible action control such as Send. */
+internal data class InteractionControlSnapshot(
+    val packageName: String,
+    val windowId: Int,
+    val viewIdResourceName: String?,
+    val className: String,
+    val bounds: InteractionBounds
+) {
+    val isIdentifiable: Boolean
+        get() = packageName.isNotBlank() && className.isNotBlank() && bounds.isValid
+
+    fun identifiesSameControl(other: InteractionControlSnapshot?): Boolean =
+        other != null && isIdentifiable && other.isIdentifiable &&
+            packageName == other.packageName &&
+            windowId == other.windowId &&
+            viewIdResourceName == other.viewIdResourceName &&
+            className == other.className &&
+            bounds == other.bounds
+}
+
+/** Final fail-closed gate immediately before an irreversible message Send click. */
+internal object SendDispatchPolicy {
+    fun canDispatch(
+        expectedPackage: String,
+        currentPackage: String,
+        expectedText: String,
+        currentText: String,
+        expectedTarget: InteractionTargetSnapshot?,
+        currentTarget: InteractionTargetSnapshot?,
+        expectedControl: InteractionControlSnapshot?,
+        currentControl: InteractionControlSnapshot?,
+        currentGeneration: Long
+    ): Boolean =
+        expectedPackage.isNotBlank() &&
+            currentPackage == expectedPackage &&
+            expectedText.isNotBlank() &&
+            currentText == expectedText &&
+            expectedTarget != null &&
+            expectedTarget.packageName == expectedPackage &&
+            expectedTarget.identifiesSameTarget(currentTarget) &&
+            expectedTarget.generation == currentGeneration &&
+            expectedControl != null &&
+            expectedControl.packageName == expectedPackage &&
+            expectedControl.identifiesSameControl(currentControl)
+}
+
 /**
  * Live, non-content field capabilities. Unknown sensitivity fails closed.
  * supportedActions is descriptive evidence, not permission to send/submit.
