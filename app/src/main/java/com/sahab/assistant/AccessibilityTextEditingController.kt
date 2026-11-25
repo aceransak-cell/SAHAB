@@ -15,6 +15,34 @@ internal class AccessibilityTextEditingController(
 ) {
 
     /**
+     * Focus the only visible, enabled, non-password editable control in the
+     * active application. This lets a bare voice "write" request enter
+     * dictation without forcing the user to tap an already identifiable field.
+     * Multiple editors are deliberately treated as ambiguous.
+     */
+    fun focusUniqueEditableField(): Boolean {
+        val rootBefore = service.currentApplicationRoot() ?: return false
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        AccessibilityNodeQueries.collectEditableCandidates(rootBefore, candidates, 0)
+        val eligible = candidates.filter { node ->
+            node.isVisibleToUser && node.isEnabled && node.isEditable &&
+                node.isFocusable && !node.isPassword
+        }
+        val selected = eligible.singleOrNull() ?: return false
+        val targetBefore = snapshotFor(selected, rootBefore) ?: return false
+        if (!selected.isFocused &&
+            !selected.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        ) return false
+
+        val (rootAfter, focusedAfter) = service.focusedEditableApplicationTarget()
+            ?: return false
+        val targetAfter = snapshotFor(focusedAfter, rootAfter) ?: return false
+        return focusedAfter.isFocused &&
+            rootBefore.packageName?.toString() == rootAfter.packageName?.toString() &&
+            targetBefore.identifiesSameTarget(targetAfter)
+    }
+
+    /**
      * One-shot write transaction bound to the same Accessibility target before
      * and after mutation. Accepted-but-unverifiable writes are AMBIGUOUS and
      * must never be retried automatically.
