@@ -5,6 +5,11 @@ internal data class NotebookPromptSource(
     val content: String
 )
 
+internal data class NotebookPdfPromptSource(
+    val title: String,
+    val bytes: ByteArray
+)
+
 internal object NotebookQuestionComposer {
     private const val MAX_QUESTION_CHARS = 1_000
     private const val MAX_SOURCE_COUNT = 20
