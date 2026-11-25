@@ -33,12 +33,14 @@ internal data class ScreenElementSnapshot(
     val collectionInfo: String?,
     val collectionItemInfo: String?,
     val rangeInfo: String?,
-    val windowId: Int = -1
+    val windowId: Int = -1,
+    /** App-defined Android accessibility actions; IDs are short-lived action handles. */
+    val customActions: List<ScreenCustomActionSnapshot> = emptyList()
 ) {
     val actionable: Boolean
         get() = visible && enabled &&
             (clickable || longClickable || editable || scrollable ||
-                checkable || actions.any {
+                checkable || customActions.isNotEmpty() || actions.any {
                     it in setOf(
                         "نقر", "ضغط مطوّل", "تمرير للأمام", "تمرير للخلف",
                         "تمرير لأعلى", "تمرير لأسفل", "تمرير لليسار", "تمرير لليمين",
@@ -49,6 +51,11 @@ internal data class ScreenElementSnapshot(
     val hasLabel: Boolean
         get() = label.isNotBlank() || hint.isNotBlank() || stateDescription.isNotBlank()
 }
+
+internal data class ScreenCustomActionSnapshot(
+    val id: Int,
+    val label: String
+)
 
 internal data class ScreenElementBounds(
     val left: Int,
@@ -147,7 +154,8 @@ internal data class ScreenSemanticSnapshot(
                 } else {
                     "الموضع غير متاح"
                 }
-                val actionsText = element.actions.take(6).joinToString("، ")
+                val actionsText = (element.actions + element.customActions.map { "إجراء مخصص #${it.id}: ${it.label}" })
+                    .take(10).joinToString("، ")
                 val semantic = inferFunction(element)
                 val symbol = symbolMeaning(element)
                 output.add(
@@ -193,9 +201,14 @@ internal data class ScreenSemanticSnapshot(
      * authorization to act: execution must resolve a fresh unique node.
      */
     private fun inferFunction(element: ScreenElementSnapshot): String {
+        val customActionText = element.customActions.joinToString(" ") { it.label }
         val raw = listOf(element.label, element.hint, element.stateDescription,
-            element.resourceId, element.className).joinToString(" ").lowercase()
+            element.resourceId, element.className, customActionText).joinToString(" ").lowercase()
         if (element.password) return "حقل محمي؛ لا تقرأ محتواه"
+        if (element.customActions.isNotEmpty()) {
+            val labels = element.customActions.map { it.label }.distinct().take(4)
+            if (labels.isNotEmpty()) return "التطبيق يعرّف إجراءات Accessibility مخصصة: ${labels.joinToString("، ")}" 
+        }
         if (element.editable) {
             return when {
                 containsAny(raw, "search", "query", "بحث", "ابحث", "поиск") -> "حقل بحث"
