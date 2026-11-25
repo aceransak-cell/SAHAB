@@ -165,6 +165,25 @@ class NotebookQuestionComposerTest {
     }
 
     @Test
+    fun preservesLocalPdfPageTagInRetrievedEvidence() {
+        val result = NotebookQuestionComposer.buildEvidencePrompt(
+            "دفتر",
+            "كيف تخزن البطارية الطاقة؟",
+            listOf(
+                NotebookPromptSource(
+                    "دليل PDF — نص OCR محلي مع علامات الصفحات",
+                    "[صفحة 3 | OCR محلي | ثقة 92%]\\nتخزن البطارية الطاقة الكيميائية داخل الخلايا."
+                )
+            )
+        )
+
+        assertNotNull(result)
+        assertTrue(result!!.passages.any { it.excerpt.contains("[صفحة 3 | OCR محلي") })
+        assertTrue(result.prompt.contains("رقم الصفحة الذي رُسم محلياً"))
+        assertTrue(result.prompt.contains("وقد يحتوي أخطاء تعرف"))
+    }
+
+    @Test
     fun expandsEnglishSynonymForArabicQueryWithoutSendingWholeNotebook() {
         val result = NotebookQuestionComposer.buildEvidencePrompt(
             "دفتر",
