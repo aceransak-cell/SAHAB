@@ -118,3 +118,36 @@ class TaskExecutionStateTest {
         assertEquals(2, state.snapshot().retryCount)
     }
 }
+
+
+class TaskForegroundPackageStateTest {
+    @Test
+    fun packageBindingIsTaskScopedAndClearedOnTerminalState() {
+        val state = TaskExecutionState()
+        assertTrue(state.start(2))
+        assertTrue(state.bindExpectedPackage("com.example.first"))
+        assertEquals("com.example.first", state.expectedPackage())
+
+        state.bindExpectedPackage("com.example.second")
+        assertEquals("com.example.second", state.expectedPackage())
+
+        state.complete()
+        assertNull(state.expectedPackage())
+
+        assertTrue(state.start(1))
+        assertTrue(state.bindExpectedPackage("com.example.third"))
+        state.cancel()
+        assertNull(state.expectedPackage())
+    }
+
+    @Test
+    fun newTaskDoesNotInheritThePreviousForegroundPackage() {
+        val state = TaskExecutionState()
+        assertTrue(state.start(1))
+        state.bindExpectedPackage("com.example.old")
+        state.complete()
+
+        assertTrue(state.start(1))
+        assertNull(state.expectedPackage())
+    }
+}
