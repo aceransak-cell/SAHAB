@@ -9,7 +9,6 @@ import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.CipherOutputStream
 import javax.crypto.CipherInputStream
-import javax.crypto.AEADBadTagException
 
 /**
  * Encrypted local PDF intake. This stores the original PDF privately; it does not
@@ -70,7 +69,13 @@ internal object KnowledgeNotebookPdfVault {
         require(source.isFile && source.length() <= MAX_PDF_BYTES + 64L)
         source.inputStream().use { raw ->
             val magic = ByteArray(MAGIC.length)
-            require(raw.read(magic) == magic.size && magic.toString(Charsets.US_ASCII) == MAGIC)
+            var magicOffset = 0
+            while (magicOffset < magic.size) {
+                val count = raw.read(magic, magicOffset, magic.size - magicOffset)
+                require(count > 0)
+                magicOffset += count
+            }
+            require(magic.toString(Charsets.US_ASCII) == MAGIC)
             val ivLength = raw.read()
             require(ivLength in 12..16)
             val iv = ByteArray(ivLength)
