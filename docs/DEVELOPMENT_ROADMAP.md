@@ -319,7 +319,7 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Re-resolve the exact composer and unique Send control immediately before dispatch; require the same editor generation and control identity through a pure fail-closed policy.
 - [x] Add pure JVM test source for these policies. Test execution remains pending and is not claimed.
 - [ ] Extend role-hint reuse to additional field roles only after each action path has an independently verified, same-target transaction; do not broaden the hint into a generic write authorization.
-- [ ] Complete the remaining audit of custom Accessibility actions, click-by-view-ID/bounds, and any non-task callers under the typed result contract. Core voice taps, gestures, scroll, navigation, search, app-open, URL-open and Send paths are migrated; legacy Boolean compatibility facades remain.
+- [ ] Audit remaining legacy Boolean compatibility facades and any non-task callers. Typed verified APIs now cover custom Accessibility actions, click-by-view-ID/bounds, core voice taps, gestures, scroll, navigation, search, app-open, URL-open and Send.
 
 - [x] Add typed action identity to the shared verification result and migrate the core app-launch, click, URL-open, search and Send task paths.
 - [ ] Migrate remaining legacy Boolean-only accessibility facades and direct command handlers to the typed result contract; do not treat this partial migration as complete.
