@@ -16,6 +16,7 @@ internal enum class UniversalInteractionAction {
     OPEN_APP,
     OPEN_URL,
     MEDIA_CONTROL,
+    CUSTOM_ACTION,
     REPLACE,
     APPEND,
     INSERT,
@@ -173,6 +174,7 @@ internal data class InteractionFieldCapabilities(
                 UniversalInteractionAction.OPEN_APP,
                 UniversalInteractionAction.OPEN_URL,
                 UniversalInteractionAction.MEDIA_CONTROL,
+                UniversalInteractionAction.CUSTOM_ACTION,
                 UniversalInteractionAction.SEND,
                 UniversalInteractionAction.SUBMIT,
                 UniversalInteractionAction.NAVIGATE
