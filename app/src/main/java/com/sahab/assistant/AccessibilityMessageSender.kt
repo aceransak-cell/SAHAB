@@ -12,8 +12,8 @@ internal class AccessibilityMessageSender(
 ) {
 
     fun sendCurrentMessage(
-        expectedPackage: String? = null,
-        expectedText: String? = null
+        expectedPackage: String,
+        expectedText: String
     ): Boolean {
         // rootInActiveWindow may point to the system IME surface. Resolve the
         // foreground application window so Send is found in the app, not in
@@ -21,7 +21,7 @@ internal class AccessibilityMessageSender(
         val root = service.currentApplicationRoot() ?: return false
         val packageName = root.packageName?.toString().orEmpty()
         if (packageName.isBlank() || packageName == service.applicationContext.packageName ||
-            (!expectedPackage.isNullOrBlank() && packageName != expectedPackage)
+            packageName != expectedPackage
         ) return false
 
         val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
@@ -29,7 +29,7 @@ internal class AccessibilityMessageSender(
             !field.isEnabled || !field.isVisibleToUser || field.isPassword
         ) return false
         val currentText = field.text?.toString().orEmpty()
-        if (currentText.isBlank() || (expectedText != null && currentText != expectedText)) return false
+        if (currentText.isBlank() || currentText != expectedText) return false
 
         // ChatGPT exposes the send icon as a non-clickable child labelled
         // "إرسال رسالة"; its clickable parent is the actual action target.
