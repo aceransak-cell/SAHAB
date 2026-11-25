@@ -99,6 +99,8 @@ class NavigationKnowledgeSummaryTest {
         val disabled = field(enabled = false)
         val passwordHint = field(hint = "Password")
         val cardNumber = field(hint = "Card number")
+        val pinCode = field(hint = "PIN code")
+        val spinner = field(hint = "Spinner")
 
         assertTrue(FieldObservationPolicy.isSafeCandidate(search))
         assertEquals("search", FieldObservationPolicy.role(search))
@@ -107,6 +109,8 @@ class NavigationKnowledgeSummaryTest {
         assertFalse(FieldObservationPolicy.isSafeCandidate(disabled))
         assertFalse(FieldObservationPolicy.isSafeCandidate(passwordHint))
         assertFalse(FieldObservationPolicy.isSafeCandidate(cardNumber))
+        assertFalse(FieldObservationPolicy.isSafeCandidate(pinCode))
+        assertTrue(FieldObservationPolicy.isSafeCandidate(spinner))
     }
 
     @Test
@@ -146,4 +150,25 @@ class NavigationKnowledgeSummaryTest {
         importantForAccessibility = true, actions = listOf("إدخال نص"),
         collectionInfo = null, collectionItemInfo = null, rangeInfo = null, windowId = 3
     )
+
+    @Test
+    fun fieldObservationsAreScopedToThePrimaryApplicationWindow() {
+        val primary = field().copy(windowId = 3)
+        val secondary = field().copy(id = "n0.2", windowId = 4)
+        val snapshot = ScreenSemanticSnapshot(
+            packageName = "example.app", windowClass = "example.Main",
+            capturedAtMillis = 1L, screenWidth = 400, screenHeight = 800,
+            density = 1f, elements = listOf(primary, secondary), truncated = false,
+            windows = listOf(
+                ScreenWindowDescriptor(3, 1, 0, true, true, "example.app", "example.Main", 1, false),
+                ScreenWindowDescriptor(4, 1, 1, false, false, "other.app", "other.Main", 1, false)
+            )
+        )
+        assertTrue(FieldObservationPolicy.belongsToPrimaryApp(snapshot, primary))
+        assertFalse(FieldObservationPolicy.belongsToPrimaryApp(snapshot, secondary))
+        assertEquals(
+            FieldObservationPolicy.screenSignature(snapshot),
+            FieldObservationPolicy.screenSignature(snapshot.copy(elements = listOf(primary)))
+        )
+    }
 }
