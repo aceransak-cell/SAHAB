@@ -1,6 +1,7 @@
 package com.sahab.assistant
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,4 +82,64 @@ class NavigationKnowledgeSummaryTest {
         assertNotEquals(first, otherApp)
         assertTrue(first.matches(Regex("^[a-f0-9]{64}$")))
     }
+
+    @Test
+    fun reportsLiveFieldObservationCountSeparatelyFromNavigationRecipes() {
+        val summary = NavigationKnowledgeSummary.render(
+            NavigationKnowledgeStats(145, 15, 7, 2, 1, 0, observedFieldCandidates = 9)
+        )
+        assertTrue(summary.contains("مرشحات حقول مرصودة: 9"))
+    }
+
+    @Test
+    fun fieldObservationPolicyExcludesPasswordAndOtpAndClassifiesTransientHints() {
+        val search = field(hint = "Search messages")
+        val otp = field(hint = "رمز التحقق")
+        val password = field(password = true)
+        val disabled = field(enabled = false)
+
+        assertTrue(FieldObservationPolicy.isSafeCandidate(search))
+        assertEquals("search", FieldObservationPolicy.role(search))
+        assertFalse(FieldObservationPolicy.isSafeCandidate(otp))
+        assertFalse(FieldObservationPolicy.isSafeCandidate(password))
+        assertFalse(FieldObservationPolicy.isSafeCandidate(disabled))
+    }
+
+    @Test
+    fun persistedFieldAndScreenSignaturesDoNotDependOnLabelsOrHints() {
+        val first = field(hint = "اكتب رسالة", label = "")
+        val changedPrivateHint = first.copy(hint = "different transient hint", label = "private text")
+        assertEquals(
+            FieldObservationPolicy.fieldSignature(first),
+            FieldObservationPolicy.fieldSignature(changedPrivateHint)
+        )
+        val base = ScreenSemanticSnapshot(
+            packageName = "example.app", windowClass = "example.Main",
+            capturedAtMillis = 1L, screenWidth = 400, screenHeight = 800,
+            density = 1f, elements = listOf(first), truncated = false
+        )
+        assertEquals(
+            FieldObservationPolicy.screenSignature(base),
+            FieldObservationPolicy.screenSignature(base.copy(elements = listOf(changedPrivateHint)))
+        )
+    }
+
+    private fun field(
+        hint: String = "",
+        label: String = "",
+        password: Boolean = false,
+        enabled: Boolean = true
+    ) = ScreenElementSnapshot(
+        id = "n0.1", parentId = "n0", depth = 1,
+        className = "android.widget.EditText", role = "حقل إدخال",
+        label = label, hint = hint, stateDescription = "",
+        resourceId = "example:id/editor",
+        bounds = ScreenElementBounds(10, 20, 300, 80),
+        visible = true, enabled = enabled, clickable = false,
+        longClickable = false, focusable = true, focused = true,
+        accessibilityFocused = false, editable = true, password = password,
+        checkable = false, checked = false, selected = false, scrollable = false,
+        importantForAccessibility = true, actions = listOf("إدخال نص"),
+        collectionInfo = null, collectionItemInfo = null, rangeInfo = null, windowId = 3
+    )
 }
