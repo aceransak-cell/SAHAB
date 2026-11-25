@@ -107,3 +107,4 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Force a label/ordinal/OCR-mapped tap to use GestureDescription rather than ACTION_CLICK; verify callback completion is required before the same-app screen check and that cancellation is reported as failure.
 - [ ] Exercise click-by-view-ID, grounded-bounds click, and app-defined custom Accessibility actions after changing the foreground app or screen between target resolution and dispatch; confirm stale identities are refused and same-app postconditions are required.
 - [ ] Switch foreground apps between a task's TypeText precheck, editor re-resolution, and post-write verification; confirm writes are refused before mutation or reported ambiguous after accepted mutation, never redirected to the new app.
+- [ ] Switch away from a named app after its search submission but before results are read; confirm results from the new foreground app cannot verify the original search.
