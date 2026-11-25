@@ -206,8 +206,8 @@ internal data class InputMethodEditorSnapshot(
 )
 
 /**
- * Conservative admission policy for the future InputMethodService adapter.
- * This is a policy gate only; it does not dispatch InputConnection operations.
+ * Conservative admission policy used by the registered voice-first IME.
+ * This is a policy gate; the service owns one-shot InputConnection dispatch.
  */
 internal object InputMethodRoutePolicy {
     private const val TYPE_MASK_CLASS = 0x0000000f
@@ -223,8 +223,8 @@ internal object InputMethodRoutePolicy {
 
     /**
      * Derives sensitivity from transient EditorInfo metadata. Metadata is never
-     * copied into the editor snapshot or persisted; unknown/unclassified input
-     * remains governed by the explicit route policy and password input flags.
+     * copied into the editor snapshot or persisted. Unrecognized hints do not
+     * override the base editor-type, target-identity, and transaction checks.
      */
     fun classifySensitivity(
         inputType: Int,
