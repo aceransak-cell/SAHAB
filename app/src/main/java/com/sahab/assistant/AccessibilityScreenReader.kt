@@ -17,7 +17,7 @@ internal class AccessibilityScreenReader(
 
     fun readCurrentScreen(): String {
         val snapshot = AccessibilityScreenSnapshotReader.capture(service)
-        NavigationKnowledgeStore.recordFieldObservations(service, snapshot)
+        NavigationKnowledgeStore.enqueueFieldObservations(service, snapshot)
         return readableSnapshot(snapshot)
     }
 
@@ -28,7 +28,7 @@ internal class AccessibilityScreenReader(
         }
 
         val snapshot = AccessibilityScreenSnapshotReader.capture(service)
-        NavigationKnowledgeStore.recordFieldObservations(service, snapshot)
+        NavigationKnowledgeStore.enqueueFieldObservations(service, snapshot)
         val accessibilityText = readableSnapshot(snapshot)
         val capturedPackage = snapshot.packageName
         val capturedSignature = ScreenFingerprint.create(service.currentApplicationRoot())
