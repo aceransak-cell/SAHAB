@@ -61,7 +61,7 @@ class KnowledgeNotebookActivity : Activity() {
         val root = page()
         root.addView(title("دفاتر معرفة سحاب"))
         root.addView(paragraph(
-            "أنشئ دفاتر خاصة على جهازك، وأضف إليها نصوصاً وملاحظات وملفات TXT أو Markdown. لا تُرفع المصادر تلقائياً."
+            "أنشئ دفاتر خاصة على جهازك، وأضف إليها نصوصاً وملاحظات وملفات TXT وMarkdown وPDF. لا تُرفع المصادر تلقائياً."
         ))
         root.addView(actionButton("إنشاء دفتر جديد") { showCreateNotebookDialog() })
         val notebooks = store.listNotebooks()
@@ -106,7 +106,7 @@ class KnowledgeNotebookActivity : Activity() {
         root.addView(actionButton("إضافة نص أو ملاحظة") { showAddTextDialog(id) })
         root.addView(actionButton("استيراد ملف TXT أو Markdown") { chooseTextFile() })
         root.addView(actionButton("استيراد ملف PDF مشفّر") { choosePdfFile() })
-        root.addView(paragraph("ملفات PDF تُحفظ مشفّرة محلياً حالياً. استخراج النص وإرسالها إلى Gemini غير متاحين بعد."))
+        root.addView(paragraph("ملفات PDF تُحفظ مشفّرة محلياً. يمكنك اختيارها مع السؤال وإرسالها إلى Gemini بعد موافقتك الصريحة؛ لا تُرفع تلقائياً ولا تُنشأ نسخة سحابية دائمة."))
         root.addView(actionButton("إضافة ملخص من المقالات المحفوظة") { showSavedArticleSummaries(notebook) })
         root.addView(actionButton("اسأل المصادر المحددة عبر Gemini") { showQuestionDialog(notebook) })
         root.addView(actionButton("إعادة تسمية الدفتر") { showRenameDialog(notebook) })
@@ -149,10 +149,9 @@ class KnowledgeNotebookActivity : Activity() {
                 row.addView(paragraph(sourceDetail))
                 if (source.kind == KnowledgeNotebookStore.SOURCE_PDF) {
                     row.addView(actionButton("التحقق من سلامة ملف PDF") {
-                        val parts = source.content.split(":")
-                        val pdfId = parts.getOrNull(1)
-                        val expectedHash = parts.getOrNull(3)
-                        val valid = !pdfId.isNullOrBlank() && !expectedHash.isNullOrBlank() &&
+                        val pdfId = pdfIdFromDescriptor(source.content)
+                        val expectedHash = pdfSha256FromDescriptor(source.content)
+                        val valid = pdfId != null && expectedHash != null &&
                             KnowledgeNotebookPdfVault.verify(this, pdfId, expectedHash)
                         toast(if (valid) "الملف سليم واجتاز فحص التشفير والبصمة." else "تعذر فك الملف أو لم تطابق بصمته النسخة المحفوظة.")
                     })
@@ -315,6 +314,11 @@ class KnowledgeNotebookActivity : Activity() {
 
     private fun pdfIdFromDescriptor(value: String): String? =
         value.takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(1)
+            ?.takeIf { it.matches(Regex("[a-f0-9-]{36}")) }
+
+    private fun pdfSha256FromDescriptor(value: String): String? =
+        value.takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(3)
+            ?.takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }
 
     private fun pdfSizeFromDescriptor(value: String): String =
         value.takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(2) ?: "غير معروف"
@@ -479,9 +483,12 @@ class KnowledgeNotebookActivity : Activity() {
         var totalPdfBytes = 0L
         for (source in selectedPdfSources) {
             val pdfId = pdfIdFromDescriptor(source.content)
-            val bytes = pdfId?.let { KnowledgeNotebookPdfVault.readDecrypted(this, it) }
+            val expectedHash = pdfSha256FromDescriptor(source.content)
+            val bytes = if (pdfId != null && expectedHash != null) {
+                KnowledgeNotebookPdfVault.readVerified(this, pdfId, expectedHash)
+            } else null
             if (bytes == null) {
-                toast("تعذر فك ملف PDF «${source.title}». تحقق من سلامته أو أعد استيراده.")
+                toast("تعذر التحقق من سلامة PDF «${source.title}» أو أن بصمته لا تطابق النسخة المستوردة. أعد استيراده إذا لزم.")
                 return
             }
             totalPdfBytes += bytes.size
