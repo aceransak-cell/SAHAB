@@ -1,3 +1,12 @@
+## P0 audit and first execution-path corrections (2026-11-25)
+
+- Audited the live main paths for voice routing, dictation, screen targeting, OCR, web search and visual classification rather than treating roadmap checkboxes as proof of working behavior.
+- Confirmed a concrete writing usability gap: the parser accepted one-shot «اكتب <النص>» but did not interpret a bare «اكتب» / «اكتب لي» as entry into the already implemented continuous dictation mode. Added those natural entry phrases while preserving one-shot exact-payload typing and the existing explicit stop phrases. Added parser regression coverage.
+- Confirmed a concrete screen-target gap: spoken element taps tried Accessibility labels and any already-cached OCR, but did not initiate a fresh screenshot/OCR pass when the label was absent. Updated the verified tap path to capture the current app, run the existing Arabic/Latin OCR pipeline, then retry only through AccessibilityOcrTargetMapper, which must bind OCR text to one fresh live clickable Accessibility node with matching bounds. OCR coordinates alone still cannot authorize a tap; the screen/package fingerprint must remain unchanged during perception.
+- Corrected the tap status copy: it no longer claims that a generic 303 MB visual model is required for target recognition. It now reports the actual Accessibility → screenshot/OCR → live-node matching path and gives a more precise failure reason.
+- Audit findings still open: DeepSeek search currently synthesizes from structured search snippets/summaries without fetching full page bodies; both Gemini and DeepSeek search require user-configured provider credentials; the installed ONNX classifier is a narrowly scoped NAV_001 back-control classifier, not a general icon detector; Arabic OCR is already present through Tesseract while ML Kit's current recognizer is Latin-only. These are capability gaps, not completed features.
+- No build, unit tests, live provider request, APK install or OnePlus 13 validation was run as part of these source edits. Do not mark the fixes device-verified until the user builds and exercises them on the phone.
+
 ## P1 continuation — optional DeepSeek web-search provider (2026-11-25)
 
 - Added a separate DeepSeek API-key vault using Android Keystore AES-GCM; Gemini and DeepSeek credentials use separate preference stores and key aliases.
