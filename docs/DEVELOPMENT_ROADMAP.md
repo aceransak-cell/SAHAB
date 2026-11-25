@@ -348,3 +348,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 
 - [x] Remove unbound/default search-submit entry points; every caller must provide a non-empty exact query, intended app package and verified editor snapshot.
 - [x] Revalidate the exact focused query and target generation before the visible Search-button fallback when IME Enter is rejected.
+
+- [x] Require the intended foreground package for every transactional search write; remove unbound/default entry points.
