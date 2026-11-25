@@ -63,6 +63,23 @@ internal class AccessibilityScreenReader(
                             service.resources.displayMetrics
                         )
 
+                        val hasUnlabeledInteractiveControls = snapshot.elements.any { element ->
+                            element.visible && element.enabled && !element.password &&
+                                (element.clickable || element.longClickable) &&
+                                element.label.isBlank() && element.hint.isBlank() &&
+                                element.stateDescription.isBlank() && element.customActions.isEmpty()
+                        }
+                        // Cloud vision is opt-in and only runs when the local semantic map
+                        // contains an interactive control with no useful label or app action.
+                        // The copied image is already password/verification-code redacted.
+                        val cloudVisionBitmap = if (
+                            hasUnlabeledInteractiveControls &&
+                            ScreenVisionPreferences.isCloudAnalysisEnabled(service) &&
+                            GeminiApiKeyVault.isConfigured(service)
+                        ) {
+                            runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                        } else null
+
                         // Keep the full-screen image for visual candidate classification,
                         // but run OCR only on the application window bounds. This prevents
                         // keyboard keys and unrelated system overlays from polluting text.
@@ -87,14 +104,14 @@ internal class AccessibilityScreenReader(
                                 .any { token -> ocrResult.text.contains(token, ignoreCase = true) }
                             if (classifierBitmap == null || ocrAlreadyNamesBack) {
                                 classifierBitmap?.let { if (!it.isRecycled) it.recycle() }
-                                callback(baseText)
+                                publishWithCloudVision(baseText, accessibilityText, ocrResult.text, cloudVisionBitmap, callback)
                                 return@recognize
                             }
 
                             ScreenOnnxUiClassifier.classifyAsync(service, classifierBitmap, snapshot) { classification ->
                                 if (!classifierBitmap.isRecycled) classifierBitmap.recycle()
                                 if (!classification.available || classification.candidates.isEmpty()) {
-                                    callback(baseText)
+                                    publishWithCloudVision(baseText, accessibilityText, ocrResult.text, cloudVisionBitmap, callback)
                                     return@classifyAsync
                                 }
 
@@ -124,14 +141,19 @@ internal class AccessibilityScreenReader(
                                     .distinct()
                                     .take(5)
                                     .toList()
-                                if (visualNotes.isEmpty()) {
-                                    callback(baseText)
+                                val locallyEnriched = if (visualNotes.isEmpty()) {
+                                    baseText
                                 } else {
-                                    callback(
-                                        baseText + "\nمؤشرات بصرية إضافية:\n" +
-                                            visualNotes.joinToString("\n")
-                                    )
+                                    baseText + "\nمؤشرات بصرية إضافية:\n" +
+                                        visualNotes.joinToString("\n")
                                 }
+                                publishWithCloudVision(
+                                    locallyEnriched,
+                                    accessibilityText,
+                                    ocrResult.text,
+                                    cloudVisionBitmap,
+                                    callback
+                                )
                             }
                         }
                     }
@@ -149,6 +171,35 @@ internal class AccessibilityScreenReader(
                 accessibilityText +
                     "\nتعذر بدء التقاط الشاشة: ${error.message ?: "خطأ غير معروف"}"
             )
+        }
+    }
+
+
+    private fun publishWithCloudVision(
+        baseText: String,
+        accessibilityMap: String,
+        ocrText: String,
+        screenshot: Bitmap?,
+        callback: (String) -> Unit
+    ) {
+        if (screenshot == null) {
+            callback(baseText)
+            return
+        }
+        GeminiScreenVisionClient.analyze(
+            service,
+            screenshot,
+            accessibilityMap,
+            ocrText
+        ) { outcome ->
+            if (!screenshot.isRecycled) screenshot.recycle()
+            val extra = when (outcome) {
+                is GeminiScreenVisionClient.Outcome.Success ->
+                    "تحليل بصري متعدد الوسائط للأزرار غير المسماة:\\n${outcome.explanation}"
+                is GeminiScreenVisionClient.Outcome.Failure ->
+                    "تعذر إكمال التحليل البصري الإضافي: ${outcome.message}"
+            }
+            callback(baseText + "\\n" + extra)
         }
     }
 
