@@ -1,10 +1,10 @@
 # SAHAB Universal Interaction Engine 2.0
 
-**Status:** Approved architecture; Phase A complete; Phase B compatibility and Phase C target-safety foundations in progress  
+**Status:** Architecture implemented across substantial source slices; caller migration, tests, and device qualification remain incomplete  
 **Repository:** `aceransak-cell/SAHAB`  
 **Implementation branch:** `main` only  
-**Baseline commit inspected:** `294e9f3c1af318cf9c92733392ddc0fb4d0417b4`  
-**Application baseline in Gradle:** `0.43.10` / versionCode `57`  
+**Source reconciliation:** `d70b52b8fe2be702fa3990819516321916b986d3`  
+**Application baseline in Gradle:** `0.43.11` / versionCode `58`  
 **Package:** `com.sahab.assistant`  
 **Target qualification device:** OnePlus 13, Android 16
 
@@ -100,13 +100,13 @@ Status meanings: **Not started**, **In progress**, **Blocked**, **Implemented (s
 | Phase | Scope | Current status | Exit evidence |
 |---|---|---|---|
 | A | Audit current input/task owners, callers, field targeting, verification, privacy, tests, and compatibility gaps | **Implemented (audit)** | Call-path/facade map, retry/cancellation review, risk list, test-gap map, and file-by-file implementation sequence recorded below. |
-| B | Universal Action Protocol and shared action contracts | **In progress** | Pure action/target/capability/result contracts and legacy task/command adapters added; caller migration remains. |
-| C | Field Capability Detection | Not started | Live target identity/capability model; sensitive/ambiguous target refusal tests. |
-| D | SAHAB IME | Not started | Registered Android IME, lifecycle/InputConnection tests, explicit enablement instructions, no regression to current input path. |
-| E | Input Orchestration and Session Manager | Not started | One mutation owner per target/session; route negotiation and stale-focus/concurrency tests. |
-| F | Transaction, Verification, and Recovery | Not started | Verified/failed/ambiguous outcomes, no duplicate mutation on uncertain result, bounded recovery tests. |
-| G | SQLite Learning Database and Drive sync | Not started | Versioned local schema, migration, privacy tests, offline operation, two-way conflict-safe sync. |
-| H | Compatibility and device qualification | Not started | Reproducible app/field matrix and documented OnePlus 13 / Android 16 evidence. |
+| B | Universal Action Protocol and shared action contracts | **In progress (source)** | Typed contracts and legacy adapters exist; full caller convergence and release evidence remain. |
+| C | Field Capability Detection | **In progress (source)** | Unique focused-field policy, sensitivity gates, target snapshots and generation tracking exist; full all-field capability inventory and app-wide discovery remain. |
+| D | SAHAB IME | **Implemented (source), unverified on device** | Manifest/service/config and one-shot InputConnection dictation transaction exist; enablement and lifecycle/device matrix remain. |
+| E | Input Orchestration and Session Manager | **In progress (source)** | Shared process-local lease and multiple migrated transaction paths exist; audit every mutation caller and route boundary. |
+| F | Transaction, Verification, and Recovery | **In progress (source)** | Typed outcomes and no-duplicate handling exist in migrated paths; remaining actions and recovery evidence need coverage. |
+| G | SQLite Learning Database and Drive sync | **In progress / incomplete** | A native notebook SQLite slice exists, but it is not the proposed capability-learning database; Drive two-way sync remains absent. |
+| H | Compatibility and device qualification | **Not started** | Reproducible app/field matrix and documented OnePlus 13 / Android 16 evidence. |
 
 ## 5. Phase A audit checklist
 
@@ -599,3 +599,15 @@ The final recognition callback re-resolves only the captured route and requires 
 App-specific navigation recipe evidence is valid for at most 90 days and only when its ISO timestamp is parseable and not in the future. A stale or malformed record is reset on the next verified outcome. Promotion, the displayed verified-recipe count, and adaptive retry lookup all require fresh evidence.
 
 When a task starts with a valid external-app package and structural screen fingerprint, its adaptive retry budget is looked up using the exact package + action-shape skill ID + screen fingerprint recipe identity. If no fresh matching recipe exists, the engine uses a neutral budget of two; it does not borrow aggregate statistics from another application. Aggregate skill memory remains a fallback only when a reliable app/screen context is unavailable. These learning records contain action categories and counters only, never dictated text, message bodies, raw screen content, or screenshots.
+
+### Source reconciliation — 2026-11-26
+
+A fresh recursive main tree and source reads supersede several stale statements in the earlier inventory and phase notes above:
+
+- The Gradle baseline is 0.43.11 / versionCode 58.
+- SahabInputMethodService is registered in AndroidManifest.xml with BIND_INPUT_METHOD and @xml/sahab_input_method; the IME has a voice-first view and a one-shot InputConnection.commitText transaction. It is source-implemented but not device-qualified.
+- InteractionGenerationTracker is wired into SahabAccessibilityService; the service advances generation on package/window/focus changes and now also on TYPE_VIEW_SCROLLED. It intentionally does not invalidate on every text/tree-content event, because those may be part of the current edit/verification lifecycle.
+- The scroll invalidation change is covered by InteractionGenerationTrackerTest.scrollChangesInvalidateExistingTargetGeneration.
+- The app includes ScreenPerceptionFusion, OCR engines, screen-vision interpretation/memory, and a visual class catalog. Fusion does not authorize OCR/model-only coordinates: actionable identity must map to live Accessibility evidence.
+- The manifest and service configuration are source facts only. No Gradle build, unit tests, lint, APK install, or OnePlus 13 runtime validation was performed for this reconciliation.
+- This note corrects stale inventory claims; it does not mark R1–R10, the complete engine, or device qualification as finished.
