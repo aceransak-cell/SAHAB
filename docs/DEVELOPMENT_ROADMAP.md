@@ -294,3 +294,8 @@ Important architecture facts confirmed in current source:
 - APK static inspection data generated externally in Termux is still not imported into SAHAB; the runtime catalog only learns fields on screens SAHAB is explicitly asked to read.
 
 Do not check R1–R10 as complete until the mandatory acceptance rule above is met. Source presence, authored tests, or documentation alone is not completion.
+
+Additional safety work in the 2026-11-26 source reconciliation:
+- Accessibility and IME now share `InteractionFieldSensitivityPolicy`; the same classifier gates focused-editor resolution, automatic field focus, legacy editor lookup, field observation, and EditorInfo-based dictation admission.
+- Recognized password, OTP/verification, PIN, payment-card, CVV/CVC and IBAN hints are excluded. Apps that expose no semantic hint for a sensitive field remain a device/app qualification limitation.
+- IME destruction now stops any active bound dictation session instead of only clearing its local target.
