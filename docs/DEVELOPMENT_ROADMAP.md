@@ -2,6 +2,12 @@
 
 These requirements are part of the repository's implementation contract, not optional feature ideas. They apply to all future architecture, implementation, review, and release work. Existing source presence does not count as completion: every requirement needs a traced call path, tests, and the applicable build/device evidence.
 
+## P1 — Grounded web search and article summaries
+
+- [ ] Generic web search defaults to Google Search in the background; explicit app/current-app search is preserved; citations are displayed in-app.
+- [ ] Public article reading uses URL Context first, then verified WebView text fallback; long text is chunked without silent truncation.
+- [ ] Validate Gemini API credentials, quotas, citations, notifications, foreground-app preservation and article summary rendering on OnePlus 13.
+
 ## Product and architecture objective
 
 Evolve SAHAB from a phrase-driven voice command executor into a reliable, privacy-preserving assistant that understands user intent, plans multi-step work, perceives the live Android UI, acts through approved capabilities, verifies real outcomes, and improves only from trustworthy evidence. Do not rebuild the project from scratch or add parallel owners for existing responsibilities.
