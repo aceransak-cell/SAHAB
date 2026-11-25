@@ -61,14 +61,16 @@ internal object KnowledgeNotebookPdfOcr {
     ): Extraction {
         val pdfBytes = KnowledgeNotebookPdfVault.readVerified(context, pdfId, expectedSha256)
             ?: error("تعذر التحقق من سلامة PDF قبل التحليل المحلي")
-        val temporaryPdf = File.createTempFile("sahab_pdf_ocr_", ".pdf", context.cacheDir)
+        val temporaryPdf = try {
+            File.createTempFile("sahab_pdf_ocr_", ".pdf", context.cacheDir)
+        } catch (error: Exception) {
+            pdfBytes.fill(0)
+            throw error
+        }
         try {
             temporaryPdf.outputStream().use { it.write(pdfBytes) }
-        } finally {
             pdfBytes.fill(0)
-        }
 
-        try {
             val pageTexts = mutableListOf<String>()
             val confidences = mutableListOf<Int>()
             var processed = 0
@@ -111,6 +113,8 @@ internal object KnowledgeNotebookPdfOcr {
                         if (result.failureMessage != null) {
                             error("فشل OCR في الصفحة ${pageIndex + 1}: ${result.failureMessage}")
                         }
+                        confidences += result.meanConfidence
+                        processed++
                         val pageText = result.text.trim()
                         if (pageText.isNotBlank()) {
                             val pageLabel = "[صفحة ${pageIndex + 1} | OCR محلي | ثقة ${result.meanConfidence}%]"
@@ -125,8 +129,6 @@ internal object KnowledgeNotebookPdfOcr {
                                 break
                             }
                         }
-                        confidences += result.meanConfidence
-                        processed++
                     }
                     if (pageTexts.isEmpty()) error("لم يتمكن OCR من استخراج نص واضح من الصفحات المعالجة")
                     val text = pageTexts.joinToString("\n\n").take(MAX_EXTRACTED_CHARS)
@@ -149,7 +151,11 @@ internal object PdfOcrSourceContent {
     private const val MARKER = "\nPDF_OCR_V1\n"
 
     fun textFrom(sourceContent: String): String =
-        sourceContent.substringAfter(MARKER, "").trim().takeIf { it.isNotBlank() }.orEmpty()
+        sourceContent.substringAfter(MARKER, "")
+            .substringAfter('\\n', "")
+            .trim()
+            .takeIf { it.isNotBlank() }
+            .orEmpty()
 
     fun attach(sourceContent: String, extraction: KnowledgeNotebookPdfOcr.Extraction): String {
         val descriptor = sourceContent.substringBefore(MARKER).trimEnd()
