@@ -508,16 +508,20 @@ class SahabAccessibilityService : AccessibilityService() {
 
     fun clickLabelVerifiedResult(
         target: String,
+        expectedPackage: String? = null,
+        expectedScreenSignature: String? = null,
         callback: (ActionVerificationResult) -> Unit
     ) {
         actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.CLICK,
             delayMillis = 700L,
-            dispatch = { expectedPackage, expectedSignature, completed ->
-                interactionController.clickByLabelAsync(target, expectedPackage, expectedSignature, completed)
+            dispatch = { packageAtStart, signatureAtStart, completed ->
+                interactionController.clickByLabelAsync(target, packageAtStart, signatureAtStart, completed)
             },
             callback = callback,
-            requireSamePackage = true
+            requireSamePackage = true,
+            expectedPackage = expectedPackage,
+            expectedScreenSignature = expectedScreenSignature
         )
     }
 
@@ -538,7 +542,7 @@ class SahabAccessibilityService : AccessibilityService() {
             )
             return
         }
-        clickLabelVerifiedResult(target, callback)
+        clickLabelVerifiedResult(target, callback = callback)
     }
 
     fun clickReferenceVerified(callback: (Boolean, Boolean) -> Unit) {
@@ -915,6 +919,8 @@ class SahabAccessibilityService : AccessibilityService() {
         }
         fun clickScreenElementVerifiedResult(
             target: String,
+            expectedPackage: String? = null,
+            expectedScreenSignature: String? = null,
             callback: (ActionVerificationResult) -> Unit
         ) {
             val service = instance
@@ -925,7 +931,9 @@ class SahabAccessibilityService : AccessibilityService() {
                         "ACCESSIBILITY_SERVICE_UNAVAILABLE", UniversalInteractionAction.CLICK
                     )
                 )
-            } else service.clickLabelVerifiedResult(target, callback)
+            } else service.clickLabelVerifiedResult(
+                target, expectedPackage, expectedScreenSignature, callback
+            )
         }
         fun clickLastVerifiedTarget(callback: (Boolean, Boolean) -> Unit) {
             val service = instance
