@@ -74,12 +74,36 @@ internal class AccessibilityInteractionController(
         ).joinToString(" ").lowercase()
 
         val searchTerms = listOf("search", "بحث", "ابحث", "query", "find")
+        // A prior role is considered only when it maps uniquely to the exact
+        // live field in the same package/version/screen. It never bypasses the
+        // normal focus, visibility, sensitivity, or target-generation checks.
+        val screenSnapshot = AccessibilityScreenSnapshotReader.capture(service)
+        val knownSearchFieldCache = mutableMapOf<String, Boolean>()
+        fun hasObservedSearchRole(node: AccessibilityNodeInfo): Boolean {
+            if (screenSnapshot.packageName != rootBefore.packageName?.toString()) return false
+            val bounds = Rect().also(node::getBoundsInScreen)
+            val matchingElements = screenSnapshot.elements.filter { element ->
+                element.editable && !element.password && element.visible && element.enabled &&
+                    element.className == node.className?.toString().orEmpty() &&
+                    element.resourceId == node.viewIdResourceName.orEmpty() &&
+                    element.windowId == node.windowId &&
+                    element.bounds.left == bounds.left && element.bounds.top == bounds.top &&
+                    element.bounds.right == bounds.right && element.bounds.bottom == bounds.bottom
+            }
+            val element = matchingElements.singleOrNull() ?: return false
+            val signature = FieldObservationPolicy.fieldSignature(element)
+            return knownSearchFieldCache.getOrPut(signature) {
+                NavigationKnowledgeStore.observedFieldRole(service, screenSnapshot, element) == "search"
+            }
+        }
+        fun isSearchField(node: AccessibilityNodeInfo): Boolean =
+            searchTerms.any(label(node)::contains) || hasObservedSearchRole(node)
         val ranked = candidates.filter { node ->
             node.isEditable && node.isEnabled && node.isVisibleToUser && !node.isPassword
         }.map { node ->
             val text = label(node)
             val score = when {
-                searchTerms.any(text::contains) -> 20
+                isSearchField(node) -> 20
                 node.isFocused -> 8
                 else -> 0
             }
@@ -111,7 +135,7 @@ internal class AccessibilityInteractionController(
         val focusedMatches = focusedCandidates.filter { node ->
             node.isEditable && node.isEnabled && node.isVisibleToUser &&
                 !node.isPassword && node.isFocused &&
-                searchTerms.any(label(node)::contains)
+                isSearchField(node)
         }
         if (focusedMatches.size != 1) {
             return result(ActionOutcome.AMBIGUOUS, null, ActionEvidenceSource.NONE, "SEARCH_TARGET_NOT_UNIQUE_AFTER_FOCUS")
@@ -152,7 +176,7 @@ internal class AccessibilityInteractionController(
             AccessibilityNodeQueries.collectEditableCandidates(rootCurrent, currentCandidates, 0)
             val currentMatches = currentCandidates.filter { node ->
                 node.isEditable && node.isEnabled && node.isVisibleToUser &&
-                    !node.isPassword && node.isFocused && searchTerms.any(label(node)::contains)
+                    !node.isPassword && node.isFocused && isSearchField(node)
             }
             val currentField = currentMatches.singleOrNull()
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "SEARCH_TARGET_NOT_UNIQUE_BEFORE_WRITE")
@@ -180,7 +204,7 @@ internal class AccessibilityInteractionController(
             val matchesAfter = afterCandidates.filter { node ->
                 node.isEditable && node.isEnabled && node.isVisibleToUser &&
                     !node.isPassword && node.isFocused && node.text?.toString() == cleanValue &&
-                    searchTerms.any(label(node)::contains)
+                    isSearchField(node)
             }
             if (matchesAfter.size != 1) {
                 return@withLease result(ActionOutcome.AMBIGUOUS, targetBefore, ActionEvidenceSource.NONE, "SEARCH_POSTCONDITION_NOT_UNIQUE")
