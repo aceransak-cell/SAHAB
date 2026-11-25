@@ -166,6 +166,13 @@ internal data class InteractionFieldCapabilities(
             sensitivity == InteractionFieldSensitivity.NORMAL &&
             action in supportedActions &&
             action !in setOf(
+                UniversalInteractionAction.CLICK,
+                UniversalInteractionAction.LONG_PRESS,
+                UniversalInteractionAction.DRAG,
+                UniversalInteractionAction.SCROLL,
+                UniversalInteractionAction.OPEN_APP,
+                UniversalInteractionAction.OPEN_URL,
+                UniversalInteractionAction.MEDIA_CONTROL,
                 UniversalInteractionAction.SEND,
                 UniversalInteractionAction.SUBMIT,
                 UniversalInteractionAction.NAVIGATE
