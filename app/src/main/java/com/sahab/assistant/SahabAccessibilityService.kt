@@ -330,7 +330,11 @@ class SahabAccessibilityService : AccessibilityService() {
         clickLabelVerified(target, callback)
     }
 
-    fun submitSearch(): Boolean = interactionController.submitSearch()
+    fun submitSearch(
+        expectedText: String? = null,
+        expectedPackage: String? = null,
+        expectedTarget: InteractionTargetSnapshot? = null
+    ): Boolean = interactionController.submitSearch(expectedText, expectedPackage, expectedTarget)
 
     fun typeIntoSearchField(value: String): Boolean =
         interactionController.typeIntoSearchField(value)
@@ -603,7 +607,11 @@ class SahabAccessibilityService : AccessibilityService() {
         fun typeSearchText(value: String): Boolean = instance?.typeIntoSearchField(value) ?: false
         internal fun typeSearchTextTransaction(value: String): UniversalInteractionResult? =
             instance?.typeIntoSearchFieldTransaction(value)
-        fun submitSearch(): Boolean = instance?.submitSearch() ?: false
+        fun submitSearch(
+            expectedText: String? = null,
+            expectedPackage: String? = null,
+            expectedTarget: InteractionTargetSnapshot? = null
+        ): Boolean = instance?.submitSearch(expectedText, expectedPackage, expectedTarget) ?: false
         fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
         fun readInteractiveResults(): List<String> = instance?.readInteractiveResults() ?: emptyList()
         fun readScreenWithOcr(callback: (String) -> Unit) {
