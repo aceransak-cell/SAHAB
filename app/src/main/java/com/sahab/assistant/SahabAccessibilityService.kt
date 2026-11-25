@@ -34,7 +34,8 @@ class SahabAccessibilityService : AccessibilityService() {
             ?: return
         val invalidatingEvent = accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
-            accessibilityEvent.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED
+            accessibilityEvent.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED ||
+            accessibilityEvent.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
         interactionGenerationTracker.observe(packageName, invalidatingEvent)
         AppFocusMemory.record(packageName)
         if (ScreenContextMemory.currentPackage(this)?.let { it != packageName } == true) {
