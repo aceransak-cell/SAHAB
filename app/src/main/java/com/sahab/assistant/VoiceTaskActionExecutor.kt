@@ -164,17 +164,21 @@ internal class VoiceTaskActionExecutor(
             }
             is SahabTaskAction.OpenUrl -> {
                 val beforeUrl = SahabAccessibilityService.currentWebUrl()
+                val beforeScreenSignature = SahabAccessibilityService.currentScreenSignature()
                 val openAccepted = openWebUrl(action.url)
                 if (openAccepted) handler.postDelayed({
                     if (!isCurrentTask(generation)) return@postDelayed
                     val afterUrl = SahabAccessibilityService.currentWebUrl()
+                    val afterScreenSignature = SahabAccessibilityService.currentScreenSignature()
                     val externalWindow = SahabAccessibilityService.hasExternalWindow()
                     val navigationVerified = VoiceTaskActionVerifier.webNavigationVerified(
                         openAccepted = true,
                         externalWindowVisible = externalWindow,
                         beforeUrl = beforeUrl,
                         afterUrl = afterUrl,
-                        requestedUrl = action.url
+                        requestedUrl = action.url,
+                        beforeScreenSignature = beforeScreenSignature,
+                        afterScreenSignature = afterScreenSignature
                     )
                     val verification = VoiceTaskActionVerifier.classify(
                         actionAccepted = true,
