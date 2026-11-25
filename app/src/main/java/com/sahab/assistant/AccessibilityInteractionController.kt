@@ -30,7 +30,9 @@ internal class AccessibilityInteractionController(
             rootBefore, index, service.resources.displayMetrics.density, signatureBefore
         )
         val expected = selectedBefore?.let { controlSnapshot(it, boundsOf(it)) }
-        if (selectedBefore == null || expected == null) {
+        if (selectedBefore == null || expected == null ||
+            selectedBefore.packageName?.toString() != packageBefore
+        ) {
             callback(false)
             return
         }
@@ -47,7 +49,8 @@ internal class AccessibilityInteractionController(
         val selected = AccessibilityOrdinalTargetResolver.resolve(
             rootCurrent, index, service.resources.displayMetrics.density, signatureBefore
         )
-        if (selected == null || controlSnapshot(selected, boundsOf(selected)) != expected ||
+        if (selected == null || selected.packageName?.toString() != packageBefore ||
+            controlSnapshot(selected, boundsOf(selected)) != expected ||
             !selected.isVisibleToUser || !selected.isEnabled || selected.isPassword
         ) {
             callback(false)
@@ -341,6 +344,8 @@ internal class AccessibilityInteractionController(
         val endIdentity = endBefore?.let { controlSnapshot(it.node, it.bounds) }
         if (packageBefore.isBlank() || signatureBefore.isBlank() ||
             startBefore == null || endBefore == null ||
+            startBefore.node.packageName?.toString() != packageBefore ||
+            endBefore.node.packageName?.toString() != packageBefore ||
             startIdentity == null || endIdentity == null ||
             startBefore.bounds == endBefore.bounds ||
             startBefore.bounds.contains(
@@ -365,6 +370,8 @@ internal class AccessibilityInteractionController(
         val start = resolveUniqueScreenTarget(rootCurrent, sourceLabel)
         val end = resolveUniqueScreenTarget(rootCurrent, destinationLabel)
         if (start == null || end == null ||
+            start.node.packageName?.toString() != packageBefore ||
+            end.node.packageName?.toString() != packageBefore ||
             controlSnapshot(start.node, start.bounds) != startIdentity ||
             controlSnapshot(end.node, end.bounds) != endIdentity ||
             !start.node.isVisibleToUser || !start.node.isEnabled || start.node.isPassword ||
@@ -423,22 +430,27 @@ internal class AccessibilityInteractionController(
         val selectedBefore = rootBefore?.let { resolveUniqueScreenTarget(it, wanted) }
         val expected = selectedBefore?.let { controlSnapshot(it.node, it.bounds) }
         if (packageBefore.isBlank() || signatureBefore.isBlank() || selectedBefore == null ||
-            expected == null || !selectedBefore.node.isVisibleToUser ||
+            expected == null || selectedBefore.node.packageName?.toString() != packageBefore ||
+            !selectedBefore.node.isVisibleToUser ||
             !selectedBefore.node.isEnabled || selectedBefore.node.isPassword
         ) {
             callback(false)
             return
         }
 
-        val rootCurrent = service.currentApplicationRoot()
-        if (rootCurrent?.packageName?.toString() != packageBefore ||
+        val rootCurrent = service.currentApplicationRoot() ?: run {
+            callback(false)
+            return
+        }
+        if (rootCurrent.packageName?.toString() != packageBefore ||
             screenFingerprint() != signatureBefore
         ) {
             callback(false)
             return
         }
         val selected = resolveUniqueScreenTarget(rootCurrent, wanted)
-        if (selected == null || controlSnapshot(selected.node, selected.bounds) != expected ||
+        if (selected == null || selected.node.packageName?.toString() != packageBefore ||
+            controlSnapshot(selected.node, selected.bounds) != expected ||
             !selected.node.isVisibleToUser || !selected.node.isEnabled || selected.node.isPassword
         ) {
             callback(false)
@@ -572,6 +584,7 @@ internal class AccessibilityInteractionController(
             }
             val selected = resolveUniqueScreenTarget(rootCurrent, wanted)
             if (selected == null ||
+                selected.node.packageName?.toString() != packageBefore ||
                 controlSnapshot(selected.node, selected.bounds) != expected ||
                 !selected.node.isVisibleToUser || !selected.node.isEnabled ||
                 selected.node.isPassword
