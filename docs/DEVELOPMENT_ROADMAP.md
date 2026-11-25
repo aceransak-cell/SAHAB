@@ -322,7 +322,7 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [ ] Audit remaining legacy Boolean compatibility facades and any non-task callers. Typed verified APIs now cover custom Accessibility actions, click-by-view-ID/bounds, core voice taps, gestures, scroll, navigation, search, app-open, URL-open and Send.
 
 - [x] Add typed action identity to the shared verification result and migrate the core app-launch, click, URL-open, search and Send task paths.
-- [ ] Migrate remaining legacy Boolean-only accessibility facades and direct command handlers to the typed result contract; do not treat this partial migration as complete.
+- [ ] After a repository-wide call-site audit, deprecate or remove unused legacy Boolean wrappers; keep only compatibility entry points that still have verified callers.
 
 - [x] Add typed delayed-verification results for Home/Back/Recents, long-press and drag, while retaining compatibility callbacks for existing clients.
 - [x] Migrate the direct voice screen-command executor to typed results for all parsed tap, scroll, long-press, drag and navigation commands; retain legacy Boolean APIs only for compatibility.
