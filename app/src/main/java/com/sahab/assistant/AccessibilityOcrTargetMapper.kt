@@ -37,10 +37,11 @@ internal object AccessibilityOcrTargetMapper {
 
         fun collectClickable(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 30 || clickables.size >= 400 || !node.isVisibleToUser ||
-                !node.isEnabled || node.isPassword ||
-                node.packageName?.toString() != packageName
+                node.isPassword
             ) return
-            if (node.isClickable) {
+            if (node.packageName?.toString() == packageName &&
+                node.isClickable && node.isEnabled
+            ) {
                 val bounds = Rect()
                 node.getBoundsInScreen(bounds)
                 val minTouch = (24f * metrics.density).toInt()
