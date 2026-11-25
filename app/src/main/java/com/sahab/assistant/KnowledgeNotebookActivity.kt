@@ -413,7 +413,6 @@ class KnowledgeNotebookActivity : Activity() {
     private fun showQuestionDialog(notebook: KnowledgeNotebook) {
         val allSelected = store.listSources(notebook.id).filter { it.selected }
         val selectedPdfs = allSelected.filter { it.kind == KnowledgeNotebookStore.SOURCE_PDF }
-        val selectedText = allSelected.filter { it.kind != KnowledgeNotebookStore.SOURCE_PDF }
         if (allSelected.isEmpty()) {
             toast("حدد مصدراً واحداً على الأقل أولاً.")
             return
