@@ -320,3 +320,6 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Add pure JVM test source for these policies. Test execution remains pending and is not claimed.
 - [ ] Extend role-hint reuse to additional field roles only after each action path has an independently verified, same-target transaction; do not broaden the hint into a generic write authorization.
 - [ ] Complete the audit of click, long-press, drag, scroll, submit, navigation, and lifecycle outcomes under one typed action-result contract.
+
+- [x] Add typed action identity to the shared verification result and migrate the core app-launch, click, URL-open, search and Send task paths.
+- [ ] Migrate remaining legacy Boolean-only accessibility facades and direct command handlers to the typed result contract; do not treat this partial migration as complete.
