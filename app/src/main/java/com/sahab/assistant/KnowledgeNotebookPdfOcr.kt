@@ -152,8 +152,8 @@ internal object PdfOcrSourceContent {
     private const val MARKER = "\nPDF_OCR_V1\n"
 
     fun textFrom(sourceContent: String): String =
+        sourceContent.substringAfter(MARKER, "")
             .substringAfter('\n', "")
-            .substringAfter('\\n', "")
             .trim()
             .takeIf { it.isNotBlank() }
             .orEmpty()
