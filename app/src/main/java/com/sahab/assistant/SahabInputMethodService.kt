@@ -156,7 +156,12 @@ class SahabInputMethodService : InputMethodService() {
             inputType = info.inputType,
             selectionStart = extracted.selectionStart,
             selectionEnd = extracted.selectionEnd,
-            sensitivity = InteractionFieldSensitivity.NORMAL,
+            sensitivity = InputMethodRoutePolicy.classifySensitivity(
+                inputType = info.inputType,
+                hintText = info.hintText?.toString(),
+                label = info.label?.toString(),
+                privateImeOptions = info.privateImeOptions
+            ),
             target = target,
             generation = target.generation,
             inputConnectionAvailable = true
