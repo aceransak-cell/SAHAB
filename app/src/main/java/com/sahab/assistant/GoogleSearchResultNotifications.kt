@@ -48,7 +48,7 @@ internal object GoogleSearchResultNotifications {
             )
             val notification = android.app.Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_sahab)
-                .setContentTitle("اكتمل بحث Google")
+                .setContentTitle("اكتمل بحث سحاب")
                 .setContentText(answer.text.lineSequence().firstOrNull().orEmpty().take(120))
                 .setStyle(android.app.Notification.BigTextStyle()
                     .bigText(answer.text.take(650) + "\n\nالمصادر: " + answer.sources.size))
