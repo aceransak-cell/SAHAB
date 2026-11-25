@@ -695,3 +695,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - If IME Enter is rejected, the visible Search-button fallback rechecks the same focused editor, exact query, package and target generation before attempting the button. The search result postcondition is still required; an accepted button click alone is not success.
 
 - Transactional search typing also requires the intended foreground package; no default/unbound route remains. The package constraint is enforced before editor discovery, then the returned target snapshot is mandatory for submission.
+
+- Generic task text entry now captures the foreground package before dispatch and requires that exact package at initial target discovery, pre-write re-resolution and post-write verification. ChatGPT composer transactions additionally require the ChatGPT package; a task cannot drift into another app after a foreground switch.
