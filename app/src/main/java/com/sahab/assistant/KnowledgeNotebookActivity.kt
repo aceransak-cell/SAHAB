@@ -142,12 +142,17 @@ class KnowledgeNotebookActivity : Activity() {
                     else -> "نص / ملاحظة"
                 }
                 val sourceDetail = if (source.kind == KnowledgeNotebookStore.SOURCE_PDF) {
-                    "ملف محفوظ محلياً · ${pdfSizeFromDescriptor(source.content)} بايت"
+                    val extracted = PdfOcrSourceContent.textFrom(source.content).isNotBlank()
+                    "ملف محفوظ محلياً · ${pdfSizeFromDescriptor(source.content)} بايت" +
+                        if (extracted) " · يتوفر نص OCR محلي" else " · لم يُستخرج النص بعد"
                 } else {
                     "$sourceKindLabel · ${source.content.length} حرفاً"
                 }
                 row.addView(paragraph(sourceDetail))
                 if (source.kind == KnowledgeNotebookStore.SOURCE_PDF) {
+                    row.addView(actionButton("استخراج النص محلياً من صفحات PDF") {
+                        extractPdfText(id, source)
+                    })
                     row.addView(actionButton("التحقق من سلامة ملف PDF") {
                         val pdfId = pdfIdFromDescriptor(source.content)
                         val expectedHash = pdfSha256FromDescriptor(source.content)
@@ -312,16 +317,57 @@ class KnowledgeNotebookActivity : Activity() {
         }
     }
 
+    private fun pdfDescriptorLine(value: String): String = value.substringBefore("\\n")
+
     private fun pdfIdFromDescriptor(value: String): String? =
-        value.takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(1)
+        pdfDescriptorLine(value).takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(1)
             ?.takeIf { it.matches(Regex("[a-f0-9-]{36}")) }
 
     private fun pdfSha256FromDescriptor(value: String): String? =
-        value.takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(3)
+        pdfDescriptorLine(value).takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(3)
             ?.takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }
 
     private fun pdfSizeFromDescriptor(value: String): String =
-        value.takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(2) ?: "غير معروف"
+        pdfDescriptorLine(value).takeIf { it.startsWith("PDF_LOCAL_ONLY:") }?.split(":")?.getOrNull(2) ?: "غير معروف"
+
+    private fun extractPdfText(notebookId: String, source: KnowledgeSource) {
+        val pdfId = pdfIdFromDescriptor(source.content)
+        val digest = pdfSha256FromDescriptor(source.content)
+        if (pdfId == null || digest == null) {
+            toast("بيانات PDF غير مكتملة. أعد استيراد الملف.")
+            return
+        }
+        progressDialog = ProgressDialog(this).apply {
+            setMessage("يُعرض PDF صفحةً صفحة ويُستخرج النص محلياً بالعربية والإنجليزية...")
+            setCancelable(false)
+            show()
+        }
+        KnowledgeNotebookPdfOcr.extract(this, pdfId, digest) { outcome ->
+            progressDialog?.dismiss()
+            progressDialog = null
+            if (isFinishing || isDestroyed) return@extract
+            val extraction = outcome.extraction
+            if (extraction == null) {
+                toast(outcome.error ?: "تعذر استخراج النص من PDF.")
+                return@extract
+            }
+            val latest = store.listSources(notebookId).firstOrNull { it.id == source.id }
+            if (latest == null || pdfIdFromDescriptor(latest.content) != pdfId ||
+                pdfSha256FromDescriptor(latest.content) != digest
+            ) {
+                toast("تغير مصدر PDF أو حُذف أثناء التحليل؛ لم تُحفظ نتيجة OCR.")
+                return@extract
+            }
+            val updatedContent = PdfOcrSourceContent.attach(latest.content, extraction)
+            if (!store.updateSourceContent(source.id, updatedContent)) {
+                toast("اكتمل OCR لكن تعذر حفظ النص بسبب حدود مساحة الدفتر.")
+                return@extract
+            }
+            val pageStatus = if (extraction.truncated) "؛ وصلنا إلى حد المعالجة" else ""
+            toast("استُخرج النص محلياً من ${extraction.processedPages} صفحة من أصل ${extraction.totalPages}$pageStatus. لم يُرسل النص إلى Google.")
+            renderNotebookDetail(notebookId)
+        }
+    }
 
     private fun importTextFile(id: String, uri: Uri) {
         val bytes = runCatching {
@@ -504,7 +550,12 @@ class KnowledgeNotebookActivity : Activity() {
             setOnCancelListener { GeminiSearchClient.cancelPendingSearches() }
             show()
         }
-        val textInputs = selectedText.map { NotebookPromptSource(it.title, it.content) }
+        val extractedPdfText = selectedPdfSources.mapNotNull { source ->
+            PdfOcrSourceContent.textFrom(source.content)
+                .takeIf { it.isNotBlank() }
+                ?.let { NotebookPromptSource("${source.title} — نص OCR محلي مع علامات الصفحات", it) }
+        }
+        val textInputs = selectedText.map { NotebookPromptSource(it.title, it.content) } + extractedPdfText
         val callback: (GeminiSearchClient.Outcome) -> Unit = callback@{ outcome ->
             progressDialog?.dismiss()
             progressDialog = null
