@@ -114,12 +114,16 @@ internal object KnowledgeNotebookPdfVault {
      * match the SHA-256 recorded when the source was imported.
      */
     fun readVerified(context: Context, id: String, expectedSha256: String): ByteArray? {
-        if (!expectedSha256.matches(Regex("[a-fA-F0-9]{64}"))) return null
         val bytes = readDecrypted(context, id) ?: return null
+        return bytes.takeIf { matchesSha256(it, expectedSha256) }
+    }
+
+    internal fun matchesSha256(bytes: ByteArray, expectedSha256: String): Boolean {
+        if (!expectedSha256.matches(Regex("[a-fA-F0-9]{64}"))) return false
         val expected = runCatching { expectedSha256.chunked(2).map { it.toInt(16).toByte() }.toByteArray() }
-            .getOrNull() ?: return null
+            .getOrNull() ?: return false
         val actual = MessageDigest.getInstance("SHA-256").digest(bytes)
-        return bytes.takeIf { MessageDigest.isEqual(actual, expected) }
+        return MessageDigest.isEqual(actual, expected)
     }
 
     fun verify(context: Context, id: String, expectedSha256: String): Boolean =
