@@ -97,6 +97,10 @@ class UniversalInteractionContractTest {
             base.copy(supportedActions = setOf(UniversalInteractionAction.OPEN_URL))
                 .canAccept(UniversalInteractionAction.OPEN_URL)
         )
+        assertFalse(
+            base.copy(supportedActions = setOf(UniversalInteractionAction.CUSTOM_ACTION))
+                .canAccept(UniversalInteractionAction.CUSTOM_ACTION)
+        )
     }
 
     private fun imeEditor(
