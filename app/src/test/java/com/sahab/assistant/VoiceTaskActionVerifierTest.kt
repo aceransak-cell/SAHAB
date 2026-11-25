@@ -270,6 +270,17 @@ class VoiceTaskActionVerifierTest {
         )
         assertFalse(
             VoiceTaskActionVerifier.webNavigationVerified(
+                openAccepted = true,
+                externalWindowVisible = true,
+                beforeUrl = "https://example.com/new#old",
+                afterUrl = "https://example.com/new#old",
+                requestedUrl = "https://example.com/new",
+                beforeScreenSignature = "screen-before",
+                afterScreenSignature = "screen-after"
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.webNavigationVerified(
                 openAccepted = false,
                 externalWindowVisible = true,
                 beforeUrl = null,
