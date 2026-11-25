@@ -44,7 +44,7 @@ internal object NotebookQuestionComposer {
     // Small, auditable bilingual synonym groups. These are query-expansion hints,
     // not a learned embedding model; expanded terms receive a lower ranking weight.
     private val synonymGroups = listOf(
-        setOf("هاتف", "جوال", "موبايل", "تلفون", "smartphone", "mobile", "phone"),
+        setOf("هاتف", "هاتفي", "جوال", "جوالي", "الجوال", "موبايل", "موبايلي", "تلفون", "smartphone", "mobile", "phone"),
         setOf("سياره", "مركبه", "عربيه", "سيارة", "vehicle", "car", "automobile"),
         setOf("طقس", "مناخ", "احوال", "weather", "climate", "forecast"),
         setOf("صوره", "صور", "صورة", "تصوير", "image", "photo", "picture", "photograph"),
