@@ -92,3 +92,6 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Confirm a learned role never bypasses live unique-target resolution, visibility/enabled checks, shared sensitivity filtering, focus validation, interaction generation, or same-target post-write verification.
 - [ ] Search for a query while old results remain visible; confirm unchanged old results are reported as unconfirmed rather than success. Confirm changed non-empty results can satisfy the result postcondition.
 - [ ] Send a message once; confirm success requires a changed screen signature, visible message text, and a cleared focused composer. If the composer remains populated or cannot be read, confirm SAHAB reports an unconfirmed outcome and never retries.
+
+- [ ] Keep the system IME visible while invoking Send; confirm the sender resolves the foreground application window rather than the IME window and refuses if the app editor is unavailable.
+- [ ] Present multiple focused editable candidates in the app window; confirm Send refuses instead of selecting the first editor.
