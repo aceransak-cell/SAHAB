@@ -111,7 +111,7 @@ internal object ScreenVisionMemory {
         val candidates = snapshot.elements.asSequence()
             .filter {
                 it.visible && it.enabled && !it.password &&
-                    (it.clickable || it.longClickable) && it.bounds.isValid
+                    it.clickable && it.bounds.isValid
             }
             .mapNotNull { element ->
                 val bounds = NormalizedScreenRect(
