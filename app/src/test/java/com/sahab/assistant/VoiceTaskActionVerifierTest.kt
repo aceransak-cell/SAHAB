@@ -114,6 +114,20 @@ class VoiceTaskActionVerifierTest {
         )
         assertFalse(
             VoiceTaskActionVerifier.messageSendVerified(
+                null, "after", "hello",
+                textAppearedOnScreen = true,
+                composerCleared = true
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
+                "", "after", "hello",
+                textAppearedOnScreen = true,
+                composerCleared = true
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
                 "before", "after", "hello",
                 textAppearedOnScreen = true,
                 composerCleared = false
