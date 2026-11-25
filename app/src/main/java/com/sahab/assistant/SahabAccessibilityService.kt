@@ -533,9 +533,9 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     fun submitSearch(
-        expectedText: String? = null,
-        expectedPackage: String? = null,
-        expectedTarget: InteractionTargetSnapshot? = null
+        expectedText: String,
+        expectedPackage: String,
+        expectedTarget: InteractionTargetSnapshot
     ): Boolean = interactionController.submitSearch(expectedText, expectedPackage, expectedTarget)
 
     fun typeIntoSearchField(value: String): Boolean =
@@ -926,9 +926,9 @@ class SahabAccessibilityService : AccessibilityService() {
         ): UniversalInteractionResult? =
             instance?.typeIntoSearchFieldTransaction(value, expectedPackage)
         fun submitSearch(
-            expectedText: String? = null,
-            expectedPackage: String? = null,
-            expectedTarget: InteractionTargetSnapshot? = null
+            expectedText: String,
+            expectedPackage: String,
+            expectedTarget: InteractionTargetSnapshot
         ): Boolean = instance?.submitSearch(expectedText, expectedPackage, expectedTarget) ?: false
         fun readScreen(): String = instance?.readCurrentScreen() ?: "خدمة إمكانية الوصول غير مفعلة."
         fun readInteractiveResults(): List<String> = instance?.readInteractiveResults() ?: emptyList()
