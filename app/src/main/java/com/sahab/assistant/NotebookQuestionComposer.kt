@@ -229,7 +229,7 @@ internal object NotebookQuestionComposer {
 
     private fun tokenize(value: String): List<String> =
         Regex("[\\p{L}\\p{N}]{2,}").findAll(normalize(value))
-            .map { it.value.removePrefix("ال").takeIf { token -> token.length > 3 } ?: it.value }
+            .map { it.value.removePrefix("ال").takeIf { token -> token.length >= 3 } ?: it.value }
             .toList()
 
     private fun normalize(value: String): String = value
