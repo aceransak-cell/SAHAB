@@ -83,3 +83,4 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Verify the registered IME applies the same shared sensitivity policy using EditorInfo inputType, hintText, label and privateImeOptions; ordinary search/message/email fields remain eligible when otherwise safe.
 - [ ] Switch apps, editors, or keyboards while IME dictation is active; confirm `onStartInput`, `onFinishInput`, and `onDestroy` stop the bound dictation session and no transcript is redirected to a different editor.
 - [ ] Confirm an app that exposes no sensitivity hint for an OTP field is documented as an Android metadata limitation; do not infer safety from the absence of a hint.
+- [ ] Trigger OCR only as an internal fallback for a click target; confirm it does not persist field observations. Trigger explicit screen read/OCR; confirm only the bounded privacy-minimized catalog is updated.
