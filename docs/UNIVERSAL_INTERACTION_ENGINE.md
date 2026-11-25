@@ -644,3 +644,12 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Search verification now compares the visible result list immediately before submission with the list after submission. A non-empty but unchanged old result list is no longer treated as proof that the new search ran.
 - Message-send verification now additionally requires the focused composer to be cleared, alongside a changed screen signature and visible message text. If the composer cannot be inspected or remains populated, the outcome stays unconfirmed and SAHAB does not retry the send.
 - Added pure policy tests for observation freshness/repetition and send/search postconditions. These tests are authored but have not been executed.
+
+
+### Same-target search transaction — 2026-11-26
+
+- Search typing now accepts an expected foreground package and rejects a package change before field discovery.
+- Submission receives the exact query, expected package, and target snapshot returned by the verified write transaction. It re-resolves one focused, visible, enabled, non-sensitive editor and checks both target generation/identity and exact query text before IME Enter or the explicit search-button fallback.
+- Both named-app and current-app search use this bound path. Current-app search also refuses to migrate to a different foreground app during retries.
+- Retry is limited to pre-mutation field-discovery/focus failures. An accepted-but-unverified search write, stale target, package mismatch, or uncertain submission is not repeated.
+- Result verification compares the visible candidate list before and after submission; unchanged prior results remain ambiguous.
