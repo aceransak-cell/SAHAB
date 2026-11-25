@@ -62,6 +62,24 @@ class NotebookQuestionComposerTest {
     }
 
     @Test
+    fun marksQuotesThatDoNotMatchTheSelectedEvidence() {
+        val passage = NotebookEvidencePassage(
+            id = "E1",
+            sourceTitle = "مصدر السرعة",
+            excerpt = "السرعة تساوي المسافة مقسومة على الزمن.",
+            sourceIndex = 1,
+            relevanceScore = 3
+        )
+        val result = NotebookQuestionComposer.markUnverifiedDirectQuotes(
+            "النص يقول «السرعة تساوي المسافة» بينما «السرعة تساوي الزمن» غير مطابق.",
+            listOf(passage)
+        )
+
+        assertTrue(result.contains("«السرعة تساوي المسافة»"))
+        assertTrue(result.contains("صياغة غير حرفية"))
+    }
+
+    @Test
     fun rejectsQuestionsWithoutRetrievableEvidence() {
         val result = NotebookQuestionComposer.buildEvidencePrompt(
             "دفتر",
