@@ -133,7 +133,7 @@ internal object NotebookQuestionComposer {
         passages: List<NotebookEvidencePassage>
     ): String {
         val normalizedEvidence = passages.map { normalize(it.excerpt) }
-        val quotePattern = Regex("(?:«([^»]+)»|“([^”]+)”|\\"([^\\"]{4,})\\")")
+        val quotePattern = Regex("""(?:«([^»]+)»|“([^”]+)”|"([^"]{4,})")""")
         return quotePattern.replace(answer) { match ->
             val quoted = (1..3).map { match.groupValues[it] }.firstOrNull { it.isNotBlank() }.orEmpty()
             val normalizedQuote = normalize(quoted)
