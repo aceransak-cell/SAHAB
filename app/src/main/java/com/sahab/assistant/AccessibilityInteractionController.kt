@@ -97,6 +97,10 @@ internal class AccessibilityInteractionController(
         ) {
             return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "SEARCH_PACKAGE_MISMATCH")
         }
+        val rootPackage = rootBefore.packageName?.toString().orEmpty()
+        if (rootPackage.isBlank()) {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "SEARCH_PACKAGE_UNAVAILABLE")
+        }
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         AccessibilityNodeQueries.collectEditableCandidates(rootBefore, candidates, 0)
 
@@ -132,7 +136,8 @@ internal class AccessibilityInteractionController(
             SearchFieldDiscoveryPolicy.isSearchField(label(node), null) ||
                 hasObservedSearchRole(node)
         val ranked = candidates.filter { node ->
-            node.isEditable && node.isEnabled && node.isVisibleToUser && !node.isPassword
+            node.packageName?.toString() == rootPackage &&
+                node.isEditable && node.isEnabled && node.isVisibleToUser && !node.isPassword
         }.map { node ->
             val score = when {
                 isSearchField(node) -> 20
@@ -165,7 +170,8 @@ internal class AccessibilityInteractionController(
         val focusedCandidates = mutableListOf<AccessibilityNodeInfo>()
         AccessibilityNodeQueries.collectEditableCandidates(focusedRoot, focusedCandidates, 0)
         val focusedMatches = focusedCandidates.filter { node ->
-            node.isEditable && node.isEnabled && node.isVisibleToUser &&
+            node.packageName?.toString() == rootPackage &&
+                node.isEditable && node.isEnabled && node.isVisibleToUser &&
                 !node.isPassword && node.isFocused &&
                 isSearchField(node)
         }
@@ -207,7 +213,8 @@ internal class AccessibilityInteractionController(
             val currentCandidates = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootCurrent, currentCandidates, 0)
             val currentMatches = currentCandidates.filter { node ->
-                node.isEditable && node.isEnabled && node.isVisibleToUser &&
+                node.packageName?.toString() == rootPackage &&
+                    node.isEditable && node.isEnabled && node.isVisibleToUser &&
                     !node.isPassword && node.isFocused && isSearchField(node)
             }
             val currentField = currentMatches.singleOrNull()
@@ -234,7 +241,8 @@ internal class AccessibilityInteractionController(
             val afterCandidates = mutableListOf<AccessibilityNodeInfo>()
             AccessibilityNodeQueries.collectEditableCandidates(rootAfter, afterCandidates, 0)
             val matchesAfter = afterCandidates.filter { node ->
-                node.isEditable && node.isEnabled && node.isVisibleToUser &&
+                node.packageName?.toString() == rootPackage &&
+                    node.isEditable && node.isEnabled && node.isVisibleToUser &&
                     !node.isPassword && node.isFocused && node.text?.toString() == cleanValue &&
                     isSearchField(node)
             }
