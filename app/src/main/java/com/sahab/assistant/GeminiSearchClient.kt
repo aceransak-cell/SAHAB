@@ -371,8 +371,8 @@ internal object GeminiSearchClient {
         prompt: String,
         toolType: String?,
         requireSources: Boolean,
-        documents: List<NotebookPdfPromptSource> = emptyList(),
-        callback: (Outcome) -> Unit
+        callback: (Outcome) -> Unit,
+        documents: List<NotebookPdfPromptSource> = emptyList()
     ) {
         val apiKey = GeminiApiKeyVault.read(context.applicationContext)
         if (apiKey.isNullOrBlank()) {
