@@ -335,9 +335,13 @@ class SahabAccessibilityService : AccessibilityService() {
         index: Int,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        clickOrdinalVerified(index) { accepted, changed ->
-            callback(screenActionResult(UniversalInteractionAction.CLICK, accepted, changed, "ORDINAL_TAP"))
-        }
+        actionVerifier().verifyAsyncResult(
+            actionKind = UniversalInteractionAction.CLICK,
+            delayMillis = 700L,
+            dispatch = { completed -> interactionController.clickOrdinalAsync(index, completed) },
+            callback = callback,
+            requireSamePackage = true
+        )
     }
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
@@ -437,15 +441,33 @@ class SahabAccessibilityService : AccessibilityService() {
         target: String,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        clickLabelVerified(target) { accepted, changed ->
-            callback(screenActionResult(UniversalInteractionAction.CLICK, accepted, changed, "ELEMENT_TAP"))
-        }
+        actionVerifier().verifyAsyncResult(
+            actionKind = UniversalInteractionAction.CLICK,
+            delayMillis = 700L,
+            dispatch = { completed -> interactionController.clickByLabelAsync(target, completed) },
+            callback = callback,
+            requireSamePackage = true
+        )
     }
 
     fun clickReferenceVerifiedResult(callback: (ActionVerificationResult) -> Unit) {
-        clickReferenceVerified { accepted, changed ->
-            callback(screenActionResult(UniversalInteractionAction.CLICK, accepted, changed, "REFERENCE_TAP"))
+        val root = currentApplicationRoot()
+        val packageName = root?.packageName?.toString().orEmpty()
+        val target = ScreenResultMemory.resolveReference(packageName, screenFingerprint())
+        if (target.isNullOrBlank()) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "REFERENCE_TARGET_NOT_FOUND",
+                    action = UniversalInteractionAction.CLICK
+                )
+            )
+            return
         }
+        clickLabelVerifiedResult(target, callback)
     }
 
     fun clickReferenceVerified(callback: (Boolean, Boolean) -> Unit) {
