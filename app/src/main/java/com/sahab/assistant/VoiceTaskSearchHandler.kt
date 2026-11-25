@@ -127,8 +127,17 @@ internal class VoiceTaskSearchHandler(
                     saveStatus("تحققت من عبارة البحث داخل الحقل نفسه. أبحث الآن عن إجراء تنفيذ البحث...")
                     handler.postDelayed({
                         if (!isCurrentTask(generation)) return@postDelayed
+                        val searchTarget = transaction.target
+                        if (searchTarget == null) {
+                            finish("تحققت من نص البحث لكن لم أحتفظ بهوية الحقل نفسه؛ أوقفت التنفيذ دون إرسال.", null)
+                            return@postDelayed
+                        }
                         val resultsBeforeSubmit = SahabAccessibilityService.readInteractiveResults()
-                        val submitted = SahabAccessibilityService.submitSearch()
+                        val submitted = SahabAccessibilityService.submitSearch(
+                            expectedText = action.query,
+                            expectedPackage = installed.packageName,
+                            expectedTarget = searchTarget
+                        )
                         SahabDiagnostics.record(context, "IN_APP_SEARCH", submitted)
                         if (!submitted) {
                             finish("كتبت عبارة البحث داخل ${opened.label}، لكن لم أتمكن من تنفيذ البحث. لم أكرر الإرسال.", false)
