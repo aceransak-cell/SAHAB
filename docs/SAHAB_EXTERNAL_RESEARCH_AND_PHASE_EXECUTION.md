@@ -26,6 +26,13 @@ A provider and knowledge-layer comparison is maintained in `docs/SAHAB_RESEARCH_
 - DeepSeek's 2026-11-13 changelog describes web search, deep-thinking search, file input, URL reading, safety and standalone Search/Fetch, OCR, ASR and TTS APIs. The standalone Search/Fetch endpoints have explicit schemas and billing. DeepSeek remains an optional provider pending a source-verified adapter and key setup.
 - Some DeepSeek API reference pages currently disagree on supported Responses API model aliases/tools. Do not infer compatibility from one page; resolve the exact endpoint/model combination from the latest changelog and endpoint-specific guide before implementation.
 
+### Initial DeepSeek adapter status — 2026-11-25
+
+- Source-level optional web-search integration is present behind an explicit Gemini/DeepSeek preference. Gemini remains the default.
+- DeepSeek uses the documented standalone Search API for structured source results, then the Chat Completions API with the `deepseek-flash` alias for synthesis. Displayed sources are taken only from safe HTTPS URLs returned by Search API; model-created links are not trusted.
+- DeepSeek key storage uses a separate Android Keystore AES-GCM alias. Cancellation invalidates/disconnects both Gemini and DeepSeek requests.
+- The DeepSeek adapter is not built or live-tested. No DeepSeek key was supplied. Article URL reading remains Gemini-only.
+
 ## P0 — Baseline, reachability and correctness
 
 - Inspect current main and the actual call graph before each edit.
