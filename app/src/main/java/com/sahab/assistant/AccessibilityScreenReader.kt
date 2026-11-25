@@ -196,13 +196,15 @@ internal class AccessibilityScreenReader(
             accessibilityMap,
             ocrText
         ) { outcome ->
+            val screenshotWidth = screenshot.width
+            val screenshotHeight = screenshot.height
             if (!screenshot.isRecycled) screenshot.recycle()
             if (outcome is GeminiScreenVisionClient.Outcome.Success && outcome.controls.isNotEmpty()) {
                 val currentRoot = service.currentApplicationRoot()
                 val currentPackage = currentRoot?.packageName?.toString().orEmpty()
                 val currentSignature = ScreenFingerprint.create(currentRoot)
                 if (currentPackage == snapshot.packageName && currentSignature == screenSignature) {
-                    ScreenVisionMemory.remember(snapshot, screenSignature, outcome.controls)
+                    ScreenVisionMemory.remember(snapshot, screenSignature, outcome.controls, screenshotWidth, screenshotHeight)
                 }
             }
             val extra = when (outcome) {
