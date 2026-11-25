@@ -69,8 +69,7 @@ internal class AccessibilityInteractionController(
         fun label(node: AccessibilityNodeInfo): String = listOf(
             node.hintText?.toString().orEmpty(),
             node.contentDescription?.toString().orEmpty(),
-            node.viewIdResourceName.orEmpty(),
-            node.text?.toString().orEmpty()
+            node.viewIdResourceName.orEmpty()
         ).joinToString(" ").lowercase()
 
         val searchTerms = listOf("search", "بحث", "ابحث", "query", "find")
