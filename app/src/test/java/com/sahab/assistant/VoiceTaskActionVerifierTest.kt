@@ -310,3 +310,43 @@ class VoiceTaskActionVerifierTest {
         )
     }
 }
+
+
+class TypedActionVerificationResultTest {
+    @Test
+    fun classifiedOutcomeRetainsTheActionKindWithoutChangingEvidenceSemantics() {
+        val click = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = true,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
+            reasonCode = "TARGET_CLICK_SCREEN_CHANGED",
+            action = UniversalInteractionAction.CLICK
+        )
+        assertEquals(ActionOutcome.VERIFIED_SUCCESS, click.outcome)
+        assertEquals(UniversalInteractionAction.CLICK, click.action)
+
+        val uncertainSend = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = null,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.SCREEN_SIGNATURE,
+            reasonCode = "SEND_OUTCOME_UNCONFIRMED",
+            action = UniversalInteractionAction.SEND
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, uncertainSend.outcome)
+        assertEquals(UniversalInteractionAction.SEND, uncertainSend.action)
+
+        val rejectedSearch = VoiceTaskActionVerifier.classify(
+            actionAccepted = false,
+            postconditionVerified = null,
+            evidenceFresh = false,
+            evidenceSource = ActionEvidenceSource.NONE,
+            reasonCode = "SEARCH_FIELD_NOT_IDENTIFIED",
+            action = UniversalInteractionAction.SEARCH
+        )
+        assertEquals(ActionOutcome.VERIFIED_FAILURE, rejectedSearch.outcome)
+        assertEquals(ActionEvidenceSource.NONE, rejectedSearch.evidenceSource)
+        assertEquals(UniversalInteractionAction.SEARCH, rejectedSearch.action)
+    }
+}
