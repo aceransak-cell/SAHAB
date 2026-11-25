@@ -199,11 +199,13 @@ internal class VoiceCommandExecutor(
             }
             is SahabCommand.CallContact -> callContact(command.name)
             SahabCommand.StartDictation -> {
-                if (SahabAccessibilityService.hasFocusedTextField()) {
+                val hasTarget = SahabAccessibilityService.hasFocusedTextField() ||
+                    SahabAccessibilityService.focusUniqueEditableField()
+                if (hasTarget) {
                     setDictationMode(true)
-                    saveStatus("وضع الإملاء مستمر. تكلم بشكل طبيعي، وسأضيف كلامك إلى الحقل. قل: إنهاء الإملاء لإيقافه.")
+                    saveStatus("بدأ وضع الكتابة المستمرة. سأضيف كلامك إلى حقل الكتابة المحدد؛ قل: إنهاء الإملاء لإيقافه.")
                 } else {
-                    saveStatus("اضغط أولاً على حقل الكتابة، ثم قل: ابدأ الإملاء.")
+                    saveStatus("لم أبدأ الكتابة: لم أجد حقلاً واحداً واضحاً وآمناً. افتح حقل الكتابة أو أغلق الحقول الإضافية ثم قل: اكتب.")
                 }
             }
             SahabCommand.StopDictation -> {
