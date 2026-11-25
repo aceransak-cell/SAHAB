@@ -665,6 +665,7 @@ class SahabAccessibilityService : AccessibilityService() {
         fun typeFocusedFieldVerified(value: String): Pair<Boolean, String?> =
             instance?.typeIntoFocusedFieldVerified(value) ?: (false to null)
         fun hasFocusedTextField(): Boolean = instance?.hasFocusedTextField() ?: false
+        fun focusUniqueEditableField(): Boolean = instance?.textEditingController?.focusUniqueEditableField() ?: false
         fun currentModalState(): ModalState = instance?.currentModalState() ?: ModalState.NONE
         fun previousAppPackage(): String? = AppFocusMemory.previousPackage(currentPackage())
         fun isPackageForeground(packageName: String): Boolean = instance?.isPackageForeground(packageName) ?: false
