@@ -279,14 +279,14 @@ class ArticleReaderActivity : Activity() {
                     )
                     ArticleSummaryStore.save(this, summary)
                     val notified = ArticleSummaryNotifications.show(this, summary)
-                    if (notified) {
-                        status.text = "اكتملت قراءة المقالة وتلخيصها. افتح إشعار سحاب لعرض الملخص."
+                    status.text = if (notified) {
+                        "اكتملت قراءة المقالة وتلخيصها. فتحت الملخص داخل سحاب وأرسلت إشعاراً للعودة إليه."
                     } else {
-                        status.text = "اكتمل التلخيص، لكن الإشعارات غير متاحة. سأعرض الملخص داخل سحاب."
-                        startActivity(Intent(this, ArticleSummaryActivity::class.java).apply {
-                            putExtra(ArticleSummaryActivity.EXTRA_SUMMARY_ID, summary.id)
-                        })
+                        "اكتمل التلخيص. أعرضه داخل سحاب؛ الإشعارات غير متاحة حالياً."
                     }
+                    startActivity(Intent(this, ArticleSummaryActivity::class.java).apply {
+                        putExtra(ArticleSummaryActivity.EXTRA_SUMMARY_ID, summary.id)
+                    })
                 }
             }
         }
