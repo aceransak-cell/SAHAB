@@ -179,7 +179,7 @@ internal object GeminiScreenVisionClient {
                     bounds.optDouble("top", Double.NaN).toFloat(),
                     bounds.optDouble("right", Double.NaN).toFloat(),
                     bounds.optDouble("bottom", Double.NaN).toFloat()
-                ).clamp() ?: return@mapNotNull null
+                ).takeIf { it.isValid } ?: return@mapNotNull null
                 val confidence = item.optDouble("confidence", Double.NaN).toFloat()
                 if (purpose.isBlank() || !confidence.isFinite() || confidence !in 0f..1f) {
                     return@mapNotNull null
