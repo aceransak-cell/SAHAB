@@ -176,6 +176,7 @@ internal object NavigationKnowledgeStore {
     private const val ASSET_NAME = "sahab_navigation_memory.sqlite.gz.b64"
     private const val DIRECTORY_NAME = "navigation_knowledge"
     private const val DATABASE_NAME = "seed_v1.sqlite"
+    private const val MAX_FIELD_OBSERVATIONS = 5_000
 
     @Synchronized
     fun summary(context: Context): String {
@@ -274,6 +275,9 @@ internal object NavigationKnowledgeStore {
                             )
                         }
                     }
+                    database.execSQL(
+                        "DELETE FROM field_observations WHERE field_key NOT IN (SELECT field_key FROM field_observations ORDER BY last_seen_at DESC LIMIT $MAX_FIELD_OBSERVATIONS)"
+                    )
                     database.setTransactionSuccessful()
                     fields.size
                 } finally {
