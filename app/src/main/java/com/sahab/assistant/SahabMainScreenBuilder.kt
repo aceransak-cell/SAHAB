@@ -208,6 +208,9 @@ internal class SahabMainScreenBuilder(
             addView(sectionTitle("أدوات سحاب"))
         }
         toolsGroup.addView(toolButton("التطبيقات المثبتة", onShowApps))
+        toolsGroup.addView(toolButton("دفاتر المعرفة", {
+            activity.startActivity(Intent(activity, KnowledgeNotebookActivity::class.java))
+        }))
         toolsGroup.addView(toolButton("ذاكرة التعلم الذكي", onShowLearning))
         toolsGroup.addView(toolButton("سجل التشخيص المحلي", onShowDiagnostics))
         toolsGroup.addView(toolButton("إيقاف الاستماع", onStopListening))
