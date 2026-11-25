@@ -295,7 +295,36 @@ internal class AccessibilityInteractionController(
         val root = service.currentApplicationRoot() ?: return false
         val accessibilityResult = clickUniqueMatchingNode(root, normalizeLabel(target))
         if (accessibilityResult != null) return accessibilityResult
+        if (clickLearnedVisualTarget(root, target)) return true
         return clickOcrMappedTarget(root, target)
+    }
+
+    /**
+     * Uses a short-lived Gemini visual alias only when it was grounded to one
+     * Accessibility element in this exact screen snapshot. No model coordinate
+     * is ever dispatched; the node path, package, window, class and bounds are
+     * rechecked before Android receives ACTION_CLICK.
+     */
+    private fun clickLearnedVisualTarget(
+        root: AccessibilityNodeInfo,
+        spokenTarget: String
+    ): Boolean {
+        val packageName = root.packageName?.toString().orEmpty()
+        val signature = screenFingerprint()
+        val learned = ScreenVisionMemory.resolve(packageName, signature, spokenTarget) ?: return false
+        val node = AccessibilityNodeQueries.findBySnapshotId(root, learned.elementId) ?: return false
+        if (node.packageName?.toString() != packageName ||
+            node.windowId != learned.windowId ||
+            node.className?.toString().orEmpty() != learned.className ||
+            node.viewIdResourceName.orEmpty() != learned.resourceId ||
+            !node.isVisibleToUser || !node.isEnabled || !node.isClickable || node.isPassword
+        ) return false
+
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        val currentBounds = ScreenElementBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        if (currentBounds != learned.bounds || screenFingerprint() != signature) return false
+        return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     /**
