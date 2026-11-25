@@ -133,7 +133,10 @@ internal object DeepSeekSearchClient {
                 return@execute
             }
 
-            val answerText = parseCompletionText(completion.body)
+            val answerText = sanitizeCitationMarkers(
+                parseCompletionText(completion.body),
+                results.size
+            )
             if (answerText.isBlank()) {
                 deliver(taskGeneration, callback, GeminiSearchClient.Outcome.Failure(
                     "أعاد DeepSeek رداً فارغاً أو غير مكتمل؛ لم أعرض نتيجة بلا ملخص."
@@ -210,8 +213,12 @@ internal object DeepSeekSearchClient {
             val item = results.optJSONObject(index) ?: return@mapNotNull null
             val url = item.optString("url").trim()
             val title = item.optString("title").trim()
-            val summary = item.optString("summary").ifBlank { item.optString("snippet") }.trim()
-            if (url.isBlank() || title.isBlank() || summary.isBlank()) return@mapNotNull null
+            val summary = item.optString("summary")
+                .takeUnless { it.isBlank() || it == "null" }
+                ?: item.optString("snippet").takeUnless { it.isBlank() || it == "null" }.orEmpty()
+            if (url.isBlank() || url == "null" || title.isBlank() || title == "null" || summary.isBlank()) {
+                return@mapNotNull null
+            }
             SearchResult(
                 title = title.take(300),
                 url = url,
@@ -226,10 +233,17 @@ internal object DeepSeekSearchClient {
         JSONObject(raw).optJSONArray("choices")
             ?.optJSONObject(0)
             ?.optJSONObject("message")
-            ?.optString("content")
+            ?.opt("content")
+            .let { it as? String }
             .orEmpty()
             .trim()
     }.getOrDefault("")
+
+    internal fun sanitizeCitationMarkers(answer: String, sourceCount: Int): String =
+        Regex("\\[(\\d+)]").replace(answer) { match ->
+            val reference = match.groupValues[1].toIntOrNull()
+            if (reference != null && reference in 1..sourceCount) match.value else ""
+        }
 
     private fun describeError(status: Int, body: String): String {
         val detail = runCatching {
