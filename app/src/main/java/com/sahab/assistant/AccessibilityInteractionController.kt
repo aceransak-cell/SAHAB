@@ -282,22 +282,50 @@ internal class AccessibilityInteractionController(
         destination: String,
         callback: (Boolean) -> Unit
     ) {
-        val root = service.currentApplicationRoot()
-        if (root == null) {
-            callback(false)
-            return
-        }
-        val start = resolveUniqueScreenTarget(root, normalizeLabel(source))?.bounds
-        val end = resolveUniqueScreenTarget(root, normalizeLabel(destination))?.bounds
-        if (start == null || end == null || start == end ||
-            start.contains(end.exactCenterX().toInt(), end.exactCenterY().toInt())
+        val sourceLabel = normalizeLabel(source)
+        val destinationLabel = normalizeLabel(destination)
+        val rootBefore = service.currentApplicationRoot()
+        val packageBefore = rootBefore?.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        val startBefore = rootBefore?.let { resolveUniqueScreenTarget(it, sourceLabel) }
+        val endBefore = rootBefore?.let { resolveUniqueScreenTarget(it, destinationLabel) }
+        val startIdentity = startBefore?.let { controlSnapshot(it.node, it.bounds) }
+        val endIdentity = endBefore?.let { controlSnapshot(it.node, it.bounds) }
+        if (packageBefore.isBlank() || signatureBefore.isBlank() ||
+            startBefore == null || endBefore == null ||
+            startIdentity == null || endIdentity == null ||
+            startBefore.bounds == endBefore.bounds ||
+            startBefore.bounds.contains(
+                endBefore.bounds.exactCenterX().toInt(),
+                endBefore.bounds.exactCenterY().toInt()
+            )
         ) {
             callback(false)
             return
         }
+
+        val rootCurrent = service.currentApplicationRoot()
+        if (rootCurrent?.packageName?.toString() != packageBefore ||
+            screenFingerprint() != signatureBefore
+        ) {
+            callback(false)
+            return
+        }
+        val start = resolveUniqueScreenTarget(rootCurrent, sourceLabel)
+        val end = resolveUniqueScreenTarget(rootCurrent, destinationLabel)
+        if (start == null || end == null ||
+            controlSnapshot(start.node, start.bounds) != startIdentity ||
+            controlSnapshot(end.node, end.bounds) != endIdentity ||
+            !start.node.isVisibleToUser || !start.node.isEnabled || start.node.isPassword ||
+            !end.node.isVisibleToUser || !end.node.isEnabled || end.node.isPassword
+        ) {
+            callback(false)
+            return
+        }
+
         val path = Path().apply {
-            moveTo(start.exactCenterX(), start.exactCenterY())
-            lineTo(end.exactCenterX(), end.exactCenterY())
+            moveTo(start.bounds.exactCenterX(), start.bounds.exactCenterY())
+            lineTo(end.bounds.exactCenterX(), end.bounds.exactCenterY())
         }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 700L))
@@ -337,11 +365,31 @@ internal class AccessibilityInteractionController(
 
     /** Reports actual Android gesture completion, not only queue acceptance. */
     fun longPressByLabelAsync(target: String, callback: (Boolean) -> Unit) {
-        val root = service.currentApplicationRoot()
-        val selected = root?.let {
-            resolveUniqueScreenTarget(it, normalizeLabel(target))
+        val wanted = normalizeLabel(target)
+        val rootBefore = service.currentApplicationRoot()
+        val packageBefore = rootBefore?.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        val selectedBefore = rootBefore?.let { resolveUniqueScreenTarget(it, wanted) }
+        val expected = selectedBefore?.let { controlSnapshot(it.node, it.bounds) }
+        if (packageBefore.isBlank() || signatureBefore.isBlank() || selectedBefore == null ||
+            expected == null || !selectedBefore.node.isVisibleToUser ||
+            !selectedBefore.node.isEnabled || selectedBefore.node.isPassword
+        ) {
+            callback(false)
+            return
         }
-        if (selected == null) {
+
+        val rootCurrent = service.currentApplicationRoot()
+        if (rootCurrent?.packageName?.toString() != packageBefore ||
+            screenFingerprint() != signatureBefore
+        ) {
+            callback(false)
+            return
+        }
+        val selected = resolveUniqueScreenTarget(rootCurrent, wanted)
+        if (selected == null || controlSnapshot(selected.node, selected.bounds) != expected ||
+            !selected.node.isVisibleToUser || !selected.node.isEnabled || selected.node.isPassword
+        ) {
             callback(false)
             return
         }
@@ -539,6 +587,20 @@ internal class AccessibilityInteractionController(
             }
             dispatchTap(path)
         }
+
+    private fun controlSnapshot(
+        node: AccessibilityNodeInfo,
+        bounds: Rect
+    ): InteractionControlSnapshot? {
+        if (bounds.width() <= 0 || bounds.height() <= 0) return null
+        return InteractionControlSnapshot(
+            packageName = node.packageName?.toString().orEmpty(),
+            windowId = node.windowId,
+            viewIdResourceName = node.viewIdResourceName,
+            className = node.className?.toString().orEmpty(),
+            bounds = InteractionBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        ).takeIf { it.isIdentifiable }
+    }
 
     private fun resolveUniqueScreenTarget(
         root: AccessibilityNodeInfo,
