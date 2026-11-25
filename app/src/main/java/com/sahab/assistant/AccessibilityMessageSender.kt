@@ -19,7 +19,7 @@ internal class AccessibilityMessageSender(
         val packageName = root.packageName?.toString().orEmpty()
         if (packageName.isBlank() || packageName == service.applicationContext.packageName) return false
 
-        val field = AccessibilityNodeQueries.findFocusedEditable(root, 0) ?: return false
+        val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
         if (!field.isEnabled || !field.isVisibleToUser || field.isPassword) return false
         if (field.text?.toString().orEmpty().isBlank()) return false
 
