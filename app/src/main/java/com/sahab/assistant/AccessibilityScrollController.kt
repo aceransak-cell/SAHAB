@@ -52,10 +52,23 @@ internal class AccessibilityScrollController(
         steps: Int,
         fraction: Float,
         callback: (Boolean, Boolean) -> Unit
+    ) = scrollVerified(direction, steps, fraction, null, null, callback)
+
+    fun scrollVerified(
+        direction: SahabCommand.Direction,
+        steps: Int,
+        fraction: Float,
+        expectedPackage: String?,
+        expectedScreenSignature: String?,
+        callback: (Boolean, Boolean) -> Unit
     ) {
-        val initialRoot = service.rootInActiveWindow
+        val initialRoot = service.currentApplicationRoot()
         val targetPackage = initialRoot?.packageName?.toString().orEmpty()
-        if (initialRoot == null || targetPackage.isBlank()) {
+        val initialFingerprint = ScreenFingerprint.create(initialRoot)
+        if (initialRoot == null || targetPackage.isBlank() ||
+            (!expectedPackage.isNullOrBlank() && targetPackage != expectedPackage) ||
+            (!expectedScreenSignature.isNullOrBlank() && initialFingerprint != expectedScreenSignature)
+        ) {
             callback(false, false)
             return
         }
@@ -72,7 +85,7 @@ internal class AccessibilityScrollController(
         var completed = 0
         var acceptedAny = false
         var changedAny = false
-        var previousFingerprint = ScreenFingerprint.create(service.rootInActiveWindow)
+        var previousFingerprint = initialFingerprint
         var finished = false
         var performNext: (() -> Unit)? = null
 
