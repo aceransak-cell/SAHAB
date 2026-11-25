@@ -296,6 +296,7 @@ internal object NavigationKnowledgeStore {
      */
     @Synchronized
     fun clearLearnedKnowledge(context: Context): Pair<Int, Int> {
+        fieldObservationEpoch++
         fieldObservationExecutor.queue.clear()
         return try {
             val databaseFile = ensureDatabase(context.applicationContext)
@@ -328,6 +329,8 @@ internal object NavigationKnowledgeStore {
      * read the live screen. Values and labels are never persisted; field and
      * screen identities are one-way hashes of structural metadata.
      */
+    private var fieldObservationEpoch = 0L
+
     private val fieldObservationExecutor = ThreadPoolExecutor(
         1, 1, 0L, TimeUnit.MILLISECONDS,
         ArrayBlockingQueue<Runnable>(1),
@@ -337,9 +340,20 @@ internal object NavigationKnowledgeStore {
     @Synchronized
     fun enqueueFieldObservations(context: Context, snapshot: ScreenSemanticSnapshot) {
         val appContext = context.applicationContext
+        val epoch = fieldObservationEpoch
         fieldObservationExecutor.execute {
-            recordFieldObservations(appContext, snapshot)
+            recordQueuedFieldObservations(epoch, appContext, snapshot)
         }
+    }
+
+    @Synchronized
+    private fun recordQueuedFieldObservations(
+        epoch: Long,
+        context: Context,
+        snapshot: ScreenSemanticSnapshot
+    ) {
+        if (epoch != fieldObservationEpoch) return
+        recordFieldObservations(context, snapshot)
     }
 
     @Synchronized
