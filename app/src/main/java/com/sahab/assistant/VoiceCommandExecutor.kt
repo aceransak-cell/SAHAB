@@ -230,6 +230,7 @@ internal class VoiceCommandExecutor(
             }
             SahabCommand.StopListening -> stopListening()
             SahabCommand.CancelTask -> {
+                GeminiSearchClient.cancelPendingSearches()
                 incrementTaskGeneration()
                 taskState.cancel()
                 TaskCheckpointStore.clear(context)
