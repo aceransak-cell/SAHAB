@@ -49,6 +49,23 @@ class DeepSeekSearchClientTest {
     }
 
     @Test
+    fun dropsNullSearchFieldsAndOutOfRangeCitationMarkers() {
+        val raw = """
+            {
+              "results": [
+                {"title":"No summary","url":"https://example.org/a","summary":null,"snippet":null},
+                {"title":"Valid","url":"https://example.com/a","summary":"Evidence"}
+              ]
+            }
+        """.trimIndent()
+        assertEquals(1, DeepSeekSearchClient.verifiedSearchResults(raw).size)
+        assertEquals(
+            "Claim [1] and another claim .",
+            DeepSeekSearchClient.sanitizeCitationMarkers("Claim [1] and another claim [3].", 1)
+        )
+    }
+
+    @Test
     fun parsesChatCompletionTextAndRejectsMalformedResponses() {
         val raw = """
             {
