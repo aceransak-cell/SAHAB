@@ -18,6 +18,21 @@ internal class InteractionGenerationTracker {
         return generation
     }
 
+    /**
+     * Observes an Accessibility event even when no application root is
+     * currently available. A rootless window/focus transition invalidates all
+     * outstanding targets instead of silently preserving the old generation.
+     */
+    @Synchronized
+    fun observeEvent(packageName: String?, invalidatingEvent: Boolean): Long {
+        val safePackage = packageName?.takeIf { it.isNotBlank() }
+        return if (safePackage == null) {
+            if (invalidatingEvent) invalidate() else generation
+        } else {
+            observe(safePackage, invalidatingEvent)
+        }
+    }
+
     @Synchronized
     fun invalidate(): Long {
         generation++
