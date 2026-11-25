@@ -376,3 +376,34 @@ class TypedActionVerificationResultTest {
         assertTrue(staleGesture.actionAccepted)
     }
 }
+
+
+class AccessibilityGestureCompletionPolicyTest {
+    @Test
+    fun cancelledGestureIsFailureButMissingCompletionIsAmbiguous() {
+        val cancelled = AccessibilityGestureCompletionPolicy.classify(
+            UniversalInteractionAction.DRAG,
+            completionObserved = true,
+            gestureCompleted = false
+        )
+        assertEquals(ActionOutcome.VERIFIED_FAILURE, cancelled.outcome)
+        assertFalse(cancelled.actionAccepted)
+
+        val timedOut = AccessibilityGestureCompletionPolicy.classify(
+            UniversalInteractionAction.LONG_PRESS,
+            completionObserved = false,
+            gestureCompleted = false
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, timedOut.outcome)
+        assertTrue(timedOut.actionAccepted)
+        assertEquals(UniversalInteractionAction.LONG_PRESS, timedOut.action)
+
+        val completed = AccessibilityGestureCompletionPolicy.classify(
+            UniversalInteractionAction.DRAG,
+            completionObserved = true,
+            gestureCompleted = true
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, completed.outcome)
+        assertTrue(completed.actionAccepted)
+    }
+}
