@@ -229,9 +229,10 @@ class ArticleReaderActivity : Activity() {
             ) stablePasses + 1 else 0
 
             if (atBottom && nextStable >= REQUIRED_STABLE_PASSES) {
-                finishReading(title, url, articleText, generation)
+                finishReading(title, url, articleText, generation, extractionComplete = true)
             } else if (pass + 1 >= MAX_READ_PASSES) {
-                failReading("بلغت حد القراءة الآمن قبل أن أتحقق من نهاية المقالة. لم أضع ملخصاً ناقصاً.")
+                status.text = "لم أتحقق من نهاية الصفحة محلياً؛ أحاول جلب المقالة العامة مباشرة من Google قبل رفض التلخيص الجزئي."
+                finishReading(title, url, articleText, generation, extractionComplete = false)
             } else {
                 webView.evaluateJavascript(
                     "window.scrollBy(0, Math.max(320, Math.floor(window.innerHeight * 0.75)));",
@@ -245,10 +246,26 @@ class ArticleReaderActivity : Activity() {
         }
     }
 
-    private fun finishReading(title: String, url: String, articleText: String, generation: Int) {
+    private fun finishReading(
+        title: String,
+        url: String,
+        articleText: String,
+        generation: Int,
+        extractionComplete: Boolean
+    ) {
         if (generation != extractionGeneration) return
-        status.text = "اكتمل استخراج متن المقالة؛ أطلب الآن ملخصاً عربياً من Gemini..."
-        GeminiSearchClient.summarizeArticle(this, title, url, articleText) { outcome ->
+        status.text = if (extractionComplete) {
+            "اكتمل استخراج متن المقالة؛ أطلب الآن ملخصاً عربياً من Gemini..."
+        } else {
+            "أطلب من Google قراءة الرابط مباشرة؛ لن أستخدم النص المحلي لأنه لم يصل إلى نهاية المقالة."
+        }
+        GeminiSearchClient.summarizeArticle(
+            this,
+            title,
+            url,
+            articleText,
+            allowExtractedTextFallback = extractionComplete
+        ) { outcome ->
             if (generation != extractionGeneration || isFinishing || isDestroyed) return@summarizeArticle
             when (outcome) {
                 is GeminiSearchClient.Outcome.Failure -> failReading(outcome.message)
