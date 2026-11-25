@@ -171,8 +171,8 @@ internal object GeminiSearchClient {
 
     internal fun splitIntoChunks(text: String, maxChars: Int): List<String> {
         val paragraphs = text.split(Regex("\\n\\s*\\n+"))
-            .map(String::trim)
-            .filter(String::isNotBlank)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
         val chunks = mutableListOf<String>()
         val current = StringBuilder()
 
