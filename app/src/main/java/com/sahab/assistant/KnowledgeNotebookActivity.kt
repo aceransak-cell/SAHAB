@@ -147,6 +147,16 @@ class KnowledgeNotebookActivity : Activity() {
                     "$sourceKindLabel · ${source.content.length} حرفاً"
                 }
                 row.addView(paragraph(sourceDetail))
+                if (source.kind == KnowledgeNotebookStore.SOURCE_PDF) {
+                    row.addView(actionButton("التحقق من سلامة ملف PDF") {
+                        val parts = source.content.split(":")
+                        val pdfId = parts.getOrNull(1)
+                        val expectedHash = parts.getOrNull(3)
+                        val valid = !pdfId.isNullOrBlank() && !expectedHash.isNullOrBlank() &&
+                            KnowledgeNotebookPdfVault.verify(this, pdfId, expectedHash)
+                        toast(if (valid) "الملف سليم واجتاز فحص التشفير والبصمة." else "تعذر فك الملف أو لم تطابق بصمته النسخة المحفوظة.")
+                    })
+                }
                 row.addView(actionButton("حذف هذا المصدر") {
                     AlertDialog.Builder(this)
                         .setMessage("حذف المصدر «${source.title}» من هذا الدفتر؟")
