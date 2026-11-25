@@ -135,7 +135,8 @@ internal object AccessibilityOcrTargetMapper {
         selected.node.getBoundsInScreen(currentBounds)
         if (selected.node.packageName?.toString() != root.packageName?.toString() ||
             !selected.node.isVisibleToUser || !selected.node.isEnabled ||
-            selected.node.isPassword || currentBounds != selected.bounds
+            selected.node.isPassword || currentBounds != selected.bounds ||
+            !isStillCurrent()
         ) {
             callback(false)
             return
