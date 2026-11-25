@@ -40,6 +40,30 @@ internal object NotebookQuestionComposer {
         "the", "and", "for", "with", "from", "that", "this", "what", "when", "where",
         "how", "why", "are", "was", "were", "into", "about"
     )
+    
+    // Small, auditable bilingual synonym groups. These are query-expansion hints,
+    // not a learned embedding model; expanded terms receive a lower ranking weight.
+    private val synonymGroups = listOf(
+        setOf("هاتف", "جوال", "موبايل", "تلفون", "smartphone", "mobile", "phone"),
+        setOf("سياره", "مركبه", "عربيه", "سيارة", "vehicle", "car", "automobile"),
+        setOf("طقس", "مناخ", "احوال", "weather", "climate", "forecast"),
+        setOf("صوره", "صور", "صورة", "تصوير", "image", "photo", "picture", "photograph"),
+        setOf("ذكاء", "اصطناعي", "ذكاء_اصطناعي", "ai", "artificial", "intelligence"),
+        setOf("تعلم", "الي", "تعلم_الي", "machine", "learning", "ml"),
+        setOf("بطاريه", "بطارية", "شحن", "اشحن", "charging", "battery", "recharge"),
+        setOf("طاقه", "طاقة", "كهرباء", "كهربائي", "electricity", "energy", "power"),
+        setOf("طبيب", "دكتور", "طبيبه", "doctor", "physician"),
+        setOf("دواء", "علاج", "ادويه", "medicine", "medication", "treatment"),
+        setOf("مطعم", "مطاعم", "اكل", "مأكولات", "restaurant", "food", "dining"),
+        setOf("سعر", "تكلفه", "ثمن", "اسعار", "price", "cost", "pricing"),
+        setOf("شراء", "اشتري", "اقتناء", "buy", "purchase", "shop"),
+        setOf("موقع", "مكان", "عنوان", "location", "place", "address", "where"),
+        setOf("سرعه", "سرعة", "عجله", "speed", "velocity"),
+        setOf("مشكل", "مشكله", "عطل", "خلل", "problem", "issue", "fault", "error")
+    ).flatMap { group -> group.map { normalize(it.replace('_', ' ')).trim() to group.map { term -> normalize(term.replace('_', ' ')).trim() }.toSet() } }
+        .toMap()
+
+    private const val SYNONYM_TERM_WEIGHT = 0.35
 
     fun buildPrompt(
         notebookTitle: String,
@@ -60,13 +84,23 @@ internal object NotebookQuestionComposer {
 
         val queryTerms = tokenize(cleanQuestion).filterNot { it in arabicStopWords }.toSet()
         if (queryTerms.isEmpty()) return null
+        val weightedQueryTerms = linkedMapOf<String, Double>()
+        queryTerms.forEach { weightedQueryTerms[it] = 1.0 }
+        queryTerms.forEach { term ->
+            synonymGroups[term].orEmpty().forEach { synonym ->
+                if (synonym !in queryTerms && synonym !in arabicStopWords) {
+                    weightedQueryTerms.putIfAbsent(synonym, SYNONYM_TERM_WEIGHT)
+                }
+            }
+        }
+        val retrievalTerms = weightedQueryTerms.keys
 
         val candidates = mutableListOf<Pair<NotebookEvidencePassage, List<String>>>()
         sources.forEachIndexed { sourceIndex, source ->
             val titleTerms = tokenize(source.title).toSet()
             splitIntoPassages(source.content).forEach { excerpt ->
                 val terms = tokenize(excerpt)
-                if (terms.any { it in queryTerms } || titleTerms.any { it in queryTerms }) {
+                if (terms.any { it in retrievalTerms } || titleTerms.any { it in retrievalTerms }) {
                     candidates += NotebookEvidencePassage(
                         id = "",
                         sourceTitle = source.title.take(160),
@@ -80,13 +114,13 @@ internal object NotebookQuestionComposer {
         if (candidates.isEmpty()) return null
 
         // IDF rewards distinctive query terms instead of letting common repeated words dominate.
-        val documentFrequency = queryTerms.associateWith { term ->
+        val documentFrequency = retrievalTerms.associateWith { term ->
             candidates.count { (_, terms) -> term in terms }
         }
         val ranked = candidates.map { (passage, terms) ->
             val termCounts = terms.groupingBy { it }.eachCount()
             val titleTerms = tokenize(sources[passage.sourceIndex - 1].title).toSet()
-            val lexicalScore = queryTerms.sumOf { term ->
+            val lexicalScore = retrievalTerms.sumOf { term ->
                 val frequency = termCounts[term] ?: 0
                 if (frequency == 0) 0.0 else {
                     val idf = kotlin.math.ln(
@@ -94,7 +128,7 @@ internal object NotebookQuestionComposer {
                             (documentFrequency.getValue(term) + 0.5)
                     )
                     val saturatedTf = frequency.toDouble() / (frequency + 1.2)
-                    idf * saturatedTf
+                    idf * saturatedTf * weightedQueryTerms.getValue(term)
                 }
             }
             val titleBonus = queryTerms.count { it in titleTerms } * 1.5
@@ -194,7 +228,9 @@ internal object NotebookQuestionComposer {
     }
 
     private fun tokenize(value: String): List<String> =
-        Regex("[\\p{L}\\p{N}]{2,}").findAll(normalize(value)).map { it.value }.toList()
+        Regex("[\\p{L}\\p{N}]{2,}").findAll(normalize(value))
+            .map { it.value.removePrefix("ال").takeIf { token -> token.length > 3 } ?: it.value }
+            .toList()
 
     private fun normalize(value: String): String = value
         .lowercase()
