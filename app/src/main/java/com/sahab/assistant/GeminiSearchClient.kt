@@ -334,7 +334,7 @@ internal object GeminiSearchClient {
     private fun isPublicWebHost(host: String): Boolean {
         if (!host.contains('.') || host == "localhost" ||
             listOf(".localhost", ".local", ".internal", ".test", ".invalid", ".example")
-                .any(host::endsWith) ||
+                .any { host.endsWith(it) } ||
             host.contains(':')
         ) return false
 
