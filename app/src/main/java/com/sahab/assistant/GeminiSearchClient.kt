@@ -327,7 +327,7 @@ internal object GeminiSearchClient {
             secondHost.endsWith("." + firstHost, ignoreCase = true)
     }.getOrDefault(false)
 
-    private fun isSafeHttpsUrl(value: String): Boolean = runCatching {
+    internal fun isSafeHttpsUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
         val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
         uri.scheme.equals("https", true) &&
