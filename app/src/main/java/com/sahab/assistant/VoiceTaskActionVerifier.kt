@@ -133,6 +133,17 @@ internal object VoiceTaskActionVerifier {
         if (!openAccepted || !externalWindowVisible ||
             afterUrl.isNullOrBlank() || requestedUrl.isBlank()
         ) return false
-        return afterUrl != beforeUrl || afterUrl == requestedUrl
+
+        fun host(url: String): String? = runCatching {
+            java.net.URI(url).host?.lowercase()?.removePrefix("www.")
+        }.getOrNull()
+
+        val requestedHost = host(requestedUrl) ?: return false
+        val visibleHost = host(afterUrl) ?: return false
+        if (requestedHost != visibleHost) return false
+
+        val normalizedAfter = afterUrl.trim().trimEnd('/')
+        val normalizedRequested = requestedUrl.trim().trimEnd('/')
+        return afterUrl != beforeUrl || normalizedAfter == normalizedRequested
     }
 }
