@@ -48,7 +48,7 @@ internal class VoiceCurrentAppSearch(
 
             fun typeAndSubmit() {
                 if (!isCurrentTask(generation)) return
-                val transaction = SahabAccessibilityService.typeSearchTextTransaction(query)
+                val transaction = SahabAccessibilityService.typeSearchTextTransaction(query, requestedPackage)
                 if (transaction == null) {
                     completion("خدمة التفاعل غير متاحة؛ لم أنفذ البحث.", false)
                     return
