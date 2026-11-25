@@ -699,3 +699,4 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Generic task text entry now captures the foreground package before dispatch and requires that exact package at initial target discovery, pre-write re-resolution and post-write verification. ChatGPT composer transactions additionally require the ChatGPT package; a task cannot drift into another app after a foreground switch.
 
 - Verified scrolling captures the initial app package and screen fingerprint before entering the scroll controller. The controller rejects any mismatch before the first gesture, then keeps every step in that same package and requires all requested steps to complete.
+- Scroll discovery and per-step postconditions now read the primary application window rather than `rootInActiveWindow`, preventing the keyboard/IME window from being mistaken for the app's scroll target.
