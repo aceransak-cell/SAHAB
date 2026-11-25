@@ -325,10 +325,32 @@ internal object GeminiSearchClient {
 
     private fun isSafeHttpsUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
+        val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
         uri.scheme.equals("https", true) &&
-            !uri.host.isNullOrBlank() &&
-            uri.userInfo.isNullOrBlank()
+            uri.userInfo.isNullOrBlank() &&
+            isPublicWebHost(host)
     }.getOrDefault(false)
+
+    private fun isPublicWebHost(host: String): Boolean {
+        if (!host.contains('.') || host == "localhost" ||
+            listOf(".localhost", ".local", ".internal", ".test", ".invalid", ".example")
+                .any(host::endsWith) ||
+            host.contains(':')
+        ) return false
+
+        val octets = host.split('.')
+        if (octets.size != 4) return true
+        val ip = octets.map { it.toIntOrNull() ?: return true }
+        if (ip.any { it !in 0..255 }) return false
+        val first = ip[0]
+        val second = ip[1]
+        return first !in setOf(0, 10, 127) &&
+            !(first == 169 && second == 254) &&
+            !(first == 172 && second in 16..31) &&
+            !(first == 192 && second == 168) &&
+            !(first == 100 && second in 64..127) &&
+            first < 224
+    }
 
     private fun hostOf(value: String): String =
         runCatching { URI(value).host.orEmpty() }.getOrDefault("المصدر")
