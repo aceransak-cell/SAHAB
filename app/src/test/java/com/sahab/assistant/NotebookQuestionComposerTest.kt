@@ -106,4 +106,40 @@ class NotebookQuestionComposerTest {
         assertTrue(result.passages.all { it.sourceIndex in 1..2 })
         assertTrue(NotebookQuestionComposer.formatEvidenceIndex(result.passages).contains("المصدر"))
     }
+    @Test
+    fun distinctiveTermsRankAboveCommonTerms() {
+        val repeatedCommon = "الطاقة الطاقة الطاقة تستخدم في النظام العام. "
+        val result = NotebookQuestionComposer.buildEvidencePrompt(
+            "دفتر",
+            "الطاقة الشمسية",
+            listOf(
+                NotebookPromptSource("ملاحظات عامة", repeatedCommon.repeat(4)),
+                NotebookPromptSource(
+                    "الخلايا الشمسية",
+                    "تلتقط الخلايا الشمسية ضوء الشمس وتحوله إلى كهرباء."
+                )
+            )
+        )
+
+        assertNotNull(result)
+        assertEquals("الخلايا الشمسية", result!!.passages.first().sourceTitle)
+    }
+
+    @Test
+    fun evidenceSelectionKeepsMultipleSourcesWhenTheyContainRelevantDetails() {
+        val result = NotebookQuestionComposer.buildEvidencePrompt(
+            "دفتر",
+            "كيف تخزن البطارية الطاقة؟",
+            listOf(
+                NotebookPromptSource("البطارية الأولى", "تخزن البطارية الطاقة الكيميائية داخل الخلايا."),
+                NotebookPromptSource("البطارية الثانية", "تحول البطارية الطاقة الكيميائية إلى طاقة كهربائية."),
+                NotebookPromptSource("مصدر غير مرتبط", "تتكون وصفة الخبز من الدقيق والماء والخميرة.")
+            )
+        )
+
+        assertNotNull(result)
+        assertTrue(result!!.passages.map { it.sourceIndex }.distinct().size >= 2)
+        assertFalse(result.passages.any { it.sourceTitle == "مصدر غير مرتبط" })
+    }
+
 }
