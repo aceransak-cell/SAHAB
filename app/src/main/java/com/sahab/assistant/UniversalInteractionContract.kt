@@ -205,7 +205,7 @@ internal data class InputMethodEditorSnapshot(
     val inputConnectionAvailable: Boolean
 )
 
-/** Shared fail-closed sensitivity classifier for Accessibility and IME routes. */
+/** Shared semantic sensitivity classifier for Accessibility and IME routes. */
 internal object InteractionFieldSensitivityPolicy {
     private const val TYPE_MASK_CLASS = 0x0000000f
     private const val TYPE_MASK_VARIATION = 0x00000ff0
