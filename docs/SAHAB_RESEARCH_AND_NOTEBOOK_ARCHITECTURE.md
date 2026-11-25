@@ -77,16 +77,16 @@ Official sources:
 
 ## Provider comparison and SAHAB ownership
 
-| Capability | Gemini | DeepSeek | SAHAB decision |
-|---|---|---|---|
-| Web search | Google Search grounding | DeepSeek web search / Search API | Perplexity Agent API / web_search | Claude server-side web search | Provider selectable; normalize citations |
-| Read public URL | URL Context | URL reading / Fetch API | Perplexity fetch_url | Claude web search results / supported document inputs | Verify exact URL/host and retrieval state |
-| Notebook/RAG | File Search Stores | File input and search/fetch; verify endpoint support per workflow | SAHAB owns notebook metadata, source selection and citations |
-| Structured plans | Function calling / structured output | Function calling / JSON Schema | Models propose typed plans only |
-| Calculations | Code execution tool | Model/tool capabilities vary by endpoint | Deterministic local math first; sandboxed remote analysis only when asked |
-| Image/audio/video | Gemini multimodal and Live API (capability/model dependent) | V4.1 Flash visual understanding; OCR/ASR/TTS APIs listed in changelog | Claude vision and visual PDF support | Keep current on-device OCR/accessibility as primary; route media only with consent |
-| Audio summaries | Gemini Notebook product feature; API speech/audio capabilities are separate | Do not assume NotebookLM-equivalent audio generation | SAHAB may add generated spoken summaries using an explicit TTS pipeline |
-| Android control | No model gets direct control | No model gets direct control | Accessibility executor + verification + safety policy only |
+| Capability | Gemini | DeepSeek | Perplexity | Claude | SAHAB decision |
+|---|---|---|---|---|---|
+| Web search | Google Search grounding | DeepSeek web search / Search API | Agent API web_search | Claude server-side web search | Provider selectable; normalize citations |
+| Read public URL | URL Context | URL reading / Fetch API | Agent API fetch_url | Web search / supported document inputs | Verify exact URL/host and retrieval state |
+| Notebook/RAG | File Search Stores | File input and Search/Fetch; verify persistent indexing separately | Search/Fetch tools; verify file-store semantics per API | Files/PDF inputs; no NotebookLM-equivalent notebook assumption | SAHAB owns notebook metadata, source selection and citations |
+| Structured plans | Function calling / structured output | Function calling / JSON Schema | Agent API structured output / custom functions | Tool use / structured outputs | Models propose typed plans only |
+| Calculations | Code execution tool | Tool/sandbox support varies by API | Agent sandbox tool | Code/tool capabilities depend on API | Deterministic local math first; remote sandbox only when asked |
+| Image/audio/video | Gemini multimodal and Live API (model dependent) | V4.1 Flash visual understanding; OCR/ASR/TTS APIs listed in changelog | Media/tool support depends on Agent model | Vision and visual PDF support | On-device OCR/accessibility remains primary; cloud media only with consent |
+| Audio summaries | Gemini Notebook product feature; API speech/audio are separate | TTS API; not a NotebookLM-style Audio Overview by itself | TTS not assumed | Speech generation not assumed | SAHAB may generate spoken summaries through an explicit TTS pipeline |
+| Android control | No model gets direct control | No model gets direct control | No model gets direct control | No model gets direct control | Accessibility executor + verification + safety policy only |
 
 ## Proposed SAHAB feature slices
 
