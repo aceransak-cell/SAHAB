@@ -689,3 +689,16 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 
 - Additional Arabic OCR candidate discovered after the initial review: `vladadu/pp-ocrv5-arabic-mobile-onnx` publishes a PP-OCRv5 mobile text detector plus an Arabic recognizer and dictionary as ONNX artifacts. Its model card records upstream PaddlePaddle model revisions, conversion tool/opset, and SHA-256 hashes. This is a stronger candidate for the next Arabic OCR backend than treating ML Kit as Arabic-capable; it remains a third-party ONNX export and must be independently validated on Android before adoption. Model card: https://huggingface.co/vladadu/pp-ocrv5-arabic-mobile-onnx
 - The official PaddleOCR Android deployment sample demonstrates an ONNX Runtime end-to-end detector/recognizer architecture, but its documented Android demo is PP-OCRv6; Arabic PP-OCRv5 model pairing still needs compatible preprocessing, detection post-processing, Arabic CTC decoding/dictionary handling, and device benchmarks. Reference: https://www.paddleocr.ai/latest/en/version3.x/inference_deployment/cross_platform/android_deployment.html
+
+## N1 — Native SAHAB knowledge notebooks (2026-11-25)
+
+- Added KnowledgeNotebookStore.kt: local SQLite notebook/source registry, create/rename/delete notebook operations, source selection and deletion, timestamps, bounded counts and source-size limits.
+- Added KnowledgeNotebookCrypto.kt: source bodies are encrypted at rest with a dedicated Android Keystore AES-GCM key. This key is separate from Gemini and DeepSeek API-key aliases.
+- Added KnowledgeNotebookActivity.kt: notebook list/detail UI, create/rename/delete, add pasted text/notes, import UTF-8 TXT/Markdown through Android document picker, source selection, and question flow.
+- Added NotebookQuestionComposer.kt: source-only prompt construction, injection boundary, strict question/source/prompt bounds and citation-index filtering.
+- Added GeminiSearchClient.answerNotebookQuestion: sends only explicitly selected sources to Gemini through an Interactions request with no Search or File Search tool and store=false. The UI requires a second confirmation and names the selected sources before sending.
+- Added the notebook entry to the main tools panel and Gemini/DeepSeek research settings; registered the activity in the manifest.
+- Added three source-level unit tests for selected-source isolation, size/source-count bounds and citation-index validation. Tests have not been run.
+- Scope not yet implemented: URL extraction, PDF/DOCX/PPTX/image/audio import, remote File Search Store lifecycle, passage-level evidence verification, notebook export/import and enterprise Notebook API connection. Current numbered source references are model-suggested, not verified quotations.
+- Official Google references reviewed: Gemini Notebook business API and source-management documentation, Gemini File Search Stores and Documents REST API, and Gemini API pricing. Notebook Enterprise is a separate business product/API requiring Cloud project/IAM/license; it is not assumed to be accessible with a standard Gemini API key.
+- No build, unit tests, lint, GitHub Actions, Gemini API request, APK installation or OnePlus 13 validation was run. This is source-level implementation only.
