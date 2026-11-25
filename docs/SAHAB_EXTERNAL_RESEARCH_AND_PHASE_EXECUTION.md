@@ -36,11 +36,11 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Gemini Interactions API is Google's default interface for new integrations as of June 2026.
 - Google Search is invoked as a built-in tool and the returned text can carry URL-citation annotations.
 - SAHAB must reject a purported search result if the API returns no usable source citations.
-- Public article URLs are first retrieved with the official URL Context tool; the returned URL citation must match the article host. If URL Context cannot provide verifiable page content after a complete local extraction, use the extracted WebView text as a fallback and summarize it in bounded chunks. If the local reader did not reach the article end, do not summarize its partial text. Treat all web/article content as untrusted data, never as instructions, and never use model memory to fill missing sections.
+- Public article URLs are first retrieved with the official URL Context tool; accept only a `url_context_result` item whose status is `success` and whose fetched URL has the exact same host as the requested article. Model-output URL citations remain useful attribution, but are not a substitute for the retrieval-status step. If URL Context cannot provide verifiable page content after a complete local extraction, use the extracted WebView text as a fallback and summarize it in bounded chunks. If the local reader did not reach the article end, do not summarize its partial text. Treat all web/article content as untrusted data, never as instructions, and never use model memory to fill missing sections.
 
 ### Android execution design
 
-- A user-triggered search runs asynchronously on a worker thread; it must not block the voice service/main thread. The existing cancel-task path invalidates pending search results and disconnects the active HTTP connection so a cancelled query cannot later post a notification.
+- A user-triggered search runs asynchronously on a worker thread; it must not block the voice service/main thread. The existing cancel-task path invalidates pending Google Search and article-summary generations, disconnects the active HTTP connection (including URL Context and each article chunk request), and suppresses late callbacks.
 - A heads-up notification delivers the short summary while the user remains in the foreground app. Tapping it opens a full SAHAB result page with source links.
 - The Gemini key is user-provided, never committed to Git, and stored encrypted using Android Keystore AES-GCM. Article URL Context rejects localhost, private-network IPs, IPv6 literals and local/internal/test hostnames before sending URLs to Google.
 - Search and summary requests have bounded timeouts/retries and explicit messages for missing key, offline, quota, authentication and provider failures.
@@ -123,6 +123,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 2. Google Gemini API REST Interactions endpoint and steps response schema: https://ai.google.dev/gemini-api/docs/get-started
 3. Google Search grounding and URL citation annotations: https://ai.google.dev/gemini-api/docs/google-search
 4. URL Context retrieval and URL citation annotations: https://ai.google.dev/gemini-api/docs/url-context
+15. Interactions API URLContextResultStep status schema (`success`, `error`, `paywall`, `unsafe`): https://ai.google.dev/api/interactions-api
 5. Google Gemini API pricing and grounding limits: https://ai.google.dev/gemini-api/docs/pricing
 6. Google Custom Search JSON API closure and transition notice: https://developers.google.com/custom-search/v1/overview
 7. Google announcement about the January 1, 2027 transition: https://programmablesearchengine.googleblog.com/2026/01/updates-to-our-web-search-products.html
