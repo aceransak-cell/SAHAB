@@ -102,7 +102,7 @@ Official sources:
 
 ### N2 — Multi-provider research routing
 - Preserve Gemini as the current default.
-- Add DeepSeek as an optional provider with its own encrypted API key and a provider status indicator.
+- Add DeepSeek, Perplexity Agent API and Claude as optional providers with separate encrypted API keys and provider status indicators.
 - User-selected provider first; optional fallback only after a clear provider error and only if the user has enabled fallback.
 - Normalize answer text, source citations, retrieval status, errors, cancellation and usage metadata into one internal result type.
 - Never silently send a private notebook or screen payload to a second provider.
