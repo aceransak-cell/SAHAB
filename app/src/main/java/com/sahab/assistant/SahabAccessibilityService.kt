@@ -331,6 +331,32 @@ class SahabAccessibilityService : AccessibilityService() {
         }
     }
 
+    fun clickViewByIdVerifiedResult(
+        viewId: String,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        actionVerifier().verifyAsyncResult(
+            actionKind = UniversalInteractionAction.CLICK,
+            delayMillis = 700L,
+            dispatch = { completed -> interactionController.clickByViewIdAsync(viewId, completed) },
+            callback = callback,
+            requireSamePackage = true
+        )
+    }
+
+    fun clickBoundsVerifiedResult(
+        bounds: ScreenElementBounds,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        actionVerifier().verifyAsyncResult(
+            actionKind = UniversalInteractionAction.CLICK,
+            delayMillis = 700L,
+            dispatch = { completed -> interactionController.clickByBoundsAsync(bounds, completed) },
+            callback = callback,
+            requireSamePackage = true
+        )
+    }
+
     fun clickOrdinalVerifiedResult(
         index: Int,
         callback: (ActionVerificationResult) -> Unit
@@ -887,6 +913,34 @@ class SahabAccessibilityService : AccessibilityService() {
         fun performCustomScreenAction(target: String, actionLabel: String): Boolean =
             instance?.performCustomAccessibilityAction(target, actionLabel) ?: false
         fun clickViewById(viewId: String): Boolean = instance?.clickByViewId(viewId) ?: false
+        fun clickViewByIdVerifiedResult(
+            viewId: String,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        false, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_SERVICE_UNAVAILABLE", UniversalInteractionAction.CLICK
+                    )
+                )
+            } else service.clickViewByIdVerifiedResult(viewId, callback)
+        }
+        fun clickBoundsVerifiedResult(
+            bounds: ScreenElementBounds,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        false, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_SERVICE_UNAVAILABLE", UniversalInteractionAction.CLICK
+                    )
+                )
+            } else service.clickBoundsVerifiedResult(bounds, callback)
+        }
         fun longPressScreenElement(target: String): Boolean = instance?.longPressByLabel(target) ?: false
         fun dragScreenElements(source: String, destination: String): Boolean =
             instance?.dragBetweenLabels(source, destination) ?: false
