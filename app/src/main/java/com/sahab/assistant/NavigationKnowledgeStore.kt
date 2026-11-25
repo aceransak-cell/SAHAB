@@ -118,6 +118,22 @@ internal object FieldObservationPolicy {
         .joinToString("") { "%02x".format(it) }
 }
 
+/**
+ * A previously observed field role is a weak navigation hint, never a write
+ * authorization. Require repeated explicit observations and expire stale UI
+ * knowledge so app redesigns cannot silently become permanent behavior.
+ */
+internal object FieldObservationHintPolicy {
+    const val MIN_OBSERVATIONS = 2
+    const val MAX_AGE_MILLIS = 90L * 24L * 60L * 60L * 1000L
+
+    fun isUsable(observationCount: Int, lastSeenAt: Long, nowMillis: Long): Boolean =
+        observationCount >= MIN_OBSERVATIONS &&
+            lastSeenAt > 0L &&
+            nowMillis >= lastSeenAt &&
+            nowMillis - lastSeenAt <= MAX_AGE_MILLIS
+}
+
 /** Pure promotion policy for app-specific recipes. */
 internal object NavigationRecipePolicy {
     fun recipeId(packageName: String, skillId: String, screenFingerprint: String): String {
@@ -324,6 +340,71 @@ internal object NavigationKnowledgeStore {
             "CREATE INDEX IF NOT EXISTS index_field_observations_package ON field_observations(package_name, app_version_code)"
         )
     }
+
+    /**
+     * Looks up a role learned from repeated explicit screen reads. The result
+     * is scoped to the exact installed app version, structural screen and field
+     * identity; it is only a discovery hint and never authorizes a mutation.
+     */
+    @Synchronized
+    fun observedFieldRole(
+        context: Context,
+        snapshot: ScreenSemanticSnapshot,
+        element: ScreenElementSnapshot,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String? {
+        val packageName = snapshot.packageName
+        if (packageName.isBlank() || packageName == context.applicationContext.packageName ||
+            !FieldObservationPolicy.belongsToPrimaryApp(snapshot, element) ||
+            !FieldObservationPolicy.isSafeCandidate(element)
+        ) return null
+
+        return try {
+            val appContext = context.applicationContext
+            @Suppress("DEPRECATION")
+            val versionCode = appContext.packageManager
+                .getPackageInfo(packageName, 0).versionCode.toLong()
+            val databaseFile = File(File(appContext.filesDir, DIRECTORY_NAME), DATABASE_NAME)
+            if (!databaseFile.isFile) return null
+            val database = SQLiteDatabase.openDatabase(
+                databaseFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY
+            )
+            try {
+                val tableExists = database.rawQuery(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                    arrayOf("field_observations")
+                ).use { it.moveToFirst() }
+                if (!tableExists) return null
+
+                val screenSignature = FieldObservationPolicy.screenSignature(snapshot)
+                val fieldSignature = FieldObservationPolicy.fieldSignature(element)
+                database.rawQuery(
+                    """SELECT field_role, observation_count, last_seen_at
+                       FROM field_observations
+                       WHERE package_name = ? AND app_version_code = ?
+                         AND screen_signature = ? AND field_signature = ?""",
+                    arrayOf(packageName, versionCode.toString(), screenSignature, fieldSignature)
+                ).use { cursor ->
+                    if (!cursor.moveToFirst()) return@use null
+                    val role = cursor.getString(0)
+                    val count = cursor.getInt(1)
+                    val lastSeen = cursor.getLong(2)
+                    if (!FieldObservationHintPolicy.isUsable(count, lastSeen, nowMillis)) {
+                        null
+                    } else {
+                        role.takeIf {
+                            it in setOf("search", "message", "email", "phone", "address", "name")
+                        }
+                    }
+                }
+            } finally {
+                database.close()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
 
     /**
      * Records only a verified task result when the foreground app and starting
