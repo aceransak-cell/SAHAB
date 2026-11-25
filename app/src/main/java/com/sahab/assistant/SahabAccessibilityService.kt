@@ -276,14 +276,36 @@ class SahabAccessibilityService : AccessibilityService() {
     fun clickLabelVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
         val before = screenFingerprint()
         val packageName = currentApplicationRoot()?.packageName?.toString().orEmpty()
+        if (packageName.isBlank() || target.isBlank()) {
+            callback(false, false)
+            return
+        }
         if (clickByLabel(target)) {
             completeVerifiedTap(before, packageName, target, callback)
             return
         }
 
-        // No heavyweight visual-grounding model is retained. If Accessibility
-        // cannot identify the requested target, fail safely instead of guessing.
-        callback(false, false)
+        // A spoken target must not depend on the user first asking for a
+        // separate "read screen" operation. Capture and OCR the current app
+        // automatically, then let AccessibilityOcrTargetMapper bind the text
+        // to one live clickable node. OCR coordinates alone never authorize
+        // a tap; the mapper rechecks the current node bounds and uniqueness.
+        screenReader.readWithOcr {
+            val currentRoot = currentApplicationRoot()
+            val currentPackage = currentRoot?.packageName?.toString().orEmpty()
+            val currentSignature = screenFingerprint()
+            if (currentPackage != packageName || currentSignature.isBlank() ||
+                currentSignature != before
+            ) {
+                callback(false, false)
+                return@readWithOcr
+            }
+            if (clickByLabel(target)) {
+                completeVerifiedTap(before, packageName, target, callback)
+            } else {
+                callback(false, false)
+            }
+        }
     }
 
     private fun completeVerifiedTap(
