@@ -9,6 +9,12 @@ package com.sahab.assistant
 internal enum class UniversalInteractionAction {
     WRITE,
     SEARCH,
+    CLICK,
+    LONG_PRESS,
+    DRAG,
+    SCROLL,
+    OPEN_APP,
+    OPEN_URL,
     REPLACE,
     APPEND,
     INSERT,
