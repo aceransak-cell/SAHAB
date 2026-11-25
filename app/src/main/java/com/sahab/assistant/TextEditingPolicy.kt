@@ -46,8 +46,8 @@ object TextEditingPolicy {
     }
 
     /**
-     * Resolves a text-anchored range only when each anchor is unique and the
-     * end anchor occurs after the start anchor. Repeated anchors are ambiguous.
+     * Resolves the text strictly between two unique anchors. The anchor phrases
+     * themselves are excluded from the selected range; repeated anchors are ambiguous.
      */
     fun resolveUniqueRange(value: String, startText: String, endText: String): Pair<Int, Int>? {
         if (startText.isBlank() || endText.isBlank()) return null
@@ -59,7 +59,7 @@ object TextEditingPolicy {
         if (endStart < 0 ||
             value.indexOf(endText, endStart + endText.length, ignoreCase = true) >= 0
         ) return null
-        return start to (endStart + endText.length)
+        return (start + startText.length) to endStart
     }
 
     fun replaceUnique(value: String, oldText: String, newText: String): String? {
