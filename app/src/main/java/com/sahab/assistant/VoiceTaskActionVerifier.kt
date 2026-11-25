@@ -34,7 +34,8 @@ internal data class ActionVerificationResult(
     val outcome: ActionOutcome,
     val evidenceSource: ActionEvidenceSource,
     val reasonCode: String,
-    val action: UniversalInteractionAction? = null
+    val action: UniversalInteractionAction? = null,
+    val actionAccepted: Boolean = false
 ) {
     val isVerifiedSuccess: Boolean
         get() = outcome == ActionOutcome.VERIFIED_SUCCESS
@@ -74,7 +75,8 @@ internal object VoiceTaskActionVerifier {
             outcome = outcome,
             evidenceSource = if (actionAccepted) evidenceSource else ActionEvidenceSource.NONE,
             reasonCode = reasonCode,
-            action = action
+            action = action,
+            actionAccepted = actionAccepted
         )
     }
 
