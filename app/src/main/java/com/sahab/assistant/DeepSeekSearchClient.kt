@@ -35,7 +35,7 @@ internal object DeepSeekSearchClient {
     private const val RESULT_LIMIT = 6
 
     private val executor = Executors.newFixedThreadPool(2)
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Handler(Looper.getMainLooper()) }
     private val generation = AtomicLong(0L)
     private val requestIds = AtomicLong(0L)
     private val activeConnections = ConcurrentHashMap<Long, HttpURLConnection>()
