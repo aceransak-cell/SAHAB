@@ -319,13 +319,13 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Re-resolve the exact composer and unique Send control immediately before dispatch; require the same editor generation and control identity through a pure fail-closed policy.
 - [x] Add pure JVM test source for these policies. Test execution remains pending and is not claimed.
 - [ ] Extend role-hint reuse to additional field roles only after each action path has an independently verified, same-target transaction; do not broaden the hint into a generic write authorization.
-- [ ] Complete the audit of click, long-press, drag, scroll, submit, navigation, and lifecycle outcomes under one typed action-result contract.
+- [ ] Complete the remaining audit of custom Accessibility actions, click-by-view-ID/bounds, and any non-task callers under the typed result contract. Core voice taps, gestures, scroll, navigation, search, app-open, URL-open and Send paths are migrated; legacy Boolean compatibility facades remain.
 
 - [x] Add typed action identity to the shared verification result and migrate the core app-launch, click, URL-open, search and Send task paths.
 - [ ] Migrate remaining legacy Boolean-only accessibility facades and direct command handlers to the typed result contract; do not treat this partial migration as complete.
 
 - [x] Add typed delayed-verification results for Home/Back/Recents, long-press and drag, while retaining compatibility callbacks for existing clients.
-- [ ] Migrate every direct gesture/navigation command caller to consume typed results.
+- [x] Migrate the direct voice screen-command executor to typed results for all parsed tap, scroll, long-press, drag and navigation commands; retain legacy Boolean APIs only for compatibility.
 - [x] Bind delayed tap/gesture/navigation evidence to the live Accessibility service instance; teardown yields an ambiguous result, never success.
 
 - [x] Map parser and task actions to distinct app-open, URL-open, click, long-press, drag, scroll, media, search, write and Send action kinds; reject non-editor actions from field capability admission.
