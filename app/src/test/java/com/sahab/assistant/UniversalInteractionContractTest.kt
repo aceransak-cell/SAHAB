@@ -138,6 +138,34 @@ class UniversalInteractionContractTest {
     }
 
     @Test
+    fun editorMetadataClassifiesPasswordOtpAndPaymentFieldsBeforeDictation() {
+        assertEquals(
+            InteractionFieldSensitivity.PASSWORD,
+            InputMethodRoutePolicy.classifySensitivity(0x00000081, null, null, null)
+        )
+        assertEquals(
+            InteractionFieldSensitivity.ONE_TIME_CODE,
+            InputMethodRoutePolicy.classifySensitivity(0x00000002, "Verification code", null, null)
+        )
+        assertEquals(
+            InteractionFieldSensitivity.ONE_TIME_CODE,
+            InputMethodRoutePolicy.classifySensitivity(0x00000001, null, "رمز التحقق", null)
+        )
+        assertEquals(
+            InteractionFieldSensitivity.PROTECTED,
+            InputMethodRoutePolicy.classifySensitivity(0x00000002, "Card number", null, null)
+        )
+        assertEquals(
+            InteractionFieldSensitivity.PROTECTED,
+            InputMethodRoutePolicy.classifySensitivity(0x00000002, null, null, "pin-entry")
+        )
+        assertEquals(
+            InteractionFieldSensitivity.NORMAL,
+            InputMethodRoutePolicy.classifySensitivity(0x00000001, "Search messages", null, null)
+        )
+    }
+
+    @Test
     fun inputMethodRequiresMatchingLiveTargetAndConnection() {
         assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(packageName = "other.app"), 4))
         assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(generation = 5L, targetGeneration = 4L), 4))
