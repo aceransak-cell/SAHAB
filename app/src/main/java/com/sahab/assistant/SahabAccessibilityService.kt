@@ -221,26 +221,55 @@ class SahabAccessibilityService : AccessibilityService() {
         currentApplicationRoot()?.packageName?.toString()
     }
 
+    fun performNavigationVerifiedResult(
+        action: SahabCommand.Navigation,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        actionVerifier().verifyResult(
+            actionKind = UniversalInteractionAction.NAVIGATE,
+            delayMillis = 850L,
+            action = { performNavigation(action) },
+            callback = callback
+        )
+    }
+
     fun performNavigationVerified(action: SahabCommand.Navigation, callback: (Boolean, Boolean) -> Unit) {
-        actionVerifier().verify(850L, { performNavigation(action) }, callback)
+        performNavigationVerifiedResult(action) { callback(it.actionAccepted, it.isVerifiedSuccess) }
+    }
+
+    fun longPressVerifiedResult(
+        target: String,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        actionVerifier().verifyResult(
+            actionKind = UniversalInteractionAction.LONG_PRESS,
+            delayMillis = 850L,
+            action = { longPressByLabel(target) },
+            callback = callback,
+            requireSamePackage = true
+        )
     }
 
     fun longPressVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
-        actionVerifier().verify(
-            850L,
-            { longPressByLabel(target) },
-            callback,
+        longPressVerifiedResult(target) { callback(it.actionAccepted, it.isVerifiedSuccess) }
+    }
+
+    fun dragVerifiedResult(
+        source: String,
+        destination: String,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        actionVerifier().verifyResult(
+            actionKind = UniversalInteractionAction.DRAG,
+            delayMillis = 1000L,
+            action = { dragBetweenLabels(source, destination) },
+            callback = callback,
             requireSamePackage = true
         )
     }
 
     fun dragVerified(source: String, destination: String, callback: (Boolean, Boolean) -> Unit) {
-        actionVerifier().verify(
-            1000L,
-            { dragBetweenLabels(source, destination) },
-            callback,
-            requireSamePackage = true
-        )
+        dragVerifiedResult(source, destination) { callback(it.actionAccepted, it.isVerifiedSuccess) }
     }
 
     private val interactionController by lazy(LazyThreadSafetyMode.NONE) {
