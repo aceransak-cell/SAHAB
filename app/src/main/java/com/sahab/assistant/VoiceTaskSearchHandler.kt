@@ -89,7 +89,7 @@ internal class VoiceTaskSearchHandler(
                 }
                 fun typeAndSubmit() {
                     if (!isCurrentTask(generation)) return
-                    val transaction = SahabAccessibilityService.typeSearchTextTransaction(action.query)
+                    val transaction = SahabAccessibilityService.typeSearchTextTransaction(action.query, installed.packageName)
                     if (transaction == null) {
                         finish("خدمة التفاعل غير متاحة؛ لم أنفذ البحث.", null)
                         return
