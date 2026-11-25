@@ -1,3 +1,14 @@
+## P1 continuation — URL Context, complete article coverage and default web search (2026-11-25)
+
+- Google Search is now the default for generic "ابحث عن ..." / "دور عن ..." / "فتش عن ..." web-search requests. Explicit installed-app/current-app search remains routed to the existing app search planner; generic search no longer opens a browser URL.
+- Article summarization now first calls the official Gemini URL Context tool for the public HTTPS article URL. A URL Context result is accepted only when it carries a URL citation on the same host as the requested article.
+- If URL Context cannot verify the article page, SAHAB falls back to the live WebView-extracted article text. The fallback uses paragraph-aware chunks of up to 12,000 characters, summarizes each chunk, and synthesizes the results. It refuses inputs exceeding the bounded 20-chunk ceiling instead of silently truncating a long article.
+- URL Context can be attempted even when the local WebView extraction is incomplete; the local text is required only for fallback.
+- Corrected the article summary screen attribution to identify Gemini rather than calling a remote model summary "local".
+- Added regression tests for default web search vs in-app search, API citation parsing, rejection of unsafe citation schemes, malformed API responses, and lossless chunk splitting. Tests remain unrun.
+- External references for URL Context and the REST Interactions API response schema are recorded in docs/SAHAB_EXTERNAL_RESEARCH_AND_PHASE_EXECUTION.md.
+- No build, tests, lint, GitHub Actions, API request, APK installation or device validation has been run. P1 remains open pending user API-key setup and OnePlus 13 validation.
+
 ## P1 — Google Search grounding and article summarization (2026-11-25)
 
 - Added an explicit Arabic/English Google web-search command routed through SahabBrain and the existing voice command executor. Explicit Google requests no longer become browser-opening URL tasks.
