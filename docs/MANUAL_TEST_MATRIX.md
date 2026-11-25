@@ -77,3 +77,9 @@ This checklist is intentionally manual. Do not run Gradle, tests, or GitHub Acti
 - [ ] Request «اقرأ الشاشة» and explicit screen OCR in several apps; confirm visible/enabled/non-sensitive editable field candidates are counted in NavigationKnowledgeStore by app version and structural signature.
 - [ ] Confirm the field catalog excludes password, OTP, PIN, and payment-card fields and stores no labels, hints, typed values, OCR text, screenshots, transcripts, or message bodies.
 - [ ] Confirm automatic OCR used only as a click-resolution fallback does not write field observations; catalog writes occur only for explicit screen read/OCR requests.
+
+## Sensitive editor and IME lifecycle checks (added 2026-11-26)
+- [ ] Verify Accessibility refuses focus/write for password, OTP/verification, passcode/PIN, payment-card, CVV/CVC and IBAN editors when Android exposes semantic hints or password flags.
+- [ ] Verify the registered IME applies the same shared sensitivity policy using EditorInfo inputType, hintText, label and privateImeOptions; ordinary search/message/email fields remain eligible when otherwise safe.
+- [ ] Switch apps, editors, or keyboards while IME dictation is active; confirm `onStartInput`, `onFinishInput`, and `onDestroy` stop the bound dictation session and no transcript is redirected to a different editor.
+- [ ] Confirm an app that exposes no sensitivity hint for an OTP field is documented as an Android metadata limitation; do not infer safety from the absence of a hint.
