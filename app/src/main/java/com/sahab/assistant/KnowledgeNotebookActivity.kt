@@ -1,0 +1,432 @@
+package com.sahab.assistant
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.ProgressDialog
+import android.content.Intent
+import android.database.Cursor
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.text.InputFilter
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.nio.charset.StandardCharsets
+
+/** Native, private SAHAB notebooks. Uploading selected sources requires a separate confirmation. */
+class KnowledgeNotebookActivity : Activity() {
+    private lateinit var store: KnowledgeNotebookStore
+    private var notebookId: String? = null
+    private var progressDialog: ProgressDialog? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = KnowledgeNotebookStore(this)
+        notebookId = intent.getStringExtra(EXTRA_NOTEBOOK_ID)
+        render()
+    }
+
+    override fun onDestroy() {
+        progressDialog?.dismiss()
+        store.close()
+        super.onDestroy()
+    }
+
+    @Deprecated("Uses the platform document picker result contract for API 26 compatibility.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_TEXT_FILE || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val id = notebookId ?: return
+        importTextFile(id, uri)
+    }
+
+    private fun render() {
+        val id = notebookId
+        if (id.isNullOrBlank()) renderNotebookList() else renderNotebookDetail(id)
+    }
+
+    private fun renderNotebookList() {
+        val root = page()
+        root.addView(title("دفاتر معرفة سحاب"))
+        root.addView(paragraph(
+            "أنشئ دفاتر خاصة على جهازك، وأضف إليها نصوصاً وملاحظات وملفات TXT أو Markdown. لا تُرفع المصادر تلقائياً."
+        ))
+        root.addView(actionButton("إنشاء دفتر جديد") { showCreateNotebookDialog() })
+        val notebooks = store.listNotebooks()
+        if (notebooks.isEmpty()) {
+            root.addView(paragraph("لا توجد دفاتر بعد. أنشئ أول دفتر لتجميع مصادرك."))
+        } else {
+            notebooks.forEach { notebook ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    setBackgroundColor(0xFFF0F4F6.toInt())
+                }
+                card.addView(title(notebook.title, 18f))
+                card.addView(paragraph(
+                    "${notebook.sourceCount} مصدر · آخر تحديث ${android.text.format.DateFormat.format("yyyy-MM-dd", notebook.updatedAtMillis)}"
+                ))
+                card.addView(actionButton("فتح الدفتر") {
+                    startActivity(Intent(this, KnowledgeNotebookActivity::class.java)
+                        .putExtra(EXTRA_NOTEBOOK_ID, notebook.id))
+                })
+                root.addView(card)
+                root.addView(spacer())
+            }
+        }
+        root.addView(actionButton("إغلاق") { finish() })
+        setContentView(wrap(root))
+    }
+
+    private fun renderNotebookDetail(id: String) {
+        val notebook = store.getNotebook(id)
+        if (notebook == null) {
+            Toast.makeText(this, "هذا الدفتر لم يعد موجوداً.", Toast.LENGTH_LONG).show()
+            notebookId = null
+            renderNotebookList()
+            return
+        }
+        val root = page()
+        root.addView(title(notebook.title))
+        root.addView(paragraph(
+            "المصادر محفوظة محلياً داخل مساحة التطبيق. عند طرح سؤال، سترى أسماء المصادر المحددة وتوافق قبل إرسال محتواها إلى Gemini."
+        ))
+        root.addView(actionButton("إضافة نص أو ملاحظة") { showAddTextDialog(id) })
+        root.addView(actionButton("استيراد ملف TXT أو Markdown") { chooseTextFile() })
+        root.addView(actionButton("اسأل المصادر المحددة عبر Gemini") { showQuestionDialog(notebook) })
+        root.addView(actionButton("إعادة تسمية الدفتر") { showRenameDialog(notebook) })
+        root.addView(actionButton("حذف الدفتر ومصادره") { confirmDeleteNotebook(notebook) })
+        root.addView(actionButton("العودة إلى الدفاتر") {
+            notebookId = null
+            renderNotebookList()
+        })
+        root.addView(title("مصادر الدفتر", 19f))
+        val sources = store.listSources(id)
+        if (sources.isEmpty()) {
+            root.addView(paragraph("أضف نصاً أو ملفاً نصياً ليصبح هذا الدفتر قابلاً للسؤال."))
+        } else {
+            sources.forEach { source ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    setBackgroundColor(0xFFF2F5F6.toInt())
+                }
+                val check = CheckBox(this).apply {
+                    text = source.title
+                    textSize = 16f
+                    isChecked = source.selected
+                    setOnCheckedChangeListener { _, checked ->
+                        store.setSourceSelected(source.id, checked)
+                    }
+                }
+                row.addView(check)
+                row.addView(paragraph(
+                    "${if (source.kind == KnowledgeNotebookStore.SOURCE_FILE) "ملف نصي" else "نص / ملاحظة"} · ${source.content.length} حرفاً"
+                ))
+                row.addView(actionButton("حذف هذا المصدر") {
+                    AlertDialog.Builder(this)
+                        .setMessage("حذف المصدر «${source.title}» من هذا الدفتر؟")
+                        .setNegativeButton("إلغاء", null)
+                        .setPositiveButton("حذف") { _, _ ->
+                            store.deleteSource(source.id)
+                            renderNotebookDetail(id)
+                        }
+                        .show()
+                })
+                root.addView(row)
+                root.addView(spacer())
+            }
+        }
+        setContentView(wrap(root))
+    }
+
+    private fun showCreateNotebookDialog() {
+        val input = EditText(this).apply {
+            hint = "اسم الدفتر"
+            filters = arrayOf(InputFilter.LengthFilter(120))
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("دفتر معرفة جديد")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("إنشاء") { _, _ ->
+                val notebook = store.createNotebook(input.text?.toString().orEmpty())
+                if (notebook == null) {
+                    toast("تعذر إنشاء الدفتر؛ تحقق من الاسم أو حد الدفاتر.")
+                } else {
+                    notebookId = notebook.id
+                    renderNotebookDetail(notebook.id)
+                }
+            }
+            .show()
+    }
+
+    private fun showRenameDialog(notebook: KnowledgeNotebook) {
+        val input = EditText(this).apply {
+            setText(notebook.title)
+            filters = arrayOf(InputFilter.LengthFilter(120))
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("إعادة تسمية الدفتر")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ") { _, _ ->
+                if (store.renameNotebook(notebook.id, input.text?.toString().orEmpty())) {
+                    renderNotebookDetail(notebook.id)
+                } else toast("لم أستطع حفظ الاسم.")
+            }
+            .show()
+    }
+
+    private fun confirmDeleteNotebook(notebook: KnowledgeNotebook) {
+        AlertDialog.Builder(this)
+            .setMessage("سيُحذف دفتر «${notebook.title}» وجميع مصادره المحلية. لا يمكن التراجع.")
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("حذف الدفتر") { _, _ ->
+                store.deleteNotebook(notebook.id)
+                notebookId = null
+                renderNotebookList()
+            }
+            .show()
+    }
+
+    private fun showAddTextDialog(id: String) {
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(4))
+        }
+        val name = EditText(this).apply {
+            hint = "عنوان المصدر"
+            filters = arrayOf(InputFilter.LengthFilter(120))
+            setSingleLine(true)
+        }
+        val body = EditText(this).apply {
+            hint = "الصق النص أو اكتب ملاحظتك هنا"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 7
+            maxLines = 12
+            filters = arrayOf(InputFilter.LengthFilter(KnowledgeNotebookStore.MAX_SOURCE_CHARS))
+            gravity = Gravity.TOP or Gravity.RIGHT
+        }
+        fields.addView(name)
+        fields.addView(body)
+        AlertDialog.Builder(this)
+            .setTitle("إضافة مصدر محلي")
+            .setView(fields)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ على الجهاز") { _, _ ->
+                val saved = store.addTextSource(
+                    id,
+                    name.text?.toString().orEmpty().ifBlank { "ملاحظة جديدة" },
+                    body.text?.toString().orEmpty()
+                )
+                if (saved == null) {
+                    toast("تعذر حفظ المصدر. تحقق من النص وحدود الدفتر.")
+                } else renderNotebookDetail(id)
+            }
+            .show()
+    }
+
+    private fun chooseTextFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "text/markdown", "text/x-markdown"))
+        }
+        startActivityForResult(intent, REQUEST_TEXT_FILE)
+    }
+
+    private fun importTextFile(id: String, uri: Uri) {
+        val bytes = runCatching {
+            contentResolver.openInputStream(uri)?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8_192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_IMPORT_BYTES) throw IllegalArgumentException("file too large")
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            } ?: throw IllegalStateException("empty stream")
+        }.getOrElse {
+            toast("تعذر قراءة الملف أو تجاوز حجمه الحد المسموح.")
+            return
+        }
+        val text = String(bytes, StandardCharsets.UTF_8).trim()
+        if (text.isBlank()) {
+            toast("الملف فارغ أو لا يحتوي نص UTF-8 صالحاً.")
+            return
+        }
+        val displayName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "مستند نصي"
+        val saved = store.addTextSource(id, displayName, text, KnowledgeNotebookStore.SOURCE_FILE)
+        if (saved == null) {
+            toast("لم يُحفظ الملف؛ قد يتجاوز حدود المصدر أو مساحة الدفتر.")
+        } else {
+            toast("حُفظ الملف محلياً داخل الدفتر.")
+            renderNotebookDetail(id)
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        var cursor: Cursor? = null
+        return try {
+            cursor = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            if (cursor?.moveToFirst() == true) cursor.getString(0) else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            cursor?.close()
+        }
+    }
+
+    private fun showQuestionDialog(notebook: KnowledgeNotebook) {
+        val selected = store.listSources(notebook.id).filter { it.selected }
+        if (selected.isEmpty()) {
+            toast("حدد مصدراً واحداً على الأقل أولاً.")
+            return
+        }
+        val questionInput = EditText(this).apply {
+            hint = "ما السؤال الذي تريد الإجابة عنه من هذه المصادر؟"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 3
+            maxLines = 5
+            filters = arrayOf(InputFilter.LengthFilter(1_000))
+            gravity = Gravity.TOP or Gravity.RIGHT
+        }
+        AlertDialog.Builder(this)
+            .setTitle("اسأل دفتر «${notebook.title}»")
+            .setView(questionInput)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("متابعة") { _, _ ->
+                val question = questionInput.text?.toString().orEmpty()
+                val promptSources = selected.map { NotebookPromptSource(it.title, it.content) }
+                if (NotebookQuestionComposer.buildPrompt(notebook.title, question, promptSources) == null) {
+                    toast("السؤال أو حجم المصادر المحددة يتجاوز الحدود؛ قلّل عدد المصادر أو محتواها.")
+                } else {
+                    confirmSendToGemini(notebook, question, selected)
+                }
+            }
+            .show()
+    }
+
+    private fun confirmSendToGemini(
+        notebook: KnowledgeNotebook,
+        question: String,
+        selected: List<KnowledgeSource>
+    ) {
+        val sourceNames = selected.joinToString("\n") { "• ${it.title}" }
+        AlertDialog.Builder(this)
+            .setTitle("تأكيد إرسال المصادر إلى Gemini")
+            .setMessage(
+                "سيُرسل نص المصادر المحددة أدناه وسؤالك إلى Google Gemini لمعالجة الإجابة. " +
+                    "لن تُرسل المصادر غير المحددة. لا تتابع إذا كانت تحتوي على معلومات لا تريد مشاركتها.\n\n" +
+                    sourceNames
+            )
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("إرسال السؤال") { _, _ ->
+                askGemini(notebook, question, selected)
+            }
+            .show()
+    }
+
+    private fun askGemini(
+        notebook: KnowledgeNotebook,
+        question: String,
+        selected: List<KnowledgeSource>
+    ) {
+        progressDialog = ProgressDialog(this).apply {
+            setMessage("يفحص Gemini المصادر المحددة...")
+            setCancelable(true)
+            setOnCancelListener { GeminiSearchClient.cancelPendingSearches() }
+            show()
+        }
+        GeminiSearchClient.answerNotebookQuestion(
+            this,
+            notebook.title,
+            question,
+            selected.map { NotebookPromptSource(it.title, it.content) }
+        ) { outcome ->
+            progressDialog?.dismiss()
+            progressDialog = null
+            when (outcome) {
+                is GeminiSearchClient.Outcome.Failure -> toast(outcome.message)
+                is GeminiSearchClient.Outcome.Success -> {
+                    val answer = outcome.answer.text
+                    val refs = selected.mapIndexed { index, source -> "[${index + 1}] ${source.title}" }
+                        .joinToString("\n")
+                    AlertDialog.Builder(this)
+                        .setTitle("إجابة دفتر المعرفة")
+                        .setMessage("$answer\n\nالمصادر المحددة:\n$refs")
+                        .setPositiveButton("حسناً", null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    private fun page() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(18), dp(18), dp(24))
+        setBackgroundColor(0xFFF9FBFC.toInt())
+    }
+
+    private fun wrap(content: LinearLayout) = ScrollView(this).apply {
+        isFillViewport = true
+        addView(content)
+    }
+
+    private fun title(value: String, size: Float = 24f) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(0xFF12232B.toInt())
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        textDirection = View.TEXT_DIRECTION_RTL
+        gravity = Gravity.RIGHT
+        setPadding(0, dp(8), 0, dp(8))
+    }
+
+    private fun paragraph(value: String) = TextView(this).apply {
+        text = value
+        textSize = 14f
+        setTextColor(0xFF40545D.toInt())
+        textDirection = View.TEXT_DIRECTION_RTL
+        gravity = Gravity.RIGHT
+        setPadding(0, dp(6), 0, dp(8))
+    }
+
+    private fun actionButton(value: String, action: () -> Unit) = Button(this).apply {
+        text = value
+        isAllCaps = false
+        setOnClickListener { action() }
+    }
+
+    private fun spacer() = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, dp(8))
+    }
+
+    private fun toast(message: String) =
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        const val EXTRA_NOTEBOOK_ID = "com.sahab.assistant.extra.NOTEBOOK_ID"
+        private const val REQUEST_TEXT_FILE = 9201
+        private const val MAX_IMPORT_BYTES = 120_000
+    }
+}
