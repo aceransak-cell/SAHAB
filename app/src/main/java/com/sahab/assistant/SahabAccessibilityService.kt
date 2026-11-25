@@ -27,22 +27,36 @@ class SahabAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val accessibilityEvent = event ?: return
-        val root = currentApplicationRoot() ?: return
-        val packageName = root.packageName?.toString()
-            ?.takeIf { it.isNotBlank() }
-            ?: accessibilityEvent.packageName?.toString()?.takeIf { it.isNotBlank() }
-            ?: return
         val invalidatingEvent = AccessibilityGenerationEventPolicy.invalidatesTarget(
             accessibilityEvent.eventType
         )
+
+        // Invalidate target snapshots even when Android temporarily exposes no
+        // application root (for example during window replacement or teardown).
+        // Returning before observing the event would leave a previously focused
+        // editor lease looking current after its window had disappeared.
+        val root = currentApplicationRoot()
+        val packageName = root?.packageName?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: accessibilityEvent.packageName?.toString()?.takeIf { it.isNotBlank() }
+
+        if (packageName.isNullOrBlank()) {
+            if (invalidatingEvent) interactionGenerationTracker.invalidate()
+            return
+        }
+
         interactionGenerationTracker.observe(packageName, invalidatingEvent)
+
+        // Screen capture and app-focus learning require a live application root;
+        // generation invalidation above deliberately does not.
+        val applicationRoot = root ?: return
         AppFocusMemory.record(packageName)
         if (ScreenContextMemory.currentPackage(this)?.let { it != packageName } == true) {
             ScreenResultMemory.clear()
             ScreenOcrMemory.clear()
             TextEditHistory.clear()
         }
-        ScreenContextMemory.capture(this, event, root)
+        ScreenContextMemory.capture(this, event, applicationRoot)
     }
 
     override fun onInterrupt() = Unit
