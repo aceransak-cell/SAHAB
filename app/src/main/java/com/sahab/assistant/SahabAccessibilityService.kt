@@ -610,6 +610,8 @@ class SahabAccessibilityService : AccessibilityService() {
             else service.readCurrentScreenWithOcr(callback)
         }
         fun clickScreenElement(target: String): Boolean = instance?.clickByLabel(target) ?: false
+        fun performCustomScreenAction(target: String, actionLabel: String): Boolean =
+            instance?.performCustomAccessibilityAction(target, actionLabel) ?: false
         fun clickViewById(viewId: String): Boolean = instance?.clickByViewId(viewId) ?: false
         fun longPressScreenElement(target: String): Boolean = instance?.longPressByLabel(target) ?: false
         fun dragScreenElements(source: String, destination: String): Boolean =
