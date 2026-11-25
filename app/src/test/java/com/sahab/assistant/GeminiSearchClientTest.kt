@@ -151,6 +151,26 @@ class GeminiSearchClientTest {
         assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://127.1/admin"))
         assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://0177.0.0.1/admin"))
         assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://0x7f.0.0.1/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://192.0.2.10/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://198.18.0.1/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://203.0.113.5/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://bad..example.com/article"))
+    }
+
+    @Test
+    fun articleSourceMustMatchTheExactRequestedHost() {
+        assertTrue(GeminiSearchClient.sameHost(
+            "https://news.example.com/article",
+            "https://news.example.com/other"
+        ))
+        assertFalse(GeminiSearchClient.sameHost(
+            "https://attacker.example.com/article",
+            "https://example.com/article"
+        ))
+        assertFalse(GeminiSearchClient.sameHost(
+            "https://example.com.evil.test/article",
+            "https://example.com/article"
+        ))
     }
 
     @Test
