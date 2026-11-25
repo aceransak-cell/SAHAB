@@ -205,10 +205,6 @@ internal data class ScreenSemanticSnapshot(
         val raw = listOf(element.label, element.hint, element.stateDescription,
             element.resourceId, element.className, customActionText).joinToString(" ").lowercase()
         if (element.password) return "حقل محمي؛ لا تقرأ محتواه"
-        if (element.customActions.isNotEmpty()) {
-            val labels = element.customActions.map { it.label }.distinct().take(4)
-            if (labels.isNotEmpty()) return "التطبيق يعرّف إجراءات Accessibility مخصصة: ${labels.joinToString("، ")}" 
-        }
         if (element.editable) {
             return when {
                 containsAny(raw, "search", "query", "بحث", "ابحث", "поиск") -> "حقل بحث"
@@ -230,6 +226,10 @@ internal data class ScreenSemanticSnapshot(
         if (containsAny(raw, "back", "navigate_up", "arrow_back", "رجوع", "عودة",
                 "السابق", "назад")) return "زر رجوع أو انتقال للشاشة السابقة"
         if (containsAny(raw, "search", "بحث", "ابحث", "поиск")) return "زر أو عنصر بحث"
+        if (element.customActions.isNotEmpty()) {
+            val labels = element.customActions.map { it.label }.distinct().take(4)
+            if (labels.isNotEmpty()) return "إجراءات مخصصة يعلنها التطبيق: ${labels.joinToString("، ")}"
+        }
         val symbol = symbolMeaning(element).orEmpty()
         if (element.clickable && nearbyComposerField(element) != null &&
             (symbol.contains("سهم") || symbol.contains("رمز إرسال"))) {
