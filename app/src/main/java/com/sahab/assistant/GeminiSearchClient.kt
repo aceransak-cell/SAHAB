@@ -337,7 +337,10 @@ internal object GeminiSearchClient {
                 if (requestGeneration != null && requestGeneration != searchGeneration.get()) {
                     return Outcome.Failure("أُلغي البحث قبل إرسال الطلب.")
                 }
-                val payload = JSONObject().put("model", MODEL).put("input", prompt)
+                val payload = JSONObject()
+                    .put("model", MODEL)
+                    .put("input", prompt)
+                    .put("store", false)
                 if (!toolType.isNullOrBlank()) {
                     payload.put("tools", JSONArray().put(JSONObject().put("type", toolType)))
                 }
