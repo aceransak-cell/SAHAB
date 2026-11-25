@@ -69,7 +69,7 @@ internal object FieldObservationPolicy {
             containsAny(hints, "search", "query", "بحث", "поиск") -> "search"
             containsAny(hints, "message", "composer", "chat_input", "رسالة", "сообщение") -> "message"
             containsAny(hints, "email", "e-mail", "البريد") -> "email"
-            containsAny(hints, "phone", "tel", "هاتف", "جوال") -> "phone"
+            containsAny(hints, "phone", "telephone", "phone_number", "tel_number", "هاتف", "جوال") -> "phone"
             containsAny(hints, "address", "عنوان", "адрес") -> "address"
             containsAny(hints, "name", "اسم", "имя") -> "name"
             else -> "general"
