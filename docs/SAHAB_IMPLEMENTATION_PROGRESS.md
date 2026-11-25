@@ -762,3 +762,12 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - This is rule-based query expansion, not true semantic embeddings, neural reranking, morphology analysis or a general synonym ontology. It will not reliably understand arbitrary paraphrases; the vocabulary must be expanded carefully and reviewed to avoid ambiguous mappings. No model weights or tokenizer were added.
 - Repository model inventory was checked: the only ONNX file currently present is the narrow nav_001_back_mobilenetv3_small.onnx navigation classifier. It is not a text embedding model and must not be repurposed for notebook search. The ONNX Runtime Gradle dependency alone does not provide semantic language understanding.
 - No build, tests, lint, GitHub Actions, live Gemini request, APK installation or OnePlus 13 validation was run. Source changes remain uncompiled and unverified at runtime.
+
+## P1 continuation — verify encrypted PDF integrity before provider sharing (2026-11-25)
+
+- Closed an integrity gap in the one-shot PDF question flow: after authenticated AES-GCM decryption, SAHAB now recomputes SHA-256 and compares it with the digest recorded at import before the plaintext bytes can be passed to Gemini. A missing/malformed descriptor digest or changed plaintext blocks the share operation.
+- The manual PDF integrity action uses the same verified-read path, so its result and the pre-share gate now check both authenticated decryption and the import-time content digest.
+- Added pure unit coverage for a matching digest, changed PDF bytes, and malformed digest input. Tests were added but not run.
+- Corrected stale notebook UI copy that said PDF extraction and Gemini sharing were unavailable; the current UI now accurately explains local encryption and explicit one-shot sharing consent. The introductory notebook description now includes PDF support.
+- This does not add local PDF text extraction, OCR, or independently verified page citations. Page references produced by Gemini remain unverified model output. No permanent cloud storage is created.
+- No build, unit tests, lint, GitHub Actions, live Gemini request, APK installation, or OnePlus 13 validation was run. Changes remain source-level and uncompiled.
