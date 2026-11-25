@@ -143,8 +143,16 @@ internal class VoiceCommandExecutor(
                 )
             }
             is SahabCommand.SearchWeb -> {
-                saveStatus("أبحث في Google عن: ${command.query}")
-                GeminiSearchClient.search(context, command.query) { outcome ->
+                val provider = ResearchProviderPreferences.current(context)
+                val providerLabel = if (provider == ResearchProvider.DEEPSEEK) "DeepSeek" else "Gemini"
+                saveStatus("أبحث في الويب عبر $providerLabel عن: ${command.query}")
+                val search: ((GeminiSearchClient.Outcome) -> Unit) -> Unit = { callback ->
+                    when (provider) {
+                        ResearchProvider.GEMINI -> GeminiSearchClient.search(context, command.query, callback)
+                        ResearchProvider.DEEPSEEK -> DeepSeekSearchClient.search(context, command.query, callback)
+                    }
+                }
+                search { outcome ->
                     when (outcome) {
                         is GeminiSearchClient.Outcome.Success -> {
                             val shown = GoogleSearchResultNotifications.show(
@@ -159,10 +167,10 @@ internal class VoiceCommandExecutor(
                                     "اكتمل البحث، لكن إشعارات سحاب غير متاحة. الملخص: ${outcome.answer.text.take(1200)}"
                                 }
                             )
-                            SahabDiagnostics.record(context, "GOOGLE_WEB_SEARCH", true)
+                            SahabDiagnostics.record(context, "WEB_SEARCH", true)
                         }
                         is GeminiSearchClient.Outcome.Failure -> {
-                            SahabDiagnostics.record(context, "GOOGLE_WEB_SEARCH", false)
+                            SahabDiagnostics.record(context, "WEB_SEARCH", false)
                             saveStatus(outcome.message)
                         }
                     }
@@ -231,6 +239,7 @@ internal class VoiceCommandExecutor(
             SahabCommand.StopListening -> stopListening()
             SahabCommand.CancelTask -> {
                 GeminiSearchClient.cancelPendingSearches()
+                DeepSeekSearchClient.cancelPendingSearches()
                 incrementTaskGeneration()
                 taskState.cancel()
                 TaskCheckpointStore.clear(context)
