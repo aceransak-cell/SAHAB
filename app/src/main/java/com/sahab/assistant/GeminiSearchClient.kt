@@ -342,9 +342,16 @@ internal object GeminiSearchClient {
             host.contains(':')
         ) return false
 
-        val octets = host.split('.')
-        if (octets.size != 4) return true
-        val ip = octets.map { it.toIntOrNull() ?: return true }
+        val labels = host.split('.')
+        val numericAddressLike = labels.all {
+            it.matches(Regex("(?i)(?:[0-9]+|0x[0-9a-f]+)"))
+        }
+        if (!numericAddressLike) return true
+        if (labels.size != 4 || labels.any {
+                it.startsWith("0x", ignoreCase = true) || (it.length > 1 && it.startsWith('0'))
+            }) return false
+
+        val ip = labels.map { it.toIntOrNull() ?: return false }
         if (ip.any { it !in 0..255 }) return false
         val first = ip[0]
         val second = ip[1]
