@@ -223,25 +223,103 @@ internal object NavigationKnowledgeStore {
                 null,
                 SQLiteDatabase.OPEN_READONLY
             )
-            val stats = try {
-                NavigationKnowledgeStats(
+            val now = System.currentTimeMillis()
+            val (stats, details) = try {
+                val summaryStats = NavigationKnowledgeStats(
                     appPackageRecords = count(database, "app_catalog"),
                     voiceIntentTemplates = count(database, "voice_intents"),
                     actionSkillTemplates = count(database, "action_skills"),
                     observedScreens = count(database, "ui_observations"),
                     learnedRecipes = count(database, "learned_recipes"),
-                    verifiedRecipes = countFreshVerifiedRecipes(
-                        database,
-                        System.currentTimeMillis()
-                    ),
+                    verifiedRecipes = countFreshVerifiedRecipes(database, now),
                     observedFieldCandidates = count(database, "field_observations")
                 )
+                summaryStats to renderReviewableKnowledge(database)
             } finally {
                 database.close()
             }
-            NavigationKnowledgeSummary.render(stats)
+            NavigationKnowledgeSummary.render(stats) + details
         } catch (_: Exception) {
             "تعذر فتح قاعدة معرفة التنقل الأولية. لم أغيّر ذاكرة التعلم الحالية."
+        }
+    }
+
+    private fun tableExists(database: SQLiteDatabase, table: String): Boolean =
+        database.rawQuery(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            arrayOf(table)
+        ).use { it.moveToFirst() }
+
+    /** Displays only app package, role, counters and dates; never field labels or hashes. */
+    private fun renderReviewableKnowledge(database: SQLiteDatabase): String = buildString {
+        if (tableExists(database, "learned_recipes")) {
+            val recipes = mutableListOf<String>()
+            database.rawQuery(
+                """SELECT package, goal, status, success_count, failure_count, updated_at
+                   FROM learned_recipes ORDER BY updated_at DESC LIMIT 10""",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val updated = cursor.getString(5).orEmpty().take(10)
+                    recipes += "${cursor.getString(0)} · ${cursor.getString(1)} · ${cursor.getString(2)} · نجاح ${cursor.getInt(3)} / تعثر ${cursor.getInt(4)} · $updated"
+                }
+            }
+            if (recipes.isNotEmpty()) {
+                append("\n\nأحدث وصفات المهام المتعلمة (مراجعة فقط):\n")
+                recipes.forEach { append("• ").append(it).append("\n") }
+            }
+        }
+        if (tableExists(database, "field_observations")) {
+            val observations = mutableListOf<String>()
+            database.rawQuery(
+                """SELECT package_name, app_version_code, field_role, observation_count, last_seen_at
+                   FROM field_observations ORDER BY last_seen_at DESC LIMIT 12""",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val seenAt = runCatching {
+                        java.time.Instant.ofEpochMilli(cursor.getLong(4)).toString().take(10)
+                    }.getOrDefault("—")
+                    observations += "${cursor.getString(0)} v${cursor.getLong(1)} · ${cursor.getString(2)} · رُصد ${cursor.getInt(3)} مرة · $seenAt"
+                }
+            }
+            if (observations.isNotEmpty()) {
+                append("\nأحدث ملاحظات الحقول (من دون نصوص أو عناوين):\n")
+                observations.forEach { append("• ").append(it).append("\n") }
+            }
+        }
+    }
+
+    /**
+     * Clears only dynamic learned recipes and explicit field observations.
+     * Shipped navigation seed tables remain intact.
+     */
+    @Synchronized
+    fun clearLearnedKnowledge(context: Context): Pair<Int, Int> {
+        fieldObservationExecutor.queue.clear()
+        return try {
+            val databaseFile = ensureDatabase(context.applicationContext)
+            val database = SQLiteDatabase.openDatabase(
+                databaseFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE
+            )
+            try {
+                database.beginTransaction()
+                try {
+                    ensureFieldObservationsTable(database)
+                    val recipes = if (tableExists(database, "learned_recipes")) {
+                        database.delete("learned_recipes", null, null)
+                    } else 0
+                    val fields = database.delete("field_observations", null, null)
+                    database.setTransactionSuccessful()
+                    recipes to fields
+                } finally {
+                    database.endTransaction()
+                }
+            } finally {
+                database.close()
+            }
+        } catch (_: Exception) {
+            0 to 0
         }
     }
 
@@ -256,6 +334,7 @@ internal object NavigationKnowledgeStore {
         ThreadPoolExecutor.DiscardOldestPolicy()
     )
 
+    @Synchronized
     fun enqueueFieldObservations(context: Context, snapshot: ScreenSemanticSnapshot) {
         val appContext = context.applicationContext
         fieldObservationExecutor.execute {
