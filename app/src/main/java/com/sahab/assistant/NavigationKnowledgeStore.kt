@@ -100,18 +100,12 @@ internal object FieldObservationPolicy {
             }.sorted().toList()).joinToString(";")
     )
 
-    private fun isSensitive(element: ScreenElementSnapshot): Boolean {
-        if (element.password) return true
-        val hints = listOf(element.hint, element.resourceId, element.className)
-            .joinToString(" ").lowercase()
-        return containsAny(
-            hints, "otp", "one-time-code", "one_time_code", "verification",
-            "passcode", "security code", "password", "passwd", "passphrase", "pin code", "pin_code", "pin-entry",
-            "credit_card", "card number", "cvv", "cvc", "كلمة المرور", "كلمه المرور",
-            "الرقم السري", "رقم سري", "رمز سري", "بطاقة ائتمان", "رمز التحقق",
-            "رمز تحقق", "رمز لمرة واحدة", "كود التحقق", "رمز الدخول"
-        )
-    }
+    private fun isSensitive(element: ScreenElementSnapshot): Boolean =
+        InteractionFieldSensitivityPolicy.classify(
+            semanticHints = listOf(element.hint, element.resourceId, element.className)
+                .joinToString(" "),
+            password = element.password
+        ) != InteractionFieldSensitivity.NORMAL
 
     private fun containsAny(value: String, vararg terms: String): Boolean =
         terms.any(value::contains)
