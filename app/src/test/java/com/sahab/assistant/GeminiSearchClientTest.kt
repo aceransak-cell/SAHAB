@@ -87,6 +87,9 @@ class GeminiSearchClientTest {
         assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://127.0.0.1/admin"))
         assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://192.168.1.1/admin"))
         assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://10.0.0.5/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://127.1/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://0177.0.0.1/admin"))
+        assertFalse(GeminiSearchClient.isSafeHttpsUrl("https://0x7f.0.0.1/admin"))
     }
 
     @Test
