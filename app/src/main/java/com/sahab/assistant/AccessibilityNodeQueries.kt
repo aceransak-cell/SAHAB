@@ -33,37 +33,27 @@ internal object AccessibilityNodeQueries {
      * non-sensitive editable exists in the active tree. The legacy first-match
      * resolver remains available until individual callers are migrated.
      */
+    fun editableFieldSensitivity(node: AccessibilityNodeInfo): InteractionFieldSensitivity {
+        val semanticHints = listOfNotNull(
+            node.hintText?.toString(),
+            node.contentDescription?.toString(),
+            node.viewIdResourceName
+        ).joinToString(" ")
+        return InteractionFieldSensitivityPolicy.classify(
+            semanticHints = semanticHints,
+            password = node.isPassword
+        )
+    }
+
     fun findUniqueFocusedEditable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val candidates = mutableListOf<InteractionFieldCandidate<AccessibilityNodeInfo>>()
 
         fun collect(current: AccessibilityNodeInfo, depth: Int) {
             if (depth > 30) return
             if (current.isEditable) {
-                // These labels are inspected only in memory to classify the
-                // field. They are never copied into a snapshot, log, or memory.
-                val semanticHints = listOfNotNull(
-                    current.hintText?.toString(),
-                    current.contentDescription?.toString(),
-                    current.viewIdResourceName
-                ).joinToString(" ").lowercase()
-                val otpSemanticHint = listOf(
-                    "otp",
-                    "one-time-code",
-                    "one_time_code",
-                    "verification",
-                    "passcode",
-                    "security code",
-                    "رمز التحقق",
-                    "رمز تحقق",
-                    "رمز لمرة واحدة",
-                    "كود التحقق",
-                    "رمز الدخول"
-                ).any(semanticHints::contains)
-                val sensitivity = when {
-                    current.isPassword -> InteractionFieldSensitivity.PASSWORD
-                    otpSemanticHint -> InteractionFieldSensitivity.ONE_TIME_CODE
-                    else -> InteractionFieldSensitivity.NORMAL
-                }
+                // Semantic metadata is inspected only in memory; shared policy
+                // rejects password, OTP, payment-card, PIN and protected fields.
+                val sensitivity = editableFieldSensitivity(current)
                 candidates += InteractionFieldCandidate(
                     value = current,
                     editable = current.isEditable,
