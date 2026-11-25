@@ -7,6 +7,12 @@ import android.graphics.Rect
 import android.os.Handler
 import android.view.accessibility.AccessibilityNodeInfo
 
+/** Full success requires every requested scroll step to move the same app screen. */
+internal object ScrollCompletionPolicy {
+    fun isFullyVerified(requestedSteps: Int, completedSteps: Int, changedAny: Boolean): Boolean =
+        requestedSteps > 0 && completedSteps >= requestedSteps && changedAny
+}
+
 /**
  * Executes bounded screen gestures and verifies movement before continuing.
  * Horizontal requests always use a directional gesture; Android's generic
@@ -76,7 +82,10 @@ internal class AccessibilityScrollController(
             // A partial multi-step scroll is not reported as full success.
             // acceptedAny remains available so callers can distinguish an
             // ambiguous partial movement from a rejected first dispatch.
-            callback(acceptedAny, changedAny && completed >= total)
+            callback(
+                acceptedAny,
+                ScrollCompletionPolicy.isFullyVerified(total, completed, changedAny)
+            )
         }
 
         fun verifyStep() {
