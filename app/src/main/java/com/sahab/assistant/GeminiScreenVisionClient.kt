@@ -78,11 +78,15 @@ internal object GeminiScreenVisionClient {
         """.trimIndent()
 
         executor.execute {
-            val imageBytes = encodeBoundedJpeg(screenshot)
-            val outcome = if (imageBytes == null || imageBytes.isEmpty() || imageBytes.size > MAX_IMAGE_BYTES) {
-                Outcome.Failure("تعذر ضغط لقطة الشاشة ضمن حد الإرسال الآمن.")
+            val outcome = if (!ScreenVisionPreferences.isCloudAnalysisEnabled(appContext)) {
+                Outcome.Failure("أُلغي تحليل الشاشة قبل الإرسال؛ لم تُرسل الصورة.")
             } else {
-                request(apiKey, prompt, imageBytes)
+                val imageBytes = encodeBoundedJpeg(screenshot)
+                if (imageBytes == null || imageBytes.isEmpty() || imageBytes.size > MAX_IMAGE_BYTES) {
+                    Outcome.Failure("تعذر ضغط لقطة الشاشة ضمن حد الإرسال الآمن.")
+                } else {
+                    request(apiKey, prompt, imageBytes)
+                }
             }
             mainHandler.post { callback(outcome) }
         }
