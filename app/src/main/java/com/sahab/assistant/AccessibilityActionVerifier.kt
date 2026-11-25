@@ -92,8 +92,14 @@ internal class AccessibilityActionVerifier(
         requireSamePackage: Boolean = false,
         actionKind: UniversalInteractionAction = UniversalInteractionAction.NAVIGATE
     ) {
-        verifyResult(actionKind, delayMillis, action) { result ->
-            callback(result.actionAccepted, result.isVerifiedSuccess)
-        }, requireSamePackage
+        verifyResult(
+            actionKind = actionKind,
+            delayMillis = delayMillis,
+            action = action,
+            callback = { result ->
+                callback(result.actionAccepted, result.isVerifiedSuccess)
+            },
+            requireSamePackage = requireSamePackage
+        )
     }
 }
