@@ -150,6 +150,35 @@ class VoiceTaskActionVerifierTest {
     }
 
     @Test
+    fun elementLocalGesturesRequireFreshScreenChangeInSamePackage() {
+        assertTrue(
+            AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
+                "before", "after", "app.one", "app.one", requireSamePackage = true
+            )
+        )
+        assertFalse(
+            AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
+                "before", "after", "app.one", "app.two", requireSamePackage = true
+            )
+        )
+        assertFalse(
+            AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
+                "before", "before", "app.one", "app.one", requireSamePackage = true
+            )
+        )
+        assertFalse(
+            AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
+                null, "after", "app.one", "app.one", requireSamePackage = true
+            )
+        )
+        assertTrue(
+            AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
+                "before", "after", "app.one", "app.two", requireSamePackage = false
+            )
+        )
+    }
+
+    @Test
     fun webNavigationRequiresMatchingHostAndFreshPageEvidence() {
         assertTrue(
             VoiceTaskActionVerifier.webNavigationVerified(
