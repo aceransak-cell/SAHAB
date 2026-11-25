@@ -148,21 +148,6 @@ internal object ScreenVisionMemory {
         return best.first
     }
 
-    private fun overlapCoverage(
-        first: NormalizedScreenRect,
-        second: NormalizedScreenRect
-    ): Float {
-        if (!first.isValid || !second.isValid) return 0f
-        val left = maxOf(first.left, second.left)
-        val top = maxOf(first.top, second.top)
-        val right = minOf(first.right, second.right)
-        val bottom = minOf(first.bottom, second.bottom)
-        val intersection = (right - left).coerceAtLeast(0f) *
-            (bottom - top).coerceAtLeast(0f)
-        val smallerArea = minOf(first.area, second.area)
-        return if (smallerArea > 0f) (intersection / smallerArea).coerceIn(0f, 1f) else 0f
-    }
-
     private fun normalize(value: String): String =
         AccessibilityTargetResolver.normalizeLabel(value)
 }
