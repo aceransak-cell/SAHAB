@@ -71,6 +71,67 @@ class GeminiSearchClientTest {
         assertTrue(answer?.sources.isNullOrEmpty())
     }
 
+
+    @Test
+    fun parsesSuccessfulUrlContextResultAsVerifiedArticleSource() {
+        val response = """
+            {
+              "steps": [
+                {
+                  "type": "url_context_result",
+                  "call_id": "url_call_1",
+                  "result": [
+                    {
+                      "url": "https://example.com/article",
+                      "status": "success",
+                      "title": "Example article"
+                    }
+                  ]
+                },
+                {
+                  "type": "model_output",
+                  "content": [
+                    {"type": "text", "text": "ملخص المقالة."}
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val answer = GeminiSearchClient.parseResponse(response)
+        assertNotNull(answer)
+        assertEquals("ملخص المقالة.", answer?.text)
+        assertEquals("https://example.com/article", answer?.sources?.single()?.url)
+    }
+
+    @Test
+    fun ignoresFailedUrlContextResults() {
+        val response = """
+            {
+              "steps": [
+                {
+                  "type": "url_context_result",
+                  "call_id": "url_call_1",
+                  "is_error": true,
+                  "result": [
+                    {"url": "https://example.com/article", "status": "paywall"}
+                  ]
+                },
+                {
+                  "type": "model_output",
+                  "content": [
+                    {"type": "text", "text": "لا يمكن الوصول إلى المقالة."}
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val answer = GeminiSearchClient.parseResponse(response)
+        assertNotNull(answer)
+        assertTrue(answer?.sources.isNullOrEmpty())
+    }
+
     @Test
     fun malformedResponseDoesNotBecomeAnAnswer() {
         assertNull(GeminiSearchClient.parseResponse("{not-json"))
