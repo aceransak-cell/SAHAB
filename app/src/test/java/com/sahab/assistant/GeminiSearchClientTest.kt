@@ -160,6 +160,57 @@ class GeminiSearchClientTest {
     }
 
     @Test
+    fun articleFallbackNeverBypassesPaywallUnsafeOrFetchError() {
+        val extractedChars = 2_000
+        assertFalse(GeminiSearchClient.shouldUseExtractedArticleFallback(
+            retrievalStatus = "paywall",
+            providerFailure = null,
+            allowFallback = true,
+            extractedChars = extractedChars
+        ))
+        assertFalse(GeminiSearchClient.shouldUseExtractedArticleFallback(
+            retrievalStatus = "unsafe",
+            providerFailure = null,
+            allowFallback = true,
+            extractedChars = extractedChars
+        ))
+        assertFalse(GeminiSearchClient.shouldUseExtractedArticleFallback(
+            retrievalStatus = "error",
+            providerFailure = null,
+            allowFallback = true,
+            extractedChars = extractedChars
+        ))
+    }
+
+    @Test
+    fun articleFallbackIsDisabledForProviderOutageOrIncompleteExtraction() {
+        assertFalse(GeminiSearchClient.shouldUseExtractedArticleFallback(
+            retrievalStatus = null,
+            providerFailure = "خدمة Google Gemini مشغولة أو لم تستجب في الوقت المحدد.",
+            allowFallback = true,
+            extractedChars = 2_000
+        ))
+        assertFalse(GeminiSearchClient.shouldUseExtractedArticleFallback(
+            retrievalStatus = null,
+            providerFailure = null,
+            allowFallback = true,
+            extractedChars = 499
+        ))
+        assertFalse(GeminiSearchClient.shouldUseExtractedArticleFallback(
+            retrievalStatus = null,
+            providerFailure = null,
+            allowFallback = false,
+            extractedChars = 2_000
+        ))
+        assertTrue(GeminiSearchClient.shouldUseExtractedArticleFallback(
+            retrievalStatus = null,
+            providerFailure = null,
+            allowFallback = true,
+            extractedChars = 500
+        ))
+    }
+
+    @Test
     fun articleSourceMustMatchTheExactRequestedHost() {
         assertTrue(GeminiSearchClient.sameHost(
             "https://news.example.com/article",
