@@ -342,3 +342,5 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [x] Route planned ClickScreenElement steps through completion-aware typed tap results and retain task-generation cancellation before continuing.
 
 - [x] Require all requested scroll steps to complete with observed movement before reporting full scroll success; partial movement is ambiguous and never auto-replayed.
+
+- [x] Add completion-aware typed click APIs for Android view IDs and visually grounded bounds with same-app/screen node re-resolution.
