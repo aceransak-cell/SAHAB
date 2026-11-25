@@ -102,6 +102,7 @@ class GeminiSearchClientTest {
         assertNotNull(answer)
         assertEquals("ملخص المقالة.", answer?.text)
         assertEquals("https://example.com/article", answer?.sources?.single()?.url)
+        assertEquals("success", answer?.urlContextResults?.single()?.status)
     }
 
     @Test
@@ -130,6 +131,7 @@ class GeminiSearchClientTest {
         val answer = GeminiSearchClient.parseResponse(response)
         assertNotNull(answer)
         assertTrue(answer?.sources.isNullOrEmpty())
+        assertEquals("paywall", answer?.urlContextResults?.single()?.status)
     }
 
     @Test
