@@ -565,3 +565,52 @@ class TaskActionPostconditionPolicyTest {
         )
     }
 }
+
+
+class SendDispatchPolicyTest {
+    private val target = InteractionTargetSnapshot(
+        packageName = "example.app",
+        windowId = 7,
+        viewIdResourceName = "example.app:id/composer",
+        className = "android.widget.EditText",
+        bounds = InteractionBounds(10, 20, 300, 90),
+        generation = 12L
+    )
+    private val sendControl = InteractionControlSnapshot(
+        packageName = "example.app",
+        windowId = 7,
+        viewIdResourceName = "example.app:id/send",
+        className = "android.widget.Button",
+        bounds = InteractionBounds(310, 20, 350, 70)
+    )
+
+    private fun allowed(
+        packageName: String = "example.app",
+        text: String = "hello",
+        currentTarget: InteractionTargetSnapshot? = target,
+        currentControl: InteractionControlSnapshot? = sendControl,
+        generation: Long = 12L
+    ) = SendDispatchPolicy.canDispatch(
+        expectedPackage = "example.app",
+        currentPackage = packageName,
+        expectedText = "hello",
+        currentText = text,
+        expectedTarget = target,
+        currentTarget = currentTarget,
+        expectedControl = sendControl,
+        currentControl = currentControl,
+        currentGeneration = generation
+    )
+
+    @Test
+    fun sendDispatchRequiresExactPackagePayloadEditorAndControl() {
+        assertTrue(allowed())
+        assertFalse(allowed(packageName = "other.app"))
+        assertFalse(allowed(text = "hello changed"))
+        assertFalse(allowed(currentTarget = target.copy(generation = 13L)))
+        assertFalse(allowed(currentTarget = target.copy(viewIdResourceName = "example.app:id/other")))
+        assertFalse(allowed(currentControl = sendControl.copy(bounds = InteractionBounds(311, 20, 350, 70))))
+        assertFalse(allowed(currentControl = null))
+        assertFalse(allowed(generation = 13L))
+    }
+}
