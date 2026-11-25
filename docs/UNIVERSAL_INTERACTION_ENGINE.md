@@ -634,3 +634,13 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - `InteractionFieldSensitivityPolicy` is now the shared classifier used by the Accessibility focused-editor resolver, automatic field-focus path, legacy focused-editor query, field-observation filter, and IME EditorInfo admission.
 - It rejects recognized password, OTP/verification, payment-card, CVV/CVC, IBAN, and PIN metadata before a field is selected for typing. Password input-type flags are independently rejected in the IME route.
 - The policy inspects hint/description/resource identifiers only transiently. It does not persist or log them. Unknown labels cannot guarantee detection of an OTP field if the target app exposes no semantic signal; this remains a documented platform limitation.
+
+
+### Field-role reuse and postcondition hardening — 2026-11-26
+
+- Added a read-only lookup for field roles previously observed during explicit screen reads. A hint is usable only after at least two observations within 90 days and only for the exact package, installed app version, structural screen signature, and field signature.
+- The search-field resolver may use a matching prior `search` role when the live field no longer exposes a search label. It still requires a unique live Accessibility editor, visible/enabled/non-sensitive state, current focus, matching target identity, and unchanged interaction generation before writing.
+- Learned role evidence is a discovery hint only. It never authorizes typing by itself, is not transferred between apps or app versions, and is not used when the field-to-snapshot mapping is ambiguous.
+- Search verification now compares the visible result list immediately before submission with the list after submission. A non-empty but unchanged old result list is no longer treated as proof that the new search ran.
+- Message-send verification now additionally requires the focused composer to be cleared, alongside a changed screen signature and visible message text. If the composer cannot be inspected or remains populated, the outcome stays unconfirmed and SAHAB does not retry the send.
+- Added pure policy tests for observation freshness/repetition and send/search postconditions. These tests are authored but have not been executed.
