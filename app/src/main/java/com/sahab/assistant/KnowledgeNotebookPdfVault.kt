@@ -11,8 +11,8 @@ import javax.crypto.CipherOutputStream
 import javax.crypto.CipherInputStream
 
 /**
- * Encrypted local PDF intake. This stores the original PDF privately; it does not
- * claim text extraction or Gemini upload support.
+ * Encrypted local PDF vault. Original bytes remain private at rest and are decrypted
+ * only for explicit, consented one-shot Gemini requests.
  */
 internal object KnowledgeNotebookPdfVault {
     data class SavedPdf(val id: String, val displayName: String, val sizeBytes: Long, val sha256: String)
@@ -109,12 +109,21 @@ internal object KnowledgeNotebookPdfVault {
         }
     }.getOrNull()
 
-    fun verify(context: Context, id: String, expectedSha256: String): Boolean {
-        val bytes = readDecrypted(context, id) ?: return false
+    /**
+     * Decrypts and authenticates a PDF, then verifies that its plaintext bytes still
+     * match the SHA-256 recorded when the source was imported.
+     */
+    fun readVerified(context: Context, id: String, expectedSha256: String): ByteArray? {
+        if (!expectedSha256.matches(Regex("[a-fA-F0-9]{64}"))) return null
+        val bytes = readDecrypted(context, id) ?: return null
+        val expected = runCatching { expectedSha256.chunked(2).map { it.toInt(16).toByte() }.toByteArray() }
+            .getOrNull() ?: return null
         val actual = MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it) }
-        return actual.equals(expectedSha256, ignoreCase = true)
+        return bytes.takeIf { MessageDigest.isEqual(actual, expected) }
     }
+
+    fun verify(context: Context, id: String, expectedSha256: String): Boolean =
+        readVerified(context, id, expectedSha256) != null
 
     fun delete(context: Context, id: String) {
         if (!id.matches(Regex("[a-f0-9-]{36}"))) return
