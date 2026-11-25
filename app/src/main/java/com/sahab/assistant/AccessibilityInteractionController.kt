@@ -67,7 +67,10 @@ internal class AccessibilityInteractionController(
         return clickAnyLabel(listOf("بحث", "Search", "Go", "ابحث"))
     }
 
-    fun typeIntoSearchFieldTransaction(value: String): UniversalInteractionResult {
+    fun typeIntoSearchFieldTransaction(
+        value: String,
+        expectedPackage: String? = null
+    ): UniversalInteractionResult {
         fun result(
             outcome: ActionOutcome,
             target: InteractionTargetSnapshot?,
@@ -88,6 +91,11 @@ internal class AccessibilityInteractionController(
         }
         val rootBefore = service.currentApplicationRoot()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
+        if (!expectedPackage.isNullOrBlank() &&
+            rootBefore.packageName?.toString() != expectedPackage
+        ) {
+            return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "SEARCH_PACKAGE_MISMATCH")
+        }
         val candidates = mutableListOf<AccessibilityNodeInfo>()
         AccessibilityNodeQueries.collectEditableCandidates(rootBefore, candidates, 0)
 
