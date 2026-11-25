@@ -422,15 +422,7 @@ class KnowledgeNotebookActivity : Activity() {
             toast("يمكن تحليل ثلاثة ملفات PDF كحد أقصى في السؤال الواحد.")
             return
         }
-        if (selectedText.isNotEmpty() && NotebookQuestionComposer.buildPrompt(
-                notebook.title,
-                "تحقق من جاهزية المصادر",
-                selectedText.map { NotebookPromptSource(it.title, it.content) }
-            ) == null
-        ) {
-            toast("حجم النصوص المحددة يتجاوز حد السؤال؛ قلّل عدد المصادر أو محتواها.")
-            return
-        }
+        // Relevance is evaluated against the actual question after it is entered.
         val questionInput = EditText(this).apply {
             hint = "ما السؤال الذي تريد الإجابة عنه من هذه المصادر؟"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
