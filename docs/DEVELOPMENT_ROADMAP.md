@@ -12,7 +12,8 @@ These requirements are part of the repository's implementation contract, not opt
 
 - [ ] Build native SAHAB notebooks with source registry, selected-source chat, reusable notes and verifiable citations; use Gemini File Search only after explicit upload consent.
 - [ ] Add a provider-neutral research contract for grounded search, URL retrieval, citations, retrieval status, cancellation and usage metadata.
-- [ ] Evaluate DeepSeek, Perplexity Agent API and Claude as optional providers using their latest official search, fetch, multimodal and structured-output APIs; do not silently transmit private notebook or screen data across providers.
+- [ ] Validate the source-level DeepSeek web-search adapter with a user-supplied key, tests and live API/device checks; article URL reading remains Gemini-only.
+- [ ] Evaluate Perplexity Agent API and Claude as optional providers using their latest official search, fetch, multimodal and structured-output APIs; do not silently transmit private notebook or screen data across providers.
 - [ ] Add study guides, reports, flashcards, quizzes, mind-map graph data and spoken summaries while preserving citations.
 - [ ] Do not integrate private Gemini Notebook/NotebookLM endpoints; treat the first-party product as a separate user handoff.
 - [ ] See `docs/SAHAB_RESEARCH_AND_NOTEBOOK_ARCHITECTURE.md` for provider comparison, official references, privacy and sequencing.
