@@ -46,6 +46,7 @@ internal object UniversalInteractionActionMapper {
             SahabCommand.OpenChatGPTAndTermux,
             SahabCommand.ReturnToPreviousApp -> UniversalInteractionAction.OPEN_APP
             is SahabCommand.Navigate -> UniversalInteractionAction.NAVIGATE
+            is SahabCommand.MediaControl -> UniversalInteractionAction.MEDIA_CONTROL
             else -> null
         }
 }
