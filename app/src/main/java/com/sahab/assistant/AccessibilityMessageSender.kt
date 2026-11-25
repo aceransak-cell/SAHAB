@@ -11,17 +11,6 @@ internal class AccessibilityMessageSender(
     private val service: SahabAccessibilityService
 ) {
 
-    private data class SendControlIdentity(
-        val packageName: String,
-        val windowId: Int,
-        val viewId: String,
-        val className: String,
-        val left: Int,
-        val top: Int,
-        val right: Int,
-        val bottom: Int
-    )
-
     private fun findUniqueSendControl(
         root: AccessibilityNodeInfo,
         expectedPackage: String
@@ -66,15 +55,14 @@ internal class AccessibilityMessageSender(
                     val bounds = Rect()
                     clickable.getBoundsInScreen(bounds)
                     if (bounds.width() > 0 && bounds.height() > 0) {
-                        val identity = SendControlIdentity(
+                        val identity = InteractionControlSnapshot(
                             packageName = expectedPackage,
                             windowId = clickable.windowId,
-                            viewId = clickable.viewIdResourceName.orEmpty(),
+                            viewIdResourceName = clickable.viewIdResourceName,
                             className = clickable.className?.toString().orEmpty(),
-                            left = bounds.left,
-                            top = bounds.top,
-                            right = bounds.right,
-                            bottom = bounds.bottom
+                            bounds = InteractionBounds(
+                                bounds.left, bounds.top, bounds.right, bounds.bottom
+                            )
                         )
                         candidates.putIfAbsent(identity, clickable)
                     }
@@ -91,20 +79,17 @@ internal class AccessibilityMessageSender(
         return candidates.values.singleOrNull()
     }
 
-    private fun identityOf(node: AccessibilityNodeInfo): SendControlIdentity? {
+    private fun identityOf(node: AccessibilityNodeInfo): InteractionControlSnapshot? {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
         if (bounds.width() <= 0 || bounds.height() <= 0) return null
-        return SendControlIdentity(
+        return InteractionControlSnapshot(
             packageName = node.packageName?.toString().orEmpty(),
             windowId = node.windowId,
-            viewId = node.viewIdResourceName.orEmpty(),
+            viewIdResourceName = node.viewIdResourceName,
             className = node.className?.toString().orEmpty(),
-            left = bounds.left,
-            top = bounds.top,
-            right = bounds.right,
-            bottom = bounds.bottom
-        )
+            bounds = InteractionBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        ).takeIf { it.isIdentifiable }
     }
 
     fun sendCurrentMessage(
@@ -147,9 +132,19 @@ internal class AccessibilityMessageSender(
         ) return false
 
         val sendCurrent = findUniqueSendControl(rootCurrent, expectedPackage) ?: return false
-        if (identityOf(sendCurrent) != sendIdentityBefore) return false
-        if (service.currentApplicationRoot()?.packageName?.toString() != expectedPackage ||
-            service.currentInteractionGeneration() != targetBefore.generation
+        val currentControl = identityOf(sendCurrent) ?: return false
+        val livePackage = service.currentApplicationRoot()?.packageName?.toString().orEmpty()
+        if (!SendDispatchPolicy.canDispatch(
+                expectedPackage = expectedPackage,
+                currentPackage = livePackage,
+                expectedText = expectedText,
+                currentText = fieldCurrent.text?.toString().orEmpty(),
+                expectedTarget = targetBefore,
+                currentTarget = targetCurrent,
+                expectedControl = sendIdentityBefore,
+                currentControl = currentControl,
+                currentGeneration = service.currentInteractionGeneration()
+            )
         ) return false
 
         return sendCurrent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
