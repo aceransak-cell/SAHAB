@@ -73,6 +73,43 @@ internal object GeminiSearchClient {
         execute(context, prompt, toolType = "google_search", requireSources = true, callback)
     }
 
+    fun answerNotebookQuestion(
+        context: Context,
+        notebookTitle: String,
+        question: String,
+        selectedSources: List<NotebookPromptSource>,
+        callback: (Outcome) -> Unit
+    ) {
+        val prompt = NotebookQuestionComposer.buildPrompt(
+            notebookTitle,
+            question,
+            selectedSources
+        )
+        if (prompt == null) {
+            callback(Outcome.Failure(
+                "تعذر إعداد السؤال: تأكد من تحديد مصادر، وأن السؤال والمحتوى ضمن الحدود المسموحة."
+            ))
+            return
+        }
+        execute(context, prompt, toolType = null, requireSources = false) { outcome ->
+            when (outcome) {
+                is Outcome.Failure -> callback(outcome)
+                is Outcome.Success -> {
+                    val safeText = NotebookQuestionComposer.sanitizeCitationMarkers(
+                        outcome.answer.text,
+                        selectedSources.size
+                    )
+                    if (safeText.isBlank()) {
+                        callback(Outcome.Failure("لم يُرجع Gemini إجابة قابلة للعرض من المصادر المحددة."))
+                    } else {
+                        // Notebook citations are local source indices, not web URLs.
+                        callback(Outcome.Success(Answer(safeText, emptyList())))
+                    }
+                }
+            }
+        }
+    }
+
     fun summarizeArticle(
         context: Context,
         title: String,
