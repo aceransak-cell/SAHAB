@@ -6,14 +6,10 @@ import org.junit.Test
 
 class SahabBrainTest {
     @Test
-    fun googleSearchPlanningUsesJvmSafeUtf8QueryEncoding() {
-        val plan = SahabTaskPlanner.plan("ابحث عن الطقس اليوم")
+    fun googleSearchUsesGroundedSearchCommand() {
         assertEquals(
-            SahabTaskAction.OpenUrl(
-                "https://www.google.com/search?q=%D8%A7%D9%84%D8%B7%D9%82%D8%B3%20%D8%A7%D9%84%D9%8A%D9%88%D9%85",
-                "نتائج البحث"
-            ),
-            plan?.actions?.single()
+            SahabCommand.SearchWeb("الطقس اليوم"),
+            GoogleSearchCommandParser.parse("ابحث عن الطقس اليوم")
         )
     }
 
