@@ -81,3 +81,10 @@ These are source-level privacy and learning controls. They have not been verifie
 - The lookup requires at least two explicit observations and expires evidence after 90 days. Future-dated records, stale records, missing app versions, ambiguous live-node mappings, and sensitive fields are rejected.
 - The only current execution integration is search-field discovery when the app no longer exposes a readable search label. The hint does not authorize a write; the live editor must still pass all current Accessibility, focus, sensitivity, generation, and target-identity checks.
 - No labels, hints, field values, or text are returned from the database lookup. The result is a fixed role enum only.
+
+
+### Search transaction binding (2026-11-26)
+
+- Search field discovery uses transient hint, description and resource-ID metadata; entered field text is not used to decide whether an editor is a search field.
+- Search writes and submissions are constrained to the expected foreground package. Submission rechecks the exact query in one unique focused safe editor and requires the same target snapshot/generation captured by the write transaction.
+- Search result lists are compared in memory before/after submit and are not persisted as learning data. Ambiguous accepted writes are never automatically repeated.
