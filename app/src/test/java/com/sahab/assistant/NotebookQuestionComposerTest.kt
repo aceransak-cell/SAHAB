@@ -37,7 +37,7 @@ class NotebookQuestionComposerTest {
     @Test
     fun removesCitationIndicesThatDoNotExist() {
         assertEqualsText(
-            "الإجابة [1] صحيحة، أما [4] فلا يوجد.",
+            "الإجابة [1] صحيحة، أما فلا يوجد.",
             NotebookQuestionComposer.sanitizeCitationMarkers(
                 "الإجابة [1] صحيحة، أما [9] فلا يوجد.",
                 1
