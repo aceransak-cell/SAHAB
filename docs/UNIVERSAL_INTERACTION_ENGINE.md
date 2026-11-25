@@ -697,3 +697,5 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - Transactional search typing also requires the intended foreground package; no default/unbound route remains. The package constraint is enforced before editor discovery, then the returned target snapshot is mandatory for submission.
 
 - Generic task text entry now captures the foreground package before dispatch and requires that exact package at initial target discovery, pre-write re-resolution and post-write verification. ChatGPT composer transactions additionally require the ChatGPT package; a task cannot drift into another app after a foreground switch.
+
+- Verified scrolling captures the initial app package and screen fingerprint before entering the scroll controller. The controller rejects any mismatch before the first gesture, then keeps every step in that same package and requires all requested steps to complete.
