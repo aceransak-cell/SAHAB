@@ -121,7 +121,8 @@ internal class VoiceAppNavigationCommandExecutor(
                 postconditionVerified = if (foreground) true else null,
                 evidenceFresh = true,
                 evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                reasonCode = if (foreground) "${action}_FOREGROUND" else "${action}_FOREGROUND_NOT_CONFIRMED"
+                reasonCode = if (foreground) "${action}_FOREGROUND" else "${action}_FOREGROUND_NOT_CONFIRMED",
+                action = UniversalInteractionAction.OPEN_APP
             )
             SahabDiagnostics.record(context, action, verification.isVerifiedSuccess)
             if (!verification.isVerifiedSuccess) onUnverified()
@@ -152,7 +153,8 @@ internal class VoiceAppNavigationCommandExecutor(
                             postconditionVerified = if (foreground) true else null,
                             evidenceFresh = true,
                             evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                            reasonCode = if (foreground) "RETURN_PREVIOUS_APP_FOREGROUND" else "RETURN_PREVIOUS_APP_FOREGROUND_NOT_CONFIRMED"
+                            reasonCode = if (foreground) "RETURN_PREVIOUS_APP_FOREGROUND" else "RETURN_PREVIOUS_APP_FOREGROUND_NOT_CONFIRMED",
+                            action = UniversalInteractionAction.OPEN_APP
                         )
                         SahabDiagnostics.record(context, "RETURN_PREVIOUS_APP", verification.isVerifiedSuccess)
                         saveStatus(if (verification.isVerifiedSuccess) {
