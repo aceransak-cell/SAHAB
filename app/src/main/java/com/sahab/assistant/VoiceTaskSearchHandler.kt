@@ -155,24 +155,41 @@ internal class VoiceTaskSearchHandler(
                         saveStatus("نفذت البحث داخل ${opened.label}. أنتظر تحديث النتائج للتحقق منها...")
                         handler.postDelayed({
                             if (!isCurrentTask(generation)) return@postDelayed
-                            val visibleResults = SahabAccessibilityService.readInteractiveResults()
-                            val resultsVerified = VoiceTaskActionVerifier.searchResultsVerified(
-                                submitted = true,
-                                beforeResults = resultsBeforeSubmit,
-                                afterResults = visibleResults
-                            )
+                            val samePackage = SahabAccessibilityService.currentPackage() == installed.packageName
+                            val visibleResults = if (samePackage) {
+                                SahabAccessibilityService.readInteractiveResults()
+                            } else {
+                                emptyList()
+                            }
+                            val resultsVerified = samePackage &&
+                                VoiceTaskActionVerifier.searchResultsVerified(
+                                    submitted = true,
+                                    beforeResults = resultsBeforeSubmit,
+                                    afterResults = visibleResults
+                                )
                             val verification = VoiceTaskActionVerifier.classify(
                                 actionAccepted = true,
                                 postconditionVerified = if (resultsVerified) true else null,
-                                evidenceFresh = true,
-                                evidenceSource = ActionEvidenceSource.SEARCH_RESULTS,
-                                reasonCode = if (resultsVerified) "SEARCH_RESULTS_VISIBLE" else "SEARCH_RESULTS_NOT_CONFIRMED",
+                                evidenceFresh = samePackage,
+                                evidenceSource = if (samePackage) {
+                                    ActionEvidenceSource.SEARCH_RESULTS
+                                } else {
+                                    ActionEvidenceSource.NONE
+                                },
+                                reasonCode = when {
+                                    resultsVerified -> "SEARCH_RESULTS_VISIBLE"
+                                    !samePackage -> "SEARCH_APP_CHANGED_AFTER_SUBMIT"
+                                    else -> "SEARCH_RESULTS_NOT_CONFIRMED"
+                                },
                                 action = UniversalInteractionAction.SEARCH
                             )
-                            val resultMessage = if (verification.isVerifiedSuccess) {
-                                "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
-                            } else {
-                                "نفذت البحث داخل ${opened.label}، لكن لم أتحقق من ظهور نتائج قابلة للقراءة. لن أكرر البحث تلقائياً."
+                            val resultMessage = when {
+                                verification.isVerifiedSuccess ->
+                                    "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
+                                !samePackage ->
+                                    "تغير التطبيق بعد إرسال البحث؛ لم أعتبر نتائج التطبيق الآخر دليلاً على النجاح."
+                                else ->
+                                    "نفذت البحث داخل ${opened.label}، لكن لم أتحقق من ظهور نتائج قابلة للقراءة. لن أكرر البحث تلقائياً."
                             }
                             if (verification.isVerifiedSuccess) onVerifiedSuccess(resultMessage)
                             else finish(resultMessage, null)
