@@ -19,7 +19,7 @@ internal class AccessibilityMessageSender(
             "ارسال", "ارسل", "ارسال الرسالة", "ارسال رسالة",
             "send", "send message", "send a message"
         )
-        val candidates = linkedMapOf<SendControlIdentity, AccessibilityNodeInfo>()
+        val candidates = linkedMapOf<InteractionControlSnapshot, AccessibilityNodeInfo>()
 
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 30 || candidates.size > 20 ||
