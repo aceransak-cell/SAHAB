@@ -42,7 +42,7 @@ internal object GeminiSearchClient {
     private const val MAX_CHUNKS = 20
     private val retryableCodes = setOf(429, 500, 502, 503, 504)
     private val executor = Executors.newFixedThreadPool(2)
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Handler(Looper.getMainLooper()) }
     private val searchGeneration = AtomicLong(0L)
     private val searchRequestIds = AtomicLong(0L)
     private val activeSearchConnections = ConcurrentHashMap<Long, HttpURLConnection>()
