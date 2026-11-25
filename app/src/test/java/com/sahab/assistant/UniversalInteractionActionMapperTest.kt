@@ -81,6 +81,10 @@ class UniversalInteractionActionMapperTest {
                 SahabCommand.MediaControl(SahabCommand.MediaAction.PLAY)
             )
         )
+        assertEquals(
+            UniversalInteractionAction.MEDIA_CONTROL,
+            UniversalInteractionActionMapper.fromCommand(SahabCommand.PlayMusic("song"))
+        )
         assertNull(UniversalInteractionActionMapper.fromCommand(SahabCommand.ReadScreen))
         assertNull(UniversalInteractionActionMapper.fromCommand(SahabCommand.CancelTask))
     }
