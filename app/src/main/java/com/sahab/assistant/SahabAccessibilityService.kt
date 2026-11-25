@@ -241,10 +241,10 @@ class SahabAccessibilityService : AccessibilityService() {
         target: String,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        actionVerifier().verifyResult(
+        actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.LONG_PRESS,
             delayMillis = 850L,
-            action = { longPressByLabel(target) },
+            dispatch = { completed -> interactionController.longPressByLabelAsync(target, completed) },
             callback = callback,
             requireSamePackage = true
         )
@@ -259,10 +259,10 @@ class SahabAccessibilityService : AccessibilityService() {
         destination: String,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        actionVerifier().verifyResult(
+        actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.DRAG,
             delayMillis = 1000L,
-            action = { dragBetweenLabels(source, destination) },
+            dispatch = { completed -> interactionController.dragBetweenLabelsAsync(source, destination, completed) },
             callback = callback,
             requireSamePackage = true
         )
