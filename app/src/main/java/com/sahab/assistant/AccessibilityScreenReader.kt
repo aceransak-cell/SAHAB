@@ -199,7 +199,7 @@ internal class AccessibilityScreenReader(
                 is GeminiScreenVisionClient.Outcome.Failure ->
                     "تعذر إكمال التحليل البصري الإضافي: ${outcome.message}"
             }
-            callback(baseText + "\\n" + extra)
+            callback(baseText + "\n" + extra)
         }
     }
 
