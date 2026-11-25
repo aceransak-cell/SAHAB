@@ -98,6 +98,7 @@ class UniversalInteractionContractTest {
         selectionStart: Int = 0,
         selectionEnd: Int = 0,
         generation: Long = 4L,
+        targetGeneration: Long = generation,
         inputConnectionAvailable: Boolean = true
     ) = InputMethodEditorSnapshot(
         packageName = packageName,
@@ -106,7 +107,7 @@ class UniversalInteractionContractTest {
         selectionStart = selectionStart,
         selectionEnd = selectionEnd,
         sensitivity = sensitivity,
-        target = target(generation = generation),
+        target = target(generation = targetGeneration),
         generation = generation,
         inputConnectionAvailable = inputConnectionAvailable
     )
@@ -139,7 +140,7 @@ class UniversalInteractionContractTest {
     @Test
     fun inputMethodRequiresMatchingLiveTargetAndConnection() {
         assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(packageName = "other.app"), 4))
-        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(generation = 5L), 4))
+        assertFalse(InputMethodRoutePolicy.canCommitText(imeEditor(generation = 5L, targetGeneration = 4L), 4))
         assertFalse(InputMethodRoutePolicy.canCommitText(
             imeEditor(inputConnectionAvailable = false), 4
         ))
