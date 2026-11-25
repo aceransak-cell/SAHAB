@@ -100,11 +100,14 @@ internal class VoiceTaskTextInputHandler(
                 val afterSignature = SahabAccessibilityService.currentScreenSignature()
                 val textAppeared = textToVerify.isNotBlank() &&
                     SahabAccessibilityService.screenContainsText(textToVerify)
+                val composerCleared = SahabAccessibilityService.readFocusedFieldText()
+                    .orEmpty().isBlank()
                 val messageVisible = VoiceTaskActionVerifier.messageSendVerified(
                     beforeSignature,
                     afterSignature,
                     textToVerify,
-                    textAppeared
+                    textAppeared,
+                    composerCleared
                 )
                 val verification = VoiceTaskActionVerifier.classify(
                     actionAccepted = true,
