@@ -127,6 +127,12 @@ internal object GeminiSearchClient {
                 matchingSource != null
             val finalOutcome = when {
                 verifiedRemote -> remote
+                retrieval?.status == "paywall" ->
+                    Outcome.Failure("أفادت Google أن المقالة محمية باشتراك أو تسجيل دخول. لن أتجاوز الحماية أو أقدّم ملخصاً جزئياً.")
+                retrieval?.status == "unsafe" ->
+                    Outcome.Failure("رفضت Google جلب الرابط باعتباره غير آمن؛ لم أستخدم محتواه.")
+                retrieval?.status == "error" ->
+                    Outcome.Failure("تعذر على Google جلب متن المقالة من الرابط. تحقق من الرابط أو افتح نسخة عامة منه.")
                 remote is Outcome.Failure && isProviderUnavailable(remote.message) -> remote
                 allowExtractedTextFallback && extractedBody.length >= MIN_ARTICLE_CHARS ->
                     summarizeExtractedText(
@@ -141,12 +147,6 @@ internal object GeminiSearchClient {
                     Outcome.Failure(
                         "تعذر التحقق من قراءة المقالة عبر Google URL Context، والنص المحلي المستخرج غير كافٍ. " + remote.message
                     )
-                retrieval?.status == "paywall" ->
-                    Outcome.Failure("أفادت Google أن المقالة محمية باشتراك أو تسجيل دخول. لن أتجاوز الحماية أو أقدّم ملخصاً جزئياً.")
-                retrieval?.status == "unsafe" ->
-                    Outcome.Failure("رفضت Google جلب الرابط باعتباره غير آمن؛ لم أستخدم محتواه.")
-                retrieval?.status == "error" ->
-                    Outcome.Failure("تعذر على Google جلب متن المقالة من الرابط. تحقق من الرابط أو افتح نسخة عامة منه.")
                 else ->
                     Outcome.Failure(
                         if (allowExtractedTextFallback) {
