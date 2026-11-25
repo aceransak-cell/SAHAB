@@ -29,7 +29,7 @@ internal object GeminiScreenVisionClient {
     private const val READ_TIMEOUT_MS = 45_000
     private const val MAX_IMAGE_BYTES = 1_600_000
     private val executor = Executors.newSingleThreadExecutor()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Handler(Looper.getMainLooper()) }
 
     fun analyze(
         context: Context,
