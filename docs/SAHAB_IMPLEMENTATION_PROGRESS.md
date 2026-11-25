@@ -1,7 +1,7 @@
 ## P1 continuation — URL Context, complete article coverage and default web search (2026-11-25)
 
 - Google Search is now the default for generic "ابحث عن ..." / "دور عن ..." / "فتش عن ..." web-search requests. Explicit installed-app/current-app search remains routed to the existing app search planner; generic search no longer opens a browser URL.
-- Article summarization now first calls the official Gemini URL Context tool for the public HTTPS article URL. A URL Context result is accepted only when it carries a URL citation on the same host as the requested article.
+- Article summarization now first calls the official Gemini URL Context tool for the public HTTPS article URL. A URL Context result is accepted only when it carries a URL citation on the same host as the requested article. Localhost, private IPv4 ranges, IPv6 literals and local/internal/test hostnames are rejected before any URL is sent to Google.
 - If URL Context cannot verify the article page, SAHAB falls back to the live WebView-extracted article text. The fallback uses paragraph-aware chunks of up to 12,000 characters, summarizes each chunk, and synthesizes the results. It refuses inputs exceeding the bounded 20-chunk ceiling instead of silently truncating a long article.
 - URL Context can be attempted even when the local WebView extraction is incomplete; the local text is required only for fallback.
 - Corrected the article summary screen attribution to identify Gemini rather than calling a remote model summary "local".
