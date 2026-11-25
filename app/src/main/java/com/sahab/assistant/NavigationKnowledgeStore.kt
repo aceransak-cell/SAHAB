@@ -67,7 +67,7 @@ internal object FieldObservationPolicy {
 
     fun fieldSignature(element: ScreenElementSnapshot): String = digest(
         listOf(
-            element.resourceId, element.className, element.windowId,
+            element.id, element.resourceId, element.className, element.windowId,
             if (element.resourceId.isBlank()) element.bounds.left else "",
             if (element.resourceId.isBlank()) element.bounds.top else "",
             if (element.resourceId.isBlank()) element.bounds.right else "",
