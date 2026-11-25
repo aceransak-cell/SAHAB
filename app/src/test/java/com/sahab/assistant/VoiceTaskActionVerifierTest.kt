@@ -97,17 +97,70 @@ class VoiceTaskActionVerifierTest {
     }
 
     @Test
-    fun sendVerificationRequiresChangedSignatureAndVisibleText() {
-        assertTrue(VoiceTaskActionVerifier.messageSendVerified("before", "after", "hello", true))
-        assertFalse(VoiceTaskActionVerifier.messageSendVerified("before", "before", "hello", true))
-        assertFalse(VoiceTaskActionVerifier.messageSendVerified("before", "after", "hello", false))
-        assertFalse(VoiceTaskActionVerifier.messageSendVerified("before", "after", "", true))
+    fun sendVerificationRequiresChangedSignatureVisibleTextAndClearedComposer() {
+        assertTrue(
+            VoiceTaskActionVerifier.messageSendVerified(
+                "before", "after", "hello",
+                textAppearedOnScreen = true,
+                composerCleared = true
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
+                "before", "before", "hello",
+                textAppearedOnScreen = true,
+                composerCleared = true
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
+                "before", "after", "hello",
+                textAppearedOnScreen = true,
+                composerCleared = false
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
+                "before", "after", "hello",
+                textAppearedOnScreen = false,
+                composerCleared = true
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
+                "before", "after", "",
+                textAppearedOnScreen = true,
+                composerCleared = true
+            )
+        )
     }
 
     @Test
-    fun searchVerificationRequiresSubmittedNonEmptyResults() {
-        assertTrue(VoiceTaskActionVerifier.searchResultsVerified(true, 1))
-        assertFalse(VoiceTaskActionVerifier.searchResultsVerified(false, 2))
-        assertFalse(VoiceTaskActionVerifier.searchResultsVerified(true, 0))
+    fun searchVerificationRequiresChangedNonEmptyResultsAfterSubmission() {
+        assertTrue(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                true, emptyList(), listOf("result")
+            )
+        )
+        assertTrue(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                true, listOf("old"), listOf("new")
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                true, listOf("same"), listOf("same")
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                false, emptyList(), listOf("result")
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.searchResultsVerified(
+                true, emptyList(), emptyList()
+            )
+        )
     }
 }
