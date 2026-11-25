@@ -92,6 +92,17 @@ class NavigationKnowledgeSummaryTest {
     }
 
     @Test
+    fun searchFieldDiscoveryUsesMetadataOrExactLearnedSearchRole() {
+        assertTrue(SearchFieldDiscoveryPolicy.isSearchField("android:id/search", null))
+        assertTrue(SearchFieldDiscoveryPolicy.isSearchField("حقل بحث", null))
+        assertTrue(SearchFieldDiscoveryPolicy.isSearchField("", "search"))
+        assertFalse(SearchFieldDiscoveryPolicy.isSearchField("message composer", "message"))
+        assertFalse(SearchFieldDiscoveryPolicy.isSearchField("", "general"))
+        // User-entered text is not part of this policy's input.
+        assertFalse(SearchFieldDiscoveryPolicy.isSearchField("مرحبا كيف حالك", null))
+    }
+
+    @Test
     fun learnedFieldRoleRequiresRepeatedRecentObservationAndRejectsClockRollback() {
         val now = 1_800_000_000_000L
         assertTrue(FieldObservationHintPolicy.isUsable(2, now - 1_000L, now))
