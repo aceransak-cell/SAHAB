@@ -793,3 +793,12 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - Limits: this is OCR of rendered page images, not structural PDF text extraction. It may misread Arabic ligatures, columns, tables, charts, handwriting, low-resolution scans, or rotated pages. It currently processes only the first 20 pages and has no user-selectable page range, per-page retry, cancellation, or visual quality preview. First use may require the existing Tesseract Arabic/English model downloads; those models are size-bounded by the existing OCR engine but are not yet pinned to repository-verified checksums. Password-protected or malformed PDFs may fail in Android PdfRenderer.
 - Local page markers identify the renderer page index, but OCR text remains an imperfect recognition result; page markers are not proof that every extracted word is correct. Gemini-generated citations remain model output and are not independently provider-grounded page citations.
 - No build, unit tests, lint, GitHub Actions, live Gemini request, APK installation, or OnePlus 13 validation was run. The implementation is source-level and uncompiled.
+
+
+## P0 continuation — app-defined Android accessibility action semantics (2026-11-25)
+
+- Extended the live screen snapshot to retain Android app-defined accessibility actions (their action IDs and human-readable labels), rather than discarding every action outside SAHAB's hard-coded standard-action list.
+- Screen reading now exposes those labels as capabilities supplied by the app itself. Such actions also make an otherwise unlabeled node discoverable as interactive.
+- The action ID is explicitly treated as a short-lived handle: it must be re-resolved against the current live node/window before invocation and must never be persisted as a stable control identity.
+- This increment improves semantic discovery; it does not yet invoke custom actions from voice commands, and it does not turn a visual guess into permission to tap. Unknown icon interpretation still needs a general-purpose trained detector or an explicitly consented multimodal provider; the bundled ONNX classifier remains NAV_001-only.
+- No build, unit tests, APK install, provider call, or OnePlus 13 validation was run. Source-only change; compile/runtime behavior remains unverified.
