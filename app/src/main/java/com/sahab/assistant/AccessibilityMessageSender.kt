@@ -25,7 +25,9 @@ internal class AccessibilityMessageSender(
         ) return false
 
         val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return false
-        if (!field.isEnabled || !field.isVisibleToUser || field.isPassword) return false
+        if (field.packageName?.toString() != packageName ||
+            !field.isEnabled || !field.isVisibleToUser || field.isPassword
+        ) return false
         val currentText = field.text?.toString().orEmpty()
         if (currentText.isBlank() || (expectedText != null && currentText != expectedText)) return false
 
