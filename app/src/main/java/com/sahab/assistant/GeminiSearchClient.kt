@@ -446,9 +446,7 @@ internal object GeminiSearchClient {
     private fun sameHost(first: String, second: String): Boolean = runCatching {
         val firstHost = URI(first).host ?: return false
         val secondHost = URI(second).host ?: return false
-        firstHost.equals(secondHost, ignoreCase = true) ||
-            firstHost.endsWith("." + secondHost, ignoreCase = true) ||
-            secondHost.endsWith("." + firstHost, ignoreCase = true)
+        firstHost.equals(secondHost, ignoreCase = true)
     }.getOrDefault(false)
 
     internal fun isSafeHttpsUrl(value: String): Boolean = runCatching {
@@ -467,6 +465,12 @@ internal object GeminiSearchClient {
         ) return false
 
         val labels = host.split('.')
+        if (labels.any { label ->
+                label.isBlank() ||
+                    label.length > 63 ||
+                    !label.matches(Regex("[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"))
+            }) return false
+
         val numericAddressLike = labels.all {
             it.matches(Regex("(?i)(?:[0-9]+|0x[0-9a-f]+)"))
         }
@@ -479,12 +483,24 @@ internal object GeminiSearchClient {
         if (ip.any { it !in 0..255 }) return false
         val first = ip[0]
         val second = ip[1]
-        return first !in setOf(0, 10, 127) &&
-            !(first == 169 && second == 254) &&
-            !(first == 172 && second in 16..31) &&
-            !(first == 192 && second == 168) &&
-            !(first == 100 && second in 64..127) &&
-            first < 224
+        val third = ip[2]
+        val fourth = ip[3]
+        val nonPublicRange =
+            first == 0 ||
+            first == 10 ||
+            first == 127 ||
+            (first == 100 && second in 64..127) ||
+            (first == 169 && second == 254) ||
+            (first == 172 && second in 16..31) ||
+            (first == 192 && second == 168) ||
+            (first == 192 && second == 0) ||
+            (first == 192 && second == 88 && third == 99) ||
+            (first == 198 && second in 18..19) ||
+            (first == 198 && second == 51 && third == 100) ||
+            (first == 203 && second == 0 && third == 113) ||
+            first >= 224 ||
+            (first == 255 && second == 255 && third == 255 && fourth == 255)
+        return !nonPublicRange
     }
 
     private fun hostOf(value: String): String =
