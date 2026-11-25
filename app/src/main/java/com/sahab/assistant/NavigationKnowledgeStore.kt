@@ -134,6 +134,16 @@ internal object FieldObservationHintPolicy {
             nowMillis - lastSeenAt <= MAX_AGE_MILLIS
 }
 
+/** Conservative semantic gate for search-editor discovery. */
+internal object SearchFieldDiscoveryPolicy {
+    private val SEARCH_TERMS = listOf("search", "بحث", "ابحث", "query", "find")
+
+    fun isSearchField(semanticMetadata: String, observedRole: String?): Boolean {
+        val normalized = semanticMetadata.lowercase()
+        return SEARCH_TERMS.any(normalized::contains) || observedRole == "search"
+    }
+}
+
 /** Pure promotion policy for app-specific recipes. */
 internal object NavigationRecipePolicy {
     fun recipeId(packageName: String, skillId: String, screenFingerprint: String): String {
