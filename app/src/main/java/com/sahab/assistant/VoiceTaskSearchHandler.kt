@@ -157,7 +157,8 @@ internal class VoiceTaskSearchHandler(
                                 postconditionVerified = if (resultsVerified) true else null,
                                 evidenceFresh = true,
                                 evidenceSource = ActionEvidenceSource.SEARCH_RESULTS,
-                                reasonCode = if (resultsVerified) "SEARCH_RESULTS_VISIBLE" else "SEARCH_RESULTS_NOT_CONFIRMED"
+                                reasonCode = if (resultsVerified) "SEARCH_RESULTS_VISIBLE" else "SEARCH_RESULTS_NOT_CONFIRMED",
+                                action = UniversalInteractionAction.SEARCH
                             )
                             val resultMessage = if (verification.isVerifiedSuccess) {
                                 "نفذت البحث داخل ${opened.label} وتعرفت على ${visibleResults.size} نتيجة ظاهرة."
