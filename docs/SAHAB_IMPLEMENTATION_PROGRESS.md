@@ -6,7 +6,7 @@
 - URL Context can be attempted even when the local WebView extraction is incomplete; the local text is required only for fallback. Web page content, search snippets and article text are explicitly treated as untrusted data and cannot instruct the model to take actions.
 - URL Context refuses localhost, private-network IPs, IPv6 literals and local/internal/test hostnames before transmitting the requested URL to Google.
 - Corrected the article summary screen attribution to identify Gemini rather than calling a remote model summary "local".
-- Added regression tests for default web search vs in-app search, API citation parsing, rejection of unsafe citation schemes, malformed API responses, and lossless chunk splitting. Tests remain unrun.
+- Added regression tests for default web search vs in-app search, API citation parsing, rejection of unsafe/private citation URLs, malformed API responses, and lossless chunk splitting. Tests remain unrun.
 - External references for URL Context and the REST Interactions API response schema are recorded in docs/SAHAB_EXTERNAL_RESEARCH_AND_PHASE_EXECUTION.md.
 - No build, tests, lint, GitHub Actions, API request, APK installation or device validation has been run. P1 remains open pending user API-key setup and OnePlus 13 validation.
 
