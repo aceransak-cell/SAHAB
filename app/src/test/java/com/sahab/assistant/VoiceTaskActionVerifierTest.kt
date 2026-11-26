@@ -569,3 +569,16 @@ class MessageSendPostconditionPolicyTest {
         )
     }
 }
+
+
+class ForegroundAppLaunchPolicyTest {
+    @org.junit.Test
+    fun doesNotRelaunchAnAppAlreadyInTheForeground() {
+        org.junit.Assert.assertFalse(ForegroundAppLaunchPolicy.shouldLaunch(isTargetForeground = true))
+    }
+
+    @org.junit.Test
+    fun launchesAnInstalledAppWhenItIsNotInTheForeground() {
+        org.junit.Assert.assertTrue(ForegroundAppLaunchPolicy.shouldLaunch(isTargetForeground = false))
+    }
+}
