@@ -731,7 +731,7 @@ class SahabAccessibilityService : AccessibilityService() {
             val livePackage = root?.packageName?.toString()
             val found = root != null &&
                 !livePackage.isNullOrBlank() &&
-                (pinnedPackage == null || livePackage == pinnedPackage) &&
+                AccessibilityTargetWaitPolicy.matchesExpectedPackage(pinnedPackage, livePackage) &&
                 AccessibilityTargetResolver.resolveUnique(
                     root,
                     wanted,
