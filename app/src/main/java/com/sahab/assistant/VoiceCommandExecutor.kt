@@ -73,7 +73,7 @@ internal class VoiceCommandExecutor(
                 }
 
                 saveStatus("نفذت ضغطة الإرسال مرة واحدة بناءً على طلبك. أتحقق من ظهور الرسالة...")
-                handler.postDelayed({
+                val verificationScheduled = handler.postDelayed({
                     val sameApp = SahabAccessibilityService.currentPackage() == targetPackage
                     val afterSignature = SahabAccessibilityService.currentScreenSignature()
                     val textVisible = sameApp &&
@@ -114,6 +114,10 @@ internal class VoiceCommandExecutor(
                         else "نُفذت ضغطة الإرسال مرة واحدة، لكن تعذر التحقق من ظهور الرسالة. راجع التطبيق؛ لن أعيد الإرسال تلقائياً."
                     )
                 }, 900L)
+                if (!verificationScheduled) {
+                    SahabDiagnostics.record(context, "EXPLICIT_SEND_VERIFIED", false)
+                    saveStatus("نفذت ضغطة الإرسال مرة واحدة، لكن تعذر جدولة التحقق من النتيجة. راجع التطبيق؛ لن أعيد الإرسال تلقائياً.")
+                }
             }
             SahabCommand.OpenChatGPTAndTermux -> openChatGPTAndTermux()
             is SahabCommand.MediaControl -> {
