@@ -96,6 +96,19 @@ internal class AccessibilityMessageSender(
         ).takeIf { it.isIdentifiable }
     }
 
+    /**
+     * Typed counterpart to the legacy Boolean API. A true dispatch result is
+     * intentionally AMBIGUOUS until the caller observes a fresh send
+     * postcondition; it never means the remote message was delivered.
+     */
+    fun sendCurrentMessageResult(
+        expectedPackage: String,
+        expectedText: String
+    ): ActionVerificationResult =
+        VoiceTaskActionVerifier.messageSendDispatchResult(
+            sendCurrentMessage(expectedPackage, expectedText)
+        )
+
     fun sendCurrentMessage(
         expectedPackage: String,
         expectedText: String
