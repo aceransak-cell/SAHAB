@@ -315,3 +315,26 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 2. Android `Intent.ACTION_SEND`: https://developer.android.com/reference/android/content/Intent#ACTION_SEND — describes delivery to a user-selected receiving activity.
 3. Android AccessibilityService: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
 4. Android AccessibilityNodeInfo: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+
+
+## N12 — Generic analysis of redacted app-tree reports
+
+### Implemented on main
+
+- Added `AccessibilityTreeReportAnalyzer` to validate schema version 1 and parse the bounded N10 report.
+- Produces a generic inventory of exact allowlisted `send` / `search` semantic candidates, visible enabled editable fields, and visible enabled scrollable nodes.
+- Each semantic candidate carries its snapshot path, class, optional resource ID, and the node's clickable/enabled/visible flags.
+- The analyzer distinguishes a metadata-level candidate from a node that is currently clickable, enabled, and visible. Even the latter is only a candidate: it is not proof that the action will succeed or that a message was delivered.
+- The existing local diagnostics dialog now displays candidate counts, metadata-qualified send count, and editable-field count alongside the saved report. The user still chooses whether to share the raw redacted report.
+- Added tests for exact semantic candidate classification, non-actionable candidates, visible editable/scrollable inventory, and malformed/unsupported reports.
+
+### Boundaries
+
+- This is generic report analysis only. It does not create hard-coded WhatsApp/Telegram/ChatGPT adapters, persist package-specific selectors, or automatically click any candidate.
+- A stable app-specific adapter can be proposed only after real reports from the user's installed app versions are reviewed and candidate controls are confirmed on-device.
+- Snapshot paths are diagnostic references, not durable IDs; they must be re-resolved against the current tree and freshly validated before any future action.
+
+### Validation status
+
+- Analyzer, tests, diagnostics summary, and N12 documentation are present on `main`.
+- Build, tests, lint, Actions, APK generation, installation, and runtime validation remain intentionally unrun.
