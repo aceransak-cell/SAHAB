@@ -24,27 +24,37 @@ internal class AccessibilityScrollController(
     private val isServiceActive: () -> Boolean
 ) {
 
-    fun scroll(direction: SahabCommand.Direction, steps: Int): Boolean {
-        if (direction == SahabCommand.Direction.LEFT || direction == SahabCommand.Direction.RIGHT) {
-            return false
-        }
+    /**
+     * Legacy synchronous entry point retained for source compatibility.
+     *
+     * It deliberately dispatches at most one vertical scroll action: this API
+     * has no completion callback and therefore cannot safely chain multiple
+     * actions or claim that the requested number of steps completed. New
+     * callers must use [scrollVerified] and inspect its postcondition.
+     */
+    @Deprecated(
+        message = "Use scrollVerified/scrollVerifiedResult; this API cannot verify completion.",
+        replaceWith = ReplaceWith("scrollVerified(direction, steps, 0.65f, callback)")
+    )
+    fun scroll(direction: SahabCommand.Direction, @Suppress("UNUSED_PARAMETER") steps: Int): Boolean {
+        if (!isServiceActive() ||
+            direction == SahabCommand.Direction.LEFT ||
+            direction == SahabCommand.Direction.RIGHT
+        ) return false
+
         val action = if (direction == SahabCommand.Direction.DOWN) {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
         } else {
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         }
-        var started = false
-        fun performNext(remaining: Int) {
-            val currentRoot = service.currentApplicationRoot() ?: return
-            val scrollable = AccessibilityNodeQueries.findScrollableNode(currentRoot) ?: currentRoot
-            if (!scrollable.performAction(action)) return
-            started = true
-            if (remaining > 1) {
-                handler.postDelayed({ performNext(remaining - 1) }, 450L)
-            }
+        val currentRoot = service.currentApplicationRoot() ?: return false
+        if (!isServiceActive()) return false
+        val scrollable = AccessibilityNodeQueries.findScrollableNode(currentRoot) ?: currentRoot
+        return try {
+            scrollable.performAction(action)
+        } catch (_: Exception) {
+            false
         }
-        performNext(steps.coerceIn(1, 10))
-        return started
     }
 
     fun scrollVerified(
