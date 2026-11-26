@@ -584,10 +584,22 @@ internal class AccessibilityInteractionController(
         }
         fun resolve(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             val matches = ArrayList<AccessibilityNodeInfo>(2)
+            var visitedNodes = 0
+            var traversalTruncated = false
             fun collect(node: AccessibilityNodeInfo, depth: Int) {
-                if (depth > 40 || matches.size > 1 || !node.isVisibleToUser ||
+                if (matches.size > 1 || !node.isVisibleToUser ||
                     !node.isEnabled || node.isPassword
                 ) return
+                if (AccessibilityTargetTraversalPolicy.requiresAbort(
+                        depth = depth,
+                        visitedNodes = visitedNodes,
+                        candidateCount = 0
+                    )
+                ) {
+                    traversalTruncated = true
+                    return
+                }
+                visitedNodes++
                 if (node.packageName?.toString() == packageBefore && node.isClickable) {
                     val bounds = Rect()
                     node.getBoundsInScreen(bounds)
@@ -598,9 +610,11 @@ internal class AccessibilityInteractionController(
                 for (index in 0 until node.childCount) {
                     val child = node.getChild(index) ?: continue
                     collect(child, depth + 1)
+                    if (traversalTruncated || matches.size > 1) return
                 }
             }
             collect(root, 0)
+            if (traversalTruncated) return null
             return matches.singleOrNull()
         }
         val selectedBefore = resolve(rootBefore)
