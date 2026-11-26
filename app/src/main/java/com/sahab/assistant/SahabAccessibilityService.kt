@@ -12,6 +12,11 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
+internal object AccessibilityWindowRootPolicy {
+    fun isApplicationWindow(windowType: Int?): Boolean =
+        windowType == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+}
+
 class SahabAccessibilityService : AccessibilityService() {
     private val scrollHandler = Handler(Looper.getMainLooper())
     private val interactionGenerationTracker = InteractionGenerationTracker()
@@ -66,20 +71,32 @@ class SahabAccessibilityService : AccessibilityService() {
      * keyboard and accessibility overlays even when one of them is active.
      */
     internal fun currentApplicationRoot(): AccessibilityNodeInfo? {
-        val availableWindows = runCatching { windows }.getOrNull()
-        if (availableWindows.isNullOrEmpty()) return rootInActiveWindow
-        return availableWindows
-            .asSequence()
-            .filter {
-                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
-            }
-            .sortedWith(
-                compareByDescending<android.view.accessibility.AccessibilityWindowInfo> { it.isActive }
-                    .thenByDescending { it.isFocused }
-                    .thenByDescending { it.layer }
+        val windowResult = runCatching { windows }
+        if (windowResult.isSuccess) {
+            // An empty successful enumeration is meaningful: do not substitute
+            // the active root, which may belong to the system input method.
+            return windowResult.getOrNull().orEmpty()
+                .asSequence()
+                .filter {
+                    it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+                }
+                .sortedWith(
+                    compareByDescending<android.view.accessibility.AccessibilityWindowInfo> { it.isActive }
+                        .thenByDescending { it.isFocused }
+                        .thenByDescending { it.layer }
+                )
+                .mapNotNull { window -> runCatching { window.root }.getOrNull() }
+                .firstOrNull()
+        }
+
+        // OEM fallback is restricted to a root whose own window is confirmed
+        // as an application window. Unknown/system/IME roots fail closed.
+        val fallbackRoot = rootInActiveWindow ?: return null
+        return fallbackRoot.takeIf {
+            AccessibilityWindowRootPolicy.isApplicationWindow(
+                runCatching { it.window?.type }.getOrNull()
             )
-            .mapNotNull { window -> runCatching { window.root }.getOrNull() }
-            .firstOrNull()
+        }
     }
 
     /**
@@ -88,9 +105,9 @@ class SahabAccessibilityService : AccessibilityService() {
      * point at a system/IME surface while the app editor remains focused.
      */
     internal fun focusedEditableApplicationTarget(): Pair<AccessibilityNodeInfo, AccessibilityNodeInfo>? {
-        val availableWindows = runCatching { windows }.getOrNull()
-        if (!availableWindows.isNullOrEmpty()) {
-            val candidates = availableWindows
+        val windowResult = runCatching { windows }
+        if (windowResult.isSuccess) {
+            val candidates = windowResult.getOrNull().orEmpty()
                 .filter {
                     it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
                 }
@@ -111,9 +128,13 @@ class SahabAccessibilityService : AccessibilityService() {
             return candidates.singleOrNull()
         }
 
-        // OEM fallback is allowed only when window enumeration itself failed.
-        // If Android returned a real window list, never substitute the IME root.
+        // Enumeration failure is the only OEM fallback case, and the active
+        // root must independently prove that it belongs to an app window.
         val root = rootInActiveWindow ?: return null
+        if (!AccessibilityWindowRootPolicy.isApplicationWindow(
+                runCatching { root.window?.type }.getOrNull()
+            )
+        ) return null
         val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return null
         return root to field
     }
@@ -123,18 +144,22 @@ class SahabAccessibilityService : AccessibilityService() {
     ): InteractionTargetSnapshot? {
         if (expectedPackage.isBlank()) return null
         val candidateRoots = mutableListOf<AccessibilityNodeInfo>()
-        try {
-            windows
+        val windowResult = runCatching { windows }
+        if (windowResult.isSuccess) {
+            windowResult.getOrNull().orEmpty()
                 .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
                 .sortedByDescending { it.isActive }
-                .mapNotNullTo(candidateRoots) { it.root }
-        } catch (_: Exception) {
-            // Fall back to rootInActiveWindow below; lack of window enumeration
-            // must not cause an unrelated package to be accepted.
-        }
-        rootInActiveWindow?.let { activeRoot ->
-            if (candidateRoots.none { it.windowId == activeRoot.windowId }) {
-                candidateRoots.add(activeRoot)
+                .mapNotNullTo(candidateRoots) { runCatching { it.root }.getOrNull() }
+        } else {
+            // Only use the OEM fallback when enumeration failed, and only if
+            // the active root's own window type confirms an application window.
+            rootInActiveWindow?.let { activeRoot ->
+                if (AccessibilityWindowRootPolicy.isApplicationWindow(
+                        runCatching { activeRoot.window?.type }.getOrNull()
+                    )
+                ) {
+                    candidateRoots.add(activeRoot)
+                }
             }
         }
 
