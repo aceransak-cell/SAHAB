@@ -148,14 +148,15 @@ internal class VoiceTaskActionExecutor(
                     finish("تغير التطبيق أو الشاشة عن هدف المهمة؛ أوقفت النقر دون نقل الأمر إلى نافذة أخرى.", false)
                 } else {
                     saveStatus("أبحث عن العنصر الظاهر: ${action.target}...")
-                    SahabAccessibilityService.clickScreenElementVerifiedResult(
-                        action.target, intendedPackage, expectedScreen
+                    SahabAccessibilityService.clickScreenElementWhenAvailableVerifiedResult(
+                        target = action.target,
+                        expectedPackage = intendedPackage
                     ) { verification ->
-                        if (!isCurrentTask(generation)) return@clickScreenElementVerifiedResult
+                        if (!isCurrentTask(generation)) return@clickScreenElementWhenAvailableVerifiedResult
                         SahabDiagnostics.record(context, "IN_APP_NAVIGATION", verification.isVerifiedSuccess)
                         when (verification.outcome) {
                             ActionOutcome.VERIFIED_FAILURE ->
-                                finish("لم أجد عنصراً ظاهراً وفريداً باسم ${action.target}. لم أنقر على عنصر بديل.", false)
+                                finish("لم يظهر عنصر فريد باسم ${action.target} ضمن مهلة الانتظار، أو تغيّر التطبيق المستهدف. لم أنقر على عنصر بديل.", false)
                             ActionOutcome.VERIFIED_SUCCESS -> {
                                 if (index + 1 < totalSteps) {
                                     saveStatus("انتقلت داخل التطبيق إلى ${action.target}. أتابع الخطوة التالية...")
