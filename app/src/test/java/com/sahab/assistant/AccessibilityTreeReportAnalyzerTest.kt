@@ -45,6 +45,16 @@ class AccessibilityTreeReportAnalyzerTest {
     }
 
     @Test
+    fun preservesTruncationAndRedactionBoundaries() {
+        val inventory = AccessibilityTreeReportAnalyzer.analyze(
+            """{"schemaVersion":1,"packageName":"com.whatsapp","truncated":true,"redactedSubtreeCount":2,"nodes":[{"id":"n0","class":"android.view.View"}]}"""
+        )!!
+
+        assertTrue(inventory.truncated)
+        assertEquals(2, inventory.redactedSubtreeCount)
+    }
+
+    @Test
     fun rejectsUnsupportedSchemaAndMalformedReports() {
         assertNull(AccessibilityTreeReportAnalyzer.analyze(report("[]", schema = 99)))
         assertNull(AccessibilityTreeReportAnalyzer.analyze("not-json"))
