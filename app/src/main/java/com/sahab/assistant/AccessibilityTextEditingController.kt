@@ -836,11 +836,33 @@ internal class AccessibilityTextEditingController(
             )
         }
         val current = field.text?.toString().orEmpty()
-        val combined = TextEditingPolicy.append(current, cleanValue)
-            ?: return editFailure(UniversalInteractionAction.APPEND, snapshotFor(field, root), "APPEND_REJECTED_BY_POLICY")
-        val selection = selectionSnapshot(field)
+        // Dictation must behave like typing at the live caret: insert at the
+        // current selection (replacing a selected range), not append to the
+        // end of the field and silently move the user's insertion point.
+        val selection = readSelection(field, current.length)
+            ?: return editFailure(
+                UniversalInteractionAction.APPEND,
+                snapshotFor(field, root),
+                "APPEND_SELECTION_UNAVAILABLE"
+            )
+        val insertionStart = minOf(selection.first, selection.second)
+        val expected = TextEditingPolicy.insertAtSelection(
+            current, cleanValue, selection.first, selection.second
+        ) ?: return editFailure(
+            UniversalInteractionAction.APPEND,
+            snapshotFor(field, root),
+            "APPEND_REJECTED_BY_POLICY"
+        )
+        if (expected.length > 10_000) {
+            return editFailure(
+                UniversalInteractionAction.APPEND,
+                snapshotFor(field, root),
+                "APPEND_LENGTH_LIMIT_EXCEEDED"
+            )
+        }
         return applyVerifiedTextEditTransaction(
-            field, current, combined, combined.length, selection.first, selection.second,
+            field, current, expected, insertionStart + cleanValue.length,
+            selection.first, selection.second,
             UniversalInteractionAction.APPEND, "APPEND_TEXT"
         )
     }
