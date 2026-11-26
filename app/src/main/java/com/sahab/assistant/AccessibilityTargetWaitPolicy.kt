@@ -17,4 +17,9 @@ internal object AccessibilityTargetWaitPolicy {
 
     fun pollIntervalMillis(requested: Long): Long =
         requested.coerceIn(MIN_POLL_INTERVAL_MILLIS, MAX_POLL_INTERVAL_MILLIS)
+
+    fun matchesExpectedPackage(expected: String?, actual: String?): Boolean {
+        val pinned = expected?.takeIf { it.isNotBlank() } ?: return true
+        return actual == pinned
+    }
 }
