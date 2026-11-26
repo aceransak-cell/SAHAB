@@ -281,3 +281,37 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 2. Android `AccessibilityService`: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
 3. Android accessibility service guide: https://developer.android.com/guide/topics/ui/accessibility/service
 4. Android accessibility views guide (privacy implications of hierarchy access): https://developer.android.com/guide/topics/ui/accessibility/views/service
+
+
+## N11 — User-armed app capture and local report sharing
+
+### Implemented on main
+
+- Added `AccessibilityDiagnosticCaptureCoordinator` with a strict one-shot capture request. Only the three explicitly supported package targets can be armed: WhatsApp (`com.whatsapp`), Telegram (`org.telegram.messenger`), and ChatGPT (`com.openai.chatgpt`).
+- The user starts capture from the existing **سجل سحاب المحلي** dialog, chooses one of those apps, and SAHAB opens it. The Accessibility service waits for a matching application package and a window-state/content-change event, then captures one bounded, redacted tree and consumes the pending request.
+- The resulting JSON remains in app-private SharedPreferences. It is not sent, copied, logged, or exported automatically.
+- Returning to **سجل سحاب المحلي** displays the captured package and node count. The user must explicitly press **مشاركة التقرير** and select a destination in the Android Sharesheet.
+- The dialog provides an explicit **مسح البيانات المحلية** action to clear the event log, pending capture request, and saved tree report.
+- If the selected app is not installed/launchable, or launch fails, the pending capture is cancelled.
+- Added policy tests for exact package matching and the allowed window event types.
+
+### Safety and interpretation boundaries
+
+- Capture is user-armed and one-shot; it is not continuous monitoring and does not add a background telemetry path.
+- The collector still omits arbitrary node text, content descriptions, and hints; only exact generic labels from the existing allowlist can become semantic tokens. Password and classified sensitive editable subtrees are excluded.
+- The capture is structural evidence, not proof that a control can be activated or that a message was delivered. Each later action must re-resolve and validate a fresh live node before dispatch.
+- The report is stored locally until the user shares or clears it. Sharing through Android's Sharesheet is a user-directed external disclosure; the user chooses the receiving app.
+- A capture may reflect a transitional screen if the app is still rendering when the first eligible event arrives. If that happens, the user can repeat capture after opening the desired screen. The current implementation deliberately does not collect repeated snapshots automatically.
+
+### Validation status
+
+- Added coordinator, service event hook, diagnostics dialog integration, and source-level policy tests.
+- No build, unit tests, lint, GitHub Actions, APK generation, installation, or device-side verification was run.
+- N11 is source-implemented but runtime behavior on the OnePlus device remains unverified. In particular, verify the first matching event timing and that the report is available after returning to SAHAB.
+
+### External references
+
+1. Android Sharesheet guide: https://developer.android.com/develop/ui/compose/sharing/send — uses `ACTION_SEND` and `Intent.createChooser()` to let the user choose a destination.
+2. Android `Intent.ACTION_SEND`: https://developer.android.com/reference/android/content/Intent#ACTION_SEND — describes delivery to a user-selected receiving activity.
+3. Android AccessibilityService: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+4. Android AccessibilityNodeInfo: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
