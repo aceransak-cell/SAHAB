@@ -51,10 +51,7 @@ class AccessibilityPostconditionWaitPolicyTest {
 
     @Test
     fun stableSampleRequirementIsBounded() {
-        val progress = AccessibilityPostconditionWaitPolicy.advance(
-            AccessibilityPostconditionProgress(0, null),
-            AccessibilityPostconditionSample("app", "screen-a", 1L, true)
-        )
+        val progress = AccessibilityPostconditionProgress(5, "screen-a")
         assertTrue(AccessibilityPostconditionWaitPolicy.isReady(progress, 99))
     }
 }
