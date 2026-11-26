@@ -246,3 +246,38 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Android reference: `AccessibilityNodeInfo.refresh()` refreshes the represented view state and returns false when the view is no longer in the tree; `performAction(ACTION_CLICK)` reports whether the action was performed, not message delivery. https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
 - Direct commits to `main`: policy 1a7261d69b077510b9e63988cbda69fc46a9a8f5; sender 2095d8d89785d5f28dc2f88f219005508351c828; tests c8295f90f9ad80697a0a0beae5a5e59070e31253.
 - Source-only checkpoint. No build, tests, lint, GitHub Actions, APK installation, or OnePlus 13 runtime validation was run. WhatsApp, Telegram, and ChatGPT still require real-device accessibility-tree captures before any app-specific compatibility claim.
+
+
+## N10 — Privacy-safe Accessibility tree diagnostics
+
+### Source-level implementation
+
+- Added `AccessibilityTreeDiagnostics`, a bounded depth-first collector for one confirmed application root (maximum 500 nodes and depth 24).
+- Each emitted node contains structural metadata only: snapshot path, depth, class name, validated resource ID, bounds, child count, editable/focused/clickable/enabled/visible/scrollable/checkable/selected flags, and action bit flags.
+- Raw `text`, `contentDescription`, and `hintText` are never serialized. A strict exact-match allowlist can reduce generic control labels (for example Send/Search/Back) to canonical tokens; arbitrary message text, contact names, OTPs, and other labels are omitted.
+- Password nodes and editable nodes classified as anything other than NORMAL are excluded as subtrees and counted as redacted.
+- Resource IDs are length-bounded and accepted only when they match a conservative identifier character set and contain `:id/`.
+- Capture rejects blank or mismatched package names, is bounded, and reports truncation explicitly.
+- Added `SahabAccessibilityService.captureCurrentApplicationTreeDiagnostics()` as an explicit in-memory entry point. It returns JSON to its caller; it does not save files, upload telemetry, or run automatically on accessibility events.
+- Added source-level policy tests for exact label allowlisting, arbitrary-text rejection, resource-ID validation, and traversal limits.
+
+### Important limitations / next device step
+
+- This is a diagnostic capture primitive, not yet a user-facing export screen or an automatic app compatibility database.
+- No WhatsApp, Telegram, or ChatGPT UI tree has been captured from the user's OnePlus device in this session. Therefore no app-specific Send button IDs or compatibility claims are inferred.
+- The capture is intentionally opt-in at the call site. A later UI action should show the target package and node count, require user confirmation, and let the user copy/share the JSON locally.
+- Android notes that Accessibility nodes are a service-facing representation, not necessarily a one-to-one copy of the View hierarchy, and can become stale as the UI changes. Any action must still re-resolve and validate the target immediately before dispatch.
+- Android also warns that window hierarchy access can expose private user information; SAHAB's collector therefore avoids serializing node text and does not persist or transmit the report.
+
+### Validation status
+
+- Source and unit-test files were added to `main`.
+- Build, unit tests, lint, GitHub Actions, APK generation, installation, and OnePlus device capture were not run.
+- N10 is partially implemented: the bounded privacy-safe collector and service entry point exist; interactive export and real-app captures remain pending.
+
+### Primary references
+
+1. Android `AccessibilityNodeInfo`: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+2. Android `AccessibilityService`: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+3. Android accessibility service guide: https://developer.android.com/guide/topics/ui/accessibility/service
+4. Android accessibility views guide (privacy implications of hierarchy access): https://developer.android.com/guide/topics/ui/accessibility/views/service
