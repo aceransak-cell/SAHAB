@@ -312,14 +312,14 @@ internal class AccessibilityActionVerifier(
                 if (condition == true &&
                     AccessibilityPostconditionWaitPolicy.isReady(progress, stableRequired)
                 ) {
-                    finish(VoiceTaskActionVerifier.classify(
+                    finish?.invoke(VoiceTaskActionVerifier.classify(
                         true, true, true, ActionEvidenceSource.SCREEN_SIGNATURE,
                         "ACCESSIBILITY_POSTCONDITION_STABLE", actionKind
                     ))
                     return
                 }
                 if (android.os.SystemClock.uptimeMillis() >= deadline) {
-                    finish(VoiceTaskActionVerifier.classify(
+                    finish?.invoke(VoiceTaskActionVerifier.classify(
                         true, null, false, ActionEvidenceSource.NONE,
                         if (condition == null) "ACCESSIBILITY_POSTCONDITION_UNAVAILABLE"
                         else "ACCESSIBILITY_POSTCONDITION_TIMEOUT",
