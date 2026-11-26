@@ -34,9 +34,21 @@ internal class AccessibilityMessageSender(
         expectedPackage: String
     ): AccessibilityNodeInfo? {
         val candidates = linkedMapOf<InteractionControlSnapshot, AccessibilityNodeInfo>()
+        var visitedNodes = 0
+        var traversalTruncated = false
 
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 30 || candidates.size > 20 ||
+            if (AccessibilityTargetTraversalPolicy.requiresAbort(
+                    depth = depth,
+                    visitedNodes = visitedNodes,
+                    candidateCount = 0
+                )
+            ) {
+                traversalTruncated = true
+                return
+            }
+            visitedNodes++
+            if (candidates.size > 20 ||
                 node.packageName?.toString() != expectedPackage ||
                 !node.isVisibleToUser || !node.isEnabled || node.isPassword
             ) return
@@ -76,10 +88,12 @@ internal class AccessibilityMessageSender(
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
                 collect(child, depth + 1)
+                if (traversalTruncated) return
             }
         }
 
         collect(root, 0)
+        if (traversalTruncated) return null
         return candidates.values.singleOrNull()
     }
 
