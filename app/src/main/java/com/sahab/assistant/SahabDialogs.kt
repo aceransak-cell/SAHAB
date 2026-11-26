@@ -49,9 +49,9 @@ internal object SahabDialogs {
         val report = AccessibilityDiagnosticCaptureCoordinator.savedReport(activity)
         val pendingPackage = AccessibilityDiagnosticCaptureCoordinator.pendingPackage(activity)
         val reportStatus = when {
-            report != null -> "\\n\\nتقرير بنية جاهز: ${report.packageName} · ${report.nodeCount} عنصر."
-            pendingPackage != null -> "\\n\\nبانتظار فتح التطبيق المحدد لالتقاط بنيته: $pendingPackage"
-            else -> "\\n\\nلا يوجد تقرير بنية محفوظ حالياً."
+            report != null -> "\n\nتقرير بنية جاهز: ${report.packageName} · ${report.nodeCount} عنصر."
+            pendingPackage != null -> "\n\nبانتظار فتح التطبيق المحدد لالتقاط بنيته: $pendingPackage"
+            else -> "\n\nلا يوجد تقرير بنية محفوظ حالياً."
         }
         AlertDialog.Builder(activity)
             .setTitle("سجل سحاب المحلي")
