@@ -358,3 +358,12 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Direct commits to `main`: analyzer `3a9a828b92ce3b1e95d16c0dd2a0d23c6295c14b`; regression test `e9796f2578e1281d8b567cc13ccfbcffab76350c`; diagnostics UI `e3b96870cf4697d665858b71dda13e228812a78c`; newline-escape correction `f6639b37b29bacd8f85c2c3b4e3a0d3dd8ca33ce`.
 - GitHub source reads confirmed the analyzer fields, regression assertion and UI warning. No Gradle build, unit tests, lint, GitHub Actions, APK generation, installation, or OnePlus 13 runtime validation was run.
 - Next evidence gate remains real, user-armed reports from the installed WhatsApp, Telegram and ChatGPT versions. The generic analyzer intentionally does not convert structural candidates into executable app-specific selectors without reviewing actual device reports and confirming the live controls.
+
+## N15 — fail closed on legacy unverified scroll chaining (2026-11-26)
+
+- The legacy synchronous `AccessibilityScrollController.scroll` API previously queued up to ten scroll actions with fixed delays and returned after the first accepted action. It could not observe whether each later action moved the screen, and it ignored the requested movement fraction.
+- Changed the compatibility API to dispatch at most one vertical scroll action, check service activity before acting, and return false for horizontal directions or unavailable service state. It is explicitly deprecated because a synchronous Boolean cannot represent asynchronous completion and verified postconditions.
+- Marked the corresponding synchronous service wrappers as deprecated. The primary voice screen-interaction executor already calls `scrollCurrentScreenVerifiedResult`, which uses the bounded verified controller and reports partial/unconfirmed outcomes without automatically replaying the gesture.
+- Direct commits to `main`: controller hardening `cdd4d3c3137fa952efd92a41e1e04bbe3d473b30`; corrected deprecation annotation `8389b3d100ea252b36d45635f6de21241c9fc8d0`; service wrapper deprecations `aed613c7ef534655339a5189b007c8c974b91bc1`.
+- GitHub source reads confirmed the one-dispatch legacy implementation and deprecated service entry points. No Gradle build, tests, lint, Actions, APK generation, installation, or device runtime validation was run.
+- Follow-up: audit all non-service callers of the deprecated synchronous API before removing it. The GitHub code-search endpoint did not return usable call-site results in this pass, so no claim is made that every legacy caller has been eliminated.
