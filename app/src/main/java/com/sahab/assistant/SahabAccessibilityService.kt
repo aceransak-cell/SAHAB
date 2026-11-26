@@ -294,12 +294,16 @@ class SahabAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         removeDiagnosticCaptureOverlay()
+        if (::scrollController.isInitialized) scrollController.cancelActiveOperation()
         if (instance === this) instance = null
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         removeDiagnosticCaptureOverlay()
+        // Complete any in-flight verified-scroll callback before removing its
+        // watchdog/verification messages from the main-thread handler.
+        if (::scrollController.isInitialized) scrollController.cancelActiveOperation()
         scrollHandler.removeCallbacksAndMessages(null)
         interactionGenerationTracker.invalidate()
         TextEditHistory.clear()
