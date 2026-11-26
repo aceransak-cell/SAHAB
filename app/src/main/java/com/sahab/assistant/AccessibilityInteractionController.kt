@@ -76,20 +76,31 @@ internal class AccessibilityInteractionController(
     }
 
     fun clickOrdinal(index: Int): Boolean {
-        val root = service.currentApplicationRoot() ?: return false
-        val selected = AccessibilityOrdinalTargetResolver.resolve(
-            root,
-            index,
-            service.resources.displayMetrics.density,
-            screenFingerprint()
+        val rootBefore = service.currentApplicationRoot() ?: return false
+        val packageBefore = rootBefore.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        if (packageBefore.isBlank() || signatureBefore.isBlank()) return false
+        val selectedBefore = AccessibilityOrdinalTargetResolver.resolve(
+            rootBefore, index, service.resources.displayMetrics.density, signatureBefore
         ) ?: return false
-        if (selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        val expected = controlSnapshot(selectedBefore, boundsOf(selectedBefore)) ?: return false
 
-        val bounds = Rect()
-        selected.getBoundsInScreen(bounds)
+        val rootCurrent = service.currentApplicationRoot() ?: return false
+        if (rootCurrent.packageName?.toString() != packageBefore ||
+            rootCurrent.windowId != expected.windowId || screenFingerprint() != signatureBefore
+        ) return false
+        val selected = AccessibilityOrdinalTargetResolver.resolve(
+            rootCurrent, index, service.resources.displayMetrics.density, signatureBefore
+        ) ?: return false
+        if (!refreshAndValidateTarget(selected, expected, packageBefore, signatureBefore)) return false
+
+        val clicked = selected.isClickable && try {
+            selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        } catch (_: Exception) { false }
+        if (clicked) return true
+        val bounds = boundsOf(selected)
         if (bounds.width() <= 0 || bounds.height() <= 0) return false
-        val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
-        return dispatchTap(path)
+        return dispatchTap(Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) })
     }
 
     fun submitSearch(
@@ -730,32 +741,47 @@ internal class AccessibilityInteractionController(
     }
 
     fun clickByViewId(viewId: String): Boolean {
-        val root = service.currentApplicationRoot() ?: return false
+        val rootBefore = service.currentApplicationRoot() ?: return false
+        val packageBefore = rootBefore.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        if (packageBefore.isBlank() || signatureBefore.isBlank()) return false
         val requestedId = viewId.trim().removePrefix("@id/").removePrefix("id/")
         if (requestedId.isBlank()) return false
-        val qualifiedId = if (requestedId.contains(":id/")) {
-            requestedId
-        } else {
-            "${root.packageName}:id/$requestedId"
-        }
-        val matches = try {
-            root.findAccessibilityNodeInfosByViewId(qualifiedId)
-        } catch (_: Exception) {
-            emptyList()
-        }.filter { it.isVisibleToUser && it.isEnabled && !it.isPassword }
-        if (matches.size != 1) return false
+        val qualifiedId = if (requestedId.contains(":id/")) requestedId else "$packageBefore:id/$requestedId"
 
-        var target: AccessibilityNodeInfo? = matches.first()
-        var depth = 0
-        while (target != null && depth < 8 &&
-            !(target.isClickable && target.isEnabled && target.isVisibleToUser)
-        ) {
-            target = target.parent
-            depth++
+        fun resolveClickable(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (root.packageName?.toString() != packageBefore) return null
+            val matches = try { root.findAccessibilityNodeInfosByViewId(qualifiedId) }
+            catch (_: Exception) { emptyList() }
+                .filter { it.packageName?.toString() == packageBefore &&
+                    it.isVisibleToUser && it.isEnabled && !it.isPassword }
+            if (matches.size != 1) return null
+            var candidate: AccessibilityNodeInfo? = matches.single()
+            var depth = 0
+            while (candidate != null && depth < 8 &&
+                !(candidate.isClickable && candidate.isEnabled && candidate.isVisibleToUser)
+            ) {
+                candidate = candidate.parent
+                depth++
+            }
+            return candidate?.takeIf {
+                it.packageName?.toString() == packageBefore &&
+                    it.isClickable && it.isVisibleToUser && it.isEnabled && !it.isPassword
+            }
         }
-        val clickable = target ?: matches.first()
-        if (!clickable.isVisibleToUser || !clickable.isEnabled) return false
-        return clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+
+        val before = resolveClickable(rootBefore) ?: return false
+        val expected = controlSnapshot(before, boundsOf(before)) ?: return false
+        val rootCurrent = service.currentApplicationRoot() ?: return false
+        if (rootCurrent.packageName?.toString() != packageBefore ||
+            rootCurrent.windowId != expected.windowId || screenFingerprint() != signatureBefore
+        ) return false
+        val current = resolveClickable(rootCurrent) ?: return false
+        if (!refreshAndValidateTarget(current, expected, packageBefore, signatureBefore) ||
+            !current.isClickable
+        ) return false
+        return try { current.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+        catch (_: Exception) { false }
     }
 
     /** Completion-aware variant used by direct voice tap commands. */
@@ -996,13 +1022,24 @@ internal class AccessibilityInteractionController(
     )
 
     private fun clickUniqueMatchingNode(root: AccessibilityNodeInfo, wanted: String): Boolean? {
-        val selected = resolveUniqueScreenTarget(root, wanted) ?: return null
-        if (selected.node.isClickable &&
-            selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-        val path = Path().apply {
-            moveTo(selected.bounds.exactCenterX(), selected.bounds.exactCenterY())
-        }
-        return dispatchTap(path)
+        val packageBefore = root.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        if (packageBefore.isBlank() || signatureBefore.isBlank()) return false
+        val selectedBefore = resolveUniqueScreenTarget(root, wanted) ?: return null
+        val expected = controlSnapshot(selectedBefore.node, selectedBefore.bounds) ?: return false
+        val rootCurrent = service.currentApplicationRoot() ?: return false
+        if (rootCurrent.packageName?.toString() != packageBefore ||
+            rootCurrent.windowId != expected.windowId || screenFingerprint() != signatureBefore
+        ) return false
+        val selected = resolveUniqueScreenTarget(rootCurrent, wanted) ?: return false
+        if (!refreshAndValidateTarget(selected.node, expected, packageBefore, signatureBefore)) return false
+        val clicked = selected.node.isClickable && try {
+            selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        } catch (_: Exception) { false }
+        if (clicked) return true
+        val bounds = boundsOf(selected.node)
+        if (bounds.width() <= 0 || bounds.height() <= 0) return false
+        return dispatchTap(Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) })
     }
 
     private fun boundsOf(node: AccessibilityNodeInfo): Rect =
