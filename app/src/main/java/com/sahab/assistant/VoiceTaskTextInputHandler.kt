@@ -187,7 +187,13 @@ internal class VoiceTaskTextInputHandler(
                     )
                     return
                 }
-                handler.postDelayed(this, 120L)
+                if (!handler.postDelayed(this, 120L)) {
+                    finished = true
+                    finish(
+                        "تعذر جدولة متابعة التحقق من نتيجة الإرسال؛ لم أكرر المحاولة. راجع المحادثة يدوياً.",
+                        null
+                    )
+                }
             }
         }
         if (!handler.post(poll)) {
