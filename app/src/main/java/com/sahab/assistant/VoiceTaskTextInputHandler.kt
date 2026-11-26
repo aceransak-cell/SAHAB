@@ -122,8 +122,7 @@ internal class VoiceTaskTextInputHandler(
                 if (!isCurrentTask(generation)) return@postDelayed
                 val afterSignature = SahabAccessibilityService.currentScreenSignature()
                 val samePackage = SahabAccessibilityService.currentPackage() == targetPackage
-                val textAppeared = samePackage && !identicalMessageAlreadyVisible &&
-                    textToVerify.isNotBlank() &&
+                val textAppeared = samePackage && textToVerify.isNotBlank() &&
                     SahabAccessibilityService.screenContainsText(textToVerify)
                 val composerAfterSend = if (samePackage) {
                     SahabAccessibilityService.readFocusedFieldText()
@@ -137,7 +136,8 @@ internal class VoiceTaskTextInputHandler(
                     afterSignature,
                     textToVerify,
                     textAppeared,
-                    composerCleared
+                    composerCleared,
+                    textAlreadyVisibleBefore = identicalMessageAlreadyVisible
                 )
                 val verification = VoiceTaskActionVerifier.classify(
                     actionAccepted = true,
