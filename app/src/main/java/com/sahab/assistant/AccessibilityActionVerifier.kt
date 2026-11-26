@@ -60,75 +60,39 @@ internal class AccessibilityActionVerifier(
         requireSamePackage: Boolean = false
     ) {
         if (!isCurrentService()) {
-            callback(
-                VoiceTaskActionVerifier.classify(
-                    actionAccepted = false,
-                    postconditionVerified = null,
-                    evidenceFresh = false,
-                    evidenceSource = ActionEvidenceSource.NONE,
-                    reasonCode = "ACCESSIBILITY_SERVICE_UNAVAILABLE",
-                    action = actionKind
-                )
-            )
+            callback(VoiceTaskActionVerifier.classify(
+                false, null, false, ActionEvidenceSource.NONE,
+                "ACCESSIBILITY_SERVICE_UNAVAILABLE", actionKind
+            ))
             return
         }
         val before = screenFingerprint()
         val beforePackage = currentPackage()
         if (!action()) {
-            callback(
-                VoiceTaskActionVerifier.classify(
-                    actionAccepted = false,
-                    postconditionVerified = null,
-                    evidenceFresh = false,
-                    evidenceSource = ActionEvidenceSource.NONE,
-                    reasonCode = "ACCESSIBILITY_ACTION_REJECTED",
-                    action = actionKind
-                )
-            )
+            callback(VoiceTaskActionVerifier.classify(
+                false, null, false, ActionEvidenceSource.NONE,
+                "ACCESSIBILITY_ACTION_REJECTED", actionKind
+            ))
             return
         }
-        handler.postDelayed({
-            if (!isCurrentService()) {
-                callback(
-                    VoiceTaskActionVerifier.classify(
-                        actionAccepted = true,
-                        postconditionVerified = null,
-                        evidenceFresh = false,
-                        evidenceSource = ActionEvidenceSource.NONE,
-                        reasonCode = "ACCESSIBILITY_SERVICE_LIFECYCLE_CHANGED",
-                        action = actionKind
-                    )
+        verifyUntil(
+            actionKind = actionKind,
+            timeoutMillis = delayMillis.coerceAtLeast(250L),
+            pollIntervalMillis = 120L,
+            requiredStableSamples = 2,
+            expectedPackage = if (requireSamePackage) beforePackage else null,
+            allowPackageChange = !requireSamePackage,
+            observeCondition = {
+                AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
+                    beforeSignature = before,
+                    afterSignature = screenFingerprint(),
+                    beforePackage = beforePackage,
+                    afterPackage = currentPackage(),
+                    requireSamePackage = requireSamePackage
                 )
-                return@postDelayed
-            }
-            val after = screenFingerprint()
-            val afterPackage = currentPackage()
-            val samePackage = !beforePackage.isNullOrBlank() &&
-                beforePackage == afterPackage
-            val changed = AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
-                beforeSignature = before,
-                afterSignature = after,
-                beforePackage = beforePackage,
-                afterPackage = afterPackage,
-                requireSamePackage = requireSamePackage
-            )
-            val evidenceFresh = !before.isNullOrBlank() && !after.isNullOrBlank() &&
-                (!requireSamePackage || samePackage)
-            callback(
-                VoiceTaskActionVerifier.classify(
-                    actionAccepted = true,
-                    postconditionVerified = if (changed) true else null,
-                    evidenceFresh = evidenceFresh,
-                    evidenceSource = ActionEvidenceSource.SCREEN_SIGNATURE,
-                    reasonCode = when {
-                        changed -> "ACCESSIBILITY_SCREEN_CHANGE_VERIFIED"
-                        requireSamePackage && !samePackage -> "ACCESSIBILITY_PACKAGE_CHANGED"
-                        else -> "ACCESSIBILITY_SCREEN_CHANGE_UNCONFIRMED"
-                    },
-                    action = actionKind
-                )
-            )
-        }, delayMillis)
+            },
+            callback = callback
+        )
     }
 
     /**
@@ -274,6 +238,7 @@ internal class AccessibilityActionVerifier(
         pollIntervalMillis: Long = 120L,
         requiredStableSamples: Int = 2,
         expectedPackage: String? = null,
+        allowPackageChange: Boolean = false,
         expectedGeneration: Long? = null,
         currentGeneration: () -> Long? = { null },
         observeCondition: () -> Boolean?,
@@ -317,7 +282,7 @@ internal class AccessibilityActionVerifier(
                 }
                 val observedPackage = currentPackage()
                 val observedGeneration = currentGeneration()
-                if ((!initialPackage.isNullOrBlank() && observedPackage != initialPackage) ||
+                if ((!allowPackageChange && !initialPackage.isNullOrBlank() && observedPackage != initialPackage) ||
                     (!expectedPackage.isNullOrBlank() && observedPackage != expectedPackage) ||
                     (initialGeneration != null && observedGeneration != initialGeneration) ||
                     (expectedGeneration != null && observedGeneration != expectedGeneration)
