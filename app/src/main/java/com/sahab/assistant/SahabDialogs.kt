@@ -74,6 +74,23 @@ internal object SahabDialogs {
     }
 
     private fun chooseDiagnosticTarget(activity: Activity, onStatus: (String) -> Unit) {
+        if (!SahabAccessibilityService.isEnabled()) {
+            AlertDialog.Builder(activity)
+                .setTitle("يلزم تفعيل قراءة الشاشة")
+                .setMessage("فعّل خدمة سحاب Accessibility أولاً حتى يظهر زر التقاط بنية الشاشة داخل التطبيق المحدد.")
+                .setPositiveButton("فتح إعدادات الوصول") { _, _ ->
+                    try {
+                        activity.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        )
+                    } catch (_: Exception) {
+                        onStatus("تعذر فتح إعدادات الوصول.")
+                    }
+                }
+                .setNegativeButton("إلغاء", null)
+                .show()
+            return
+        }
         val targets = AccessibilityDiagnosticCaptureCoordinator.supportedTargets
         val available = targets.filter { target ->
             runCatching {
