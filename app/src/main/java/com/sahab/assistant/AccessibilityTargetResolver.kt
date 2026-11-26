@@ -49,7 +49,16 @@ internal object AccessibilityTargetResolver {
                 if (selected.isVisibleToUser && !selected.isPassword && selected.isEnabled &&
                     bounds.width() >= minTouch && bounds.height() >= minTouch
                 ) {
-                    val identity = "${bounds.left}:${bounds.top}:${bounds.right}:${bounds.bottom}"
+                    val identity = AccessibilityTargetIdentityPolicy.create(
+                        packageName = selected.packageName?.toString(),
+                        windowId = selected.windowId,
+                        className = selected.className?.toString(),
+                        viewId = selected.viewIdResourceName,
+                        left = bounds.left,
+                        top = bounds.top,
+                        right = bounds.right,
+                        bottom = bounds.bottom
+                    )
                     nodes.add(ResolvedAccessibilityTarget(selected, Rect(bounds)))
                     candidates.add(ScreenTargetMatcher.Candidate(
                         label = label,
