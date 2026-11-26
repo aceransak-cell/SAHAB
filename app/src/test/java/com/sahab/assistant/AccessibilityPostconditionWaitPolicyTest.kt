@@ -30,6 +30,16 @@ class AccessibilityPostconditionWaitPolicyTest {
     }
 
     @Test
+    fun packageOrGenerationChangeRestartsStabilityWindow() {
+        val progress = AccessibilityPostconditionWaitPolicy.advance(
+            AccessibilityPostconditionProgress(2, "screen-a", "app.one", 7L),
+            AccessibilityPostconditionSample("app.two", "screen-a", 8L, true)
+        )
+        assertEquals(1, progress.consecutiveStableSamples)
+        assertFalse(AccessibilityPostconditionWaitPolicy.isReady(progress, 2))
+    }
+
+    @Test
     fun unmetConditionResetsConsecutiveEvidence() {
         val progress = AccessibilityPostconditionWaitPolicy.advance(
             AccessibilityPostconditionProgress(2, "screen-a"),
