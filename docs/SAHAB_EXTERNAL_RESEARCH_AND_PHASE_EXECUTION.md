@@ -367,3 +367,15 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Direct commits to `main`: controller hardening `cdd4d3c3137fa952efd92a41e1e04bbe3d473b30`; corrected deprecation annotation `8389b3d100ea252b36d45635f6de21241c9fc8d0`; service wrapper deprecations `aed613c7ef534655339a5189b007c8c974b91bc1`.
 - GitHub source reads confirmed the one-dispatch legacy implementation and deprecated service entry points. No Gradle build, tests, lint, Actions, APK generation, installation, or device runtime validation was run.
 - Follow-up: audit all non-service callers of the deprecated synchronous API before removing it. The GitHub code-search endpoint did not return usable call-site results in this pass, so no claim is made that every legacy caller has been eliminated.
+
+
+## N16 — serialize verified scrolls and complete callbacks on service teardown (2026-11-26)
+
+- Found a lifecycle hole in the verified asynchronous scroll controller: SahabAccessibilityService.onDestroy() removed all pending Handler messages, but the controller had no cancellation path. If a gesture verification or watchdog was pending, its caller callback could be silently abandoned.
+- The controller now admits only one verified scroll operation at a time. A competing request receives an immediate rejected result rather than overlapping gestures against the same changing screen.
+- Added an explicit active-operation cancellation hook. Both onUnbind() and onDestroy() cancel the active scroll before the service removes Handler callbacks, so the existing finish path completes the callback exactly once with the available evidence (accepted-but-unverified when movement was already dispatched).
+- This is lifecycle serialization, not a shared mutation lease: scrolling does not acquire the editor-target lease because it has no focused-editor mutation target. It is intentionally single-flight within the scroll controller instead.
+- Direct commits to main: controller single-flight/cancellation 64fbd8a3c9ded5276e05532e74b129d5fd59c1ba; service teardown cancellation 5d077428507b8254401ae369d96d6587c75bf690; lazy-property compatibility correction cccd920c4236c62e2e09794a27e2e0645a236924.
+- GitHub source re-reads confirmed the single-flight guard, cancellation hook, callback completion path, and cancellation-before-Handler-removal ordering in both unbind and destroy.
+- Source-only checkpoint. No build, unit tests, lint, GitHub Actions, APK generation, installation, or OnePlus 13 runtime validation was run. The controller callbacks are expected to run on the service main-thread Handler; runtime behavior during OEM-specific accessibility disconnect/rebind still needs device verification.
+- Follow-up: audit all call sites of deprecated synchronous scroll APIs, then continue reviewing cross-engine arbitration for input-method commits, accessibility typing, taps, and navigation without conflating scroll movement with text-target leases.
