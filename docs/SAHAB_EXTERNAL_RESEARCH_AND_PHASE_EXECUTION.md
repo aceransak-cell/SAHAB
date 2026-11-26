@@ -202,3 +202,15 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - This prevents the system keyboard's package from being mistaken for the foreground external application while a third-party app editor is focused.
 - Direct commit to `main`: `548a29549bf3725e2b2b06d9abc785151d03c977`.
 - Source inspection only; no build, tests, lint, APK installation or device validation was run.
+
+
+## N6 — clipboard transactions use application-window targets (2026-11-26)
+
+- Removed direct `rootInActiveWindow` reads from `AccessibilityClipboardController`.
+- Focused-field copy and paste now resolve through `focusedEditableApplicationTarget()` both before dispatch and when revalidating the target. ChatGPT code-block copy resolves and rechecks the ChatGPT application root through `currentApplicationRoot()`.
+- Clipboard actions therefore inherit the same successful-window-enumeration/empty-list and confirmed-`TYPE_APPLICATION` fallback policy introduced in N4, rather than independently trusting the active root.
+- Existing safeguards remain: unique focused editable target, password exclusion, generation/identity/selection checks, a shared interaction lease, clipboard/paste postcondition checks, and no fallback mutation after an accepted-but-unverified paste.
+- Direct commit to `main`: `9fa25cbe396af3acae1cbf99ece8aa1f2544fa47`.
+- Source inspection confirmed zero remaining `rootInActiveWindow` references in this controller. This is not a repository-wide proof that every Accessibility caller follows the policy.
+- External basis: Android documents `rootInActiveWindow` as the root of the window currently active by touch or input focus, while `getWindows()` exposes interactive windows separately; the root must not be assumed to represent the target application without validating its window type. References: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService and https://developer.android.com/reference/android/view/accessibility/AccessibilityWindowInfo.
+- Source-only checkpoint. No build, tests, lint, APK installation, GitHub Actions or OnePlus 13 device validation was run. The controller's end-to-end clipboard behavior still needs runtime validation with the keyboard open and closed, across ChatGPT and third-party apps.
