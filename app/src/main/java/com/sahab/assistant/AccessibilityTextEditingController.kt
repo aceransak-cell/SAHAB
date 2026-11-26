@@ -788,7 +788,7 @@ internal class AccessibilityTextEditingController(
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 90L))
             .build()
-        return service.dispatchGesture(gesture, null, null)
+        return AccessibilityGestureCoordinator.dispatch(service, gesture)
     }
 
     fun screenContainsText(expected: String): Boolean {
