@@ -19,12 +19,20 @@ object ScreenContextMemory {
         val signature = MessageDigest.getInstance("SHA-256")
             .digest(signatureInput.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(
-                "package",
-                root.packageName?.toString()?.takeIf { it.isNotBlank() }
-                    ?: event.packageName?.toString().orEmpty()
-            )
+        val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() }
+            ?: event.packageName?.toString().orEmpty()
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val previousPackage = preferences.getString("package", null)
+        val previousSignature = preferences.getString("signature", null)
+
+        // Learn only same-app structural transitions. User-visible content is
+        // excluded from this fingerprint; the graph is advisory, never an action script.
+        if (previousPackage == packageName && !previousSignature.isNullOrBlank()) {
+            ScreenTransitionGraphMemory.record(context, packageName, previousSignature, signature)
+        }
+
+        preferences.edit()
+            .putString("package", packageName)
             .putString(
                 "window_class",
                 root.className?.toString()?.takeIf { it.isNotBlank() }
