@@ -101,7 +101,7 @@ internal object VoiceTaskActionVerifier {
             currentPackage.isNotBlank() &&
             currentPackage == lastTypedPackage &&
             focusedText.isNotBlank() &&
-            focusedText == lastTypedText.trim()
+            focusedText == lastTypedText
     }
 
     fun messageSendVerified(
