@@ -1,0 +1,115 @@
+# SAHAB — External Accessibility Interaction Research and Implementation
+
+Date: 2026-11-26
+Repository: aceransak-cell/SAHAB
+Branch: main
+Status: source review and bounded traversal improvement committed; build/device validation not run.
+
+## Decision
+
+The Termux-based external-search collector is discontinued. Research and implementation are performed directly against primary public documentation, upstream open-source projects, and SAHAB's current `main` source. No research file is automatically injected into runtime memory.
+
+The objective is a universal Android interaction engine: understand the live screen, resolve a unique target, perform one bounded action, and verify the resulting state. External projects are architectural references, not code to copy wholesale.
+
+## Primary-source findings
+
+### Android Accessibility framework
+
+Official Android documentation establishes these platform contracts:
+
+- An AccessibilityService receives events and can inspect a live hierarchy through AccessibilityNodeInfo when the service declares window-content retrieval.
+- Interactive-window enumeration requires `FLAG_RETRIEVE_INTERACTIVE_WINDOWS` together with `canRetrieveWindowContent=true`; otherwise `getWindows()` may be empty.
+- Android warns that the hierarchy may change at any time and node information can be stale. A target therefore must be re-resolved against fresh evidence before mutation.
+- `AccessibilityNodeInfo.performAction()` returning true means the platform accepted/performed the requested node action; it is not proof that the intended higher-level task (for example, a message delivery) completed.
+- `ACTION_SET_TEXT` uses `ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE`; the node should be editable and should emit a text-changed event when updated.
+- `dispatchGesture()` can cancel gestures already in progress, including gestures from the user or another accessibility service. Its Boolean return reports dispatch acceptance, while the callback reports gesture completion. Completion still does not prove a semantic postcondition.
+
+Official references:
+- https://developer.android.com/guide/topics/ui/accessibility/service
+- https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+- https://developer.android.com/reference/android/accessibilityservice/AccessibilityServiceInfo
+- https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+- https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo.AccessibilityAction
+
+### Open-source automation systems
+
+**OpenATX uiautomator2**
+- Public selectors support resource IDs, text, descriptions and XPath predicates.
+- The API distinguishes waiting for an element, waiting for disappearance, existence checks, click, and text setting.
+- This is useful evidence for a selector contract with explicit timeout and postcondition semantics, not a reason to import Python/ADB runtime infrastructure into SAHAB.
+- Sources:
+  - https://github.com/openatx/uiautomator2
+  - https://github.com/openatx/uiautomator2/blob/master/XPATH.md
+
+**DroidBot**
+- The research describes generating UI-guided inputs from an on-the-fly state-transition model.
+- SAHAB can borrow the idea of learning observed screen transitions, but should not adopt random autonomous tapping. The existing graph remains advisory and does not authorize actions.
+- Paper: https://yuanchun-li.github.io/static/files/ICSE2017_DroidBot.pdf
+- Project: https://github.com/honeynet/droidbot
+
+**AutoX / Auto.js family**
+- SAHAB's existing research checkpoint inspected the public AutoX accessibility bridge, selector and activity-information sources.
+- Relevant architectural lessons are separation between bridge, selector and foreground-app context; bounded hierarchy search; and explicit thread ownership.
+- Upstream source references:
+  - https://github.com/automan-bot/AutoX
+  - https://github.com/automan-bot/AutoX/blob/dev-test/autojs/src/main/java/com/stardust/autojs/core/accessibility/AccessibilityBridge.java
+  - https://github.com/automan-bot/AutoX/blob/dev-test/autojs/src/main/java/com/stardust/autojs/core/accessibility/UiSelector.java
+  - https://github.com/automan-bot/AutoX/blob/dev-test/autojs/src/main/java/com/stardust/autojs/core/activity/ActivityInfoProvider.kt
+- No proprietary Huawei, ColorOS or OxygenOS implementation is claimed or inferred from these public sources.
+
+## Current SAHAB implementation map
+
+The current `main` branch already contains substantial parts of the target architecture:
+
+| Responsibility | Existing SAHAB implementation | Current boundary |
+|---|---|---|
+| Accessibility ownership | `SahabAccessibilityService` | Android permission and OEM lifecycle remain device-dependent |
+| Live screen map | `AccessibilityScreenSnapshotReader`, `ScreenSemanticSnapshot` | Snapshot is bounded and transient; content handling remains privacy-filtered |
+| Spoken target resolution | `AccessibilityTargetResolver`, `ScreenTargetMatcher` | Unique candidate required; traversal now has an explicit node budget |
+| Ordinal targets | `AccessibilityOrdinalTargetResolver` | Contextual result memory is short-lived and screen-bound |
+| Field resolution | `InteractionFieldResolver`, `NavigationKnowledgeStore` | Prior field role is advisory; live identity and sensitivity checks remain mandatory |
+| Mutation routes | Accessibility controller and input-method service | Shared editor-target coordination prevents conflicting writes |
+| Gesture dispatch | `AccessibilityGestureCoordinator` | Serializes SAHAB gestures only; cannot lock out the user or another service |
+| Verification | `AccessibilityActionVerifier`, `VoiceTaskActionVerifier` | Distinguishes accepted, completed, verified, failed and ambiguous outcomes |
+| Learning | `SkillMemory`, `ScreenTransitionGraphMemory` | Learns only from explicit verified outcomes; transition graph is advisory |
+| Diagnostics | `AccessibilityTreeDiagnostics`, report analyzer | Explicit user-initiated export; bounded and privacy-redacted |
+
+## Direct implementation in this checkpoint
+
+### Bounded target-tree traversal
+
+A source audit of `AccessibilityTargetResolver.resolveUnique()` found that its previous stopping condition bounded the number of accepted candidates but did not bound the number of visited nodes. A large tree containing mostly unlabeled or non-actionable nodes could therefore cause excessive recursive traversal even when the candidate list remained empty.
+
+Changes committed directly to `main`:
+
+1. Added `AccessibilityTargetTraversalPolicy` with explicit limits:
+   - maximum depth: 30;
+   - maximum visited nodes: 1,500;
+   - maximum ranked candidates: 180.
+2. Count every reached node, not only nodes that become candidates. Hidden and password nodes are rejected; traversal stops at the fixed budget.
+3. Added pure unit tests for normal admission, depth exhaustion, node-budget exhaustion, candidate-budget exhaustion, hidden nodes and password nodes.
+
+Commits:
+- Resolver hardening: `57e4d34f3a0d059c620585241715983af8bedfee`
+- Policy tests: `62f86c16d66c4f67881fa9f016b41f5829426058`
+
+This is a bounded-search correction, not proof of runtime performance or complete app compatibility.
+
+## Next implementation sequence
+
+1. **One selector contract:** unify label, resource-ID, role, state, window, package and freshness evidence without keeping framework nodes beyond the current interaction.
+2. **Wait and re-resolve:** model `waitFor`, `waitGone`, and `waitForStableState` as bounded asynchronous operations; each poll captures fresh evidence and never carries an old node into the next poll.
+3. **Postcondition registry:** each action type defines a task-specific postcondition (field text/cursor, selected state, dialog appearance, scroll movement, app foreground, etc.). A changed screen signature alone must not verify unrelated actions.
+4. **Multi-window arbitration:** prioritize the correct application window, explicitly classify IME/system overlays, and retain an OEM fallback only when window enumeration is genuinely unavailable.
+5. **Thread and lifecycle ownership:** document which operations run on the service main thread and which use workers; complete all callbacks on unbind/destroy.
+6. **App compatibility evidence:** collect privacy-safe structural reports only with explicit user initiation; do not persist text, labels, screenshots, messages, credentials or clipboard content.
+7. **Learning gate:** promote a reusable recipe only after repeated verified outcomes for the exact app version and screen structure; ambiguous outcomes never train success/failure.
+8. **Validation:** unit tests, Android build, instrumentation, then OnePlus 13 / Android 16 tests across dialogs, IME, nested lists, WebView, Compose, RTL and app overlays. Do not mark the engine complete before these gates pass.
+
+## Validation status
+
+- Repository source was inspected on `main`.
+- Android platform documentation and public upstream project documentation/paper were reviewed.
+- Resolver and unit-test source changes were committed and re-read from GitHub.
+- No Gradle build, unit tests, lint, GitHub Actions, APK generation, installation or OnePlus 13 runtime test was run.
+- External app compatibility and OEM-specific behavior remain unverified.
