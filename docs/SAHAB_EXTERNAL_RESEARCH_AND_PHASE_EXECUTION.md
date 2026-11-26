@@ -523,3 +523,44 @@ The implementation decisions above were cross-checked against these independentl
    https://github.com/automan-bot/AutoX/blob/dev-test/README_en.md
 
 Research conclusion: SAHAB should use fresh selector re-resolution and distinct appearance/disappearance predicates, then require stable repeated observations. A successful `performAction()`, a completed gesture, an empty composer, or a stable screen must not alone be described as remote message delivery. For send, the strongest accessible UI evidence may establish that an outgoing message appeared in the conversation; delivery/read status requires a separate explicit indicator and may not be exposed by the target app.
+
+
+## N23 — typed send flow and stable, same-app UI postcondition (2026-11-26)
+
+### External research used
+
+1. Android Developers — `AccessibilityNodeInfo` documents `ACTION_SET_TEXT`, `findAccessibilityNodeInfosByText()`, `findAccessibilityNodeInfosByViewId()`, and warns that node objects can become out of sync with their backing view hierarchy. SAHAB must inspect fresh roots and avoid treating a retained node as current evidence:
+   https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+2. Android Developers — `AccessibilityService.findFocus()` can locate input/accessibility focus across windows only when the service has the required window-content capability and interactive-window flag; embedded SurfaceView hierarchies can still limit discovery:
+   https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#findFocus(int)
+3. Appium UiAutomator2 — accessibility-based automation waits for the event stream to become idle by default; disabling waits can make interactions faster but risks acting during transitions:
+   https://appium.github.io/appium-uiautomator2-driver/latest/troubleshooting/
+4. Appium UiAutomator2 settings — documents bounded `waitForIdleTimeout` and `waitForSelectorTimeout`; dynamic elements may not be immediately visible, so selector wait is distinct from action dispatch:
+   https://github.com/appium/appium-uiautomator2-driver/blob/master/docs/reference/settings.md
+5. Android Developers — `AccessibilityNodeInfo` exposes the explicit `ACTION_CLICK` and `ACTION_SET_TEXT` action semantics; this is UI control, not remote service acknowledgement:
+   https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+
+### Repository inspection and implementation
+
+- Re-read the live `main` versions of `AccessibilityMessageSender.kt`, `VoiceTaskActionVerifier.kt`, `VoiceTaskTextInputHandler.kt`, `SahabAccessibilityService.kt`, `AccessibilityNodeQueries.kt`, and the existing postcondition wait policy before editing.
+- Found that the only production task sender path still called the legacy Boolean service API and waited once for 900 ms. The Boolean represented dispatch acceptance, not task completion.
+- Added a typed service entry point `sendMessageResult()` and migrated `VoiceTaskTextInputHandler` to it. The legacy Boolean method remains for compatibility, but this task path no longer uses it.
+- Replaced the single 900 ms check with a bounded 3-second observation loop at 120 ms intervals. It requires two consecutive samples with the same package, structural signature, and interaction generation.
+- Added a send-specific predicate: exact message text must be newly visible outside editable fields, the composer must be observably empty, the app package must remain the target package, the interaction generation must remain unchanged, and a fresh nonblank screen signature must exist.
+- The message body is compared transiently through the existing screen query; it is not copied into persistent transition memory or the postcondition progress object.
+- Missing focused composer, unavailable signature, changed package/generation, pre-existing visible text, or timeout leaves the outcome unconfirmed. No retry or second Send is triggered.
+- User-facing success text now says the message text appeared in the conversation UI and explicitly does not claim delivery or read status.
+
+### Direct main commits
+
+- Typed send postcondition policy: `ae4da6607f05e10d27dc6972a08729514103b0c5`
+- Typed service API: `9edc1dacb8a0921ac2794fe41b9afce1ad090e03`
+- Task flow migration to bounded stable observation: `e81f7d25e09b909732fd6668567a5b1f4cd8d353`
+- Remove obsolete structural signature capture: `f0ee2e338fbfa0d1844db40923f3b4a0607c8aa3`
+- Regression tests: `ae9fd3346f5befbff80a1d4e3123d13481de34e4`
+
+### Boundaries
+
+- A newly visible text node plus an empty composer is evidence of a UI-level outgoing message state only. It does not prove server acceptance, network delivery, recipient receipt, or read status.
+- Some apps may not expose an empty focused composer after sending, may hide message content from Accessibility, or may not update the signature. Those cases intentionally remain AMBIGUOUS.
+- No build, unit tests, lint, GitHub Actions, APK generation, installation, or device runtime validation was run. The added tests are source-only and are not claimed to pass.
