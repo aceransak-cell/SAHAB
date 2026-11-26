@@ -113,3 +113,23 @@ This is a bounded-search correction, not proof of runtime performance or complet
 - Resolver and unit-test source changes were committed and re-read from GitHub.
 - No Gradle build, unit tests, lint, GitHub Actions, APK generation, installation or OnePlus 13 runtime test was run.
 - External app compatibility and OEM-specific behavior remain unverified.
+
+
+## Bounded wait and fresh target re-resolution
+
+A follow-up source review found that SAHAB already had completion-aware gesture dispatch and delayed action verification, but it did not expose a reusable bounded wait for a target that appears after navigation, loading, or an app transition.
+
+Changes committed directly to `main`:
+
+1. Added `AccessibilityTargetWaitPolicy` to clamp waits to 250–10,000 ms and polling intervals to 50–500 ms (defaults: 3,000 ms and 120 ms).
+2. Added `SahabAccessibilityService.clickLabelWhenAvailableVerifiedResult()`. It polls on the existing main-thread handler, obtains a new application root on every poll, and runs the bounded unique-target resolver only as a readiness probe.
+3. The wait loop never stores an `AccessibilityNodeInfo` between polls. Once a target is observed, it hands off to the existing `clickLabelVerifiedResult()` transaction, which takes a new baseline and resolves the target again immediately before dispatch.
+4. Timeout, invalid query, and service-lifecycle loss return typed non-success outcomes. A readiness match itself is not reported as a successful click.
+5. Added pure policy tests for timeout and polling clamps.
+
+Commits:
+- Wait bounds and policy tests: `2a3b78ef74ca5405c007a69f2290104438834da4`, `c4c954e3a7f07d5c125914a642b2fbc6c0e8e2c1`
+- Service wait/re-resolve flow: `137e1d55d8d1538cf78771895c282e57823fa41c`
+- Single-callback handoff correction: `2ebf6dc0bb130f3b9923e18e3efa29434e7e8a18`
+
+The new service entry point is additive; existing immediate click behavior is unchanged. This checkpoint does not yet wire wait mode into every voice-command route, and it does not claim that a screen change proves the intended task postcondition.
