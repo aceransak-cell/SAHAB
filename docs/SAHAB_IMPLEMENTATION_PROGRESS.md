@@ -879,3 +879,16 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
   - LauncherApps.startMainActivity() is the Android API for launching a main activity in a specified user profile: https://developer.android.com/reference/android/content/pm/LauncherApps#startMainActivity(android.content.ComponentName,android.os.UserHandle,android.graphics.Rect,android.os.Bundle)
   - Android background activity starts remain restricted; SAHAB must report a rejected launch rather than claim success or bypass system policy: https://developer.android.com/guide/components/activities/secure-bal
 - Verification boundary: the source files were re-fetched after edits and their expected guards/paths were checked. No local Android SDK/Gradle execution was available through this GitHub editing connection, and the GitHub toolset exposed workflow-run inspection/retry but no workflow-dispatch action. Therefore no build, unit tests, lint, APK creation, install, or OnePlus 13 runtime test was run. The repository workflows inspected are workflow_dispatch-only, so commits do not automatically build the app. These changes remain source-level and must not be described as device-verified.
+
+
+## P0 continuation — reject incomplete target scans (2026-11-26)
+
+- A follow-up review found that `AccessibilityTargetResolver.resolveUnique` enforced depth/node/candidate limits but could still pass the candidates collected before a limit was reached to `ScreenTargetMatcher`. That partial list could incorrectly appear unique even though unvisited branches might contain another matching control.
+- Added an explicit traversal-truncation state. Exhausting depth, visited-node, or candidate budgets now invalidates the entire target resolution; hidden and password nodes remain ordinary exclusions rather than being misclassified as budget exhaustion.
+- Applied the same bounded, fail-closed traversal rule to Send-control discovery and exact-bounds target discovery. Neither can return a result from a truncated tree.
+- Added policy tests covering depth, node-count and candidate-count exhaustion.
+- External engineering references: Android documents that `AccessibilityNodeInfo.refresh()` returns false when its represented view is no longer in the tree, and that accessibility nodes represent a changing UI hierarchy. A successful `performAction()` only reports that the requested action was performed; the app-level postcondition still requires separate verification.
+  - https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#refresh()
+  - https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#performAction(int)
+  - https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#getRootInActiveWindow()
+- Source-level change only. No Gradle build, unit tests, lint, APK install, or OnePlus 13 runtime validation was run.
