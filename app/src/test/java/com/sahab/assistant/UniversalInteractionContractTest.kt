@@ -646,3 +646,29 @@ class OneShotSendAttemptGateTest {
         assertFalse(gate.tryConsume())
     }
 }
+
+class MessageSendFreshnessPolicyTest {
+    @Test
+    fun previouslyVisibleIdenticalTextCannotProveTheNewSend() {
+        assertTrue(
+            VoiceTaskActionVerifier.messageSendVerified(
+                beforeSignature = "before",
+                afterSignature = "after",
+                textToVerify = "hello",
+                textAppearedOnScreen = true,
+                composerCleared = true,
+                textAlreadyVisibleBefore = false
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
+                beforeSignature = "before",
+                afterSignature = "after",
+                textToVerify = "hello",
+                textAppearedOnScreen = true,
+                composerCleared = true,
+                textAlreadyVisibleBefore = true
+            )
+        )
+    }
+}
