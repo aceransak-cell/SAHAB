@@ -34,8 +34,8 @@ class TextEditingPolicyTest {
     @Test
     fun dictationInsertionUsesTheActiveCaretAndReplacesOnlySelectedText() {
         assertEquals("hello brave world", TextEditingPolicy.insertAtSelection("hello world", "brave ", 6, 6))
-        assertEquals("hello brave world", TextEditingPolicy.insertAtSelection("hello world", "brave ", 6, 11))
-        assertEquals("hello brave world", TextEditingPolicy.insertAtSelection("hello world", "brave ", 11, 6))
+        assertEquals("hello brave ", TextEditingPolicy.insertAtSelection("hello world", "brave ", 6, 11))
+        assertEquals("hello brave ", TextEditingPolicy.insertAtSelection("hello world", "brave ", 11, 6))
     }
 
     @Test
