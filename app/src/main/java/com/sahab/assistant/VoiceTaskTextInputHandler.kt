@@ -115,7 +115,7 @@ internal class VoiceTaskTextInputHandler(
         val textVisibleBefore = SahabAccessibilityService.screenContainsText(textToVerify)
         val dispatch = SahabAccessibilityService.sendMessageResult(targetPackage, focusedText)
         if (!dispatch.actionAccepted) {
-            finish("رفض التطبيق طلب النقر على الإرسال؛ أوقفت المهمة ولم أكرر المحاولة.", false)
+            finish("تعذر تنفيذ طلب الإرسال (${dispatch.reasonCode})؛ أوقفت المهمة ولم أكرر المحاولة.", false)
             return
         }
 
@@ -190,6 +190,9 @@ internal class VoiceTaskTextInputHandler(
                 handler.postDelayed(this, 120L)
             }
         }
-        handler.post(poll)
+        if (!handler.post(poll)) {
+            finished = true
+            finish("تعذر بدء التحقق من نتيجة الإرسال؛ لم أكرر المحاولة. راجع المحادثة يدوياً.", null)
+        }
     }
 }
