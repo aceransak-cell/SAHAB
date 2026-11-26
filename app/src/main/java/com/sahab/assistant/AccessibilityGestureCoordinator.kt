@@ -56,7 +56,10 @@ internal object AccessibilityGestureCoordinator {
         val watchdog = Runnable { finish(lease, completed, callback, false) }
         fun complete(success: Boolean) = finish(lease, completed, callback, success)
 
-        mainHandler.postDelayed(watchdog, timeoutMillis.coerceIn(500L, 15_000L))
+        if (!mainHandler.postDelayed(watchdog, timeoutMillis.coerceIn(500L, 15_000L))) {
+            complete(false)
+            return false
+        }
         val accepted = try {
             service.dispatchGesture(
                 gesture,
