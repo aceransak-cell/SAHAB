@@ -288,12 +288,12 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 ### Implemented on main
 
 - Added `AccessibilityDiagnosticCaptureCoordinator` with a strict one-shot capture request. Only the three explicitly supported package targets can be armed: WhatsApp (`com.whatsapp`), Telegram (`org.telegram.messenger`), and ChatGPT (`com.openai.chatgpt`).
-- The user starts capture from the existing **سجل سحاب المحلي** dialog, chooses one of those apps, and SAHAB opens it. The Accessibility service waits for a matching application package and a window-state/content-change event, then captures one bounded, redacted tree and consumes the pending request.
+- The user starts capture from the existing **سجل سحاب المحلي** dialog, chooses one of those apps, and SAHAB opens it. The Accessibility service waits for a matching application package and a window-content-change event, then captures one bounded, redacted tree only when at least three nodes are present. A window-state event alone or a smaller transitional tree does not consume the pending request.
 - The resulting JSON remains in app-private SharedPreferences. It is not sent, copied, logged, or exported automatically.
 - Returning to **سجل سحاب المحلي** displays the captured package and node count. The user must explicitly press **مشاركة التقرير** and select a destination in the Android Sharesheet.
 - The dialog provides an explicit **مسح البيانات المحلية** action to clear the event log, pending capture request, and saved tree report.
 - If the selected app is not installed/launchable, or launch fails, the pending capture is cancelled.
-- Added policy tests for exact package matching and the allowed window event types.
+- Pending requests expire after five minutes. Added policy tests for exact package matching, the content-change-only event gate, and the minimum three-node threshold.
 
 ### Safety and interpretation boundaries
 
