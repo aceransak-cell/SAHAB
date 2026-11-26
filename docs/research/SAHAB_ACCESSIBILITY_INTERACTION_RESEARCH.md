@@ -98,7 +98,7 @@ This is a bounded-search correction, not proof of runtime performance or complet
 ## Next implementation sequence
 
 1. **One selector contract:** unify label, resource-ID, role, state, window, package and freshness evidence without keeping framework nodes beyond the current interaction.
-2. **Wait and re-resolve:** model `waitFor`, `waitGone`, and `waitForStableState` as bounded asynchronous operations; each poll captures fresh evidence and never carries an old node into the next poll.
+2. **Wait and re-resolve (partially implemented):** bounded `waitFor` and fresh re-resolution are implemented for label-based click routes in planned tasks and direct Tap commands. `waitGone` and `waitForStableState`, plus broader selector types, remain outstanding.
 3. **Postcondition registry:** each action type defines a task-specific postcondition (field text/cursor, selected state, dialog appearance, scroll movement, app foreground, etc.). A changed screen signature alone must not verify unrelated actions.
 4. **Multi-window arbitration:** prioritize the correct application window, explicitly classify IME/system overlays, and retain an OEM fallback only when window enumeration is genuinely unavailable.
 5. **Thread and lifecycle ownership:** document which operations run on the service main thread and which use workers; complete all callbacks on unbind/destroy.
