@@ -262,6 +262,117 @@ internal class AccessibilityActionVerifier(
         }
     }
 
+    /**
+     * Waits for a caller-defined UI postcondition, requiring repeated samples
+     * from the same screen before reporting success. Package, generation, and
+     * service lifecycle changes terminate the wait as ambiguous; no action is
+     * retried and no UI text is retained by this verifier.
+     */
+    fun verifyUntil(
+        actionKind: UniversalInteractionAction,
+        timeoutMillis: Long = 2_500L,
+        pollIntervalMillis: Long = 120L,
+        requiredStableSamples: Int = 2,
+        expectedPackage: String? = null,
+        expectedGeneration: Long? = null,
+        currentGeneration: () -> Long? = { null },
+        observeCondition: () -> Boolean?,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        if (!isCurrentService()) {
+            callback(VoiceTaskActionVerifier.classify(
+                false, null, false, ActionEvidenceSource.NONE,
+                "ACCESSIBILITY_SERVICE_UNAVAILABLE", actionKind
+            ))
+            return
+        }
+        val initialPackage = currentPackage()
+        val initialGeneration = currentGeneration()
+        if ((!expectedPackage.isNullOrBlank() && initialPackage != expectedPackage) ||
+            (expectedGeneration != null && initialGeneration != expectedGeneration)
+        ) {
+            callback(VoiceTaskActionVerifier.classify(
+                false, null, false, ActionEvidenceSource.NONE,
+                "ACCESSIBILITY_POSTCONDITION_PRECONDITION_CHANGED", actionKind
+            ))
+            return
+        }
+
+        val deadline = android.os.SystemClock.uptimeMillis() +
+            timeoutMillis.coerceIn(250L, 10_000L)
+        val stableRequired = requiredStableSamples.coerceIn(1, 5)
+        val interval = pollIntervalMillis.coerceIn(50L, 500L)
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        var progress = AccessibilityPostconditionProgress(0, null)
+        val poll = object : Runnable {
+            override fun run() {
+                if (finished.get()) return
+                if (!isCurrentService()) {
+                    finish(VoiceTaskActionVerifier.classify(
+                        true, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_SERVICE_LIFECYCLE_CHANGED", actionKind
+                    ))
+                    return
+                }
+                val observedPackage = currentPackage()
+                val observedGeneration = currentGeneration()
+                if ((!initialPackage.isNullOrBlank() && observedPackage != initialPackage) ||
+                    (!expectedPackage.isNullOrBlank() && observedPackage != expectedPackage) ||
+                    (initialGeneration != null && observedGeneration != initialGeneration) ||
+                    (expectedGeneration != null && observedGeneration != expectedGeneration)
+                ) {
+                    finish(VoiceTaskActionVerifier.classify(
+                        true, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_POSTCONDITION_CONTEXT_CHANGED", actionKind
+                    ))
+                    return
+                }
+
+                val condition = try {
+                    observeCondition()
+                } catch (_: Exception) {
+                    null
+                }
+                val signature = screenFingerprint()
+                progress = AccessibilityPostconditionWaitPolicy.advance(
+                    progress,
+                    AccessibilityPostconditionSample(
+                        packageName = observedPackage,
+                        screenSignature = signature,
+                        generation = observedGeneration,
+                        conditionMet = condition == true
+                    )
+                )
+                if (condition == true &&
+                    AccessibilityPostconditionWaitPolicy.isReady(progress, stableRequired)
+                ) {
+                    finish(VoiceTaskActionVerifier.classify(
+                        true, true, true, ActionEvidenceSource.SCREEN_SIGNATURE,
+                        "ACCESSIBILITY_POSTCONDITION_STABLE", actionKind
+                    ))
+                    return
+                }
+                if (android.os.SystemClock.uptimeMillis() >= deadline) {
+                    finish(VoiceTaskActionVerifier.classify(
+                        true, null, false, ActionEvidenceSource.NONE,
+                        if (condition == null) "ACCESSIBILITY_POSTCONDITION_UNAVAILABLE"
+                        else "ACCESSIBILITY_POSTCONDITION_TIMEOUT",
+                        actionKind
+                    ))
+                    return
+                }
+                handler.postDelayed(this, interval)
+            }
+        }
+        fun complete(result: ActionVerificationResult) {
+            if (finished.compareAndSet(false, true)) callback(result)
+        }
+        // Local helper is captured by the polling runnable through this holder.
+        lateinit var finish: (ActionVerificationResult) -> Unit
+        finish = ::complete
+        handler.post(poll)
+    }
+
     /** Compatibility adapter for existing callbacks while callers migrate. */
     fun verify(
         delayMillis: Long,
