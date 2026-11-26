@@ -18,6 +18,14 @@ class AccessibilityGestureLeaseCoordinatorTest {
     }
 
     @Test
+    fun scrollRequiresEveryRequestedStepAndObservedMovement() {
+        assertFalse(ScrollCompletionPolicy.isFullyVerified(2, 0, false))
+        assertFalse(ScrollCompletionPolicy.isFullyVerified(2, 1, true))
+        assertFalse(ScrollCompletionPolicy.isFullyVerified(2, 2, false))
+        assertTrue(ScrollCompletionPolicy.isFullyVerified(2, 2, true))
+    }
+
+    @Test
     fun staleCompletionCannotReleaseANewerGesture() {
         val coordinator = AccessibilityGestureLeaseCoordinator()
         val first = coordinator.acquire()!!
