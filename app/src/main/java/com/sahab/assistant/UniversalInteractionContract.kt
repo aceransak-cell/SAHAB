@@ -146,6 +146,31 @@ internal object SendDispatchPolicy {
 }
 
 /**
+ * Final freshness gate for a resolved Send control immediately before click.
+ * A stale/unrefreshable node, changed identity, or lost explicit semantics fails closed.
+ */
+internal object SendControlFreshnessPolicy {
+    fun canDispatch(
+        refreshSucceeded: Boolean,
+        expectedPackage: String,
+        currentPackage: String,
+        expectedControl: InteractionControlSnapshot?,
+        currentControl: InteractionControlSnapshot?,
+        visible: Boolean,
+        enabled: Boolean,
+        clickable: Boolean,
+        explicitSendSemantics: Boolean
+    ): Boolean =
+        refreshSucceeded &&
+            expectedPackage.isNotBlank() &&
+            currentPackage == expectedPackage &&
+            expectedControl != null &&
+            expectedControl.packageName == expectedPackage &&
+            expectedControl.identifiesSameControl(currentControl) &&
+            visible && enabled && clickable && explicitSendSemantics
+}
+
+/**
  * Per-task one-shot gate for irreversible Send actions.
  *
  * A send attempt consumes the gate before dispatch and remains consumed even
