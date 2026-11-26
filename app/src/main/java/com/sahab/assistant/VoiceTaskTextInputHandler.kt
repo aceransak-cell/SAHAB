@@ -112,7 +112,6 @@ internal class VoiceTaskTextInputHandler(
         val textToVerify = focusedText
         val beforePackage = SahabAccessibilityService.currentPackage()
         val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
-        val beforeSignature = SahabAccessibilityService.currentScreenSignature()
         val textVisibleBefore = SahabAccessibilityService.screenContainsText(textToVerify)
         val dispatch = SahabAccessibilityService.sendMessageResult(targetPackage, focusedText)
         if (!dispatch.actionAccepted) {
