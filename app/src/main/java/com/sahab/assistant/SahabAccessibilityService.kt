@@ -668,7 +668,7 @@ class SahabAccessibilityService : AccessibilityService() {
         pollIntervalMillis: Long = AccessibilityTargetWaitPolicy.DEFAULT_POLL_INTERVAL_MILLIS,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        val pinnedPackage = expectedPackage?.takeIf { it.isNotBlank() }
+        var pinnedPackage = expectedPackage?.takeIf { it.isNotBlank() }
         val wanted = AccessibilityTargetResolver.normalizeLabel(target)
         if (wanted.length < 2) {
             callback(
@@ -729,6 +729,11 @@ class SahabAccessibilityService : AccessibilityService() {
             // that tree. The result is used only as a Boolean readiness check.
             val root = currentApplicationRoot()
             val livePackage = root?.packageName?.toString()
+            // If the caller had no package snapshot, pin to the first live
+            // application root and never follow a later foreground app.
+            if (pinnedPackage.isNullOrBlank() && !livePackage.isNullOrBlank()) {
+                pinnedPackage = livePackage
+            }
             val found = root != null &&
                 !livePackage.isNullOrBlank() &&
                 AccessibilityTargetWaitPolicy.matchesExpectedPackage(pinnedPackage, livePackage) &&
