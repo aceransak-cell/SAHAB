@@ -52,11 +52,17 @@ class SahabAccessibilityService : AccessibilityService() {
             ?: accessibilityEvent.packageName?.toString()?.takeIf { it.isNotBlank() }
 
         interactionGenerationTracker.observeEvent(packageName, invalidatingEvent)
-        if (packageName.isNullOrBlank()) return
+        if (packageName.isNullOrBlank()) {
+            if (root == null) removeDiagnosticCaptureOverlay()
+            return
+        }
 
         // Screen capture and app-focus learning require a live application root;
         // generation invalidation above deliberately does not.
-        val applicationRoot = root ?: return
+        val applicationRoot = root ?: run {
+            removeDiagnosticCaptureOverlay()
+            return
+        }
         val pendingDiagnosticPackage =
             AccessibilityDiagnosticCaptureCoordinator.pendingPackage(this)
         if (pendingDiagnosticPackage == applicationRoot.packageName?.toString()) {
@@ -287,6 +293,7 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        removeDiagnosticCaptureOverlay()
         if (instance === this) instance = null
         return super.onUnbind(intent)
     }
