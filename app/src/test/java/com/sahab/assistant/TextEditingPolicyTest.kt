@@ -32,6 +32,13 @@ class TextEditingPolicyTest {
     }
 
     @Test
+    fun dictationInsertionUsesTheActiveCaretAndReplacesOnlySelectedText() {
+        assertEquals("hello brave world", TextEditingPolicy.insertAtSelection("hello world", "brave ", 6, 6))
+        assertEquals("hello brave world", TextEditingPolicy.insertAtSelection("hello world", "brave ", 6, 11))
+        assertEquals("hello brave world", TextEditingPolicy.insertAtSelection("hello world", "brave ", 11, 6))
+    }
+
+    @Test
     fun resolvesOnlyUniqueOrderedSelectionAnchors() {
         assertEquals(1 to 5, TextEditingPolicy.resolveUniqueRange("a bc d", "a", "d"))
         assertNull(TextEditingPolicy.resolveUniqueRange("a x a y d", "a", "d"))
