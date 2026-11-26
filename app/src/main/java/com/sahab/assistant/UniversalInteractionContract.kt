@@ -146,6 +146,32 @@ internal object SendDispatchPolicy {
 }
 
 /**
+ * Per-task one-shot gate for irreversible Send actions.
+ *
+ * A send attempt consumes the gate before dispatch and remains consumed even
+ * when the result is rejected or ambiguous. Only a separately verified new
+ * text-write step may arm the gate again.
+ */
+internal class OneShotSendAttemptGate {
+    private var consumed = false
+
+    @Synchronized
+    fun tryConsume(): Boolean {
+        if (consumed) return false
+        consumed = true
+        return true
+    }
+
+    @Synchronized
+    fun armAfterVerifiedWrite() {
+        consumed = false
+    }
+
+    @Synchronized
+    fun isConsumed(): Boolean = consumed
+}
+
+/**
  * Live, non-content field capabilities. Unknown sensitivity fails closed.
  * supportedActions is descriptive evidence, not permission to send/submit.
  */
