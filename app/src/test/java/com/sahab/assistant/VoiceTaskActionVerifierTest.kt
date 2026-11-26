@@ -452,3 +452,58 @@ class MessageSendDispatchResultTest {
         assertFalse(result.actionAccepted)
     }
 }
+
+
+class ActionSpecificVerificationEnforcementTest {
+    @Test
+    fun genericScreenChangeCannotVerifyAWrite() {
+        val result = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = true,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.SCREEN_SIGNATURE,
+            reasonCode = "SCREEN_CHANGED",
+            action = UniversalInteractionAction.WRITE
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, result.outcome)
+        assertEquals(ActionEvidenceSource.NONE, result.evidenceSource)
+        assertEquals("ACTION_POSTCONDITION_EVIDENCE_MISMATCH", result.reasonCode)
+        assertFalse(result.isVerifiedSuccess)
+    }
+
+    @Test
+    fun matchingActionEvidenceCanStillVerifySuccess() {
+        val write = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = true,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.FOCUSED_TEXT,
+            reasonCode = "TEXT_MATCH",
+            action = UniversalInteractionAction.WRITE
+        )
+        val launch = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = true,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
+            reasonCode = "APP_FOREGROUND",
+            action = UniversalInteractionAction.OPEN_APP
+        )
+        assertEquals(ActionOutcome.VERIFIED_SUCCESS, write.outcome)
+        assertEquals(ActionOutcome.VERIFIED_SUCCESS, launch.outcome)
+    }
+
+    @Test
+    fun dispatchAcceptanceWithoutPostconditionRemainsAmbiguous() {
+        val result = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = null,
+            evidenceFresh = false,
+            evidenceSource = ActionEvidenceSource.NONE,
+            reasonCode = "DISPATCH_ACCEPTED",
+            action = UniversalInteractionAction.SEND
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, result.outcome)
+        assertFalse(result.isVerifiedSuccess)
+    }
+}
