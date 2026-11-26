@@ -55,7 +55,11 @@ internal object SahabDialogs {
                 val actionableSendCount = inventory?.sendCandidates
                     ?.count { it.actionableByMetadata } ?: 0
                 val editableCount = inventory?.editableFields?.size ?: 0
-                "\n\nتقرير بنية جاهز: ${report.packageName} · ${report.nodeCount} عنصر.\nمرشحو الإرسال: $sendCount · المؤهلون مبدئياً حسب خصائص العقدة: $actionableSendCount · حقول الكتابة: $editableCount."
+                val redactedCount = inventory?.redactedSubtreeCount ?: 0
+                val truncationNote = if (inventory?.truncated == true) {
+                    "\\nتنبيه: التقرير مقتطع؛ قد توجد عناصر إضافية لم تدخل في التحليل."
+                } else ""
+                "\\n\\nتقرير بنية جاهز: ${report.packageName} · ${report.nodeCount} عنصر.\\nمرشحو الإرسال: $sendCount · المؤهلون مبدئياً حسب خصائص العقدة: $actionableSendCount · حقول الكتابة: $editableCount · أجزاء مستبعدة لحماية الخصوصية: $redactedCount.$truncationNote"
             }
             pendingPackage != null -> "\n\nبانتظار فتح التطبيق المحدد لالتقاط بنيته: $pendingPackage"
             else -> "\n\nلا يوجد تقرير بنية محفوظ حالياً."
