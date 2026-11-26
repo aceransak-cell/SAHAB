@@ -194,3 +194,11 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - External basis: Android documents that `getWindows()` can return an empty list when interactive-window retrieval is unavailable, and that `rootInActiveWindow` represents whichever window currently has touch/input focus; these APIs are not interchangeable without checking the window type. References: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService and https://developer.android.com/reference/android/accessibilityservice/AccessibilityServiceInfo#FLAG_RETRIEVE_INTERACTIVE_WINDOWS.
 - Direct commits to `main`: service change `86c7212077246e527becf6bb0db39acf92c48913`; regression test `87e74dd3e86d77d8941fa293263965be4d0751d1`.
 - Source inspection only. No Gradle build, tests, lint, APK installation, GitHub Actions or device validation was run. Remaining risks: OEM-specific window metadata behavior and all other Accessibility actions still require build/test/device qualification.
+
+
+## N5 — external-app focus detection excludes the IME (2026-11-26)
+
+- Updated `SahabAccessibilityService.hasExternalWindow()` to inspect the resolved application root instead of raw `rootInActiveWindow`.
+- This prevents the system keyboard's package from being mistaken for the foreground external application while a third-party app editor is focused.
+- Direct commit to `main`: `548a29549bf3725e2b2b06d9abc785151d03c977`.
+- Source inspection only; no build, tests, lint, APK installation or device validation was run.
