@@ -697,7 +697,9 @@ internal class AccessibilityInteractionController(
             return
         }
         val selected = resolve(rootCurrent)
-        if (selected == null || controlSnapshot(selected, boundsOf(selected)) != identityBefore) {
+        if (selected == null ||
+            !refreshAndValidateTarget(selected, identityBefore, packageBefore, signatureBefore)
+        ) {
             callback(false)
             return
         }
@@ -903,7 +905,12 @@ internal class AccessibilityInteractionController(
         node.getBoundsInScreen(bounds)
         val currentBounds = ScreenElementBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
         if (currentBounds != learned.bounds || screenFingerprint() != signature) return false
-        return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val expected = controlSnapshot(node, bounds) ?: return false
+        if (!refreshAndValidateTarget(node, expected, packageName, signature) ||
+            !node.isClickable
+        ) return false
+        return try { node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+        catch (_: Exception) { false }
     }
 
     /**
