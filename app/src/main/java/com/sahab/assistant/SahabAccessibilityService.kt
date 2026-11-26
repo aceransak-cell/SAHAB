@@ -681,7 +681,7 @@ class SahabAccessibilityService : AccessibilityService() {
 
         val timeout = AccessibilityTargetWaitPolicy.timeoutMillis(timeoutMillis)
         val interval = AccessibilityTargetWaitPolicy.pollIntervalMillis(pollIntervalMillis)
-        val deadline = android.os.SystemClock.uptimeMillis() + timeout
+        val deadline = SystemClock.uptimeMillis() + timeout
         val completed = java.util.concurrent.atomic.AtomicBoolean(false)
 
         lateinit var poll: Runnable
@@ -719,20 +719,11 @@ class SahabAccessibilityService : AccessibilityService() {
                 ) != null
 
             if (found) {
-                finish(
-                    VoiceTaskActionVerifier.classify(
-                        actionAccepted = true,
-                        postconditionVerified = null,
-                        evidenceFresh = true,
-                        evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
-                        reasonCode = "ACCESSIBILITY_TARGET_FOUND_RE_RESOLVING_FOR_CLICK",
-                        action = UniversalInteractionAction.CLICK
-                    )
-                )
                 // The readiness probe is not the click. Start the established
                 // transaction, which captures its own baseline and resolves
                 // the target again immediately before dispatch.
-                if (completed.get()) {
+                if (completed.compareAndSet(false, true)) {
+                    scrollHandler.removeCallbacks(poll)
                     clickLabelVerifiedResult(target, callback = callback)
                 }
                 return@Runnable
