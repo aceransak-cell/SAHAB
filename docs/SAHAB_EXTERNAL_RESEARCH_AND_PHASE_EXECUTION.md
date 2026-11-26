@@ -183,3 +183,14 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Regression tests were added for rootless invalidation and package reappearance. This closes a lifecycle gap in SAHAB's target identity tracking; it is not proof of OEM-wide event coverage or device runtime behavior.
 - Reference: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService.
 - Source-only checkpoint; no build or tests were run.
+
+
+## N4 — application-window root fail-closed selection (2026-11-26)
+
+- Updated `SahabAccessibilityService.currentApplicationRoot()`, focused-editor resolution, and package-bound target snapshot collection.
+- A successfully returned window list is now authoritative, including an empty list; SAHAB no longer substitutes `rootInActiveWindow` merely because that list is empty.
+- The OEM fallback is now used only when window enumeration throws, and only when the active root's own `AccessibilityWindowInfo` confirms `TYPE_APPLICATION`. Unknown, input-method, and other non-application roots are rejected.
+- Added `AccessibilityWindowRootPolicyTest` covering application, input-method, null and unknown window types.
+- External basis: Android documents that `getWindows()` can return an empty list when interactive-window retrieval is unavailable, and that `rootInActiveWindow` represents whichever window currently has touch/input focus; these APIs are not interchangeable without checking the window type. References: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService and https://developer.android.com/reference/android/accessibilityservice/AccessibilityServiceInfo#FLAG_RETRIEVE_INTERACTIVE_WINDOWS.
+- Direct commits to `main`: service change `86c7212077246e527becf6bb0db39acf92c48913`; regression test `87e74dd3e86d77d8941fa293263965be4d0751d1`.
+- Source inspection only. No Gradle build, tests, lint, APK installation, GitHub Actions or device validation was run. Remaining risks: OEM-specific window metadata behavior and all other Accessibility actions still require build/test/device qualification.
