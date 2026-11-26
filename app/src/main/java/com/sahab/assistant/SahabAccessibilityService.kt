@@ -549,7 +549,7 @@ class SahabAccessibilityService : AccessibilityService() {
         val targetLabel = ScreenResultMemory.resolve(packageName, before, index)
         val accepted = clickOrdinal(index)
         if (!accepted) { callback(false, false); return }
-        scrollHandler.postDelayed({
+        if (!scrollHandler.postDelayed({
             if (instance !== this) {
                 callback(true, false)
                 return@postDelayed
@@ -567,7 +567,10 @@ class SahabAccessibilityService : AccessibilityService() {
                 ScreenResultMemory.rememberTarget(packageName, after, targetLabel)
             }
             callback(true, changed)
-        }, 700L)
+        }, 700L)) {
+            // The click may already have happened; report accepted but unverified.
+            callback(true, false)
+        }
     }
 
     fun clickLabelVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
@@ -615,7 +618,7 @@ class SahabAccessibilityService : AccessibilityService() {
         target: String,
         callback: (Boolean, Boolean) -> Unit
     ) {
-        scrollHandler.postDelayed({
+        if (!scrollHandler.postDelayed({
             if (instance !== this) {
                 callback(true, false)
                 return@postDelayed
@@ -633,7 +636,10 @@ class SahabAccessibilityService : AccessibilityService() {
                 ScreenResultMemory.rememberTarget(packageName, after, target)
             }
             callback(true, changed)
-        }, 700L)
+        }, 700L)) {
+            // The tap may already have happened; report accepted but unverified.
+            callback(true, false)
+        }
     }
 
     fun clickLabelVerifiedResult(
@@ -768,10 +774,32 @@ class SahabAccessibilityService : AccessibilityService() {
                 )
                 return@Runnable
             }
-            scrollHandler.postDelayed(poll, interval)
+            if (!scrollHandler.postDelayed(poll, interval)) {
+                finish(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = false,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "ACCESSIBILITY_TARGET_WAIT_SCHEDULING_FAILED",
+                        action = UniversalInteractionAction.CLICK
+                    )
+                )
+            }
         }
         pendingTargetWaitCancellations.add(cancelWait)
-        scrollHandler.post(poll)
+        if (!scrollHandler.post(poll)) {
+            finish(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "ACCESSIBILITY_TARGET_WAIT_SCHEDULING_FAILED",
+                    action = UniversalInteractionAction.CLICK
+                )
+            )
+        }
     }
 
     fun clickReferenceVerifiedResult(callback: (ActionVerificationResult) -> Unit) {
