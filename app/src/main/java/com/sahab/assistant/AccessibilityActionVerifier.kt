@@ -151,7 +151,20 @@ internal class AccessibilityActionVerifier(
                 )
             }
         }
-        handler.postDelayed(watchdog, completionTimeoutMillis.coerceIn(500L, 10_000L))
+        if (!handler.postDelayed(watchdog, completionTimeoutMillis.coerceIn(500L, 10_000L))) {
+            completionHandled.set(true)
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "ACCESSIBILITY_GESTURE_WATCHDOG_SCHEDULING_FAILED",
+                    action = actionKind
+                )
+            )
+            return
+        }
         try {
             dispatch(beforePackage, before) { completed ->
                 if (!completionHandled.compareAndSet(false, true)) return@dispatch
@@ -302,13 +315,35 @@ internal class AccessibilityActionVerifier(
                     ))
                     return
                 }
-                handler.postDelayed(this, interval)
+                if (!handler.postDelayed(this, interval)) {
+                    finish?.invoke(
+                        VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = null,
+                            evidenceFresh = false,
+                            evidenceSource = ActionEvidenceSource.NONE,
+                            reasonCode = "ACCESSIBILITY_POSTCONDITION_SCHEDULING_FAILED",
+                            action = actionKind
+                        )
+                    )
+                }
             }
         }
         finish = { result ->
             if (finished.compareAndSet(false, true)) callback(result)
         }
-        handler.post(poll)
+        if (!handler.post(poll)) {
+            finish?.invoke(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = true,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "ACCESSIBILITY_POSTCONDITION_SCHEDULING_FAILED",
+                    action = actionKind
+                )
+            )
+        }
     }
 
     /** Compatibility adapter for existing callbacks while callers migrate. */
