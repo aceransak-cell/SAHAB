@@ -499,3 +499,27 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Scope limitation: existing call sites have not yet been migrated to the typed sender result, and no trustworthy per-app outgoing-message bubble predicate has been connected. The legacy Boolean method remains for compatibility and still means dispatch acceptance only. No delivery/read receipt is inferred.
 - No build, unit tests, lint, GitHub Actions, APK generation, installation, or device runtime validation was run. The new tests are source-only and are not claimed to pass.
 - Next: trace every production call site of the sender and migrate it to the typed result; then add a fresh, bounded same-package observation for composer clearing plus a newly appeared outgoing-message element, while refusing ambiguous or app-specific inaccessible states.
+
+
+### N22 external-source cross-check (2026-11-26)
+
+The implementation decisions above were cross-checked against these independently maintained/public sources:
+
+1. Android Developers — `AccessibilityNodeInfo.performAction()` only documents whether the node action was performed; `refresh()` returns false when the represented view is no longer in the tree. This supports separating dispatch acceptance from app/business outcome:
+   https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+2. Android Developers — modern UI Automator `waitForStable()` waits for accessibility-tree changes to settle, while explicitly warning that UI stability does not prove background work is idle:
+   https://developer.android.com/training/testing/other-components/ui-automator
+3. AndroidX UI Automator — `waitForExists()` and `waitUntilGone()` are separate visibility predicates with bounded timeouts, not generic action-success signals:
+   https://developer.android.com/reference/androidx/test/uiautomator/UiObject
+4. OpenATX uiautomator2 — selector APIs provide explicit `wait()`, `wait_gone()`, `exists()`, and selector-based click operations; its XPath implementation polls for disappearance rather than inferring it from a click return:
+   https://github.com/openatx/uiautomator2
+   https://github.com/openatx/uiautomator2/blob/master/uiautomator2/xpath.py
+5. OpenATX uiautomator2 CLI skill — documents selector matching by text, description, resource ID, class, package, and state flags, plus separate wait-for-appearance and wait-for-gone commands:
+   https://github.com/openatx/uiautomator2/blob/master/skills/uiautomator2/SKILL.md
+6. DroidBot (ICSE-C 2017) — documents UI-guided exploration using a generated state-transition graph without requiring app instrumentation; relevant to SAHAB's graph memory, but it is a testing/exploration tool, not proof of reliable end-user task completion:
+   https://github.com/honeynet/droidbot
+   https://ylimit.github.io/static/files/DroidBot_ICSE2017.pdf
+7. AutoX.js — source project description confirms an Android accessibility-based automation runtime and selector API; treat it as an implementation comparison, not as an Android platform guarantee:
+   https://github.com/automan-bot/AutoX/blob/dev-test/README_en.md
+
+Research conclusion: SAHAB should use fresh selector re-resolution and distinct appearance/disappearance predicates, then require stable repeated observations. A successful `performAction()`, a completed gesture, an empty composer, or a stable screen must not alone be described as remote message delivery. For send, the strongest accessible UI evidence may establish that an outgoing message appeared in the conversation; delivery/read status requires a separate explicit indicator and may not be exposed by the target app.
