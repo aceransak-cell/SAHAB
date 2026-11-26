@@ -16,6 +16,7 @@ internal class VoiceTaskTextInputHandler(
     private var lastTypedText = ""
     private var lastTypedPackage = ""
     private var fieldAttempts = 0
+    private val sendAttemptGate = OneShotSendAttemptGate()
 
     fun executeTypeText(
         action: SahabTaskAction.TypeText,
@@ -65,6 +66,7 @@ internal class VoiceTaskTextInputHandler(
             fieldAttempts = 0
             lastTypedText = action.text
             lastTypedPackage = transaction.target?.packageName.orEmpty()
+            sendAttemptGate.armAfterVerifiedWrite()
             saveStatus("تأكدت من الكتابة على الحقل نفسه. أتابع الخطوة التالية...")
             if (isCurrentTask(generation)) runStep(index + 1)
             return@post
@@ -94,7 +96,15 @@ internal class VoiceTaskTextInputHandler(
             return
         }
 
-        // Sending is irreversible. Never retry automatically.
+        // Consume this task's send permission before any irreversible dispatch.
+        // Rejected or ambiguous results do not re-arm it; a verified new write is
+        // required before this task may attempt another Send.
+        if (!sendAttemptGate.tryConsume()) {
+            finish("أوقفت محاولة الإرسال الثانية لهذه المهمة؛ لا أعيد إرسال رسالة قد تكون وصلت بالفعل.", null)
+            return
+        }
+
+        // Cross-task duplicate guard remains an additional protection layer.
         val sendKey = "SEND|$targetPackage|$focusedText"
         if (!RecentActionGuard.allow(sendKey)) {
             finish("تجاهلت محاولة إرسال مكررة خلال ثوانٍ قليلة لحماية المحادثة.", null)
