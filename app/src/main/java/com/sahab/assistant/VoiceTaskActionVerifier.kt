@@ -104,6 +104,25 @@ internal object VoiceTaskActionVerifier {
             focusedText == lastTypedText
     }
 
+    /**
+     * A Send click is only a dispatch acknowledgement. Without a fresh,
+     * action-specific UI postcondition it must remain ambiguous; this result
+     * deliberately makes no claim about server acceptance or delivery.
+     */
+    fun messageSendDispatchResult(actionAccepted: Boolean): ActionVerificationResult =
+        classify(
+            actionAccepted = actionAccepted,
+            postconditionVerified = null,
+            evidenceFresh = false,
+            evidenceSource = ActionEvidenceSource.NONE,
+            reasonCode = if (actionAccepted) {
+                "MESSAGE_SEND_DISPATCH_ACCEPTED_AWAITING_POSTCONDITION"
+            } else {
+                "MESSAGE_SEND_DISPATCH_REJECTED"
+            },
+            action = UniversalInteractionAction.SEND
+        )
+
     fun messageSendVerified(
         beforeSignature: String?,
         afterSignature: String?,
