@@ -76,8 +76,10 @@ internal object AccessibilityDiagnosticCaptureCoordinator {
             if (!AccessibilityDiagnosticCapturePolicy.matches(expectedPackage, actualPackage)) {
                 return false
             }
-            val json = AccessibilityTreeDiagnostics.capture(root, expectedPackage)?.toJson()
+            val report = AccessibilityTreeDiagnostics.capture(root, expectedPackage)
                 ?: return false
+            if (!AccessibilityDiagnosticCapturePolicy.hasUsableTree(report.nodes.size)) return false
+            val json = report.toJson()
             prefs.edit()
                 .remove(KEY_PENDING_PACKAGE)
                 .remove(KEY_PENDING_AT)
@@ -124,8 +126,9 @@ internal object AccessibilityDiagnosticCaptureCoordinator {
 /** Pure gate for the one-shot target/event match. */
 internal object AccessibilityDiagnosticCapturePolicy {
     fun isEligibleEvent(eventType: Int): Boolean =
-        eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-            eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+
+    fun hasUsableTree(nodeCount: Int): Boolean = nodeCount >= 3
 
     fun matches(expectedPackage: String, actualPackage: String): Boolean =
         expectedPackage.isNotBlank() && expectedPackage == actualPackage
