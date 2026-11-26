@@ -379,3 +379,12 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - GitHub source re-reads confirmed the single-flight guard, cancellation hook, callback completion path, and cancellation-before-Handler-removal ordering in both unbind and destroy.
 - Source-only checkpoint. No build, unit tests, lint, GitHub Actions, APK generation, installation, or OnePlus 13 runtime validation was run. The controller callbacks are expected to run on the service main-thread Handler; runtime behavior during OEM-specific accessibility disconnect/rebind still needs device verification.
 - Follow-up: audit all call sites of deprecated synchronous scroll APIs, then continue reviewing cross-engine arbitration for input-method commits, accessibility typing, taps, and navigation without conflating scroll movement with text-target leases.
+
+
+## N17 — restore JUnit discovery for input-method lease regression tests (2026-11-26)
+
+- During the cross-engine lease audit, found that two input-method lease tests in InteractionSessionCoordinatorTest.kt were placed after the class closing brace. They therefore were not members of the JUnit test class, and referenced the class-private target() helper from top-level scope.
+- Moved the class terminator to the end of the file so both admission-policy tests are members of InteractionSessionCoordinatorTest and can access its fixture helper.
+- Direct commit to main: 709c118bf90e413c612e6b5f4419502e04b9e92e.
+- GitHub source re-read confirmed both test methods now appear before the final class brace. This is a source-structure correction only; no Gradle compilation or test execution was performed, so no passing-test claim is made.
+- Cross-engine source review: AccessibilityMessageSender and AccessibilityInteractionController use the shared lease around accessibility text mutations; SahabInputMethodService also uses the same coordinator and INPUT_METHOD route around commitText and its immediate verification. The input-method path performs the same admission checks inline rather than calling the coordinator's convenience acquireInputMethodLease helper. That is not itself a conflict, but the duplicated policy boundary should be consolidated only after checking generation and editor-snapshot semantics.
