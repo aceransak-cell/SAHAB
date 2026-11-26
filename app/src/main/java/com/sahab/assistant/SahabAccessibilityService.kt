@@ -5,6 +5,11 @@ import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Rect
 import android.graphics.Path
+import android.graphics.PixelFormat
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.Toast
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -20,6 +25,7 @@ internal object AccessibilityWindowRootPolicy {
 class SahabAccessibilityService : AccessibilityService() {
     private val scrollHandler = Handler(Looper.getMainLooper())
     private val interactionGenerationTracker = InteractionGenerationTracker()
+    private var diagnosticCaptureButton: Button? = null
     private val scrollController by lazy(LazyThreadSafetyMode.NONE) {
         AccessibilityScrollController(this, scrollHandler) { instance === this }
     }
@@ -51,11 +57,13 @@ class SahabAccessibilityService : AccessibilityService() {
         // Screen capture and app-focus learning require a live application root;
         // generation invalidation above deliberately does not.
         val applicationRoot = root ?: return
-        AccessibilityDiagnosticCaptureCoordinator.captureIfArmed(
-            context = this,
-            root = applicationRoot,
-            eventType = accessibilityEvent.eventType
-        )
+        val pendingDiagnosticPackage =
+            AccessibilityDiagnosticCaptureCoordinator.pendingPackage(this)
+        if (pendingDiagnosticPackage == applicationRoot.packageName?.toString()) {
+            showDiagnosticCaptureOverlay()
+        } else {
+            removeDiagnosticCaptureOverlay()
+        }
         AppFocusMemory.record(packageName)
         if (ScreenContextMemory.currentPackage(this)?.let { it != packageName } == true) {
             ScreenResultMemory.clear()
@@ -66,6 +74,58 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() = Unit
+
+    /**
+     * A temporary, touchable accessibility overlay lets the user navigate
+     * to the exact screen first, then explicitly capture that screen.
+     */
+    private fun showDiagnosticCaptureOverlay() {
+        if (diagnosticCaptureButton != null) return
+        val button = Button(this).apply {
+            text = "التقاط بنية الشاشة"
+            isAllCaps = false
+            contentDescription = "التقاط بنية شاشة التطبيق الحالية في سحاب"
+            setOnClickListener {
+                val liveRoot = currentApplicationRoot()
+                val captured = liveRoot != null &&
+                    AccessibilityDiagnosticCaptureCoordinator.captureNow(this@SahabAccessibilityService, liveRoot)
+                if (captured) {
+                    removeDiagnosticCaptureOverlay()
+                    Toast.makeText(
+                        this@SahabAccessibilityService,
+                        "تم التقاط بنية الشاشة محلياً",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    text = "تعذر الالتقاط — حاول مجدداً"
+                }
+            }
+        }
+        val layoutParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (18 * resources.displayMetrics.density).toInt()
+        }
+        try {
+            getSystemService(WindowManager::class.java).addView(button, layoutParams)
+            diagnosticCaptureButton = button
+        } catch (_: Exception) {
+            diagnosticCaptureButton = null
+        }
+    }
+
+    private fun removeDiagnosticCaptureOverlay() {
+        val button = diagnosticCaptureButton ?: return
+        diagnosticCaptureButton = null
+        runCatching { getSystemService(WindowManager::class.java).removeView(button) }
+    }
 
     /** Current generation for short-lived target/session validation. */
     fun currentInteractionGeneration(): Long =
@@ -232,6 +292,7 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        removeDiagnosticCaptureOverlay()
         scrollHandler.removeCallbacksAndMessages(null)
         interactionGenerationTracker.invalidate()
         TextEditHistory.clear()
