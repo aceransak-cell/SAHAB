@@ -136,3 +136,26 @@ Commits:
 - Lifecycle guarantee documentation: `7ef943db604fcd704219312da2a9b6e90966eff2`
 
 The new service entry point is additive; existing immediate click behavior is unchanged. This checkpoint does not yet wire wait mode into every voice-command route, and it does not claim that a screen change proves the intended task postcondition.
+
+
+## Wiring bounded wait into real voice-command paths
+
+The wait API is now connected to two actual command routes rather than remaining a service-only helper:
+
+1. `SahabTaskAction.ClickScreenElement` in `VoiceTaskActionExecutor` now waits up to the policy timeout for the requested visible target before dispatch. It keeps the task's expected package pinned, so a foreground-app switch cannot redirect the click into another application.
+2. Direct `SahabCommand.Tap` in `VoiceCommandScreenInteractionExecutor` now uses the same wait/re-resolve path and reports timeout or app change without trying a substitute target.
+3. The service facade exposes `clickScreenElementWhenAvailableVerifiedResult`, returning a typed unavailable-service result if Accessibility is disconnected.
+4. If a caller cannot provide an initial package snapshot, the wait pins itself to the first live application root it observes and will not follow a later app switch.
+5. Added a pure policy test for package pinning in addition to the timeout and polling-bound tests.
+
+This intentionally does not route ordinal taps, long-press, drag, text entry, or send through label waiting: those actions need their own target and postcondition contracts, and blindly reusing a label-click wait would be unsafe.
+
+Commits:
+- Package pinning in service and facade: `70c885ba72be026497c52c3aff4c44e67fc4ec08`
+- Planned task click integration: `3294a18206b28142c8e2202b6d8588abfcd7bb1e`
+- Remove obsolete pre-wait screen gate: `2739c00a3b21c3ee4f028f4127bd45ace4f0c0a9`
+- Direct voice Tap integration: `68241ebb5fd6fdb809a29eea3ea52a3598cb2b23`
+- Extract and test package pinning: `8889316a062a1c074ee78f1c373657e81c0b0ae2`, `8931a49e836f906a0fa4c89fe604584bb5ed35df`, `d5c0648c345c3f3d1cf1de43590f5ef5a73f688f`
+- Pin first observed app when no package was supplied: `d172a9e6b6cecaacef94fbae589bba8d6254c1bd`
+
+No build, test execution, lint, Actions run, or device validation was performed for this checkpoint. The tests were added as source only.
