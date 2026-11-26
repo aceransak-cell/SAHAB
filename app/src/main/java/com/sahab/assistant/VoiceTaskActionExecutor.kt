@@ -44,8 +44,11 @@ internal class VoiceTaskActionExecutor(
                 ) {
                     saveStatus("تطبيق ChatGPT مفتوح بالفعل في المقدمة؛ سأتابع دون إعادة تشغيله.")
                     if (index + 1 < totalSteps) {
-                        handler.post {
-                            if (isCurrentTask(generation)) runStep(index + 1)
+                        if (!handler.post {
+                                if (isCurrentTask(generation)) runStep(index + 1)
+                            }
+                        ) {
+                            finish("تعذر جدولة متابعة المهمة بعد التأكد من أن التطبيق مفتوح.", null)
                         }
                     } else {
                         finish("تطبيق ChatGPT مفتوح بالفعل في المقدمة.", true)
@@ -58,7 +61,7 @@ internal class VoiceTaskActionExecutor(
                         finish("وجدت أكثر من نسخة من ChatGPT. اختر النسخة المطلوبة من زر التطبيقات المثبتة ثم أعد الأمر.")
                     } else if (opened != null) {
                         saveStatus("أرسلت طلب فتح ChatGPT. أتحقق من ظهوره...")
-                        handler.postDelayed({
+                        val verificationScheduled = handler.postDelayed({
                             if (!isCurrentTask(generation)) return@postDelayed
                             val foreground = SahabAccessibilityService.isPackageForeground(opened.packageName)
                             val verification = VoiceTaskActionVerifier.classify(
@@ -77,6 +80,9 @@ internal class VoiceTaskActionExecutor(
                                 finish("تم العثور على ChatGPT، لكن لم أتحقق من ظهوره في المقدمة. لم أكتب أو أرسل شيئاً.", false)
                             }
                         }, 1300L)
+                        if (!verificationScheduled) {
+                            finish("أرسلت طلب فتح ChatGPT، لكن تعذر جدولة التحقق من ظهوره. أوقفت المهمة دون الكتابة أو الإرسال.", null)
+                        }
                     } else {
                         finish("لم أجد تطبيق ChatGPT مثبتاً أو تعذر تشغيله. لم أفتح المتصفح تلقائياً.")
                     }
@@ -96,8 +102,11 @@ internal class VoiceTaskActionExecutor(
                     taskState.bindExpectedPackage(installed.packageName)
                     saveStatus("تطبيق ${installed.label} مفتوح بالفعل في المقدمة؛ لن أعيد تشغيله.")
                     if (index + 1 < totalSteps) {
-                        handler.post {
-                            if (isCurrentTask(generation)) runStep(index + 1)
+                        if (!handler.post {
+                                if (isCurrentTask(generation)) runStep(index + 1)
+                            }
+                        ) {
+                            finish("تعذر جدولة متابعة المهمة بعد التأكد من أن التطبيق مفتوح.", null)
                         }
                     } else {
                         finish("تطبيق ${installed.label} مفتوح بالفعل في المقدمة.", true)
@@ -105,7 +114,8 @@ internal class VoiceTaskActionExecutor(
                 } else {
                     val opened = AppCatalog.launch(context, action.spokenName)
                     if (opened == null) finish("وجدت ${installed.label} لكنه لم يفتح. لم أفتح المتصفح.")
-                    else handler.postDelayed({
+                    else {
+                        val verificationScheduled = handler.postDelayed({
                         if (!isCurrentTask(generation)) return@postDelayed
                         val foreground = SahabAccessibilityService.isPackageForeground(installed.packageName)
                         val verification = VoiceTaskActionVerifier.classify(
@@ -132,7 +142,11 @@ internal class VoiceTaskActionExecutor(
                                 }
                             )
                         }
-                    }, 1100L)
+                        }, 1100L)
+                        if (!verificationScheduled) {
+                            finish("أرسلت طلب فتح ${installed.label}، لكن تعذر جدولة التحقق من ظهوره. أوقفت المهمة.", null)
+                        }
+                    }
                 }
             }
             is SahabTaskAction.ClickScreenElement -> {
@@ -175,7 +189,8 @@ internal class VoiceTaskActionExecutor(
                 val beforeUrl = SahabAccessibilityService.currentWebUrl()
                 val beforeScreenSignature = SahabAccessibilityService.currentScreenSignature()
                 val openAccepted = openWebUrl(action.url)
-                if (openAccepted) handler.postDelayed({
+                if (openAccepted) {
+                    val verificationScheduled = handler.postDelayed({
                     if (!isCurrentTask(generation)) return@postDelayed
                     val afterUrl = SahabAccessibilityService.currentWebUrl()
                     val afterScreenSignature = SahabAccessibilityService.currentScreenSignature()
@@ -214,7 +229,11 @@ internal class VoiceTaskActionExecutor(
                             }
                         )
                     }
-                }, 1300L) else finish("تعذر فتح ${action.label}. تأكد من وجود متصفح.")
+                    }, 1300L)
+                    if (!verificationScheduled) {
+                        finish("أرسلت طلب فتح ${action.label}، لكن تعذر جدولة التحقق من عنوان الصفحة. أوقفت المهمة دون متابعة خطوات تعتمد عليه.", null)
+                    }
+                } else finish("تعذر فتح ${action.label}. تأكد من وجود متصفح.")
             }
             else -> return false
         }
