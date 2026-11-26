@@ -235,3 +235,14 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Added regression coverage for exact text with leading/trailing whitespace and rejection when the live editor differs by even one trailing space.
 - Direct commits to main: source preservation d78cb1c2d94ed679945691720b0a97264ad866bb; exact-match policy e89256de8bfdd795c92b38f51465e9a0aba3aaf9; regression test c912364ecb7fa12642443922c780ceb1cbb07606.
 - Source inspection only. No Gradle build, tests, lint, GitHub Actions, APK installation or OnePlus 13 validation was run. This fix addresses exact-text consistency only; it does not establish app-specific Send-control compatibility or delivery confirmation.
+
+
+## N9 — refresh and revalidate the irreversible Send control (2026-11-26)
+
+- The sender already re-resolved the active application root and focused editor under the interaction lease. It now also calls `AccessibilityNodeInfo.refresh()` on the selected Send node immediately before clicking.
+- Dispatch is rejected if refresh fails, the package or control identity changes, the control is no longer visible/enabled/clickable, or its explicit Send label/resource-id evidence disappears after refresh.
+- The existing conservative semantics remain unchanged: only exact Arabic/English Send labels or an exact `send` resource-id tail are accepted; no generic Submit, OCR, coordinates, or app-specific guessed IDs were added.
+- Added pure-policy regression coverage for stale nodes, changed package/identity, lost visibility/enabled/clickable state, and lost Send semantics.
+- Android reference: `AccessibilityNodeInfo.refresh()` refreshes the represented view state and returns false when the view is no longer in the tree; `performAction(ACTION_CLICK)` reports whether the action was performed, not message delivery. https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+- Direct commits to `main`: policy 1a7261d69b077510b9e63988cbda69fc46a9a8f5; sender 2095d8d89785d5f28dc2f88f219005508351c828; tests c8295f90f9ad80697a0a0beae5a5e59070e31253.
+- Source-only checkpoint. No build, tests, lint, GitHub Actions, APK installation, or OnePlus 13 runtime validation was run. WhatsApp, Telegram, and ChatGPT still require real-device accessibility-tree captures before any app-specific compatibility claim.
