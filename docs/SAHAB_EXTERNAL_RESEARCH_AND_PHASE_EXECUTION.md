@@ -445,3 +445,16 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - The passive graph observes only transitions that occur while SAHAB's accessibility event path captures a valid root. It does not infer hidden screens, actions, or transitions that were never observed. The graph is bounded to 32 edges per package and 512 edges globally.
 - No proprietary Huawei/ColorOS/OxygenOS implementation was obtained or reverse-engineered in this pass. Device-vendor internals must not be inferred from AutoX or generic Android APIs.
 - Next research/implementation target: unify the target-selector contract and asynchronous wait/postcondition model, then audit every direct gesture dispatch site against Android's cross-service cancellation semantics.
+
+
+## N19 — centralize all discovered SAHAB gesture dispatches (2026-11-26)
+
+- The Android API documentation states that `dispatchGesture()` cancels gestures already in progress, including those from the user or another accessibility service. This is stronger than a normal per-feature concurrency concern.
+- Source audit found direct gesture dispatch paths in `AccessibilityInteractionController` (tap fallback, drag, long press), `AccessibilityTextEditingController` (human-like tap fallback), and `AccessibilityScrollController` (directional swipe). Before this change, each controller could independently submit a gesture.
+- Added `AccessibilityGestureCoordinator` and a small lease coordinator. All discovered SAHAB tap/drag/long-press/scroll gesture dispatches now pass through one process-local single-flight gate. The gate releases on Android completion/cancellation, rejects competing SAHAB requests, and has a bounded watchdog for missing callbacks.
+- Converted the interaction controller's callback-aware and synchronous gesture paths, the text-editing fallback tap, and the verified-scroll swipe path to the shared dispatcher. Node-level `performAction(ACTION_CLICK)` remains preferred and does not need a gesture lease.
+- Added `AccessibilityGestureLeaseCoordinatorTest` for single-owner admission and stale-release protection.
+- This only serializes SAHAB's own dispatches. It cannot lock out the user's finger or another installed accessibility service; Android may still cancel an in-flight gesture from outside SAHAB. That external contention must remain a reported cancellation/ambiguous outcome, not be retried blindly.
+- Direct commits to main: coordinator `228e7fabbe290fa2fefab0d70e71f7ad96610313`; lease tests `c55fb96f44f624ad7885fc03f2104d859861e6b6`; interaction controller migration `7c990c2abf105a61592fd3ae74f4c71c5eb893de`; text-editing migration `84d4ffcf3525564ffee5b54f3ed32cbace9c7430`; scroll migration `0792bf327e78e2f6522615ba2027f0c05c1a6de7`.
+- GitHub source re-reads confirmed that the three migrated controllers no longer contain direct `dispatchGesture()` calls; the remaining direct platform call is inside the shared coordinator.
+- No build, unit tests, lint, GitHub Actions, APK generation, installation, or device runtime validation was performed. The tests are added but not claimed to pass.
