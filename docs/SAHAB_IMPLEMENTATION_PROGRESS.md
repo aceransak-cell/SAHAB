@@ -1,3 +1,14 @@
+
+## P0 continuation — bounded accessibility-tree traversal (2026-11-26)
+
+- Audited the active accessibility discovery paths and found that several recursive queries enforced a maximum depth but had no maximum visited-node count. A wide or adversarial UI hierarchy could therefore cause excessive traversal on the service thread.
+- Added a shared traversal budget (30 levels and 1,500 visited nodes) to focused-editor discovery, scroll-container discovery and editable-candidate collection.
+- Focused-editor and scroll-container queries now fail closed if the budget is exceeded; they do not return a result chosen from a partial hierarchy. Editable-candidate collection clears the partial candidates it added when traversal is truncated, preventing callers from mistaking an incomplete set for a complete one.
+- Added pure policy tests for the depth and node-count boundaries.
+- This is a source-level safety correction. The Android documentation notes that accessibility hierarchies can change at any time and node data can be stale; services must treat retrieved nodes as time-sensitive observations. The budget limits work but does not replace re-resolving and validating a target immediately before an action.
+- External references: [AccessibilityService — retrieving window content](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService), [AccessibilityNodeInfo — refresh](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo), [Create an accessibility service](https://developer.android.com/guide/topics/ui/accessibility/service).
+- No build, unit tests, lint, APK install, live provider request or OnePlus 13 runtime validation was run for this change. Runtime correctness remains unverified until the manual Android build and device checks are completed.
+
 ## P0 audit and first execution-path corrections (2026-11-25)
 
 - Audited the live main paths for voice routing, dictation, screen targeting, OCR, web search and visual classification rather than treating roadmap checkboxes as proof of working behavior.
