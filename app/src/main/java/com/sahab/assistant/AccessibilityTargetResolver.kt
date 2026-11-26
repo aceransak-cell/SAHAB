@@ -16,6 +16,11 @@ internal object AccessibilityTargetTraversalPolicy {
     const val MAX_VISITED_NODES = 1_500
     const val MAX_CANDIDATES = 180
 
+    fun requiresAbort(depth: Int, visitedNodes: Int, candidateCount: Int): Boolean =
+        depth > MAX_DEPTH ||
+            visitedNodes >= MAX_VISITED_NODES ||
+            candidateCount >= MAX_CANDIDATES
+
     fun canVisit(
         depth: Int,
         visitedNodes: Int,
@@ -23,9 +28,7 @@ internal object AccessibilityTargetTraversalPolicy {
         visible: Boolean,
         password: Boolean
     ): Boolean =
-        depth in 0..MAX_DEPTH &&
-            visitedNodes < MAX_VISITED_NODES &&
-            candidateCount < MAX_CANDIDATES &&
+        !requiresAbort(depth, visitedNodes, candidateCount) &&
             visible &&
             !password
 }
@@ -45,21 +48,22 @@ internal object AccessibilityTargetResolver {
         val nodes = mutableListOf<ResolvedAccessibilityTarget>()
         val candidates = mutableListOf<ScreenTargetMatcher.Candidate>()
         var visitedNodes = 0
+        var traversalTruncated = false
 
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            // Count every reached node, including hidden/non-candidate nodes, so
-            // an app with a huge mostly-unlabelled tree cannot cause an
-            // unbounded recursive traversal.
-            val visitedBefore = visitedNodes
-            visitedNodes++
-            if (!AccessibilityTargetTraversalPolicy.canVisit(
+            // A partial hierarchy cannot establish that a spoken label resolves
+            // uniquely. Mark budget exhaustion and reject the entire result.
+            if (AccessibilityTargetTraversalPolicy.requiresAbort(
                     depth = depth,
-                    visitedNodes = visitedBefore,
-                    candidateCount = candidates.size,
-                    visible = node.isVisibleToUser,
-                    password = node.isPassword
+                    visitedNodes = visitedNodes,
+                    candidateCount = candidates.size
                 )
-            ) return
+            ) {
+                traversalTruncated = true
+                return
+            }
+            visitedNodes++
+            if (!node.isVisibleToUser || node.isPassword) return
 
             val label = normalizeLabel(
                 node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()
@@ -105,10 +109,12 @@ internal object AccessibilityTargetResolver {
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
                 collect(child, depth + 1)
+                if (traversalTruncated) return
             }
         }
 
         collect(root, 0)
+        if (traversalTruncated) return null
         val selection = ScreenTargetMatcher.resolve(wanted, candidates) ?: return null
         return nodes.getOrNull(selection.index)
     }
