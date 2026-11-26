@@ -25,6 +25,7 @@ internal object AccessibilityWindowRootPolicy {
 
 class SahabAccessibilityService : AccessibilityService() {
     private val scrollHandler = Handler(Looper.getMainLooper())
+    private val pendingTargetWaitCancellations = mutableSetOf<() -> Unit>()
     private val interactionGenerationTracker = InteractionGenerationTracker()
     private var diagnosticCaptureButton: Button? = null
     private val scrollController by lazy(LazyThreadSafetyMode.NONE) {
@@ -294,6 +295,7 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        pendingTargetWaitCancellations.toList().forEach { cancel -> runCatching { cancel() } }
         removeDiagnosticCaptureOverlay()
         scrollController.cancelActiveOperation()
         if (instance === this) instance = null
@@ -301,6 +303,7 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        pendingTargetWaitCancellations.toList().forEach { cancel -> runCatching { cancel() } }
         removeDiagnosticCaptureOverlay()
         // Complete any in-flight verified-scroll callback before removing its
         // watchdog/verification messages from the main-thread handler.
@@ -685,12 +688,27 @@ class SahabAccessibilityService : AccessibilityService() {
         val completed = java.util.concurrent.atomic.AtomicBoolean(false)
 
         lateinit var poll: Runnable
+        lateinit var cancelWait: () -> Unit
         fun finish(result: ActionVerificationResult) {
             if (completed.compareAndSet(false, true)) {
                 scrollHandler.removeCallbacks(poll)
+                pendingTargetWaitCancellations.remove(cancelWait)
                 callback(result)
             }
         }
+        cancelWait = {
+            finish(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "ACCESSIBILITY_TARGET_WAIT_CANCELLED",
+                    action = UniversalInteractionAction.CLICK
+                )
+            )
+        }
+        pendingTargetWaitCancellations.add(cancelWait)
 
         poll = Runnable {
             if (instance !== this) {
@@ -724,6 +742,7 @@ class SahabAccessibilityService : AccessibilityService() {
                 // the target again immediately before dispatch.
                 if (completed.compareAndSet(false, true)) {
                     scrollHandler.removeCallbacks(poll)
+                    pendingTargetWaitCancellations.remove(cancelWait)
                     clickLabelVerifiedResult(target, callback = callback)
                 }
                 return@Runnable
