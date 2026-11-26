@@ -80,6 +80,9 @@ internal class VoiceTaskTextInputHandler(
         generation: Long,
         finish: (String, Boolean?) -> Unit
     ) {
+        // A delayed step from a cancelled/replaced task must never reach an irreversible action.
+        if (!isCurrentTask(generation)) return
+
         // A task may send only the exact text it typed in the same app.
         // If the user navigated elsewhere or the field changed, stop.
         val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
@@ -113,6 +116,8 @@ internal class VoiceTaskTextInputHandler(
         val beforePackage = SahabAccessibilityService.currentPackage()
         val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
         val textVisibleBefore = SahabAccessibilityService.screenContainsText(textToVerify)
+        // Re-check ownership immediately before the one-shot Send dispatch.
+        if (!isCurrentTask(generation)) return
         val dispatch = SahabAccessibilityService.sendMessageResult(targetPackage, focusedText)
         if (!dispatch.actionAccepted) {
             finish("تعذر تنفيذ طلب الإرسال (${dispatch.reasonCode})؛ أوقفت المهمة ولم أكرر المحاولة.", false)
