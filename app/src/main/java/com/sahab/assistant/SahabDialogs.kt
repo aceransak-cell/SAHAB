@@ -102,7 +102,7 @@ internal object SahabDialogs {
                 }
                 try {
                     activity.startActivity(launchIntent)
-                    onStatus("افتح الشاشة المطلوبة في ${target.label}. سيحفظ سحاب لقطة بنيوية واحدة منقّحة؛ ثم عُد إلى سحاب لمشاركتها.")
+                    onStatus("انتقل إلى الشاشة المطلوبة في ${target.label} واضغط زر «التقاط بنية الشاشة» الذي سيظهر مؤقتاً؛ ثم عُد إلى سحاب لمشاركة التقرير.")
                 } catch (_: Exception) {
                     AccessibilityDiagnosticCaptureCoordinator.clearPending(activity)
                     onStatus("تعذر فتح ${target.label} لالتقاط بنيته.")
