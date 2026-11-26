@@ -307,14 +307,15 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 
 - Added coordinator, service event hook, diagnostics dialog integration, and source-level policy tests.
 - No build, unit tests, lint, GitHub Actions, APK generation, installation, or device-side verification was run.
-- N11 is source-implemented but runtime behavior on the OnePlus device remains unverified. In particular, verify the first matching event timing and that the report is available after returning to SAHAB.
+- N11 is source-implemented but runtime behavior on the OnePlus device remains unverified. In particular, verify that the overlay appears in the selected app, remains usable while navigating between screens, disappears after capture or app exit, and that the report is available after returning to SAHAB.
 
 ### External references
 
 1. Android Sharesheet guide: https://developer.android.com/develop/ui/compose/sharing/send — uses `ACTION_SEND` and `Intent.createChooser()` to let the user choose a destination.
 2. Android `Intent.ACTION_SEND`: https://developer.android.com/reference/android/content/Intent#ACTION_SEND — describes delivery to a user-selected receiving activity.
 3. Android AccessibilityService: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
-4. Android AccessibilityNodeInfo: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+4. Android `AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY`: https://developer.android.com/reference/android/view/accessibility/AccessibilityWindowInfo#TYPE_ACCESSIBILITY_OVERLAY — confirms this window type is reserved for connected accessibility services.
+5. Android AccessibilityNodeInfo: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
 
 
 ## N12 — Generic analysis of redacted app-tree reports
