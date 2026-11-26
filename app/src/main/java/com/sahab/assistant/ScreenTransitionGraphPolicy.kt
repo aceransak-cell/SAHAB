@@ -17,11 +17,13 @@ internal object ScreenTransitionGraphPolicy {
         packageName: String,
         fromFingerprint: String,
         toFingerprint: String,
-        maxEdges: Int = DEFAULT_MAX_EDGES
+        maxEdgesPerPackage: Int = DEFAULT_MAX_EDGES_PER_PACKAGE,
+        maxTotalEdges: Int = DEFAULT_MAX_TOTAL_EDGES
     ): List<Edge> {
         if (packageName.isBlank() || fromFingerprint.isBlank() ||
-            toFingerprint.isBlank() || fromFingerprint == toFingerprint || maxEdges <= 0
-        ) return existing.take(maxEdges.coerceAtLeast(0))
+            toFingerprint.isBlank() || fromFingerprint == toFingerprint ||
+            maxEdgesPerPackage <= 0 || maxTotalEdges <= 0
+        ) return existing.take(maxTotalEdges.coerceAtLeast(0))
 
         val index = existing.indexOfFirst {
             it.packageName == packageName &&
@@ -33,15 +35,20 @@ internal object ScreenTransitionGraphPolicy {
                 if (current == index) edge.copy(
                     observations = (edge.observations + 1).coerceAtMost(MAX_OBSERVATIONS)
                 ) else edge
-            }.take(maxEdges)
+            }.take(maxTotalEdges)
         }
 
         val next = existing.toMutableList()
-        if (next.size >= maxEdges) {
-            val leastObservedIndex = next.indices.minByOrNull { next[it].observations }
+        val samePackageIndices = next.indices.filter { next[it].packageName == packageName }
+        if (samePackageIndices.size >= maxEdgesPerPackage) {
+            val leastObservedIndex = samePackageIndices.minByOrNull { next[it].observations }
             if (leastObservedIndex != null) next.removeAt(leastObservedIndex)
         }
         next.add(Edge(packageName, fromFingerprint, toFingerprint, 1))
+        while (next.size > maxTotalEdges) {
+            val leastObservedIndex = next.indices.minByOrNull { next[it].observations } ?: break
+            next.removeAt(leastObservedIndex)
+        }
         return next
     }
 
@@ -64,7 +71,8 @@ internal object ScreenTransitionGraphPolicy {
             .toList()
     }
 
-    const val DEFAULT_MAX_EDGES = 128
+    const val DEFAULT_MAX_EDGES_PER_PACKAGE = 32
+    const val DEFAULT_MAX_TOTAL_EDGES = 512
     const val DEFAULT_SUGGESTION_LIMIT = 5
     private const val MAX_OBSERVATIONS = 100_000
 }
