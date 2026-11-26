@@ -15,10 +15,24 @@ internal class AccessibilityMessageSender(
         root: AccessibilityNodeInfo,
         expectedPackage: String
     ): AccessibilityNodeInfo? {
-        val sendLabels = setOf(
-            "ارسال", "ارسل", "ارسال الرسالة", "ارسال رسالة",
-            "send", "send message", "send a message"
+    private val sendLabels = setOf(
+        "ارسال", "ارسل", "ارسال الرسالة", "ارسال رسالة",
+        "send", "send message", "send a message"
+    )
+
+    private fun hasExplicitSendSemantics(node: AccessibilityNodeInfo): Boolean {
+        val labels = listOf(
+            node.text?.toString().orEmpty(),
+            node.contentDescription?.toString().orEmpty(),
+            node.viewIdResourceName.orEmpty()
         )
+        val exactLabelMatch = labels.any {
+            AccessibilityTargetResolver.normalizeLabel(it) in sendLabels
+        }
+        val resourceIdTail = node.viewIdResourceName
+            ?.substringAfterLast('/')?.lowercase().orEmpty()
+        return exactLabelMatch || resourceIdTail == "send"
+    }
         val candidates = linkedMapOf<InteractionControlSnapshot, AccessibilityNodeInfo>()
 
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
@@ -27,17 +41,7 @@ internal class AccessibilityMessageSender(
                 !node.isVisibleToUser || !node.isEnabled || node.isPassword
             ) return
 
-            val labels = listOf(
-                node.text?.toString().orEmpty(),
-                node.contentDescription?.toString().orEmpty(),
-                node.viewIdResourceName.orEmpty()
-            )
-            val exactLabelMatch = labels.any {
-                AccessibilityTargetResolver.normalizeLabel(it) in sendLabels
-            }
-            val resourceIdTail = node.viewIdResourceName
-                ?.substringAfterLast('/')?.lowercase().orEmpty()
-            if (exactLabelMatch || resourceIdTail == "send") {
+            if (hasExplicitSendSemantics(node)) {
                 var clickable: AccessibilityNodeInfo? = node
                 var parentDepth = 0
                 while (clickable != null && parentDepth < 8 &&
@@ -150,6 +154,29 @@ internal class AccessibilityMessageSender(
                     expectedControl = sendIdentityBefore,
                     currentControl = currentControl,
                     currentGeneration = service.currentInteractionGeneration()
+                )
+            ) return@withLease false
+
+            // Refresh the selected node itself immediately before the irreversible
+            // click. A node may become obsolete even while the surrounding window
+            // and editor remain valid.
+            val refreshed = try {
+                sendCurrent.refresh()
+            } catch (_: Exception) {
+                false
+            }
+            val refreshedIdentity = identityOf(sendCurrent)
+            val freshPackage = service.currentApplicationRoot()?.packageName?.toString().orEmpty()
+            if (!SendControlFreshnessPolicy.canDispatch(
+                    refreshSucceeded = refreshed,
+                    expectedPackage = expectedPackage,
+                    currentPackage = freshPackage,
+                    expectedControl = sendIdentityBefore,
+                    currentControl = refreshedIdentity,
+                    visible = sendCurrent.isVisibleToUser,
+                    enabled = sendCurrent.isEnabled,
+                    clickable = sendCurrent.isClickable,
+                    explicitSendSemantics = hasExplicitSendSemantics(sendCurrent)
                 )
             ) return@withLease false
 
