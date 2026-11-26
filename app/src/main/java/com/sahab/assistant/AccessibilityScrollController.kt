@@ -23,6 +23,13 @@ internal class AccessibilityScrollController(
     private val handler: Handler,
     private val isServiceActive: () -> Boolean
 ) {
+    // Only one verified scroll may own the controller at a time. This also
+    // gives service teardown a way to complete the outstanding callback.
+    private var activeCancellation: (() -> Unit)? = null
+
+    fun cancelActiveOperation() {
+        activeCancellation?.invoke()
+    }
 
     /**
      * Legacy synchronous entry point retained for source compatibility.
@@ -69,6 +76,10 @@ internal class AccessibilityScrollController(
         expectedScreenSignature: String?,
         callback: (Boolean, Boolean) -> Unit
     ) {
+        if (activeCancellation != null) {
+            callback(false, false)
+            return
+        }
         val initialRoot = service.currentApplicationRoot()
         val targetPackage = initialRoot?.packageName?.toString().orEmpty()
         val initialFingerprint = ScreenFingerprint.create(initialRoot)
@@ -99,6 +110,7 @@ internal class AccessibilityScrollController(
         fun finish() {
             if (finished) return
             finished = true
+            activeCancellation = null
             // A partial multi-step scroll is not reported as full success.
             // acceptedAny remains available so callers can distinguish an
             // ambiguous partial movement from a rejected first dispatch.
@@ -248,6 +260,7 @@ internal class AccessibilityScrollController(
                 }
             }
         }
+        activeCancellation = { finish() }
         performNext?.invoke()
     }
 }
