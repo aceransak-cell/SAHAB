@@ -303,6 +303,7 @@ internal class AccessibilityActionVerifier(
         val stableRequired = requiredStableSamples.coerceIn(1, 5)
         val interval = pollIntervalMillis.coerceIn(50L, 500L)
         val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        lateinit var finish: (ActionVerificationResult) -> Unit
         var progress = AccessibilityPostconditionProgress(0, null)
         val poll = object : Runnable {
             override fun run() {
@@ -364,12 +365,9 @@ internal class AccessibilityActionVerifier(
                 handler.postDelayed(this, interval)
             }
         }
-        fun complete(result: ActionVerificationResult) {
+        finish = { result ->
             if (finished.compareAndSet(false, true)) callback(result)
         }
-        // Local helper is captured by the polling runnable through this holder.
-        lateinit var finish: (ActionVerificationResult) -> Unit
-        finish = ::complete
         handler.post(poll)
     }
 
