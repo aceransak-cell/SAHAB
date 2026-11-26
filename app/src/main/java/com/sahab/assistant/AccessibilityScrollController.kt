@@ -223,14 +223,17 @@ internal class AccessibilityScrollController(
                 handler.removeCallbacks(gestureWatchdog)
                 if (completed) {
                     acceptedAny = true
-                    handler.postDelayed({ verifyStep() }, 550L)
+                    if (!handler.postDelayed({ verifyStep() }, 550L)) finish()
                 } else {
                     finish()
                 }
             }
             if (dispatched) {
-                // Queue acceptance is not success; the callback and fingerprint
-                // check must both complete before reporting verified movement.
+                // Queue acceptance is not success, but it is enough to classify
+                // a missing completion/postcondition as accepted-but-unverified.
+                acceptedAny = true
+                // The shared gesture coordinator also owns a bounded watchdog;
+                // this shorter scroll watchdog is an additional early cutoff.
                 handler.postDelayed(gestureWatchdog, 2500L)
             } else {
                 finish()
@@ -248,7 +251,7 @@ internal class AccessibilityScrollController(
                     val scrollable = AccessibilityNodeQueries.findScrollableNode(root) ?: root
                     if (!horizontal && scrollable.performAction(action)) {
                         acceptedAny = true
-                        handler.postDelayed({ verifyStep() }, 650L)
+                        if (!handler.postDelayed({ verifyStep() }, 650L)) finish()
                     } else {
                         // Horizontal direction is explicit; never send it through
                         // the generic vertical scroll action.
