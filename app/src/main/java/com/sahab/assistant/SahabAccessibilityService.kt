@@ -663,10 +663,12 @@ class SahabAccessibilityService : AccessibilityService() {
      */
     fun clickLabelWhenAvailableVerifiedResult(
         target: String,
+        expectedPackage: String? = null,
         timeoutMillis: Long = AccessibilityTargetWaitPolicy.DEFAULT_TIMEOUT_MILLIS,
         pollIntervalMillis: Long = AccessibilityTargetWaitPolicy.DEFAULT_POLL_INTERVAL_MILLIS,
         callback: (ActionVerificationResult) -> Unit
     ) {
+        val pinnedPackage = expectedPackage?.takeIf { it.isNotBlank() }
         val wanted = AccessibilityTargetResolver.normalizeLabel(target)
         if (wanted.length < 2) {
             callback(
@@ -726,8 +728,10 @@ class SahabAccessibilityService : AccessibilityService() {
             // Always reacquire the active application root and resolve from
             // that tree. The result is used only as a Boolean readiness check.
             val root = currentApplicationRoot()
+            val livePackage = root?.packageName?.toString()
             val found = root != null &&
-                !root.packageName.isNullOrBlank() &&
+                !livePackage.isNullOrBlank() &&
+                (pinnedPackage == null || livePackage == pinnedPackage) &&
                 AccessibilityTargetResolver.resolveUnique(
                     root,
                     wanted,
@@ -741,7 +745,7 @@ class SahabAccessibilityService : AccessibilityService() {
                 if (completed.compareAndSet(false, true)) {
                     scrollHandler.removeCallbacks(poll)
                     pendingTargetWaitCancellations.remove(cancelWait)
-                    clickLabelVerifiedResult(target, callback = callback)
+                    clickLabelVerifiedResult(target, expectedPackage = pinnedPackage, callback = callback)
                 }
                 return@Runnable
             }
@@ -1160,6 +1164,27 @@ class SahabAccessibilityService : AccessibilityService() {
         fun clickScreenElementVerified(target: String, callback: (Boolean, Boolean) -> Unit) {
             val service = instance
             if (service == null) callback(false, false) else service.clickLabelVerified(target, callback)
+        }
+        fun clickScreenElementWhenAvailableVerifiedResult(
+            target: String,
+            expectedPackage: String? = null,
+            timeoutMillis: Long = AccessibilityTargetWaitPolicy.DEFAULT_TIMEOUT_MILLIS,
+            callback: (ActionVerificationResult) -> Unit
+        ) {
+            val service = instance
+            if (service == null) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        false, null, false, ActionEvidenceSource.NONE,
+                        "ACCESSIBILITY_SERVICE_UNAVAILABLE", UniversalInteractionAction.CLICK
+                    )
+                )
+            } else service.clickLabelWhenAvailableVerifiedResult(
+                target = target,
+                expectedPackage = expectedPackage,
+                timeoutMillis = timeoutMillis,
+                callback = callback
+            )
         }
         fun clickScreenElementVerifiedResult(
             target: String,
