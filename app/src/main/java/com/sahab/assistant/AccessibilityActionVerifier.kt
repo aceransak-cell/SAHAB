@@ -268,13 +268,13 @@ internal class AccessibilityActionVerifier(
         val stableRequired = requiredStableSamples.coerceIn(1, 5)
         val interval = pollIntervalMillis.coerceIn(50L, 500L)
         val finished = java.util.concurrent.atomic.AtomicBoolean(false)
-        lateinit var finish: (ActionVerificationResult) -> Unit
+        var finish: ((ActionVerificationResult) -> Unit)? = null
         var progress = AccessibilityPostconditionProgress(0, null)
         val poll = object : Runnable {
             override fun run() {
                 if (finished.get()) return
                 if (!isCurrentService()) {
-                    finish(VoiceTaskActionVerifier.classify(
+                    finish?.invoke(VoiceTaskActionVerifier.classify(
                         true, null, false, ActionEvidenceSource.NONE,
                         "ACCESSIBILITY_SERVICE_LIFECYCLE_CHANGED", actionKind
                     ))
@@ -287,7 +287,7 @@ internal class AccessibilityActionVerifier(
                     (initialGeneration != null && observedGeneration != initialGeneration) ||
                     (expectedGeneration != null && observedGeneration != expectedGeneration)
                 ) {
-                    finish(VoiceTaskActionVerifier.classify(
+                    finish?.invoke(VoiceTaskActionVerifier.classify(
                         true, null, false, ActionEvidenceSource.NONE,
                         "ACCESSIBILITY_POSTCONDITION_CONTEXT_CHANGED", actionKind
                     ))
