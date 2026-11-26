@@ -56,14 +56,14 @@ internal class AccessibilityInteractionController(
         val selected = AccessibilityOrdinalTargetResolver.resolve(
             rootCurrent, index, service.resources.displayMetrics.density, signatureBefore
         )
-        if (selected == null || selected.packageName?.toString() != packageBefore ||
-            controlSnapshot(selected, boundsOf(selected)) != expected ||
-            !selected.isVisibleToUser || !selected.isEnabled || selected.isPassword
-        ) {
+        if (selected == null || !refreshAndValidateTarget(selected, expected, packageBefore, signatureBefore)) {
             callback(false)
             return
         }
-        if (selected.isClickable && selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+        if (selected.isClickable && try {
+                selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } catch (_: Exception) { false }
+        ) {
             callback(true)
             return
         }
@@ -604,18 +604,14 @@ internal class AccessibilityInteractionController(
             return
         }
         val selected = resolveUniqueViewIdTarget(rootCurrent, viewId)
-        if (selected == null || selected.packageName?.toString() != packageBefore ||
-            controlSnapshot(selected, boundsOf(selected)) != expected ||
-            !selected.isVisibleToUser || !selected.isEnabled || selected.isPassword
-        ) {
+        if (selected == null || !refreshAndValidateTarget(selected, expected, packageBefore, signatureBefore)) {
             callback(false)
             return
         }
-        if (selected.isClickable && selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            callback(true)
-        } else {
-            dispatchTapAsync(boundsOf(selected), callback)
-        }
+        val clicked = if (selected.isClickable) try {
+            selected.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        } catch (_: Exception) { false } else false
+        if (clicked) callback(true) else dispatchTapAsync(boundsOf(selected), callback)
     }
 
     /** Completion-aware click from fresh visual bounds; coordinates alone never authorize a tap. */
@@ -799,22 +795,14 @@ internal class AccessibilityInteractionController(
                 return
             }
             val selected = resolveUniqueScreenTarget(rootCurrent, wanted)
-            if (selected == null ||
-                selected.node.packageName?.toString() != packageBefore ||
-                controlSnapshot(selected.node, selected.bounds) != expected ||
-                !selected.node.isVisibleToUser || !selected.node.isEnabled ||
-                selected.node.isPassword
-            ) {
+            if (selected == null || !refreshAndValidateTarget(selected.node, expected, packageBefore, signatureBefore)) {
                 callback(false)
                 return
             }
-            if (selected.node.isClickable &&
+            val clicked = if (selected.node.isClickable) try {
                 selected.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            ) {
-                callback(true)
-            } else {
-                dispatchTapAsync(Rect(selected.bounds), callback)
-            }
+            } catch (_: Exception) { false } else false
+            if (clicked) callback(true) else dispatchTapAsync(boundsOf(selected.node), callback)
             return
         }
 
@@ -954,6 +942,35 @@ internal class AccessibilityInteractionController(
             }
             dispatchTap(path)
         }
+
+    private fun refreshAndValidateTarget(
+        node: AccessibilityNodeInfo,
+        expectedIdentity: InteractionControlSnapshot,
+        expectedPackage: String,
+        expectedScreenSignature: String
+    ): Boolean {
+        if (expectedPackage.isBlank() || expectedScreenSignature.isBlank()) return false
+        val expectedWindow = expectedIdentity.windowId
+        val refreshed = try { node.refresh() } catch (_: Exception) { false }
+        if (!AccessibilityTargetFreshnessPolicy.canDispatch(
+                refreshSucceeded = refreshed,
+                expectedPackage = expectedPackage,
+                currentPackage = node.packageName?.toString(),
+                expectedWindow = expectedWindow,
+                currentWindow = node.windowId,
+                expectedScreenSignature = expectedScreenSignature,
+                currentScreenSignature = screenFingerprint(),
+                visible = node.isVisibleToUser,
+                enabled = node.isEnabled,
+                password = node.isPassword,
+                identityMatches = controlSnapshot(node, boundsOf(node)) == expectedIdentity
+            )
+        ) return false
+        val currentRoot = service.currentApplicationRoot() ?: return false
+        return currentRoot.packageName?.toString() == expectedPackage &&
+            currentRoot.windowId == expectedWindow &&
+            screenFingerprint() == expectedScreenSignature
+    }
 
     private fun controlSnapshot(
         node: AccessibilityNodeInfo,
