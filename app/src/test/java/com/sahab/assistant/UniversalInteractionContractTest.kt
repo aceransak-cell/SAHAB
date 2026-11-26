@@ -626,3 +626,23 @@ class SendDispatchPolicyTest {
         assertFalse(allowed(generation = 13L))
     }
 }
+
+class OneShotSendAttemptGateTest {
+    @Test
+    fun sendAttemptCanBeConsumedOnlyOnceUntilAnewVerifiedWrite() {
+        val gate = OneShotSendAttemptGate()
+        assertFalse(gate.isConsumed())
+        assertTrue(gate.tryConsume())
+        assertTrue(gate.isConsumed())
+        assertFalse(gate.tryConsume())
+
+        // An accepted-but-unverified or rejected send does not re-arm the gate.
+        assertFalse(gate.tryConsume())
+        assertTrue(gate.isConsumed())
+
+        gate.armAfterVerifiedWrite()
+        assertFalse(gate.isConsumed())
+        assertTrue(gate.tryConsume())
+        assertFalse(gate.tryConsume())
+    }
+}
