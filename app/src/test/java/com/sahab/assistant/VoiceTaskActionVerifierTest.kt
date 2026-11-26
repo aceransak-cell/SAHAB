@@ -147,6 +147,14 @@ class VoiceTaskActionVerifierTest {
                 composerCleared = true
             )
         )
+        assertFalse(
+            VoiceTaskActionVerifier.messageSendVerified(
+                "before", "after", "hello",
+                textAppearedOnScreen = true,
+                composerCleared = true,
+                textAlreadyVisibleBefore = true
+            )
+        )
     }
 
     @Test
