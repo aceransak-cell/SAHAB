@@ -115,38 +115,51 @@ internal class AccessibilityMessageSender(
         val sendBefore = findUniqueSendControl(rootBefore, expectedPackage) ?: return false
         val sendIdentityBefore = identityOf(sendBefore) ?: return false
 
-        // Re-resolve the package, exact focused editor, and unique Send control
-        // immediately before the irreversible click. Never reuse stale nodes.
-        val rootCurrent = service.currentApplicationRoot() ?: return false
-        if (rootCurrent.packageName?.toString() != expectedPackage) return false
-        val fieldCurrent = AccessibilityNodeQueries.findUniqueFocusedEditable(rootCurrent)
-            ?: return false
-        if (fieldCurrent.packageName?.toString() != expectedPackage ||
-            !fieldCurrent.isEnabled || !fieldCurrent.isVisibleToUser ||
-            fieldCurrent.isPassword || fieldCurrent.text?.toString().orEmpty() != expectedText
-        ) return false
-        val targetCurrent = service.focusedInteractionTargetSnapshotForPackage(expectedPackage)
-            ?: return false
-        if (!targetBefore.identifiesSameTarget(targetCurrent) ||
-            service.currentInteractionGeneration() != targetBefore.generation
-        ) return false
+        // Hold the shared mutation lease across the final revalidation and the
+        // irreversible click. Typing, paste, dictation and Send cannot race focus.
+        return InteractionSessionCoordinator.withLease(
+            targetBefore,
+            UniversalInputRoute.ACCESSIBILITY,
+            onBusy = { false }
+        ) {
+            val rootCurrent = service.currentApplicationRoot() ?: return@withLease false
+            if (rootCurrent.packageName?.toString() != expectedPackage) return@withLease false
+            val fieldCurrent = AccessibilityNodeQueries.findUniqueFocusedEditable(rootCurrent)
+                ?: return@withLease false
+            if (fieldCurrent.packageName?.toString() != expectedPackage ||
+                !fieldCurrent.isEnabled || !fieldCurrent.isVisibleToUser ||
+                fieldCurrent.isPassword || fieldCurrent.text?.toString().orEmpty() != expectedText
+            ) return@withLease false
 
-        val sendCurrent = findUniqueSendControl(rootCurrent, expectedPackage) ?: return false
-        val currentControl = identityOf(sendCurrent) ?: return false
-        val livePackage = service.currentApplicationRoot()?.packageName?.toString().orEmpty()
-        if (!SendDispatchPolicy.canDispatch(
-                expectedPackage = expectedPackage,
-                currentPackage = livePackage,
-                expectedText = expectedText,
-                currentText = fieldCurrent.text?.toString().orEmpty(),
-                expectedTarget = targetBefore,
-                currentTarget = targetCurrent,
-                expectedControl = sendIdentityBefore,
-                currentControl = currentControl,
-                currentGeneration = service.currentInteractionGeneration()
-            )
-        ) return false
+            val targetCurrent = service.focusedInteractionTargetSnapshotForPackage(expectedPackage)
+                ?: return@withLease false
+            if (!targetBefore.identifiesSameTarget(targetCurrent) ||
+                service.currentInteractionGeneration() != targetBefore.generation
+            ) return@withLease false
 
-        return sendCurrent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            val sendCurrent = findUniqueSendControl(rootCurrent, expectedPackage) ?: return@withLease false
+            val currentControl = identityOf(sendCurrent) ?: return@withLease false
+            val livePackage = service.currentApplicationRoot()?.packageName?.toString().orEmpty()
+            if (!SendDispatchPolicy.canDispatch(
+                    expectedPackage = expectedPackage,
+                    currentPackage = livePackage,
+                    expectedText = expectedText,
+                    currentText = fieldCurrent.text?.toString().orEmpty(),
+                    expectedTarget = targetBefore,
+                    currentTarget = targetCurrent,
+                    expectedControl = sendIdentityBefore,
+                    currentControl = currentControl,
+                    currentGeneration = service.currentInteractionGeneration()
+                )
+            ) return@withLease false
+
+            // A true return means the click action was dispatched, not that the
+            // message was delivered. The caller must verify the postcondition.
+            try {
+                sendCurrent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 }
