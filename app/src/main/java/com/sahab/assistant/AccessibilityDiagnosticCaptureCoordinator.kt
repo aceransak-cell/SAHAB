@@ -1,7 +1,6 @@
 package com.sahab.assistant
 
 import android.content.Context
-import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
@@ -56,15 +55,10 @@ internal object AccessibilityDiagnosticCaptureCoordinator {
     }
 
     /**
-     * Capture only after an explicit arm and only on a real app-window event.
-     * The first eligible matching event consumes the one-shot request.
+     * Capture the current target screen only after the user presses the
+     * temporary accessibility-overlay capture control.
      */
-    fun captureIfArmed(
-        context: Context,
-        root: AccessibilityNodeInfo,
-        eventType: Int
-    ): Boolean {
-        if (!AccessibilityDiagnosticCapturePolicy.isEligibleEvent(eventType)) return false
+    fun captureNow(context: Context, root: AccessibilityNodeInfo): Boolean {
         synchronized(this) {
             val prefs = preferences(context)
             val expectedPackage = prefs.getString(KEY_PENDING_PACKAGE, null) ?: return false
@@ -79,11 +73,10 @@ internal object AccessibilityDiagnosticCaptureCoordinator {
             val report = AccessibilityTreeDiagnostics.capture(root, expectedPackage)
                 ?: return false
             if (!AccessibilityDiagnosticCapturePolicy.hasUsableTree(report.nodes.size)) return false
-            val json = report.toJson()
             prefs.edit()
                 .remove(KEY_PENDING_PACKAGE)
                 .remove(KEY_PENDING_AT)
-                .putString(KEY_REPORT, json)
+                .putString(KEY_REPORT, report.toJson())
                 .putString(KEY_REPORT_PACKAGE, expectedPackage)
                 .putLong(KEY_CAPTURED_AT, System.currentTimeMillis())
                 .apply()
@@ -123,11 +116,8 @@ internal object AccessibilityDiagnosticCaptureCoordinator {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }
 
-/** Pure gate for the one-shot target/event match. */
+/** Pure gate for the one-shot user-triggered capture. */
 internal object AccessibilityDiagnosticCapturePolicy {
-    fun isEligibleEvent(eventType: Int): Boolean =
-        eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-
     fun hasUsableTree(nodeCount: Int): Boolean = nodeCount >= 3
 
     fun matches(expectedPackage: String, actualPackage: String): Boolean =
