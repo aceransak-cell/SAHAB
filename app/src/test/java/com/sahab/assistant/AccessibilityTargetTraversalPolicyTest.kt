@@ -54,6 +54,26 @@ class AccessibilityTargetTraversalPolicyTest {
     }
 
     @Test
+    fun marksDepthNodeAndCandidateBudgetExhaustionAsIncompleteTraversal() {
+        assertTrue(
+            AccessibilityTargetTraversalPolicy.requiresAbort(
+                AccessibilityTargetTraversalPolicy.MAX_DEPTH + 1, 0, 0
+            )
+        )
+        assertTrue(
+            AccessibilityTargetTraversalPolicy.requiresAbort(
+                0, AccessibilityTargetTraversalPolicy.MAX_VISITED_NODES, 0
+            )
+        )
+        assertTrue(
+            AccessibilityTargetTraversalPolicy.requiresAbort(
+                0, 0, AccessibilityTargetTraversalPolicy.MAX_CANDIDATES
+            )
+        )
+        assertFalse(AccessibilityTargetTraversalPolicy.requiresAbort(0, 0, 0))
+    }
+
+    @Test
     fun rejectsHiddenAndPasswordNodes() {
         assertFalse(
             AccessibilityTargetTraversalPolicy.canVisit(1, 1, 1, visible = false, password = false)
