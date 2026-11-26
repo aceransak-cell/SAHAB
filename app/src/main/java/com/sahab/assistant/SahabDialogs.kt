@@ -47,9 +47,16 @@ internal object SahabDialogs {
 
     fun showDiagnostics(activity: Activity, onStatus: (String) -> Unit) {
         val report = AccessibilityDiagnosticCaptureCoordinator.savedReport(activity)
+        val inventory = report?.let { AccessibilityTreeReportAnalyzer.analyze(it.json) }
         val pendingPackage = AccessibilityDiagnosticCaptureCoordinator.pendingPackage(activity)
         val reportStatus = when {
-            report != null -> "\n\nتقرير بنية جاهز: ${report.packageName} · ${report.nodeCount} عنصر."
+            report != null -> {
+                val sendCount = inventory?.sendCandidates?.size ?: 0
+                val actionableSendCount = inventory?.sendCandidates
+                    ?.count { it.actionableByMetadata } ?: 0
+                val editableCount = inventory?.editableFields?.size ?: 0
+                "\n\nتقرير بنية جاهز: ${report.packageName} · ${report.nodeCount} عنصر.\nمرشحو الإرسال: $sendCount · المؤهلون مبدئياً حسب خصائص العقدة: $actionableSendCount · حقول الكتابة: $editableCount."
+            }
             pendingPackage != null -> "\n\nبانتظار فتح التطبيق المحدد لالتقاط بنيته: $pendingPackage"
             else -> "\n\nلا يوجد تقرير بنية محفوظ حالياً."
         }
