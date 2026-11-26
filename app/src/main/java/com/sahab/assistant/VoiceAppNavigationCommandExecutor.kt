@@ -114,7 +114,7 @@ internal class VoiceAppNavigationCommandExecutor(
         onUnverified: () -> Unit = {}
     ) {
         saveStatus("أرسلت طلب فتح الشاشة المطلوبة. أتحقق من ظهورها...")
-        handler.postDelayed({
+        val verificationScheduled = handler.postDelayed({
             val foreground = SahabAccessibilityService.isPackageForeground(expectedPackage)
             val verification = VoiceTaskActionVerifier.classify(
                 actionAccepted = true,
@@ -128,6 +128,10 @@ internal class VoiceAppNavigationCommandExecutor(
             if (!verification.isVerifiedSuccess) onUnverified()
             saveStatus(if (verification.isVerifiedSuccess) successMessage else ambiguousMessage)
         }, 1000L)
+        if (!verificationScheduled) {
+            onUnverified()
+            saveStatus(ambiguousMessage)
+        }
     }
 
     private fun returnToPreviousApp() {
@@ -146,7 +150,7 @@ internal class VoiceAppNavigationCommandExecutor(
                     saveStatus("تعذر فتح التطبيق السابق في ملفه الأصلي.")
                 } else {
                     saveStatus("طلبت العودة إلى " + opened.label + " · " + opened.profileLabel + ". أتحقق من ظهوره...")
-                    handler.postDelayed({
+                    val verificationScheduled = handler.postDelayed({
                         val foreground = SahabAccessibilityService.isPackageForeground(opened.packageName)
                         val verification = VoiceTaskActionVerifier.classify(
                             actionAccepted = true,
@@ -163,6 +167,9 @@ internal class VoiceAppNavigationCommandExecutor(
                             "أرسلت طلب العودة إلى التطبيق السابق، لكن لم أتحقق من ظهوره. لم أفتح تطبيقاً بديلاً."
                         })
                     }, 1000L)
+                    if (!verificationScheduled) {
+                        saveStatus("طلبت العودة إلى التطبيق السابق، لكن تعذر جدولة التحقق من ظهوره. لم أفتح تطبيقاً بديلاً.")
+                    }
                 }
             }
         }
