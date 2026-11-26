@@ -549,7 +549,7 @@ Research conclusion: SAHAB should use fresh selector re-resolution and distinct 
 - Changed the task-facing `currentScreenSignature()` observation to compute from a fresh live accessibility root through `ScreenContextMemory.liveSignature()`, rather than reusing the last persisted event signature. The cached signature remains available for passive memory, but it is no longer used as fresh send evidence.
 - Added a send-specific predicate: exact message text must be newly visible outside editable fields, the composer must be observably empty, the app package must remain the target package, the interaction generation must remain unchanged, and a fresh nonblank screen signature must exist.
 - The message body is compared transiently through the existing screen query; it is not copied into persistent transition memory or the postcondition progress object.
-- Missing focused composer, unavailable signature, changed package/generation, pre-existing visible text, or timeout leaves the outcome unconfirmed. No retry or second Send is triggered.
+- Missing focused composer, unavailable signature, changed package/generation, pre-existing visible text, or timeout leaves the outcome unconfirmed. No retry or second Send is triggered. If the accessibility service is unavailable or the bounded observer cannot be scheduled, the flow stops with an explicit failure/ambiguous result and does not retry.
 - User-facing success text now says the message text appeared in the conversation UI and explicitly does not claim delivery or read status.
 
 ### Direct main commits
