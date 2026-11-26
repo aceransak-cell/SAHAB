@@ -658,6 +658,54 @@ class SendDispatchPolicyTest {
     }
 }
 
+class SendControlFreshnessPolicyTest {
+    private val control = InteractionControlSnapshot(
+        packageName = "example.app",
+        windowId = 7,
+        viewIdResourceName = "example.app:id/send",
+        className = "android.widget.Button",
+        bounds = InteractionBounds(310, 20, 360, 70)
+    )
+
+    private fun allowed(
+        refreshSucceeded: Boolean = true,
+        currentPackage: String = "example.app",
+        currentControl: InteractionControlSnapshot? = control,
+        visible: Boolean = true,
+        enabled: Boolean = true,
+        clickable: Boolean = true,
+        explicitSendSemantics: Boolean = true
+    ) = SendControlFreshnessPolicy.canDispatch(
+        refreshSucceeded = refreshSucceeded,
+        expectedPackage = "example.app",
+        currentPackage = currentPackage,
+        expectedControl = control,
+        currentControl = currentControl,
+        visible = visible,
+        enabled = enabled,
+        clickable = clickable,
+        explicitSendSemantics = explicitSendSemantics
+    )
+
+    @Test
+    fun freshUniqueSendControlCanPassFinalGate() {
+        assertTrue(allowed())
+    }
+
+    @Test
+    fun staleOrChangedSendControlFailsClosed() {
+        assertFalse(allowed(refreshSucceeded = false))
+        assertFalse(allowed(currentPackage = "other.app"))
+        assertFalse(allowed(currentControl = control.copy(
+            bounds = InteractionBounds(311, 20, 361, 70)
+        )))
+        assertFalse(allowed(visible = false))
+        assertFalse(allowed(enabled = false))
+        assertFalse(allowed(clickable = false))
+        assertFalse(allowed(explicitSendSemantics = false))
+    }
+}
+
 class OneShotSendAttemptGateTest {
     @Test
     fun sendAttemptCanBeConsumedOnlyOnceUntilAnewVerifiedWrite() {
