@@ -64,17 +64,24 @@ internal object VoiceTaskActionVerifier {
         reasonCode: String,
         action: UniversalInteractionAction? = null
     ): ActionVerificationResult {
+        val evidenceContractSatisfied = action == null ||
+            ActionPostconditionContractPolicy.accepts(action, evidenceSource)
         val outcome = when {
             !actionAccepted -> ActionOutcome.VERIFIED_FAILURE
             !evidenceFresh -> ActionOutcome.AMBIGUOUS
+            postconditionVerified == true && !evidenceContractSatisfied -> ActionOutcome.AMBIGUOUS
             postconditionVerified == true -> ActionOutcome.VERIFIED_SUCCESS
             postconditionVerified == false -> ActionOutcome.VERIFIED_FAILURE
             else -> ActionOutcome.AMBIGUOUS
         }
         return ActionVerificationResult(
             outcome = outcome,
-            evidenceSource = if (actionAccepted) evidenceSource else ActionEvidenceSource.NONE,
-            reasonCode = reasonCode,
+            evidenceSource = if (actionAccepted && evidenceContractSatisfied) evidenceSource
+                else ActionEvidenceSource.NONE,
+            reasonCode = if (
+                actionAccepted && evidenceFresh && postconditionVerified == true &&
+                !evidenceContractSatisfied
+            ) "ACTION_POSTCONDITION_EVIDENCE_MISMATCH" else reasonCode,
             action = action,
             actionAccepted = actionAccepted
         )
