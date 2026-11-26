@@ -10,6 +10,15 @@ object DictationModePolicy {
 
     fun stripWakePrefix(raw: String): String = wakePrefix.replaceFirst(raw, "").trim()
 
+    /**
+     * A wake-only utterance is still user content during dictation. Do not turn
+     * it into an empty transcript and silently discard it from the active editor.
+     */
+    fun commandInput(raw: String, dictationActive: Boolean): String {
+        val stripped = stripWakePrefix(raw)
+        return if (dictationActive && stripped.isBlank()) raw.trim() else stripped
+    }
+
     fun hasExplicitWakePrefix(raw: String): Boolean = wakePrefix.containsMatchIn(raw)
 
     fun isAlwaysAllowed(command: SahabCommand): Boolean = when (command) {
