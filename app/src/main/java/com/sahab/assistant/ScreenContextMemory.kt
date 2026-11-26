@@ -51,6 +51,20 @@ object ScreenContextMemory {
     fun currentSignature(context: Context): String? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("signature", null)
 
+    /**
+     * Computes a transient signature from the supplied live root. Unlike the
+     * persisted last-event signature, this never returns a cached observation.
+     */
+    fun liveSignature(root: AccessibilityNodeInfo): String? {
+        val structure = ArrayList<String>()
+        collectStructure(root, structure, 0)
+        if (structure.isEmpty()) return null
+        val signatureInput = structure.sorted().joinToString("|")
+        return MessageDigest.getInstance("SHA-256")
+            .digest(signatureInput.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
     private fun collectStructure(node: AccessibilityNodeInfo, output: MutableList<String>, depth: Int) {
         if (depth > 30 || output.size >= 500 || !node.isVisibleToUser || node.isPassword) return
         if (node.isClickable || node.isFocusable || node.isEditable) {
