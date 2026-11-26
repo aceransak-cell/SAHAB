@@ -36,7 +36,7 @@ class ScreenTransitionGraphPolicyTest {
             ScreenTransitionGraphPolicy.Edge("app", "a", "b", 1),
             ScreenTransitionGraphPolicy.Edge("app", "a", "c", 8)
         )
-        val updated = ScreenTransitionGraphPolicy.record(edges, "app", "a", "d", maxEdges = 2)
+        val updated = ScreenTransitionGraphPolicy.record(edges, "app", "a", "d", maxEdgesPerPackage = 2)
         assertEquals(2, updated.size)
         assertTrue(updated.none { it.toFingerprint == "b" })
         assertTrue(updated.any { it.toFingerprint == "d" })
