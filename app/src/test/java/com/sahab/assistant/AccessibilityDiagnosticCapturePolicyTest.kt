@@ -8,7 +8,7 @@ import org.junit.Test
 class AccessibilityDiagnosticCapturePolicyTest {
     @Test
     fun onlyWindowStateAndContentChangesCanTriggerCapture() {
-        assertTrue(
+        assertFalse(
             AccessibilityDiagnosticCapturePolicy.isEligibleEvent(
                 AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             )
@@ -28,6 +28,15 @@ class AccessibilityDiagnosticCapturePolicyTest {
                 AccessibilityEvent.TYPE_VIEW_CLICKED
             )
         )
+    }
+
+    @Test
+    fun incompleteTreesDoNotConsumeTheOneShotRequest() {
+        assertFalse(AccessibilityDiagnosticCapturePolicy.hasUsableTree(0))
+        assertFalse(AccessibilityDiagnosticCapturePolicy.hasUsableTree(1))
+        assertFalse(AccessibilityDiagnosticCapturePolicy.hasUsableTree(2))
+        assertTrue(AccessibilityDiagnosticCapturePolicy.hasUsableTree(3))
+        assertTrue(AccessibilityDiagnosticCapturePolicy.hasUsableTree(500))
     }
 
     @Test
