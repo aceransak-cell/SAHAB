@@ -25,7 +25,7 @@ internal object AccessibilityWindowRootPolicy {
 
 class SahabAccessibilityService : AccessibilityService() {
     private val scrollHandler = Handler(Looper.getMainLooper())
-    private val pendingTargetWaitCancellations = mutableSetOf<() -> Unit>()
+    private val pendingTargetWaitCancellations = java.util.concurrent.ConcurrentHashMap.newKeySet<() -> Unit>()
     private val interactionGenerationTracker = InteractionGenerationTracker()
     private var diagnosticCaptureButton: Button? = null
     private val scrollController by lazy(LazyThreadSafetyMode.NONE) {
@@ -708,8 +708,6 @@ class SahabAccessibilityService : AccessibilityService() {
                 )
             )
         }
-        pendingTargetWaitCancellations.add(cancelWait)
-
         poll = Runnable {
             if (instance !== this) {
                 finish(
@@ -763,6 +761,7 @@ class SahabAccessibilityService : AccessibilityService() {
             }
             scrollHandler.postDelayed(poll, interval)
         }
+        pendingTargetWaitCancellations.add(cancelWait)
         scrollHandler.post(poll)
     }
 
