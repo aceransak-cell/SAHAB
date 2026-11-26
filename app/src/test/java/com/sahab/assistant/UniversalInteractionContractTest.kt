@@ -506,6 +506,37 @@ class DictationRoutePolicyTest {
 }
 
 
+
+class TypedMessageExactTextPolicyTest {
+    @Test
+    fun sendRequiresTheExactTextWrittenByTheCurrentTask() {
+        assertTrue(
+            VoiceTaskActionVerifier.canSendTypedMessage(
+                lastTypedText = "  hello  ",
+                lastTypedPackage = "example.app",
+                currentPackage = "example.app",
+                focusedText = "  hello  "
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.canSendTypedMessage(
+                lastTypedText = "  hello  ",
+                lastTypedPackage = "example.app",
+                currentPackage = "example.app",
+                focusedText = "hello"
+            )
+        )
+        assertFalse(
+            VoiceTaskActionVerifier.canSendTypedMessage(
+                lastTypedText = "hello",
+                lastTypedPackage = "example.app",
+                currentPackage = "example.app",
+                focusedText = "hello "
+            )
+        )
+    }
+}
+
 class TaskActionPostconditionPolicyTest {
     @Test
     fun messageSendRequiresScreenChangeVisibleMessageAndClearedComposer() {
