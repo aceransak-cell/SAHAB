@@ -124,7 +124,7 @@ Changes committed directly to `main`:
 1. Added `AccessibilityTargetWaitPolicy` to clamp waits to 250–10,000 ms and polling intervals to 50–500 ms (defaults: 3,000 ms and 120 ms).
 2. Added `SahabAccessibilityService.clickLabelWhenAvailableVerifiedResult()`. It polls on the existing main-thread handler, obtains a new application root on every poll, and runs the bounded unique-target resolver only as a readiness probe.
 3. The wait loop never stores an `AccessibilityNodeInfo` between polls. Once a target is observed, it hands off to the existing `clickLabelVerifiedResult()` transaction, which takes a new baseline and resolves the target again immediately before dispatch.
-4. Timeout, invalid query, and service-lifecycle loss return typed non-success outcomes. A readiness match itself is not reported as a successful click.
+4. Timeout, invalid query, unbind, and service destruction return typed non-success outcomes; pending waits are cancelled during teardown. A readiness match itself is not reported as a successful click.
 5. Added pure policy tests for timeout and polling clamps.
 
 Commits:
