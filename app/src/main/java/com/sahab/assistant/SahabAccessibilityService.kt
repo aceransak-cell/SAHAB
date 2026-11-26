@@ -13,6 +13,7 @@ import android.widget.Toast
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
+import android.os.SystemClock
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -649,6 +650,110 @@ class SahabAccessibilityService : AccessibilityService() {
             expectedPackage = expectedPackage,
             expectedScreenSignature = expectedScreenSignature
         )
+    }
+
+    /**
+     * Waits for a uniquely resolvable live target, then starts the normal
+     * click-and-verification transaction. Each poll obtains a new root and
+     * discards the resolved node immediately; no AccessibilityNodeInfo is
+     * retained across delays.
+     */
+    fun clickLabelWhenAvailableVerifiedResult(
+        target: String,
+        timeoutMillis: Long = AccessibilityTargetWaitPolicy.DEFAULT_TIMEOUT_MILLIS,
+        pollIntervalMillis: Long = AccessibilityTargetWaitPolicy.DEFAULT_POLL_INTERVAL_MILLIS,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        val wanted = AccessibilityTargetResolver.normalizeLabel(target)
+        if (wanted.length < 2) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "ACCESSIBILITY_TARGET_QUERY_INVALID",
+                    action = UniversalInteractionAction.CLICK
+                )
+            )
+            return
+        }
+
+        val timeout = AccessibilityTargetWaitPolicy.timeoutMillis(timeoutMillis)
+        val interval = AccessibilityTargetWaitPolicy.pollIntervalMillis(pollIntervalMillis)
+        val deadline = android.os.SystemClock.uptimeMillis() + timeout
+        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        lateinit var poll: Runnable
+        fun finish(result: ActionVerificationResult) {
+            if (completed.compareAndSet(false, true)) {
+                scrollHandler.removeCallbacks(poll)
+                callback(result)
+            }
+        }
+
+        poll = Runnable {
+            if (instance !== this) {
+                finish(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = false,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "ACCESSIBILITY_SERVICE_UNAVAILABLE_DURING_WAIT",
+                        action = UniversalInteractionAction.CLICK
+                    )
+                )
+                return@Runnable
+            }
+
+            // Always reacquire the active application root and resolve from
+            // that tree. The result is used only as a Boolean readiness check.
+            val root = currentApplicationRoot()
+            val found = root != null &&
+                !root.packageName.isNullOrBlank() &&
+                AccessibilityTargetResolver.resolveUnique(
+                    root,
+                    wanted,
+                    resources.displayMetrics.density
+                ) != null
+
+            if (found) {
+                finish(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = null,
+                        evidenceFresh = true,
+                        evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
+                        reasonCode = "ACCESSIBILITY_TARGET_FOUND_RE_RESOLVING_FOR_CLICK",
+                        action = UniversalInteractionAction.CLICK
+                    )
+                )
+                // The readiness probe is not the click. Start the established
+                // transaction, which captures its own baseline and resolves
+                // the target again immediately before dispatch.
+                if (completed.get()) {
+                    clickLabelVerifiedResult(target, callback = callback)
+                }
+                return@Runnable
+            }
+
+            if (android.os.SystemClock.uptimeMillis() >= deadline) {
+                finish(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = false,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "ACCESSIBILITY_TARGET_WAIT_TIMEOUT",
+                        action = UniversalInteractionAction.CLICK
+                    )
+                )
+                return@Runnable
+            }
+            scrollHandler.postDelayed(poll, interval)
+        }
+        scrollHandler.post(poll)
     }
 
     fun clickReferenceVerifiedResult(callback: (ActionVerificationResult) -> Unit) {
