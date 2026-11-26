@@ -12,6 +12,13 @@ class DictationModePolicyTest {
         assertEquals("", DictationModePolicy.stripWakePrefix("سحاب"))
     }
 
+    @Test fun wakeOnlyUtterancesRemainLiteralDuringDictation() {
+        assertEquals("سحاب", DictationModePolicy.commandInput("سحاب", dictationActive = true))
+        assertEquals("يا سحاب", DictationModePolicy.commandInput("يا سحاب", dictationActive = true))
+        assertEquals("سحاب", DictationModePolicy.commandInput("سحاب", dictationActive = false))
+        assertEquals("افتح يوتيوب", DictationModePolicy.commandInput("يا سحاب افتح يوتيوب", dictationActive = true))
+    }
+
     @Test fun commandLikeWordsRemainLiteralDuringDictation() {
         assertFalse(DictationModePolicy.shouldExecute(
             "افتح يوتيوب", SahabCommand.OpenChatGPT, true
