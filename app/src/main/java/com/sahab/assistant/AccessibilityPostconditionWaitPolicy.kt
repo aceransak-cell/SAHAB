@@ -13,7 +13,9 @@ internal data class AccessibilityPostconditionSample(
 
 internal data class AccessibilityPostconditionProgress(
     val consecutiveStableSamples: Int,
-    val lastSignature: String?
+    val lastSignature: String?,
+    val lastPackage: String? = null,
+    val lastGeneration: Long? = null
 )
 
 /**
@@ -28,14 +30,17 @@ internal object AccessibilityPostconditionWaitPolicy {
     ): AccessibilityPostconditionProgress {
         val signature = sample.screenSignature?.takeIf { it.isNotBlank() }
         if (!sample.conditionMet || signature == null) {
-            return AccessibilityPostconditionProgress(0, signature)
+            return AccessibilityPostconditionProgress(
+                0, signature, sample.packageName, sample.generation
+            )
         }
-        val count = if (signature == previous.lastSignature) {
-            previous.consecutiveStableSamples + 1
-        } else {
-            1
-        }
-        return AccessibilityPostconditionProgress(count, signature)
+        val sameContext = signature == previous.lastSignature &&
+            sample.packageName == previous.lastPackage &&
+            sample.generation == previous.lastGeneration
+        val count = if (sameContext) previous.consecutiveStableSamples + 1 else 1
+        return AccessibilityPostconditionProgress(
+            count, signature, sample.packageName, sample.generation
+        )
     }
 
     fun isReady(
