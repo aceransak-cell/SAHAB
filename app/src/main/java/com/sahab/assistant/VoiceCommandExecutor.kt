@@ -292,59 +292,64 @@ internal class VoiceCommandExecutor(
     }
 
     private fun openChatGPTAndTermux() {
-        val packageManager = context.packageManager
-        val chatIntent = packageManager.getLaunchIntentForPackage("com.openai.chatgpt")
-        val termuxIntent = packageManager.getLaunchIntentForPackage("com.termux")
+        // Resolve both destinations through the same installed-app catalog used
+        // by ordinary app commands. This preserves launcher components and
+        // profile identity instead of assuming PackageManager can see both apps.
+        val chatMatches = AppCatalog.findMatches(context, "com.openai.chatgpt")
+        val termuxMatches = AppCatalog.findMatches(context, "com.termux")
+        val chatApp = chatMatches.singleOrNull()
+        val termuxApp = termuxMatches.singleOrNull()
 
-        if (chatIntent == null || termuxIntent == null) {
-            val missing = listOfNotNull(
-                "ChatGPT".takeIf { chatIntent == null },
-                "Termux".takeIf { termuxIntent == null }
-            ).joinToString(" و ")
-            saveStatus("لم أتمكن من العثور على التطبيق التالي: $missing. تحقق من تثبيته.")
+        if (chatApp == null || termuxApp == null) {
+            val missingOrAmbiguous = buildList {
+                if (chatApp == null) add(if (chatMatches.isEmpty()) "ChatGPT غير موجود" else "توجد أكثر من نسخة من ChatGPT")
+                if (termuxApp == null) add(if (termuxMatches.isEmpty()) "Termux غير موجود" else "توجد أكثر من نسخة من Termux")
+            }.joinToString("، ")
+            saveStatus("$missingOrAmbiguous. لم أفتح المتصفح أو تطبيقاً بديلاً.")
             return
         }
 
-        try {
-            chatIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(chatIntent)
-        } catch (_: Exception) {
-            saveStatus("تعذر فتح ChatGPT؛ لم أبدأ فتح Termux.")
+        val chatOpened = AppCatalog.launch(context, chatApp)
+        if (chatOpened == null) {
+            saveStatus("تعذر إرسال طلب فتح ChatGPT من مشغل Android. لم أبدأ فتح Termux.")
             return
         }
 
+        saveStatus("أرسلت طلب فتح ChatGPT عبر قائمة التطبيقات المثبتة. أتحقق من ظهوره...")
         val chatVerificationScheduled = handler.postDelayed({
-            if (!SahabAccessibilityService.isPackageForeground("com.openai.chatgpt")) {
+            if (!SahabAccessibilityService.isPackageForeground(chatApp.packageName)) {
                 saveStatus("أرسلت طلب فتح ChatGPT، لكن لم أتحقق من ظهوره في المقدمة؛ لم أبدأ فتح Termux.")
                 return@postDelayed
             }
-            try {
-                termuxIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(termuxIntent)
-                val termuxVerificationScheduled = handler.postDelayed({
-                    val termuxForeground = SahabAccessibilityService.isPackageForeground("com.termux")
-                    val verification = VoiceTaskActionVerifier.classify(
-                        actionAccepted = true,
-                        postconditionVerified = if (termuxForeground) true else null,
-                        evidenceFresh = true,
-                        evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
-                        reasonCode = if (termuxForeground) "TERMUX_FOREGROUND" else "TERMUX_FOREGROUND_NOT_CONFIRMED",
-                        action = UniversalInteractionAction.OPEN_APP
-                    )
-                    SahabDiagnostics.record(context, "OPEN_CHATGPT_AND_TERMUX", verification.isVerifiedSuccess)
-                    saveStatus(
-                        if (verification.isVerifiedSuccess) {
-                            "تحققت من ظهور ChatGPT أولاً ثم Termux. لعرضهما معاً، افتح التطبيقات الأخيرة واختر تقسيم الشاشة؛ Android لا يضمن تفعيل التقسيم تلقائياً."
-                        } else {
-                            "تحققت من ظهور ChatGPT، لكن لم أتحقق من ظهور Termux في المقدمة."
-                        }
-                    )
-                }, 1000L)
-                if (!termuxVerificationScheduled) {
-                    saveStatus("أرسلت طلب فتح Termux، لكن تعذر جدولة التحقق من ظهوره في المقدمة.")
-                }
-            } catch (_: Exception) {
-                saveStatus("تحققت من ظهور ChatGPT، لكن تعذر فتح Termux.")
+
+            val termuxOpened = AppCatalog.launch(context, termuxApp)
+            if (termuxOpened == null) {
+                saveStatus("تحققت من ظهور ChatGPT، لكن تعذر إرسال طلب فتح Termux.")
+                return@postDelayed
+            }
+
+            saveStatus("ظهر ChatGPT. أرسلت الآن طلب فتح Termux وأتحقق من ظهوره...")
+            val termuxVerificationScheduled = handler.postDelayed({
+                val termuxForeground = SahabAccessibilityService.isPackageForeground(termuxApp.packageName)
+                val verification = VoiceTaskActionVerifier.classify(
+                    actionAccepted = true,
+                    postconditionVerified = if (termuxForeground) true else null,
+                    evidenceFresh = true,
+                    evidenceSource = ActionEvidenceSource.FOREGROUND_PACKAGE,
+                    reasonCode = if (termuxForeground) "TERMUX_FOREGROUND" else "TERMUX_FOREGROUND_NOT_CONFIRMED",
+                    action = UniversalInteractionAction.OPEN_APP
+                )
+                SahabDiagnostics.record(context, "OPEN_CHATGPT_AND_TERMUX", verification.isVerifiedSuccess)
+                saveStatus(
+                    if (verification.isVerifiedSuccess) {
+                        "تحققت من ظهور ChatGPT أولاً ثم Termux. لعرضهما معاً، افتح التطبيقات الأخيرة واختر تقسيم الشاشة؛ Android لا يضمن تفعيل التقسيم تلقائياً."
+                    } else {
+                        "تحققت من ظهور ChatGPT، لكن لم أتحقق من ظهور Termux في المقدمة."
+                    }
+                )
+            }, 1000L)
+            if (!termuxVerificationScheduled) {
+                saveStatus("أرسلت طلب فتح Termux، لكن تعذر جدولة التحقق من ظهوره في المقدمة.")
             }
         }, 700L)
         if (!chatVerificationScheduled) {
