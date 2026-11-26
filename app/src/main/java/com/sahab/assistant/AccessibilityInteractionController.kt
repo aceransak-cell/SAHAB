@@ -486,33 +486,89 @@ internal class AccessibilityInteractionController(
      */
     fun clickByBounds(expected: ScreenElementBounds): Boolean {
         if (!expected.isValid) return false
-        val root = service.currentApplicationRoot() ?: return false
-        val matches = ArrayList<AccessibilityNodeInfo>(2)
+        val rootBefore = service.currentApplicationRoot() ?: return false
+        val packageBefore = rootBefore.packageName?.toString().orEmpty()
+        if (packageBefore.isBlank()) return false
+        val windowBefore = rootBefore.windowId
 
-        fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 40 || matches.size > 1 || !node.isVisibleToUser ||
-                !node.isEnabled || node.isPassword
-            ) return
+        fun findUnique(root: AccessibilityNodeInfo): Pair<AccessibilityNodeInfo?, Boolean> {
+            val matches = ArrayList<AccessibilityNodeInfo>(2)
+            var visitedNodes = 0
+            var traversalTruncated = false
 
-            if (node.isClickable) {
-                val bounds = Rect()
-                node.getBoundsInScreen(bounds)
-                if (bounds.left == expected.left && bounds.top == expected.top &&
-                    bounds.right == expected.right && bounds.bottom == expected.bottom
+            fun collect(node: AccessibilityNodeInfo, depth: Int) {
+                if (AccessibilityTargetTraversalPolicy.requiresAbort(
+                        depth = depth,
+                        visitedNodes = visitedNodes,
+                        candidateCount = matches.size
+                    )
                 ) {
-                    matches.add(node)
+                    traversalTruncated = true
+                    return
+                }
+                visitedNodes++
+                if (!node.isVisibleToUser || !node.isEnabled || node.isPassword) return
+
+                if (node.packageName?.toString() == packageBefore && node.isClickable) {
+                    val bounds = Rect()
+                    node.getBoundsInScreen(bounds)
+                    if (bounds.left == expected.left && bounds.top == expected.top &&
+                        bounds.right == expected.right && bounds.bottom == expected.bottom
+                    ) {
+                        matches.add(node)
+                    }
+                }
+
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    collect(child, depth + 1)
+                    if (traversalTruncated || matches.size > 1) return
                 }
             }
 
-            for (index in 0 until node.childCount) {
-                val child = node.getChild(index) ?: continue
-                collect(child, depth + 1)
-            }
+            collect(root, 0)
+            return (matches.singleOrNull() to traversalTruncated)
         }
 
-        collect(root, 0)
-        return matches.size == 1 &&
-            matches.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val (selectedBefore, truncatedBefore) = findUnique(rootBefore)
+        if (truncatedBefore || selectedBefore == null) return false
+        val expectedIdentity = controlSnapshot(selectedBefore, boundsOf(selectedBefore))
+            ?: return false
+        val expectedWindow = selectedBefore.windowId
+
+        // Reacquire from the current application root. The first node is only
+        // a discovery result and must not survive a screen/window transition.
+        val rootCurrent = service.currentApplicationRoot() ?: return false
+        if (rootCurrent.packageName?.toString() != packageBefore ||
+            rootCurrent.windowId != windowBefore
+        ) return false
+        val (selectedCurrent, truncatedCurrent) = findUnique(rootCurrent)
+        if (truncatedCurrent || selectedCurrent == null ||
+            selectedCurrent.windowId != expectedWindow ||
+            controlSnapshot(selectedCurrent, boundsOf(selectedCurrent)) != expectedIdentity
+        ) return false
+
+        val refreshed = try {
+            selectedCurrent.refresh()
+        } catch (_: Exception) {
+            false
+        }
+        if (!refreshed || selectedCurrent.packageName?.toString() != packageBefore ||
+            selectedCurrent.windowId != expectedWindow ||
+            !selectedCurrent.isVisibleToUser || !selectedCurrent.isEnabled ||
+            !selectedCurrent.isClickable || selectedCurrent.isPassword ||
+            controlSnapshot(selectedCurrent, boundsOf(selectedCurrent)) != expectedIdentity
+        ) return false
+
+        val finalRoot = service.currentApplicationRoot() ?: return false
+        if (finalRoot.packageName?.toString() != packageBefore ||
+            finalRoot.windowId != windowBefore
+        ) return false
+        return try {
+            selectedCurrent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** Completion-aware click by Android view ID with same-screen node re-resolution. */
