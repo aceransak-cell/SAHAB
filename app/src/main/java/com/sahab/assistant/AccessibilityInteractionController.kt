@@ -338,7 +338,7 @@ internal class AccessibilityInteractionController(
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 700L))
             .build()
-        return service.dispatchGesture(gesture, null, null)
+        return AccessibilityGestureCoordinator.dispatch(service, gesture)
     }
 
     /** Reports actual Android drag completion, not only queue acceptance. */
@@ -405,23 +405,7 @@ internal class AccessibilityInteractionController(
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 700L))
             .build()
-        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
-        val dispatched = runCatching {
-            service.dispatchGesture(
-                gesture,
-                object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) {
-                        if (completed.compareAndSet(false, true)) callback(true)
-                    }
-
-                    override fun onCancelled(gestureDescription: GestureDescription?) {
-                        if (completed.compareAndSet(false, true)) callback(false)
-                    }
-                },
-                null
-            )
-        }.getOrDefault(false)
-        if (!dispatched && completed.compareAndSet(false, true)) callback(false)
+        AccessibilityGestureCoordinator.dispatch(service, gesture, callback = callback)
     }
 
     fun longPressByLabel(target: String): Boolean {
@@ -435,7 +419,7 @@ internal class AccessibilityInteractionController(
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 850L))
             .build()
-        return service.dispatchGesture(gesture, null, null)
+        return AccessibilityGestureCoordinator.dispatch(service, gesture)
     }
 
     /** Reports actual Android gesture completion, not only queue acceptance. */
@@ -492,23 +476,7 @@ internal class AccessibilityInteractionController(
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 850L))
             .build()
-        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
-        val dispatched = runCatching {
-            service.dispatchGesture(
-                gesture,
-                object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) {
-                        if (completed.compareAndSet(false, true)) callback(true)
-                    }
-
-                    override fun onCancelled(gestureDescription: GestureDescription?) {
-                        if (completed.compareAndSet(false, true)) callback(false)
-                    }
-                },
-                null
-            )
-        }.getOrDefault(false)
-        if (!dispatched && completed.compareAndSet(false, true)) callback(false)
+        AccessibilityGestureCoordinator.dispatch(service, gesture, callback = callback)
     }
 
 
@@ -964,31 +932,14 @@ internal class AccessibilityInteractionController(
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
             .build()
-        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
-        val dispatched = runCatching {
-            service.dispatchGesture(
-                gesture,
-                object : android.accessibilityservice.AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) {
-                        if (completed.compareAndSet(false, true)) callback(true)
-                    }
-
-                    override fun onCancelled(gestureDescription: GestureDescription?) {
-                        if (completed.compareAndSet(false, true)) callback(false)
-                    }
-                },
-                null
-            )
-        }.getOrDefault(false)
-        if (!dispatched && completed.compareAndSet(false, true)) callback(false)
+        AccessibilityGestureCoordinator.dispatch(service, gesture, callback = callback)
     }
 
-    private fun dispatchTap(path: Path): Boolean = service.dispatchGesture(
+    private fun dispatchTap(path: Path): Boolean = AccessibilityGestureCoordinator.dispatch(
+        service,
         GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
-            .build(),
-        null,
-        null
+            .build()
     )
 
     private fun normalizeLabel(value: String): String =
