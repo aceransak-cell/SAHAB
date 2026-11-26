@@ -892,3 +892,15 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
   - https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#performAction(int)
   - https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#getRootInActiveWindow()
 - Source-level change only. No Gradle build, unit tests, lint, APK install, or OnePlus 13 runtime validation was run.
+
+## P0 continuation — refresh and revalidate visual-bounds targets (2026-11-26)
+
+- A focused audit of `AccessibilityInteractionController.clickByBounds` found a weaker path than the label/view-ID flows: it accepted an exact-bounds match from one tree walk and immediately called `performAction(ACTION_CLICK)` on that discovered node. Its local depth cap was 40, it had no shared visited-node budget, and it did not reacquire the target after discovery.
+- Reworked the path to fail closed when the shared accessibility traversal budget is exhausted; require exactly one exact-bounds clickable node in the expected application package; capture its semantic control identity and window; reacquire the current application root; resolve the same exact-bounds control again; refresh that node; and recheck package, window, visibility, enabled/clickable/password state and identity before dispatch.
+- The implementation still treats `performAction` as dispatch acceptance only. It does not claim that the destination app completed the requested business action; the caller must retain the existing postcondition verification path.
+- External references used to shape the implementation:
+  - Android API contract: `refresh()` returns false when the represented view is no longer in the tree, and `performAction()` returning true is not a substitute for checking an app-level postcondition: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+  - AndroidX UI Automator implementation: `UiObject2` waits for idle, refreshes its cached node, retries after watchers, and throws `StaleObjectException` if it remains stale: https://android.googlesource.com/platform/frameworks/support/+/14184007acb9ca0e13d5690f602113d121f71ee6/test/uiautomator/uiautomator/src/main/java/androidx/test/uiautomator/UiObject2.java
+  - Independent developer discussion (Stack Overflow) similarly distinguishes freshly acquired nodes from previously retained nodes and recommends refreshing/reacquiring after UI mutations: https://stackoverflow.com/questions/44921893/android-accessibilitynodeinfo-refresh-and-recycle
+  - UI Automator stability APIs are useful as a test-side observation aid, but the platform documentation warns that stability waits can be nondeterministic; SAHAB does not add a blind idle sleep to its production action path: https://developer.android.com/reference/androidx/test/uiautomator/UiDevice
+- Verification boundary: the changed source was written to `main`; no Gradle build, unit tests, lint, APK install, or OnePlus 13 runtime validation was run. GitHub contents re-fetch is required to verify the committed file contents; runtime behavior remains unverified.
