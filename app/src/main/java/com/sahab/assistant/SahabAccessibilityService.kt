@@ -1378,7 +1378,10 @@ class SahabAccessibilityService : AccessibilityService() {
         fun launchIntent(intent: android.content.Intent): Boolean = instance?.launchExternalIntent(intent) ?: false
         fun currentPackage(): String? = instance?.activePackageName()
         fun currentWebUrl(): String? = instance?.activeWebUrl()
-        fun currentScreenSignature(): String? = instance?.let { ScreenContextMemory.currentSignature(it) }
+        fun currentScreenSignature(): String? =
+            instance?.let { service ->
+                service.currentApplicationRoot()?.let(ScreenContextMemory::liveSignature)
+            }
         fun isEnabled(): Boolean = instance != null
         fun currentInteractionGeneration(): Long =
             instance?.currentInteractionGeneration() ?: -1L
