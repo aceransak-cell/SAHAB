@@ -203,8 +203,7 @@ internal object AccessibilityDiagnosticLabelPolicy {
         "تم" to "done",
         "next" to "next",
         "التالي" to "next",
-        "submit" to "submit",
-        "إرسال" to "send"
+        "submit" to "submit"
     )
 
     fun safeToken(vararg candidates: String?): String? =
