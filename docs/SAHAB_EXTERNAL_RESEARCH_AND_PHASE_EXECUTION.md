@@ -288,12 +288,12 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 ### Implemented on main
 
 - Added `AccessibilityDiagnosticCaptureCoordinator` with a strict one-shot capture request. Only the three explicitly supported package targets can be armed: WhatsApp (`com.whatsapp`), Telegram (`org.telegram.messenger`), and ChatGPT (`com.openai.chatgpt`).
-- The user starts capture from the existing **سجل سحاب المحلي** dialog, chooses one of those apps, and SAHAB opens it. The Accessibility service waits for a matching application package and a window-content-change event, then captures one bounded, redacted tree only when at least three nodes are present. A window-state event alone or a smaller transitional tree does not consume the pending request.
+- The user starts capture from the existing **سجل سحاب المحلي** dialog, chooses one of those apps, and SAHAB opens it. When the selected package becomes the foreground application, the Accessibility service displays a temporary touchable accessibility-overlay button. The user can navigate to the exact screen and press **التقاط بنية الشاشة**. The service captures only that live application root, and only when at least three nodes are present; an incomplete tree leaves the button available for another attempt.
 - The resulting JSON remains in app-private SharedPreferences. It is not sent, copied, logged, or exported automatically.
 - Returning to **سجل سحاب المحلي** displays the captured package and node count. The user must explicitly press **مشاركة التقرير** and select a destination in the Android Sharesheet.
 - The dialog provides an explicit **مسح البيانات المحلية** action to clear the event log, pending capture request, and saved tree report.
 - If the selected app is not installed/launchable, or launch fails, the pending capture is cancelled.
-- Pending requests expire after five minutes. Added policy tests for exact package matching, the content-change-only event gate, and the minimum three-node threshold.
+- Pending requests expire after five minutes. The overlay is removed after capture, when the target app is no longer foreground, or when the service is destroyed. Added policy tests for exact package matching and the minimum three-node threshold.
 
 ### Safety and interpretation boundaries
 
@@ -301,7 +301,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - The collector still omits arbitrary node text, content descriptions, and hints; only exact generic labels from the existing allowlist can become semantic tokens. Password and classified sensitive editable subtrees are excluded.
 - The capture is structural evidence, not proof that a control can be activated or that a message was delivered. Each later action must re-resolve and validate a fresh live node before dispatch.
 - The report is stored locally until the user shares or clears it. Sharing through Android's Sharesheet is a user-directed external disclosure; the user chooses the receiving app.
-- A capture may still reflect a transitional screen if the app is rendering when a qualifying content-change event arrives. The minimum three-node threshold avoids consuming the request on an empty/root-only tree; the user can re-arm capture after opening the desired screen. The current implementation deliberately does not collect repeated snapshots automatically.
+- A capture may still reflect a transitional screen if the app is rendering when the user presses the overlay button. The user can wait for the screen to finish rendering and press again if the first attempt contains fewer than three nodes. The current implementation deliberately does not collect repeated snapshots automatically.
 
 ### Validation status
 
