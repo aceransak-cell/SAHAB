@@ -83,8 +83,7 @@ internal class VoiceTaskTextInputHandler(
         // A task may send only the exact text it typed in the same app.
         // If the user navigated elsewhere or the field changed, stop.
         val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
-        val focusedText = SahabAccessibilityService.readFocusedFieldText()
-            .orEmpty().trim()
+        val focusedText = SahabAccessibilityService.readFocusedFieldText().orEmpty()
         if (!VoiceTaskActionVerifier.canSendTypedMessage(
                 lastTypedText,
                 lastTypedPackage,
