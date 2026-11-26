@@ -11,6 +11,25 @@ internal data class ResolvedAccessibilityTarget(
 /**
  * Resolves a spoken label to one unambiguous, visible, touch-sized screen target.
  */
+internal object AccessibilityTargetTraversalPolicy {
+    const val MAX_DEPTH = 30
+    const val MAX_VISITED_NODES = 1_500
+    const val MAX_CANDIDATES = 180
+
+    fun canVisit(
+        depth: Int,
+        visitedNodes: Int,
+        candidateCount: Int,
+        visible: Boolean,
+        password: Boolean
+    ): Boolean =
+        depth in 0..MAX_DEPTH &&
+            visitedNodes < MAX_VISITED_NODES &&
+            candidateCount < MAX_CANDIDATES &&
+            visible &&
+            !password
+}
+
 internal object AccessibilityTargetResolver {
 
     fun normalizeLabel(value: String): String = value.lowercase()
@@ -25,9 +44,22 @@ internal object AccessibilityTargetResolver {
     ): ResolvedAccessibilityTarget? {
         val nodes = mutableListOf<ResolvedAccessibilityTarget>()
         val candidates = mutableListOf<ScreenTargetMatcher.Candidate>()
+        var visitedNodes = 0
 
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 30 || nodes.size >= 180 || !node.isVisibleToUser || node.isPassword) return
+            // Count every reached node, including hidden/non-candidate nodes, so
+            // an app with a huge mostly-unlabelled tree cannot cause an
+            // unbounded recursive traversal.
+            val visitedBefore = visitedNodes
+            visitedNodes++
+            if (!AccessibilityTargetTraversalPolicy.canVisit(
+                    depth = depth,
+                    visitedNodes = visitedBefore,
+                    candidateCount = candidates.size,
+                    visible = node.isVisibleToUser,
+                    password = node.isPassword
+                )
+            ) return
 
             val label = normalizeLabel(
                 node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()
