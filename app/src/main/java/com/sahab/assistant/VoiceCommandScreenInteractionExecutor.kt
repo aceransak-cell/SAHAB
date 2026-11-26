@@ -37,11 +37,15 @@ internal class VoiceCommandScreenInteractionExecutor(
                 }
             }
             is SahabCommand.Tap -> {
-                saveStatus("أبحث عن العنصر في شجرة Android؛ وإذا غاب اسمه، ألتقط الشاشة وأستخدم OCR تلقائياً قبل محاولة تحديد زر حيّ قابل للنقر.")
-                SahabAccessibilityService.clickScreenElementVerifiedResult(command.target) { result ->
+                val intendedPackage = SahabAccessibilityService.currentPackage()
+                saveStatus("أنتظر ظهور العنصر في التطبيق الحالي ثم أعيد تحديده قبل النقر...")
+                SahabAccessibilityService.clickScreenElementWhenAvailableVerifiedResult(
+                    target = command.target,
+                    expectedPackage = intendedPackage
+                ) { result ->
                     SahabDiagnostics.record(context, "ELEMENT_TAP", result.isVerifiedSuccess)
                     saveStatus(when {
-                        !result.actionAccepted -> "لم أجد هدفاً فريداً قابلاً للنقر؛ فشل التعرف النصي أو لم يطابق OCR عنصراً حياً في الشاشة الحالية."
+                        !result.actionAccepted -> "لم يظهر هدف فريد قابل للنقر ضمن المهلة أو تغيّر التطبيق الحالي؛ لم أنقر على عنصر بديل."
                         result.isVerifiedSuccess -> "ضغطت على العنصر وتغيرت الشاشة."
                         else -> "أرسلت الضغط، لكن لم أتحقق من تغير الشاشة. لن أكرر الإجراء تلقائياً."
                     })
