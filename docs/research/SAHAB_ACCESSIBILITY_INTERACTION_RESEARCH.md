@@ -159,3 +159,35 @@ Commits:
 - Pin first observed app when no package was supplied: `d172a9e6b6cecaacef94fbae589bba8d6254c1bd`
 
 No build, test execution, lint, Actions run, or device validation was performed for this checkpoint. The tests were added as source only.
+
+
+## Action-specific postcondition evidence contracts
+
+A source audit confirmed that the shared verifier could accept `postconditionVerified=true` for any evidence category, even when that category did not establish the requested action (for example, a screen signature alone could be passed for a text write).
+
+Changes committed directly to `main`:
+
+1. Added `ActionPostconditionContractPolicy`, a content-free mapping from each interaction action to the evidence category capable of supporting its success claim:
+   - text mutations require focused-editor evidence;
+   - copy requires clipboard evidence;
+   - search requires changed search-result evidence;
+   - app launch requires foreground-package evidence;
+   - URL navigation requires URL evidence;
+   - send/submit require visible-screen evidence (this is not a claim of server delivery);
+   - element and navigation actions require screen-transition evidence.
+2. Enforced this contract centrally in `VoiceTaskActionVerifier.classify()`. If a caller claims success using an incompatible evidence source, the result is downgraded to `AMBIGUOUS`, its evidence source is cleared, and the reason code becomes `ACTION_POSTCONDITION_EVIDENCE_MISMATCH`.
+3. Rejected dispatch-only acknowledgements remain ambiguous; action rejection remains a failure.
+4. Added policy matrix tests and integration tests proving a screen change cannot verify a text write, while matching focused-text and foreground-package evidence can verify their respective actions.
+
+Files:
+- `app/src/main/java/com/sahab/assistant/ActionPostconditionContractPolicy.kt`
+- `app/src/main/java/com/sahab/assistant/VoiceTaskActionVerifier.kt`
+- `app/src/test/java/com/sahab/assistant/ActionPostconditionContractPolicyTest.kt`
+- `app/src/test/java/com/sahab/assistant/VoiceTaskActionVerifierTest.kt`
+
+Commits:
+- Evidence contract and policy tests: `38ae7a622e2b6d70218ecb5a302258f0263475ff`, `89739154245a280807d2de1a142a5772982e1cd7`
+- Central enforcement: `83fbf5a77b11fcbdbc2a3028be7701132b416545`
+- Enforcement tests: `30de07afea697596e37b580ebb87c0a02de5bf37`
+
+The contract validates evidence *type*, not the semantic truth of an observation. Callers must still collect fresh, action-specific postconditions; in particular, visible UI evidence after Send does not prove remote delivery. No build, test execution, lint, Actions run, or device validation was performed for this checkpoint.
