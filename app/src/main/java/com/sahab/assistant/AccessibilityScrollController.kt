@@ -32,10 +32,7 @@ internal class AccessibilityScrollController(
      * actions or claim that the requested number of steps completed. New
      * callers must use [scrollVerified] and inspect its postcondition.
      */
-    @Deprecated(
-        message = "Use scrollVerified/scrollVerifiedResult; this API cannot verify completion.",
-        replaceWith = ReplaceWith("scrollVerified(direction, steps, 0.65f, callback)")
-    )
+    @Deprecated("Use scrollVerified/scrollVerifiedResult; this API cannot verify completion.")
     fun scroll(direction: SahabCommand.Direction, @Suppress("UNUSED_PARAMETER") steps: Int): Boolean {
         if (!isServiceActive() ||
             direction == SahabCommand.Direction.LEFT ||
