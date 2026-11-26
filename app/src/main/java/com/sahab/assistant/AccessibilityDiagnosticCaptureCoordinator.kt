@@ -11,6 +11,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 internal object AccessibilityDiagnosticCaptureCoordinator {
     private const val PREFS = "sahab_accessibility_tree_diagnostics"
     private const val KEY_PENDING_PACKAGE = "pending_package"
+    private const val KEY_PENDING_AT = "pending_at"
+    private const val PENDING_TTL_MS = 5 * 60 * 1000L
     private const val KEY_REPORT = "report_json"
     private const val KEY_REPORT_PACKAGE = "report_package"
     private const val KEY_CAPTURED_AT = "captured_at"
@@ -37,13 +39,21 @@ internal object AccessibilityDiagnosticCaptureCoordinator {
                 .remove(KEY_REPORT_PACKAGE)
                 .remove(KEY_CAPTURED_AT)
                 .putString(KEY_PENDING_PACKAGE, packageName)
+                .putLong(KEY_PENDING_AT, System.currentTimeMillis())
                 .apply()
         }
         return true
     }
 
-    fun pendingPackage(context: Context): String? =
-        preferences(context).getString(KEY_PENDING_PACKAGE, null)
+    fun pendingPackage(context: Context): String? {
+        val prefs = preferences(context)
+        val pending = prefs.getString(KEY_PENDING_PACKAGE, null) ?: return null
+        if (System.currentTimeMillis() - prefs.getLong(KEY_PENDING_AT, 0L) > PENDING_TTL_MS) {
+            clearPending(context)
+            return null
+        }
+        return pending
+    }
 
     /**
      * Capture only after an explicit arm and only on a real app-window event.
@@ -58,6 +68,10 @@ internal object AccessibilityDiagnosticCaptureCoordinator {
         synchronized(this) {
             val prefs = preferences(context)
             val expectedPackage = prefs.getString(KEY_PENDING_PACKAGE, null) ?: return false
+            if (System.currentTimeMillis() - prefs.getLong(KEY_PENDING_AT, 0L) > PENDING_TTL_MS) {
+                prefs.edit().remove(KEY_PENDING_PACKAGE).remove(KEY_PENDING_AT).apply()
+                return false
+            }
             val actualPackage = root.packageName?.toString().orEmpty()
             if (!AccessibilityDiagnosticCapturePolicy.matches(expectedPackage, actualPackage)) {
                 return false
@@ -66,6 +80,7 @@ internal object AccessibilityDiagnosticCaptureCoordinator {
                 ?: return false
             prefs.edit()
                 .remove(KEY_PENDING_PACKAGE)
+                .remove(KEY_PENDING_AT)
                 .putString(KEY_REPORT, json)
                 .putString(KEY_REPORT_PACKAGE, expectedPackage)
                 .putLong(KEY_CAPTURED_AT, System.currentTimeMillis())
@@ -91,7 +106,7 @@ internal object AccessibilityDiagnosticCaptureCoordinator {
     }
 
     fun clearPending(context: Context) {
-        preferences(context).edit().remove(KEY_PENDING_PACKAGE).apply()
+        preferences(context).edit().remove(KEY_PENDING_PACKAGE).remove(KEY_PENDING_AT).apply()
     }
 
     fun clearReport(context: Context) {
