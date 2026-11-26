@@ -100,6 +100,18 @@ class SahabAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * Returns a content-minimized diagnostic snapshot of the current application
+     * window. Invoke only from an explicit user-requested export action.
+     * Nothing is written to disk or transmitted by this method.
+     */
+    internal fun captureCurrentApplicationTreeDiagnostics(): String? {
+        val applicationRoot = currentApplicationRoot() ?: return null
+        val packageName = applicationRoot.packageName?.toString()
+            ?.takeIf { it.isNotBlank() } ?: return null
+        return AccessibilityTreeDiagnostics.capture(applicationRoot, packageName)?.toJson()
+    }
+
+    /**
      * Resolves one focused, safe editor from an Android application window.
      * The input-method window is deliberately excluded: rootInActiveWindow may
      * point at a system/IME surface while the app editor remains focused.
