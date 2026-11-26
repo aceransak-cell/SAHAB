@@ -266,9 +266,12 @@ internal class VoiceCommandExecutor(
                 TaskCheckpointStore.clear(context)
                 if (isActive()) {
                     setRecognitionResultHandled(false)
-                    handler.postDelayed({
+                    val restartScheduled = handler.postDelayed({
                         if (isActive() && !isRecognitionInProgress()) startRecognition()
                     }, 200L)
+                    if (!restartScheduled) {
+                        saveStatus("ألغيت المهمة، لكن تعذر جدولة استئناف الاستماع تلقائياً. أعد تشغيل الاستماع يدوياً.")
+                    }
                 }
                 SahabDiagnostics.record(context, "TASK_CANCELLED")
                 saveStatus("ألغيت المهمة الحالية بناءً على طلبك.")
@@ -310,7 +313,7 @@ internal class VoiceCommandExecutor(
             return
         }
 
-        handler.postDelayed({
+        val chatVerificationScheduled = handler.postDelayed({
             if (!SahabAccessibilityService.isPackageForeground("com.openai.chatgpt")) {
                 saveStatus("أرسلت طلب فتح ChatGPT، لكن لم أتحقق من ظهوره في المقدمة؛ لم أبدأ فتح Termux.")
                 return@postDelayed
@@ -318,7 +321,7 @@ internal class VoiceCommandExecutor(
             try {
                 termuxIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(termuxIntent)
-                handler.postDelayed({
+                val termuxVerificationScheduled = handler.postDelayed({
                     val termuxForeground = SahabAccessibilityService.isPackageForeground("com.termux")
                     val verification = VoiceTaskActionVerifier.classify(
                         actionAccepted = true,
@@ -337,10 +340,16 @@ internal class VoiceCommandExecutor(
                         }
                     )
                 }, 1000L)
+                if (!termuxVerificationScheduled) {
+                    saveStatus("أرسلت طلب فتح Termux، لكن تعذر جدولة التحقق من ظهوره في المقدمة.")
+                }
             } catch (_: Exception) {
                 saveStatus("تحققت من ظهور ChatGPT، لكن تعذر فتح Termux.")
             }
         }, 700L)
+        if (!chatVerificationScheduled) {
+            saveStatus("أرسلت طلب فتح ChatGPT، لكن تعذر جدولة التحقق من ظهوره. لم أبدأ فتح Termux.")
+        }
     }
 
     private fun setVolumePercent(percent: Int) {
