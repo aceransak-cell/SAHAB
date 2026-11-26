@@ -51,6 +51,11 @@ class SahabAccessibilityService : AccessibilityService() {
         // Screen capture and app-focus learning require a live application root;
         // generation invalidation above deliberately does not.
         val applicationRoot = root ?: return
+        AccessibilityDiagnosticCaptureCoordinator.captureIfArmed(
+            context = this,
+            root = applicationRoot,
+            eventType = accessibilityEvent.eventType
+        )
         AppFocusMemory.record(packageName)
         if (ScreenContextMemory.currentPackage(this)?.let { it != packageName } == true) {
             ScreenResultMemory.clear()
