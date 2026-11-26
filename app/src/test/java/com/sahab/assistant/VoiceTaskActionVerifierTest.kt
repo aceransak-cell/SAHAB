@@ -426,3 +426,29 @@ class AccessibilityGestureCompletionPolicyTest {
         assertTrue(completed.actionAccepted)
     }
 }
+
+
+class MessageSendDispatchResultTest {
+    @Test
+    fun acceptedSendDispatchRemainsAmbiguousUntilPostcondition() {
+        val result = VoiceTaskActionVerifier.messageSendDispatchResult(true)
+        assertEquals(ActionOutcome.AMBIGUOUS, result.outcome)
+        assertEquals(ActionEvidenceSource.NONE, result.evidenceSource)
+        assertEquals(UniversalInteractionAction.SEND, result.action)
+        assertTrue(result.actionAccepted)
+        assertFalse(result.isVerifiedSuccess)
+        assertEquals(
+            "MESSAGE_SEND_DISPATCH_ACCEPTED_AWAITING_POSTCONDITION",
+            result.reasonCode
+        )
+    }
+
+    @Test
+    fun rejectedSendDispatchIsVerifiedFailure() {
+        val result = VoiceTaskActionVerifier.messageSendDispatchResult(false)
+        assertEquals(ActionOutcome.VERIFIED_FAILURE, result.outcome)
+        assertEquals(ActionEvidenceSource.NONE, result.evidenceSource)
+        assertEquals(UniversalInteractionAction.SEND, result.action)
+        assertFalse(result.actionAccepted)
+    }
+}
