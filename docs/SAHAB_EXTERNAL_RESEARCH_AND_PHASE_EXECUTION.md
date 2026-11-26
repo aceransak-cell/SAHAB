@@ -339,3 +339,13 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 
 - Analyzer, tests, diagnostics summary, and N12 documentation are present on `main`.
 - Build, tests, lint, Actions, APK generation, installation, and runtime validation remain intentionally unrun.
+
+## N13 — repair sender source structure and unify explicit-send evidence (2026-11-26)
+
+- Corrected the declaration structure in `AccessibilityMessageSender.kt`: the Send-label set and semantic-label helper are class members rather than accidentally nested inside `findUniqueSendControl`. This repairs a source-level Kotlin syntax blocker introduced by the preceding Send-control refresh change.
+- The direct voice-command Send path now preserves the exact focused-field text instead of trimming it before dispatch. This keeps the value passed to the sender identical to the value observed in the live editor.
+- Before dispatch, the direct Send path records whether the same text was already visible in the conversation. The final verifier receives that fact and refuses to classify the operation as verified delivery when the text was already present before the click.
+- Added regression coverage for the pre-existing-identical-text case in `VoiceTaskActionVerifierTest.kt`.
+- Direct commits to `main`: sender structure repair `922d74f9e5b912a8e26e232c15a6aae64922852c`; exact-text and prior-history guard `d3b37e3dee7ff3cf491a37af1d52591d2c110a9f`; regression test `4d9740055a660990fa415d71cbe03c616d70c295`.
+- GitHub source reads confirmed the corrected declarations, raw text preservation, prior-history guard, and regression assertion. No Gradle build, unit tests, lint, GitHub Actions, APK generation, installation, or OnePlus 13 runtime validation was run.
+- Remaining boundary: a source-level correction is not a compile result. The separate legacy synchronous scroll entry point remains in the service for compatibility; the primary voice-command screen-interaction executor routes scroll requests through the verified asynchronous result path, but all legacy callers still need a repository-wide call-site audit before that compatibility API can be removed or restricted.
