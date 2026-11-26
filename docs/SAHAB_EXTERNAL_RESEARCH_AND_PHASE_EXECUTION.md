@@ -349,3 +349,12 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Direct commits to `main`: sender structure repair `922d74f9e5b912a8e26e232c15a6aae64922852c`; exact-text and prior-history guard `d3b37e3dee7ff3cf491a37af1d52591d2c110a9f`; regression test `4d9740055a660990fa415d71cbe03c616d70c295`.
 - GitHub source reads confirmed the corrected declarations, raw text preservation, prior-history guard, and regression assertion. No Gradle build, unit tests, lint, GitHub Actions, APK generation, installation, or OnePlus 13 runtime validation was run.
 - Remaining boundary: a source-level correction is not a compile result. The separate legacy synchronous scroll entry point remains in the service for compatibility; the primary voice-command screen-interaction executor routes scroll requests through the verified asynchronous result path, but all legacy callers still need a repository-wide call-site audit before that compatibility API can be removed or restricted.
+
+## N14 — preserve incomplete and privacy-redacted app-tree evidence (2026-11-26)
+
+- Extended `AccessibilityTreeReportAnalyzer.Inventory` to preserve the report's `truncated` flag and non-negative `redactedSubtreeCount`; old schema-v1 reports without these optional fields remain compatible through safe defaults.
+- The local diagnostics dialog now displays how many subtrees were omitted for privacy and warns when the 500-node/depth-bounded capture was truncated. This prevents a partial report from being mistaken for a complete inventory when a Send/Search/editable control is absent.
+- Added a regression test that verifies truncation and redaction metadata survive analysis.
+- Direct commits to `main`: analyzer `3a9a828b92ce3b1e95d16c0dd2a0d23c6295c14b`; regression test `e9796f2578e1281d8b567cc13ccfbcffab76350c`; diagnostics UI `e3b96870cf4697d665858b71dda13e228812a78c`; newline-escape correction `f6639b37b29bacd8f85c2c3b4e3a0d3dd8ca33ce`.
+- GitHub source reads confirmed the analyzer fields, regression assertion and UI warning. No Gradle build, unit tests, lint, GitHub Actions, APK generation, installation, or OnePlus 13 runtime validation was run.
+- Next evidence gate remains real, user-armed reports from the installed WhatsApp, Telegram and ChatGPT versions. The generic analyzer intentionally does not convert structural candidates into executable app-specific selectors without reviewing actual device reports and confirming the live controls.
