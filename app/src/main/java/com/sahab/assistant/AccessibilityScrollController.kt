@@ -215,22 +215,19 @@ internal class AccessibilityScrollController(
                 .addStroke(GestureDescription.StrokeDescription(path, 0L, duration))
                 .build()
             val gestureWatchdog = Runnable { finish() }
-            val dispatched = service.dispatchGesture(
+            val dispatched = AccessibilityGestureCoordinator.dispatch(
+                service,
                 gesture,
-                object : AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) {
-                        handler.removeCallbacks(gestureWatchdog)
-                        acceptedAny = true
-                        handler.postDelayed({ verifyStep() }, 550L)
-                    }
-
-                    override fun onCancelled(gestureDescription: GestureDescription?) {
-                        handler.removeCallbacks(gestureWatchdog)
-                        finish()
-                    }
-                },
-                handler
-            )
+                timeoutMillis = 4_000L
+            ) { completed ->
+                handler.removeCallbacks(gestureWatchdog)
+                if (completed) {
+                    acceptedAny = true
+                    handler.postDelayed({ verifyStep() }, 550L)
+                } else {
+                    finish()
+                }
+            }
             if (dispatched) {
                 // Queue acceptance is not success; the callback and fingerprint
                 // check must both complete before reporting verified movement.
