@@ -839,3 +839,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - The separate TextEditingPolicy.append helper remains available for operations whose semantics explicitly mean append-to-end; the live dictation route now follows normal editor typing semantics.
 - Reviewed but did not change the IME's route pinning, password/sensitivity admission, one-shot InputConnection.commitText, same-target postcondition, and no-fallback-on-ambiguous-commit safeguards. Their runtime behavior still needs device validation.
 - No build, unit tests, lint, GitHub Actions, APK installation, or OnePlus 13 validation was run. The code and test updates are source-level only and remain uncompiled/unexecuted.
+
+
+
+## P0 continuation — preserve wake-word-only dictation content (2026-11-26)
+
+- Audited the third 20-file batch across Android SpeechRecognizer session ownership, the foreground voice service, recognition lifecycle/retry policy, Arabic command parsing and vocabulary, intent interpretation, dictation routing, command execution, and the associated tests.
+- Found a literal-dictation edge case in VoiceInputRouter: it stripped the assistant wake prefix before checking whether the utterance contained any remaining command text. A transcript consisting only of “سحاب” or “يا سحاب” therefore returned early as an empty command and was never committed to the active editor, despite dictation being literal by default.
+- Added DictationModePolicy.commandInput(raw, dictationActive): wake-prefix stripping remains unchanged for normal command handling, and for dictation a wake-only transcript falls back to the original spoken words so it is handled as literal text rather than silently discarded.
+- Routed VoiceInputRouter through the new policy helper and added regression cases for “سحاب”, “يا سحاب”, the same wake word outside dictation, and a wake-prefixed actionable command. Existing safety behavior remains: only recognized commands with an explicit wake phrase can interrupt dictation, while stop/cancel controls remain available.
+- The fix preserves the existing pinned editor-target checks and verified single-route text commit; it does not add a fallback to a different editor if the bound target becomes invalid.
+- No build, unit tests, lint, GitHub Actions, APK installation, or OnePlus 13 validation was run. This is a source-level correction; compile and runtime behavior remain unverified.
