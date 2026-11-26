@@ -92,8 +92,6 @@ class InteractionSessionCoordinatorTest {
         assertFalse(ran)
         assertTrue(InteractionSessionCoordinator.release(first))
     }
-}
-
 
     @Test
     fun inputMethodMustPassAdmissionPolicyAndAcquireInputMethodRouteLease() {
@@ -135,3 +133,4 @@ class InteractionSessionCoordinatorTest {
         )
         assertNull(InteractionSessionCoordinator.acquireInputMethodLease(staleEditor, 5))
     }
+}
