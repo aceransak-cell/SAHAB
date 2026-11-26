@@ -35,7 +35,7 @@ internal class VoiceInputRouter(
             else -> false
         }
         if(dictationWasActive && !focusedFieldAvailable) { setDictationMode(false); saveStatus("انتهى الإملاء لأن حقل الكتابة لم يعد نشطاً.") }
-        val commandInput=DictationModePolicy.stripWakePrefix(spoken)
+        val commandInput = DictationModePolicy.commandInput(spoken, dictationWasActive)
         if(!dictationWasActive) {
             val prefs=context.getSharedPreferences(SahabVoiceService.PREFS,Context.MODE_PRIVATE)
             val direction=SahabHologramStyleCommand.direction(commandInput)
