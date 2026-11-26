@@ -482,3 +482,20 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Important limitation: the current migrated postcondition is still screen-change evidence, not a semantic assertion that a particular button appeared/disappeared or a message was sent. `verifyUntil()` exposes a caller-supplied predicate for those future action-specific postconditions, but callers must provide a trustworthy predicate from a fresh bounded screen observation before those stronger claims can be made.
 - No build, unit tests, lint, GitHub Actions, APK generation, installation, or device runtime validation was run. Source was re-read after writes; tests are present but not claimed to pass.
 - Next: migrate action-specific flows to explicit predicates (target visible/gone, exact focused text, composer cleared, foreground package) and ensure each predicate is derived from a fresh screen snapshot rather than a stale node reference.
+
+
+## N22 — action-specific send dispatch contract (2026-11-26)
+
+- External Android primary references reviewed:
+  - `AccessibilityNodeInfo.performAction()` returns whether the requested node action was performed; this is not a remote-service delivery acknowledgement: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+  - `AccessibilityNodeInfo.refresh()` refreshes a node and returns false when its represented view is no longer in the tree: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo#refresh()
+  - `AccessibilityService.getRootInActiveWindow()` returns the currently active accessibility root when the service has permission to retrieve window content; SAHAB must reacquire live application roots rather than retain stale nodes across asynchronous waits: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+- Compared the current SAHAB implementation: text entry already re-resolves the focused editor and checks exact field text on the same target; the message sender revalidates the package, focused editor, interaction generation, unique explicit Send control, and refreshes that control immediately before its irreversible click.
+- The remaining contract gap is after the Send click: `AccessibilityMessageSender.sendCurrentMessage()` returns a Boolean dispatch acknowledgement. That value must not be interpreted as a message being sent, accepted by the remote service, or delivered.
+- Added `VoiceTaskActionVerifier.messageSendDispatchResult()`: rejected dispatch is a verified failure; accepted dispatch is explicitly AMBIGUOUS with no evidence source until a fresh action-specific postcondition is observed.
+- Added `AccessibilityMessageSender.sendCurrentMessageResult()` as a typed API alongside the legacy Boolean method, preserving compatibility while giving future callers a result that cannot be mistaken for delivery.
+- Added two regression tests for accepted-but-unverified and rejected dispatch outcomes.
+- Direct commits to main: verifier policy `6c8f89c9c1472d647a7d76f6f6c4637b47decb6a`; typed sender API `03613bab80fe8ea8c4b064e42a26deed1df72d3c`; regression tests `fde245c474d4fb36e7ecd9edbfb038d0b554b7af`.
+- Scope limitation: existing call sites have not yet been migrated to the typed sender result, and no trustworthy per-app outgoing-message bubble predicate has been connected. The legacy Boolean method remains for compatibility and still means dispatch acceptance only. No delivery/read receipt is inferred.
+- No build, unit tests, lint, GitHub Actions, APK generation, installation, or device runtime validation was run. The new tests are source-only and are not claimed to pass.
+- Next: trace every production call site of the sender and migrate it to the typed result; then add a fresh, bounded same-package observation for composer clearing plus a newly appeared outgoing-message element, while refusing ambiguous or app-specific inaccessible states.
