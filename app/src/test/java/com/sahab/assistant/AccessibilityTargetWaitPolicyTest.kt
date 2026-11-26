@@ -21,4 +21,16 @@ class AccessibilityTargetWaitPolicyTest {
         assertEquals(AccessibilityTargetWaitPolicy.MAX_POLL_INTERVAL_MILLIS,
             AccessibilityTargetWaitPolicy.pollIntervalMillis(Long.MAX_VALUE))
     }
+
+    @Test
+    fun targetWaitStaysInsideThePinnedApplication() {
+        assertEquals(true,
+            AccessibilityTargetWaitPolicy.matchesExpectedPackage("com.example.app", "com.example.app"))
+        assertEquals(false,
+            AccessibilityTargetWaitPolicy.matchesExpectedPackage("com.example.app", "com.other.app"))
+        assertEquals(true,
+            AccessibilityTargetWaitPolicy.matchesExpectedPackage(null, "com.example.app"))
+        assertEquals(true,
+            AccessibilityTargetWaitPolicy.matchesExpectedPackage(" ", "com.example.app"))
+    }
 }
