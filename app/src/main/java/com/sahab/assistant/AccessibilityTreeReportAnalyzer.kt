@@ -21,6 +21,8 @@ internal object AccessibilityTreeReportAnalyzer {
     data class Inventory(
         val packageName: String,
         val nodeCount: Int,
+        val truncated: Boolean,
+        val redactedSubtreeCount: Int,
         val sendCandidates: List<Candidate>,
         val searchCandidates: List<Candidate>,
         val editableFields: List<Candidate>,
@@ -68,6 +70,8 @@ internal object AccessibilityTreeReportAnalyzer {
         Inventory(
             packageName = packageName,
             nodeCount = nodes.length(),
+            truncated = root.optBoolean("truncated", false),
+            redactedSubtreeCount = root.optInt("redactedSubtreeCount", 0).coerceAtLeast(0),
             sendCandidates = candidates.filter { it.role == "send" },
             searchCandidates = candidates.filter { it.role == "search" },
             editableFields = editable,
