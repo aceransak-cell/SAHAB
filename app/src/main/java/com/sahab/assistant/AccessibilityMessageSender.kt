@@ -10,11 +10,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 internal class AccessibilityMessageSender(
     private val service: SahabAccessibilityService
 ) {
-
-    private fun findUniqueSendControl(
-        root: AccessibilityNodeInfo,
-        expectedPackage: String
-    ): AccessibilityNodeInfo? {
     private val sendLabels = setOf(
         "ارسال", "ارسل", "ارسال الرسالة", "ارسال رسالة",
         "send", "send message", "send a message"
@@ -33,6 +28,11 @@ internal class AccessibilityMessageSender(
             ?.substringAfterLast('/')?.lowercase().orEmpty()
         return exactLabelMatch || resourceIdTail == "send"
     }
+
+    private fun findUniqueSendControl(
+        root: AccessibilityNodeInfo,
+        expectedPackage: String
+    ): AccessibilityNodeInfo? {
         val candidates = linkedMapOf<InteractionControlSnapshot, AccessibilityNodeInfo>()
 
         fun collect(node: AccessibilityNodeInfo, depth: Int) {
