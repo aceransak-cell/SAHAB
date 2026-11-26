@@ -301,7 +301,7 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - The collector still omits arbitrary node text, content descriptions, and hints; only exact generic labels from the existing allowlist can become semantic tokens. Password and classified sensitive editable subtrees are excluded.
 - The capture is structural evidence, not proof that a control can be activated or that a message was delivered. Each later action must re-resolve and validate a fresh live node before dispatch.
 - The report is stored locally until the user shares or clears it. Sharing through Android's Sharesheet is a user-directed external disclosure; the user chooses the receiving app.
-- A capture may reflect a transitional screen if the app is still rendering when the first eligible event arrives. If that happens, the user can repeat capture after opening the desired screen. The current implementation deliberately does not collect repeated snapshots automatically.
+- A capture may still reflect a transitional screen if the app is rendering when a qualifying content-change event arrives. The minimum three-node threshold avoids consuming the request on an empty/root-only tree; the user can re-arm capture after opening the desired screen. The current implementation deliberately does not collect repeated snapshots automatically.
 
 ### Validation status
 
