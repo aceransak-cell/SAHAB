@@ -109,7 +109,8 @@ internal object VoiceTaskActionVerifier {
         afterSignature: String?,
         textToVerify: String,
         textAppearedOnScreen: Boolean,
-        composerCleared: Boolean
+        composerCleared: Boolean,
+        textAlreadyVisibleBefore: Boolean = false
     ): Boolean {
         val signatureChanged = !beforeSignature.isNullOrBlank() &&
             !afterSignature.isNullOrBlank() &&
@@ -118,7 +119,7 @@ internal object VoiceTaskActionVerifier {
         // Require the composer to clear as independent evidence before
         // treating its continued screen presence as a sent message.
         return signatureChanged && textToVerify.isNotBlank() &&
-            textAppearedOnScreen && composerCleared
+            !textAlreadyVisibleBefore && textAppearedOnScreen && composerCleared
     }
 
     fun searchResultsVerified(
