@@ -50,8 +50,7 @@ internal class VoiceCommandExecutor(
             SahabCommand.BrightnessDown -> adjustBrightness(-1)
             SahabCommand.SendMessage -> {
                 val targetPackage = SahabAccessibilityService.currentPackage().orEmpty()
-                val pendingText = SahabAccessibilityService.readFocusedFieldText()
-                    .orEmpty().trim()
+                val pendingText = SahabAccessibilityService.readFocusedFieldText().orEmpty()
                 if (targetPackage.isBlank() || pendingText.isBlank()) {
                     saveStatus("لم أرسل شيئاً؛ يجب أن يكون هناك نص غير فارغ داخل حقل كتابة نشط.")
                     return
@@ -64,6 +63,8 @@ internal class VoiceCommandExecutor(
                 }
 
                 val beforeSignature = SahabAccessibilityService.currentScreenSignature()
+                val identicalMessageAlreadyVisible =
+                    SahabAccessibilityService.screenContainsText(pendingText)
                 val accepted = SahabAccessibilityService.sendMessage(targetPackage, pendingText)
                 SahabDiagnostics.record(context, "EXPLICIT_SEND", accepted)
                 if (!accepted) {
@@ -84,7 +85,8 @@ internal class VoiceCommandExecutor(
                         afterSignature,
                         pendingText,
                         textVisible,
-                        composerCleared
+                        composerCleared,
+                        textAlreadyVisibleBefore = identicalMessageAlreadyVisible
                     )
                     val verification = VoiceTaskActionVerifier.classify(
                         actionAccepted = true,
