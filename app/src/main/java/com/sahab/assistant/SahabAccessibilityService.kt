@@ -1368,9 +1368,17 @@ class SahabAccessibilityService : AccessibilityService() {
         internal fun sendMessageResult(
             expectedPackage: String,
             expectedText: String
-        ): ActionVerificationResult =
-            instance?.sendCurrentMessageResult(expectedPackage, expectedText)
-                ?: VoiceTaskActionVerifier.messageSendDispatchResult(false)
+        ): ActionVerificationResult {
+            val service = instance ?: return VoiceTaskActionVerifier.classify(
+                actionAccepted = false,
+                postconditionVerified = null,
+                evidenceFresh = false,
+                evidenceSource = ActionEvidenceSource.NONE,
+                reasonCode = "ACCESSIBILITY_SERVICE_UNAVAILABLE",
+                action = UniversalInteractionAction.SEND
+            )
+            return service.sendCurrentMessageResult(expectedPackage, expectedText)
+        }
         fun sendMessage(expectedPackage: String, expectedText: String): Boolean =
             instance?.sendCurrentMessage(expectedPackage, expectedText) ?: false
         fun controlMedia(action: SahabCommand.MediaAction): Boolean = instance?.controlMedia(action) ?: false
