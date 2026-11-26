@@ -828,3 +828,14 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
 - This is a source-level stale-target safety fix. It does not claim that every OEM emits all relevant events, nor does it replace live target re-resolution and postcondition verification before a mutation.
 - Android reference: AccessibilityService documents that window content may change and node information may become outdated; it also exposes cache invalidation APIs. See https://developer.android.com/reference/android/accessibilityservice/AccessibilityService.
 - No build, unit tests, lint, GitHub Actions, APK installation, or OnePlus 13 validation was run. Changes remain uncompiled and runtime-unverified.
+
+
+## P0 continuation — insert dictation at the live editor selection (2026-11-26)
+
+- Audited the second 20-file batch across the optional IME, voice-input routing, Accessibility text editing, shared interaction leases, target-generation tracking, text-edit policy, task lifecycle, and their unit tests.
+- Found a functional mismatch in AccessibilityTextEditingController.appendToFocusedFieldTransaction: the dictation route read the current field and always built current + dictatedText, ignoring the editor's live selection/caret. Dictation could therefore append at the end of a long message instead of typing where the user had placed the cursor, and it could not correctly replace a selected range.
+- Changed the transaction to require a valid live selection, compute the result with TextEditingPolicy.insertAtSelection, replace only the selected range (or insert at the caret), and verify the resulting text and collapsed cursor at the expected UTF-16 offset on the same target. If selection metadata is unavailable or the length ceiling would be exceeded, the action fails closed before dispatch.
+- Added a policy regression test for insertion at a middle caret and replacement of a selected range in either selection direction.
+- The separate TextEditingPolicy.append helper remains available for operations whose semantics explicitly mean append-to-end; the live dictation route now follows normal editor typing semantics.
+- Reviewed but did not change the IME's route pinning, password/sensitivity admission, one-shot InputConnection.commitText, same-target postcondition, and no-fallback-on-ambiguous-commit safeguards. Their runtime behavior still needs device validation.
+- No build, unit tests, lint, GitHub Actions, APK installation, or OnePlus 13 validation was run. The code and test updates are source-level only and remain uncompiled/unexecuted.
