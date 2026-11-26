@@ -112,6 +112,7 @@ internal class VoiceTaskTextInputHandler(
         }
         val textToVerify = focusedText
         val beforeSignature = SahabAccessibilityService.currentScreenSignature()
+        val identicalMessageAlreadyVisible = SahabAccessibilityService.screenContainsText(focusedText)
         val sendAccepted = SahabAccessibilityService.sendMessage(targetPackage, focusedText)
         if (!sendAccepted) {
             finish("لم أتحقق من تنفيذ الإرسال؛ أبقيت المهمة متوقفة لتجنب إرسال مكرر.", null)
@@ -121,10 +122,16 @@ internal class VoiceTaskTextInputHandler(
                 if (!isCurrentTask(generation)) return@postDelayed
                 val afterSignature = SahabAccessibilityService.currentScreenSignature()
                 val samePackage = SahabAccessibilityService.currentPackage() == targetPackage
-                val textAppeared = samePackage && textToVerify.isNotBlank() &&
+                val textAppeared = samePackage && !identicalMessageAlreadyVisible &&
+                    textToVerify.isNotBlank() &&
                     SahabAccessibilityService.screenContainsText(textToVerify)
-                val composerCleared = samePackage &&
-                    SahabAccessibilityService.readFocusedFieldText().orEmpty().isBlank()
+                val composerAfterSend = if (samePackage) {
+                    SahabAccessibilityService.readFocusedFieldText()
+                } else {
+                    null
+                }
+                // A missing focused editor is not proof that the composer cleared.
+                val composerCleared = composerAfterSend != null && composerAfterSend.isBlank()
                 val messageVisible = VoiceTaskActionVerifier.messageSendVerified(
                     beforeSignature,
                     afterSignature,
