@@ -130,6 +130,32 @@ internal object VoiceTaskActionVerifier {
             action = UniversalInteractionAction.SEND
         )
 
+    /**
+     * Verifies only a newly visible message-like UI element after a send
+     * dispatch. The message body is compared transiently by the caller and is
+     * never retained in this policy. This is UI evidence, not delivery proof.
+     */
+    fun messageSendPostconditionVerified(
+        expectedPackage: String,
+        beforePackage: String?,
+        afterPackage: String?,
+        beforeGeneration: Long,
+        afterGeneration: Long,
+        afterSignature: String?,
+        textVisibleBefore: Boolean,
+        textVisibleAfter: Boolean,
+        composerCleared: Boolean
+    ): Boolean =
+        expectedPackage.isNotBlank() &&
+            beforePackage == expectedPackage &&
+            afterPackage == expectedPackage &&
+            beforeGeneration >= 0L &&
+            afterGeneration == beforeGeneration &&
+            !afterSignature.isNullOrBlank() &&
+            !textVisibleBefore &&
+            textVisibleAfter &&
+            composerCleared
+
     fun messageSendVerified(
         beforeSignature: String?,
         afterSignature: String?,
