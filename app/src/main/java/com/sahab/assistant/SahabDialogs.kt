@@ -46,15 +46,90 @@ internal object SahabDialogs {
     }
 
     fun showDiagnostics(activity: Activity, onStatus: (String) -> Unit) {
+        val report = AccessibilityDiagnosticCaptureCoordinator.savedReport(activity)
+        val pendingPackage = AccessibilityDiagnosticCaptureCoordinator.pendingPackage(activity)
+        val reportStatus = when {
+            report != null -> "\\n\\nتقرير بنية جاهز: ${report.packageName} · ${report.nodeCount} عنصر."
+            pendingPackage != null -> "\\n\\nبانتظار فتح التطبيق المحدد لالتقاط بنيته: $pendingPackage"
+            else -> "\\n\\nلا يوجد تقرير بنية محفوظ حالياً."
+        }
         AlertDialog.Builder(activity)
             .setTitle("سجل سحاب المحلي")
-            .setMessage(SahabDiagnostics.recent(activity))
-            .setPositiveButton("مسح السجل") { _, _ ->
+            .setMessage(SahabDiagnostics.recent(activity) + reportStatus)
+            .setPositiveButton(if (report != null) "مشاركة التقرير" else "التقاط بنية تطبيق") { _, _ ->
+                if (report != null) {
+                    shareAccessibilityReport(activity, report.json, onStatus)
+                } else {
+                    chooseDiagnosticTarget(activity, onStatus)
+                }
+            }
+            .setNeutralButton("مسح البيانات المحلية") { _, _ ->
                 SahabDiagnostics.clear(activity)
-                onStatus("تم مسح سجل التشخيص المحلي.")
+                AccessibilityDiagnosticCaptureCoordinator.clearPending(activity)
+                AccessibilityDiagnosticCaptureCoordinator.clearReport(activity)
+                onStatus("تم مسح سجل التشخيص وتقارير البنية المحلية.")
             }
             .setNegativeButton("إغلاق", null)
             .show()
+    }
+
+    private fun chooseDiagnosticTarget(activity: Activity, onStatus: (String) -> Unit) {
+        val targets = AccessibilityDiagnosticCaptureCoordinator.supportedTargets
+        val available = targets.filter { target ->
+            runCatching {
+                activity.packageManager.getLaunchIntentForPackage(target.packageName) != null
+            }.getOrDefault(false)
+        }
+        if (available.isEmpty()) {
+            onStatus("لم يتم العثور على WhatsApp أو Telegram أو ChatGPT كتطبيقات قابلة للفتح.")
+            return
+        }
+        AlertDialog.Builder(activity)
+            .setTitle("اختر التطبيق لالتقاط بنيته")
+            .setItems(available.map { it.label }.toTypedArray()) { _, which ->
+                val target = available[which]
+                if (!AccessibilityDiagnosticCaptureCoordinator.arm(activity, target.packageName)) {
+                    onStatus("تعذر تجهيز التقاط بنية التطبيق.")
+                    return@setItems
+                }
+                val launchIntent = runCatching {
+                    activity.packageManager.getLaunchIntentForPackage(target.packageName)
+                }.getOrNull()
+                if (launchIntent == null) {
+                    AccessibilityDiagnosticCaptureCoordinator.clearPending(activity)
+                    onStatus("التطبيق لم يعد متاحاً للفتح.")
+                    return@setItems
+                }
+                try {
+                    activity.startActivity(launchIntent)
+                    onStatus("افتح الشاشة المطلوبة في ${target.label}. سيحفظ سحاب لقطة بنيوية واحدة منقّحة؛ ثم عُد إلى سحاب لمشاركتها.")
+                } catch (_: Exception) {
+                    AccessibilityDiagnosticCaptureCoordinator.clearPending(activity)
+                    onStatus("تعذر فتح ${target.label} لالتقاط بنيته.")
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun shareAccessibilityReport(
+        activity: Activity,
+        reportJson: String,
+        onStatus: (String) -> Unit
+    ) {
+        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "SAHAB Accessibility structure report")
+            putExtra(android.content.Intent.EXTRA_TEXT, reportJson)
+        }
+        try {
+            activity.startActivity(
+                android.content.Intent.createChooser(sendIntent, "مشاركة تقرير بنية التطبيق")
+            )
+            onStatus("تم فتح نافذة مشاركة التقرير. اختر الجهة التي تريد إرسال التقرير إليها.")
+        } catch (_: Exception) {
+            onStatus("تعذر فتح نافذة مشاركة التقرير.")
+        }
     }
 
     fun showLearningMemory(activity: Activity, onStatus: (String) -> Unit) {
