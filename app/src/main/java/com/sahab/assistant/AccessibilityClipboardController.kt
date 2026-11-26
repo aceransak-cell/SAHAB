@@ -34,9 +34,7 @@ internal class AccessibilityClipboardController(
             reasonCode = reason
         )
 
-        val rootBefore = service.rootInActiveWindow
-            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
-        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
+        val (rootBefore, fieldBefore) = service.focusedEditableApplicationTarget()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
         val targetBefore = snapshotFor(fieldBefore, rootBefore)
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
@@ -61,9 +59,7 @@ internal class AccessibilityClipboardController(
                 result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "INTERACTION_SESSION_BUSY")
             }
         ) {
-            val rootCurrent = service.rootInActiveWindow
-                ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "WINDOW_LOST_BEFORE_COPY")
-            val fieldCurrent = AccessibilityNodeQueries.findUniqueFocusedEditable(rootCurrent)
+            val (rootCurrent, fieldCurrent) = service.focusedEditableApplicationTarget()
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_LOST_BEFORE_COPY")
             val targetCurrent = snapshotFor(fieldCurrent, rootCurrent)
                 ?: return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE_BEFORE_COPY")
@@ -135,7 +131,7 @@ internal class AccessibilityClipboardController(
                 .orEmpty()
 
         fun resolveUniqueControl(): Pair<AccessibilityNodeInfo, InteractionTargetSnapshot>? {
-            val root = service.rootInActiveWindow ?: return null
+            val root = service.currentApplicationRoot() ?: return null
             if (root.packageName?.toString() != "com.openai.chatgpt") return null
             val targets = linkedMapOf<String, Pair<AccessibilityNodeInfo, InteractionTargetSnapshot>>()
             var visited = 0
@@ -212,7 +208,7 @@ internal class AccessibilityClipboardController(
                 return@withLease result(ActionOutcome.VERIFIED_FAILURE, targetBefore, ActionEvidenceSource.NONE, "CODE_COPY_CLICK_REJECTED")
             }
 
-            val postRoot = service.rootInActiveWindow
+            val postRoot = service.currentApplicationRoot()
             if (postRoot?.packageName?.toString() != "com.openai.chatgpt" ||
                 service.currentInteractionGeneration() != targetBefore.generation
             ) {
@@ -246,9 +242,7 @@ internal class AccessibilityClipboardController(
             reasonCode = reason
         )
 
-        val rootBefore = service.rootInActiveWindow
-            ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_ACTIVE_WINDOW")
-        val fieldBefore = AccessibilityNodeQueries.findUniqueFocusedEditable(rootBefore)
+        val (rootBefore, fieldBefore) = service.focusedEditableApplicationTarget()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "NO_UNIQUE_SAFE_TARGET")
         val targetBefore = snapshotFor(fieldBefore, rootBefore)
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "TARGET_NOT_IDENTIFIABLE")
@@ -279,8 +273,7 @@ internal class AccessibilityClipboardController(
         }
 
         fun currentTarget(): Pair<AccessibilityNodeInfo, InteractionTargetSnapshot>? {
-            val root = service.rootInActiveWindow ?: return null
-            val field = AccessibilityNodeQueries.findUniqueFocusedEditable(root) ?: return null
+            val (root, field) = service.focusedEditableApplicationTarget() ?: return null
             val snapshot = snapshotFor(field, root) ?: return null
             return field to snapshot
         }
