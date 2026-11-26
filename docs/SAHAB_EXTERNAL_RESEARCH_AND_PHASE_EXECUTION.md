@@ -388,3 +388,60 @@ Use Google's supported Gemini API with the Google Search tool (grounding) instea
 - Direct commit to main: 709c118bf90e413c612e6b5f4419502e04b9e92e.
 - GitHub source re-read confirmed both test methods now appear before the final class brace. This is a source-structure correction only; no Gradle compilation or test execution was performed, so no passing-test claim is made.
 - Cross-engine source review: AccessibilityMessageSender and AccessibilityInteractionController use the shared lease around accessibility text mutations; SahabInputMethodService also uses the same coordinator and INPUT_METHOD route around commitText and its immediate verification. The input-method path performs the same admission checks inline rather than calling the coordinator's convenience acquireInputMethodLease helper. That is not itself a conflict, but the duplicated policy boundary should be consolidated only after checking generation and editor-snapshot semantics.
+
+
+## N18 — external Android automation research and passive UI transition learning (2026-11-26)
+
+### Primary-source review
+
+1. **AutoX.js / Auto.js fork — accessibility automation architecture**
+   - Repository: https://github.com/automan-bot/AutoX
+   - Project overview: https://github.com/automan-bot/AutoX/blob/dev-test/README_en.md
+   - `ActivityInfoProvider.kt`: https://github.com/automan-bot/AutoX/blob/dev-test/autojs/src/main/java/com/stardust/autojs/core/activity/ActivityInfoProvider.kt
+   - `AccessibilityBridge.java`: https://github.com/automan-bot/AutoX/blob/dev-test/autojs/src/main/java/com/stardust/autojs/core/accessibility/AccessibilityBridge.java
+   - `UiSelector.java`: https://github.com/automan-bot/AutoX/blob/dev-test/autojs/src/main/java/com/stardust/autojs/core/accessibility/UiSelector.java
+   - `BFS.kt`: https://github.com/automan-bot/AutoX/blob/dev-test/automator/src/main/java/com/stardust/automator/search/BFS.kt
+   - Direct source observations: AutoX separates the accessibility bridge from selectors; can enumerate filtered interactive windows; offers optional UI-thread search to avoid unsafe node traversal from arbitrary threads; and tracks foreground package/activity from focused accessibility window events, with optional UsageStats and shell/dumpsys strategies. Its selector implementation traverses a UI hierarchy and supports reusable property filters.
+   - SAHAB comparison: it already has a central accessibility service, interactive-window metadata, view-ID reporting, semantic target resolution and bounded tree capture. It does not yet expose an explicit selector execution-thread contract across all callers or a documented foreground-source confidence/fallback model. AutoX's shell polling and broad event mask are not copied: they have permission, battery, privacy and OEM compatibility costs and require a separate opt-in design.
+
+2. **OpenATX uiautomator2 — selector and wait semantics**
+   - Repository: https://github.com/openatx/uiautomator2
+   - Its public selector API documents matching by text/description/class/resource ID and state flags, parent/child/sibling relations, optional scroll search, explicit swipe/drag gestures, and wait/wait-gone operations.
+   - SAHAB comparison: the semantic target matcher already refuses ambiguous candidates; the next useful adaptation is not copying Python/ADB infrastructure into the Android app, but making target resolution and wait/postcondition evidence share a common selector contract.
+
+3. **DroidBot — model-based UI exploration**
+   - Repository: https://github.com/honeynet/droidbot
+   - Research paper: https://ylimit.github.io/static/files/DroidBot_ICSE2017.pdf
+   - DroidBot builds a UI transition graph while exploring an app and uses the graph to guide subsequent inputs rather than relying only on random events. This is a relevant learning pattern for SAHAB, but autonomous exploration/random tapping is not appropriate for a user-facing assistant.
+   - SAHAB adaptation: passively record only observed same-package structural screen transitions, rank previously observed next states, and never replay an action merely because a transition was seen before.
+
+4. **Android platform contract**
+   - Accessibility service guide: https://developer.android.com/guide/topics/ui/accessibility/service
+   - AccessibilityService API: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+   - AccessibilityNodeInfo API: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+   - Android explicitly distinguishes input focus from accessibility focus. `dispatchGesture()` can cancel gestures already in progress, including gestures from the user or another service; a successful dispatch return is not the same as a completed gesture. This supports SAHAB's requirement to verify the postcondition and to treat cross-service gesture arbitration as a system-level limitation, not just an in-process lock.
+
+### Implemented in SAHAB
+
+- Added `ScreenTransitionGraphPolicy.kt`: deterministic transition counting, per-package and global bounds, frequency-ranked next-state hints, and rejection of blank/self transitions.
+- Added `ScreenTransitionGraphMemory.kt`: persists only package names, opaque structural fingerprints, and observation counts. It stores no UI labels, text, coordinates, screenshots, contact names, or message bodies.
+- Integrated passive observation into `ScreenContextMemory.capture()`: a transition is recorded only when the package remains the same and the structural fingerprint changes. Package changes do not create cross-app edges.
+- Added `ScreenTransitionGraphPolicyTest.kt` covering self/blank rejection, repeated observations, package isolation/ranking, and per-app eviction.
+- The graph is advisory data only. No click, send, swipe, navigation or task is automatically executed from a predicted edge. It is not yet connected to a task planner; this avoids turning a statistical guess into an action.
+
+### Direct commits to main
+
+- Policy: `0472e7cf1718556aa727460d094885a13d10b317`
+- Persistent memory: `39df4a4d333d418dffee60f1618e0b90bda82176`
+- Policy tests: `39137392bde18eb6052d2511f202180ca53bef89`
+- Screen-context integration: `ae09a9062a5be3fa96f4717cffc7cb800c916347`
+- Per-app/global bound correction: `0dcdbae72d9d3e48e3e23056106874293c449620`
+- Test bound update: `2f2fbe53d9c08304285f56b2de41ace13197753d`
+
+### Evidence and limits
+
+- Upstream AutoX source files were fetched and inspected directly, including its activity provider, bridge, selector, and breadth-first search implementation. DroidBot and OpenATX public repositories and Android's official API documentation were reviewed as external references.
+- This is a source-derived implementation checkpoint, not proof of on-device learning quality. No build, unit tests, lint, GitHub Actions, APK generation, installation, or OnePlus 13 runtime test was run.
+- The passive graph observes only transitions that occur while SAHAB's accessibility event path captures a valid root. It does not infer hidden screens, actions, or transitions that were never observed. The graph is bounded to 32 edges per package and 512 edges globally.
+- No proprietary Huawei/ColorOS/OxygenOS implementation was obtained or reverse-engineered in this pass. Device-vendor internals must not be inferred from AutoX or generic Android APIs.
+- Next research/implementation target: unify the target-selector contract and asynchronous wait/postcondition model, then audit every direct gesture dispatch site against Android's cross-service cancellation semantics.
