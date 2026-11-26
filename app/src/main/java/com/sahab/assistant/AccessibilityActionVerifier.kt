@@ -82,12 +82,12 @@ internal class AccessibilityActionVerifier(
             requiredStableSamples = 2,
             expectedPackage = if (requireSamePackage) beforePackage else null,
             allowPackageChange = !requireSamePackage,
-            observeCondition = {
+            observeCondition = { signature, packageName ->
                 AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
                     beforeSignature = before,
-                    afterSignature = screenFingerprint(),
+                    afterSignature = signature,
                     beforePackage = beforePackage,
-                    afterPackage = currentPackage(),
+                    afterPackage = packageName,
                     requireSamePackage = requireSamePackage
                 )
             },
@@ -241,7 +241,7 @@ internal class AccessibilityActionVerifier(
         allowPackageChange: Boolean = false,
         expectedGeneration: Long? = null,
         currentGeneration: () -> Long? = { null },
-        observeCondition: () -> Boolean?,
+        observeCondition: (screenSignature: String?, packageName: String?) -> Boolean?,
         callback: (ActionVerificationResult) -> Unit
     ) {
         if (!isCurrentService()) {
@@ -294,12 +294,12 @@ internal class AccessibilityActionVerifier(
                     return
                 }
 
+                val signature = screenFingerprint()
                 val condition = try {
-                    observeCondition()
+                    observeCondition(signature, observedPackage)
                 } catch (_: Exception) {
                     null
                 }
-                val signature = screenFingerprint()
                 progress = AccessibilityPostconditionWaitPolicy.advance(
                     progress,
                     AccessibilityPostconditionSample(
