@@ -308,10 +308,12 @@ class SahabAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    @Deprecated("Use scrollVerifiedResult; this synchronous API cannot verify completion.")
     fun scroll(direction: SahabCommand.Direction, steps: Int): Boolean =
         scrollController.scroll(direction, steps)
 
     // Compatibility overload retained for existing callers.
+    @Deprecated("Use scrollVerifiedResult; this synchronous API cannot verify completion.")
     fun scroll(
         direction: SahabCommand.Direction,
         steps: Int,
@@ -920,6 +922,7 @@ class SahabAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var instance: SahabAccessibilityService? = null
+        @Deprecated("Use scrollCurrentScreenVerifiedResult; this synchronous API cannot verify completion.")
         fun scrollCurrentScreen(direction: SahabCommand.Direction, steps: Int, fraction: Float = 0.65f): Boolean =
             instance?.scroll(direction, steps, fraction) ?: false
         fun scrollCurrentScreenVerified(
