@@ -131,5 +131,8 @@ Commits:
 - Wait bounds and policy tests: `2a3b78ef74ca5405c007a69f2290104438834da4`, `c4c954e3a7f07d5c125914a642b2fbc6c0e8e2c1`
 - Service wait/re-resolve flow: `137e1d55d8d1538cf78771895c282e57823fa41c`
 - Single-callback handoff correction: `2ebf6dc0bb130f3b9923e18e3efa29434e7e8a18`
+- Teardown callback completion: `287189a89c37417d077a65537ce50490143b6e31`
+- Thread-safe cancellation registration: `497cf78aefea6a7f0d4483f9d34ad3591431ad34`
+- Lifecycle guarantee documentation: `7ef943db604fcd704219312da2a9b6e90966eff2`
 
 The new service entry point is additive; existing immediate click behavior is unchanged. This checkpoint does not yet wire wait mode into every voice-command route, and it does not claim that a screen change proves the intended task postcondition.
