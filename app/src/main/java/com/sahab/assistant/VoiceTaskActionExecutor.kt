@@ -138,12 +138,10 @@ internal class VoiceTaskActionExecutor(
             is SahabTaskAction.ClickScreenElement -> {
                 val intendedPackage = taskState.expectedPackage()
                 val currentPackage = SahabAccessibilityService.currentPackage().orEmpty()
-                val expectedScreen = SahabAccessibilityService.currentScreenSignature()
                 if (!SahabAccessibilityService.isEnabled()) {
                     finish("خدمة إمكانية الوصول غير مفعلة؛ لا أستطيع التنقل داخل التطبيق بأمان.")
                 } else if (intendedPackage.isNullOrBlank() || currentPackage != intendedPackage ||
-                    !SahabAccessibilityService.isPackageForeground(intendedPackage) ||
-                    expectedScreen.isBlank()
+                    !SahabAccessibilityService.isPackageForeground(intendedPackage)
                 ) {
                     finish("تغير التطبيق أو الشاشة عن هدف المهمة؛ أوقفت النقر دون نقل الأمر إلى نافذة أخرى.", false)
                 } else {
