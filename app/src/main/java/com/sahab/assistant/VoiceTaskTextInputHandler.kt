@@ -110,52 +110,87 @@ internal class VoiceTaskTextInputHandler(
             return
         }
         val textToVerify = focusedText
+        val beforePackage = SahabAccessibilityService.currentPackage()
+        val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
         val beforeSignature = SahabAccessibilityService.currentScreenSignature()
-        val identicalMessageAlreadyVisible = SahabAccessibilityService.screenContainsText(focusedText)
-        val sendAccepted = SahabAccessibilityService.sendMessage(targetPackage, focusedText)
-        if (!sendAccepted) {
-            finish("لم أتحقق من تنفيذ الإرسال؛ أبقيت المهمة متوقفة لتجنب إرسال مكرر.", null)
-        } else {
-            saveStatus("أرسلت طلب الإرسال مرة واحدة. أتحقق من ظهور الرسالة...")
-            handler.postDelayed({
-                if (!isCurrentTask(generation)) return@postDelayed
+        val textVisibleBefore = SahabAccessibilityService.screenContainsText(textToVerify)
+        val dispatch = SahabAccessibilityService.sendMessageResult(targetPackage, focusedText)
+        if (!dispatch.actionAccepted) {
+            finish("رفض التطبيق طلب النقر على الإرسال؛ أوقفت المهمة ولم أكرر المحاولة.", false)
+            return
+        }
+
+        // Dispatch acceptance is never treated as completion. Observe the
+        // target app repeatedly and require a stable, same-package UI result.
+        saveStatus("قبل التطبيق طلب الإرسال. أتحقق من ظهور الرسالة في واجهة المحادثة...")
+        val deadline = android.os.SystemClock.uptimeMillis() + 3_000L
+        var progress = AccessibilityPostconditionProgress(0, null)
+        var finished = false
+        val poll = object : Runnable {
+            override fun run() {
+                if (finished || !isCurrentTask(generation)) return
+                val afterPackage = SahabAccessibilityService.currentPackage()
+                val afterGeneration = SahabAccessibilityService.currentInteractionGeneration()
                 val afterSignature = SahabAccessibilityService.currentScreenSignature()
-                val samePackage = SahabAccessibilityService.currentPackage() == targetPackage
-                val textAppeared = samePackage && textToVerify.isNotBlank() &&
+                val samePackage = afterPackage == targetPackage
+                val textVisibleAfter = samePackage &&
                     SahabAccessibilityService.screenContainsText(textToVerify)
                 val composerAfterSend = if (samePackage) {
                     SahabAccessibilityService.readFocusedFieldText()
-                } else {
-                    null
-                }
-                // A missing focused editor is not proof that the composer cleared.
+                } else null
+                // A missing editor is not evidence that the composer cleared.
                 val composerCleared = composerAfterSend != null && composerAfterSend.isBlank()
-                val messageVisible = VoiceTaskActionVerifier.messageSendVerified(
-                    beforeSignature,
-                    afterSignature,
-                    textToVerify,
-                    textAppeared,
-                    composerCleared,
-                    textAlreadyVisibleBefore = identicalMessageAlreadyVisible
+                val postcondition = VoiceTaskActionVerifier.messageSendPostconditionVerified(
+                    expectedPackage = targetPackage,
+                    beforePackage = beforePackage,
+                    afterPackage = afterPackage,
+                    beforeGeneration = beforeGeneration,
+                    afterGeneration = afterGeneration,
+                    afterSignature = afterSignature,
+                    textVisibleBefore = textVisibleBefore,
+                    textVisibleAfter = textVisibleAfter,
+                    composerCleared = composerCleared
                 )
-                val verification = VoiceTaskActionVerifier.classify(
-                    actionAccepted = true,
-                    postconditionVerified = if (messageVisible) true else null,
-                    evidenceFresh = afterSignature != null,
-                    evidenceSource = if (messageVisible) {
-                        ActionEvidenceSource.VISIBLE_SCREEN_TEXT
-                    } else {
-                        ActionEvidenceSource.SCREEN_SIGNATURE
-                    },
-                    reasonCode = if (messageVisible) "MESSAGE_VISIBLE_AFTER_SEND" else "SEND_OUTCOME_UNCONFIRMED",
-                    action = UniversalInteractionAction.SEND
+                progress = AccessibilityPostconditionWaitPolicy.advance(
+                    progress,
+                    AccessibilityPostconditionSample(
+                        packageName = afterPackage,
+                        screenSignature = afterSignature,
+                        generation = afterGeneration,
+                        conditionMet = postcondition
+                    )
                 )
-                finish(
-                    if (verification.isVerifiedSuccess) "تم إرسال السؤال وظهر نصه في المحادثة."
-                    else "أُرسل طلب الإرسال مرة واحدة، لكن لم أتحقق من ظهور الرسالة. راجع المحادثة يدوياً.",
-                    if (verification.isVerifiedSuccess) true else null
-                )
-            }, 900L)
+                if (AccessibilityPostconditionWaitPolicy.isReady(progress, 2)) {
+                    finished = true
+                    val verification = VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = true,
+                        evidenceFresh = true,
+                        evidenceSource = ActionEvidenceSource.VISIBLE_SCREEN_TEXT,
+                        reasonCode = "NEW_MESSAGE_TEXT_VISIBLE_AND_COMPOSER_CLEARED",
+                        action = UniversalInteractionAction.SEND
+                    )
+                    finish(
+                        if (verification.isVerifiedSuccess) {
+                            "ظهر نص الرسالة الجديدة في واجهة المحادثة بعد الإرسال. هذا لا يثبت وصولها أو قراءتها."
+                        } else {
+                            "قبل التطبيق طلب الإرسال، لكن دليل النتيجة غير كافٍ. راجع المحادثة يدوياً."
+                        },
+                        if (verification.isVerifiedSuccess) true else null
+                    )
+                    return
+                }
+                if (android.os.SystemClock.uptimeMillis() >= deadline) {
+                    finished = true
+                    finish(
+                        "قبل التطبيق طلب الإرسال مرة واحدة، لكن لم أتمكن من تأكيد ظهور رسالة جديدة. لم أعد الإرسال؛ راجع المحادثة يدوياً.",
+                        null
+                    )
+                    return
+                }
+                handler.postDelayed(this, 120L)
+            }
         }
+        handler.post(poll)
     }
 }
