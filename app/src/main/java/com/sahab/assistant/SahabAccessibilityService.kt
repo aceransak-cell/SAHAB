@@ -800,7 +800,10 @@ class SahabAccessibilityService : AccessibilityService() {
         AccessibilityWindowStateReader.isPackageForeground(currentApplicationRoot(), packageName)
 
     fun hasExternalWindow(): Boolean =
-        AccessibilityWindowStateReader.hasExternalWindow(rootInActiveWindow, applicationContext.packageName)
+        AccessibilityWindowStateReader.hasExternalWindow(
+            currentApplicationRoot(),
+            applicationContext.packageName
+        )
 
     /**
      * Send only from a non-empty, focused, non-password editor in another app.
