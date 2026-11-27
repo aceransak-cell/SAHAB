@@ -64,11 +64,15 @@ internal class VoiceTaskLifecycleManager(
         }
         // When an app/screen-scoped recipe is available, do not borrow an
         // aggregate result from another app. Unknown app evidence starts neutral.
-        val adaptiveRetryBudget = appScopedRetryBudget
-            ?: if (hasAppScreenContext) 2 else SkillLearningPolicy.retryBudget(
-                priorOutcome?.successes ?: 0,
-                priorOutcome?.failures ?: 0
-            )
+        val aggregateRetryBudget = SkillLearningPolicy.retryBudget(
+            priorOutcome?.successes ?: 0,
+            priorOutcome?.failures ?: 0
+        )
+        val adaptiveRetryBudget = TaskRetryBudgetPolicy.select(
+            hasAppScreenContext = hasAppScreenContext,
+            appScopedRetryBudget = appScopedRetryBudget,
+            aggregateRetryBudget = aggregateRetryBudget
+        )
         SahabDiagnostics.record(context, "TASK_STARTED")
         saveStatus("فهمت المهمة. أنفذ خطواتها الآن.")
         return Session(
