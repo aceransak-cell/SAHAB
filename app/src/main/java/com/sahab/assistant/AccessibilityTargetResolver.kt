@@ -35,6 +35,15 @@ internal object AccessibilityTargetTraversalPolicy {
 
 internal object AccessibilityTargetResolver {
 
+    /**
+     * Exact normalized equality for message-body evidence. Substring matching
+     * is unsafe for short payloads (for example, "ok" inside "token").
+     */
+    fun matchesExactLabel(expected: String, actual: String): Boolean {
+        val wanted = normalizeLabel(expected)
+        return wanted.isNotBlank() && normalizeLabel(actual) == wanted
+    }
+
     fun normalizeLabel(value: String): String = value.lowercase()
         .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
         .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
