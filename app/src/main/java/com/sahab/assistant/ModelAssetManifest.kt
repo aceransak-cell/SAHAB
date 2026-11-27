@@ -79,7 +79,9 @@ internal object ModelAssetManifest {
             .getOrElse { throw IllegalArgumentException("Unsupported asset kind") }
 
         val fileName = requiredString(item, "fileName")
-        require(fileName.length <= 180 && fileName != "." && fileName != "..") { "Invalid fileName" }
+        require(fileName.length <= 180 && fileName != "." && fileName != ".." && !fileName.startsWith(".")) {
+            "Invalid fileName"
+        }
         require(!fileName.contains('/') && !fileName.contains('\\') && !fileName.contains("..")) {
             "Asset fileName must be a plain filename"
         }
