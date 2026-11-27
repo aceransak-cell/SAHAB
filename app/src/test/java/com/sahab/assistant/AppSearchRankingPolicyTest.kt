@@ -27,6 +27,15 @@ class AppSearchRankingPolicyTest {
     }
 
     @Test
+    fun orderedSubsequenceIsLowConfidenceFallback() {
+        val subsequence = AppSearchRankingPolicy.score("YouTube", "com.google.android.youtube", "yotbe")
+        val typo = AppSearchRankingPolicy.score("YouTube", "com.google.android.youtube", "youtubx")
+        assertTrue(subsequence in 54..61)
+        assertTrue(typo in 70..77)
+        assertTrue(typo > subsequence)
+    }
+
+    @Test
     fun unrelatedNamesDoNotFuzzyMatch() {
         assertEquals(0, AppSearchRankingPolicy.score("Instagram", "com.instagram.android", "calculator"))
     }
