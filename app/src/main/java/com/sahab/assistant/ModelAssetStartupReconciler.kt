@@ -44,8 +44,12 @@ internal class ModelAssetStartupReconciler(context: Context) {
         require(nowEpochMillis >= 0L) { "nowEpochMillis must not be negative" }
         val pending = transferStore.listPending(MAX_PENDING_RECORDS)
         val results = pending.map { versioned ->
-            runCatching { reconcileOne(versioned, nowEpochMillis) }
-                .getOrElse { ItemResult(versioned.record.transferId, Outcome.ERROR) }
+            try {
+                reconcileOne(versioned, nowEpochMillis)
+            } catch (error: Exception) {
+                Log.e(TAG, "Failed to reconcile transfer ${versioned.record.transferId}", error)
+                ItemResult(versioned.record.transferId, Outcome.ERROR)
+            }
         }
         return Report(scanned = pending.size, results = results)
     }
@@ -56,8 +60,23 @@ internal class ModelAssetStartupReconciler(context: Context) {
     ): ItemResult {
         var current = initial
         var record = current.record
-        val initialFileState = fileStore.reconcileStartup(record)
+        var recovered = false
 
+        // Claim the interrupted row before touching its partial file. This
+        // increments the SQLite revision so a stale worker cannot checkpoint
+        // progress after recovery has begun.
+        if (record.state in ACTIVE_STATES) {
+            val recoveredRecord = record.recoverAfterProcessDeath(
+                nowEpochMillis.coerceAtLeast(record.updatedAtEpochMillis)
+            )
+            val nextRevision = transferStore.compareAndSet(recoveredRecord, current.revision)
+                ?: return result(record, Outcome.REVISION_CONFLICT)
+            current = ModelAssetTransferStore.VersionedTransfer(recoveredRecord, nextRevision)
+            record = recoveredRecord
+            recovered = true
+        }
+
+        val initialFileState = fileStore.reconcileStartup(record)
         when (initialFileState) {
             ModelAssetFileStore.StartupReconciliation.VERIFIED_FINAL_PRESENT,
             ModelAssetFileStore.StartupReconciliation.VERIFIED_FINAL_AND_PARTIAL_PRESENT -> {
@@ -83,18 +102,6 @@ internal class ModelAssetStartupReconciler(context: Context) {
                 return result(record, Outcome.INVALID_FINAL_PRESERVED)
 
             else -> Unit
-        }
-
-        var recovered = false
-        if (record.state in ACTIVE_STATES) {
-            val recoveredRecord = record.recoverAfterProcessDeath(
-                nowEpochMillis.coerceAtLeast(record.updatedAtEpochMillis)
-            )
-            val nextRevision = transferStore.compareAndSet(recoveredRecord, current.revision)
-                ?: return result(record, Outcome.REVISION_CONFLICT)
-            current = ModelAssetTransferStore.VersionedTransfer(recoveredRecord, nextRevision)
-            record = recoveredRecord
-            recovered = true
         }
 
         if (initialFileState ==
@@ -133,6 +140,7 @@ internal class ModelAssetStartupReconciler(context: Context) {
     ) = ItemResult(record.transferId, outcome)
 
     companion object {
+        private const val TAG = "SahabModelRecovery"
         private const val MAX_PENDING_RECORDS = 500
         private const val PARTIAL_SHORTER_THAN_CHECKPOINT =
             "PARTIAL_FILE_SHORTER_THAN_CHECKPOINT"
@@ -155,6 +163,8 @@ internal class ModelAssetStartupReconciler(context: Context) {
 internal object ModelAssetStartupReconciliationScheduler {
     private const val TAG = "SahabModelRecovery"
 
+    // One scan per process: never reclassify a live transfer as interrupted
+    // when MainActivity is recreated while a foreground transfer is running.
     private val scheduled = AtomicBoolean(false)
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "sahab-model-asset-recovery").apply { isDaemon = true }
@@ -178,8 +188,6 @@ internal object ModelAssetStartupReconciliationScheduler {
                 )
             } catch (error: Exception) {
                 Log.e(TAG, "Startup model asset reconciliation failed", error)
-            } finally {
-                scheduled.set(false)
             }
         }
     }
