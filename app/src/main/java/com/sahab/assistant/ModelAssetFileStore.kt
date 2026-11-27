@@ -23,7 +23,7 @@ import java.security.MessageDigest
  * 4. A shorter file is never silently accepted; the caller must restart safely.
  * 5. Only a READY_TO_INSTALL record with a matching manifest digest can promote.
  */
-internal class ModelAssetFileStore private constructor(
+internal class ModelAssetFileStore internal constructor(
     private val root: File
 ) {
     constructor(context: Context) : this(File(context.applicationContext.filesDir, ROOT_NAME))
@@ -33,7 +33,7 @@ internal class ModelAssetFileStore private constructor(
             throw IllegalStateException("Unable to create private model asset directory")
         }
         require(root.isDirectory) { "Model asset path is not a directory" }
-        require(root.canonicalFile == root.absoluteFile.normalizeCanonical()) {
+        require(root.canonicalFile == root.absoluteFile) {
             "Model asset directory must not resolve through a symlink"
         }
     }
@@ -171,7 +171,7 @@ internal class ModelAssetFileStore private constructor(
         require(source.isFile && source.length() == record.expectedBytes) {
             "Partial file is missing or has the wrong size"
         }
-        val actualDigest = calculateSha256ForPromotion(record, source)
+        val actualDigest = calculateSha256ForPromotion(source)
         require(actualDigest.equals(record.expectedSha256, ignoreCase = true)) {
             "SHA256_MISMATCH_BEFORE_PROMOTION"
         }
@@ -189,10 +189,7 @@ internal class ModelAssetFileStore private constructor(
         return !file.exists() || file.delete()
     }
 
-    private fun calculateSha256ForPromotion(
-        record: ModelAssetTransferRecord,
-        file: File
-    ): String {
+    private fun calculateSha256ForPromotion(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { input ->
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -239,9 +236,7 @@ internal class ModelAssetFileStore private constructor(
         return value
     }
 
-    private fun File.normalizeCanonical(): File = canonicalFile
-
-    companion object {
+        companion object {
         private const val ROOT_NAME = "model-assets"
         private const val DEFAULT_BUFFER_SIZE = 64 * 1024
     }
