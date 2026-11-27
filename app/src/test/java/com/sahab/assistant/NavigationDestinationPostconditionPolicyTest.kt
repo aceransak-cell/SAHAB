@@ -83,6 +83,12 @@ class NavigationDestinationPostconditionPolicyTest {
             snapshot(packageName = "com.android.systemui", screenSignature = "screen-a"),
             expectedHomePackage = null
         ))
+        assertFalse(NavigationDestinationPostconditionPolicy.isReached(
+            SahabCommand.Navigation.RECENTS,
+            before,
+            snapshot(packageName = "com.android.systemui", windowType = 2, screenSignature = "overview"),
+            expectedHomePackage = null
+        ))
     }
 
     @Test
