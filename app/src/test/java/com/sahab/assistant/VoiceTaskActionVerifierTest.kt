@@ -158,6 +158,42 @@ class VoiceTaskActionVerifierTest {
     }
 
     @Test
+    fun sendPostconditionRequiresANewVisibleMessageNodeAndAllowsRepeatedIdenticalText() {
+        fun verify(
+            beforeCount: Int? = 1,
+            afterCount: Int? = 2,
+            beforePackage: String? = "chat.app",
+            afterPackage: String? = "chat.app",
+            beforeGeneration: Long = 4L,
+            afterGeneration: Long = 4L,
+            signature: String? = "fresh-screen",
+            composerCleared: Boolean = true
+        ) = VoiceTaskActionVerifier.messageSendPostconditionVerified(
+            expectedPackage = "chat.app",
+            beforePackage = beforePackage,
+            afterPackage = afterPackage,
+            beforeGeneration = beforeGeneration,
+            afterGeneration = afterGeneration,
+            afterSignature = signature,
+            beforeTextMatchCount = beforeCount,
+            afterTextMatchCount = afterCount,
+            composerCleared = composerCleared
+        )
+
+        // An identical message already existed; a second matching node is new evidence.
+        assertTrue(verify(beforeCount = 1, afterCount = 2))
+        assertTrue(verify(beforeCount = 0, afterCount = 1))
+        assertFalse(verify(beforeCount = 1, afterCount = 1))
+        assertFalse(verify(beforeCount = 2, afterCount = 1))
+        assertFalse(verify(beforeCount = null, afterCount = 2))
+        assertFalse(verify(beforeCount = 1, afterCount = null))
+        assertFalse(verify(afterPackage = "other.app"))
+        assertFalse(verify(afterGeneration = 5L))
+        assertFalse(verify(signature = null))
+        assertFalse(verify(composerCleared = false))
+    }
+
+    @Test
     fun elementLocalGesturesRequireFreshScreenChangeInSamePackage() {
         assertTrue(
             AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
