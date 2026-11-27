@@ -17,7 +17,8 @@ internal data class ModelAssetTransferRecord(
     val validator: ModelAssetTransferPolicy.Validator? = null,
     val state: State = State.QUEUED,
     val updatedAtEpochMillis: Long = 0L,
-    val failureCode: String? = null
+    val failureCode: String? = null,
+    val lastResetReasonCode: String? = null
 ) {
     enum class State {
         QUEUED,
@@ -43,6 +44,9 @@ internal data class ModelAssetTransferRecord(
             "downloadedBytes must be within the expected file size"
         }
         require(updatedAtEpochMillis >= 0L) { "updatedAtEpochMillis must not be negative" }
+        require(lastResetReasonCode == null || lastResetReasonCode.isNotBlank()) {
+            "lastResetReasonCode must be null or non-blank"
+        }
         require(failureCode == null || failureCode.isNotBlank()) {
             "failureCode must be null or non-blank"
         }
@@ -141,7 +145,8 @@ internal data class ModelAssetTransferRecord(
             validator = null,
             state = State.PROBING,
             updatedAtEpochMillis = nowEpochMillis,
-            failureCode = null
+            failureCode = null,
+            lastResetReasonCode = reasonCode
         )
     }
 
