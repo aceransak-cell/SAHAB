@@ -315,3 +315,35 @@ The following 19 community projects were reviewed as additional non-official imp
 - A remote-object change clears the old offset and validator. The next request begins at byte zero in a fresh partial file.
 - A terminal installation state is reachable only after the exact manifest byte count and SHA-256 have been verified; state transitions alone never prove the file contents.
 - Android 16 execution strategy remains a separate integration decision. Compare user-initiated data transfer jobs, foreground services and WorkManager against the exact task, notification and quota constraints before wiring a scheduler.
+
+## Independent Android persistence, encryption and transfer references — 2026-11-27 (continued)
+
+These additional community projects and practitioner repositories were reviewed for durable SQLite state, encrypted local storage, offline-first transactions, atomic backup/restore and crash-resilient transfer. They are research inputs only; none is adopted as a SAHAB dependency. Verify current source, license, maintenance, Android compatibility and failure behavior before reuse.
+
+186. [Android Encrypted Room Database Example](https://github.com/Lenz-K/android-encrypted-room-database-example) — Kotlin Room + SQLCipher setup and Keystore-backed passphrase storage; compare key lifecycle and migration caveats.
+187. [KMP Encrypted Room Database](https://github.com/Desquared/kmp-encrypted-room-database) — encrypted Room/SQLCipher across Android and iOS, including migration examples; compare platform boundaries.
+188. [EncryptedRoomDB](https://github.com/munbonecci/EncryptedRoomDB) — Room + SQLCipher learning project with clean-architecture separation; inspect dependency and key-handling details.
+189. [Room SQLCipher sample](https://github.com/raheemadamboev/room-sqlcipher) — Android Room encryption sample with Jetpack security; compare encrypted database initialization.
+190. [Sealite](https://github.com/pasichDev/sealite) — SQLCipher-backed androidx.sqlite driver with explicit wrong-key/corruption handling and key-wiping guidance.
+191. [Door](https://github.com/UstadMobile/door) — offline-first Room/SQLite data layer and generated repositories; compare source-of-truth and sync separation.
+192. [Kryptos Android](https://github.com/mfaizalzain/KryptosAndroid) — encrypted Room vault, Keystore key wrapping and encrypted backup design; inspect threat model and licensing.
+193. [E-Rezept App Android](https://github.com/gematik/E-Rezept-App-Android) — production-oriented encrypted Room/SQLCipher configuration with distinct debug/release behavior; compare key provisioning and migration policy.
+194. [Offline First Kotlin Demo](https://github.com/rvirayii-est/offline-first-kotlin-demo) — transactional outbox and idempotent operation IDs; useful for stale-worker and exactly-once-effect reasoning.
+195. [FileTransfer Android](https://github.com/Ankan947/FileTransfer) — Room-backed chunk transfer, foreground execution and crash recovery; compare progress checkpoint ordering.
+196. [NULVEX](https://github.com/AndroidIRCx/NULVEX) — encrypted offline-first notes, vault key management and lifecycle separation; compare encrypted local metadata boundaries.
+197. [Kotlin FHIR Engine](https://github.com/ohs-foundation/kotlin-fhir-engine) — platform-aware encrypted SQLite/SQLCipher storage and explicit refusal behavior when encryption is unavailable.
+198. [Android Room CRUD](https://github.com/salvoventura/android-room-crud) — small Kotlin Room CRUD baseline; useful for DAO/repository ownership and schema readability.
+199. [SQLCipher for Android](https://github.com/sqlcipher/android-database-sqlcipher) — upstream Android SQLCipher implementation and encryption format reference; not assumed compatible without dependency review.
+200. [Android Room Example](https://github.com/irontec/android-room-example) — compact Kotlin Room persistence example; compare entity/DAO lifecycle without adopting its legacy dependencies.
+201. [Room Safe Archive](https://github.com/buxerr/room-safe-archive) — versioned encrypted SQLite snapshot archive with AES-GCM authentication and SHA-256 integrity checks; compare backup/restore boundaries.
+202. [Encly](https://github.com/pasichDev/Encly) — offline encrypted Android notes/tasks with Room and SQLCipher; compare local-only data architecture.
+203. [Android RoomDB Usage Demo](https://github.com/AOShei-Teaching/ANDROID-RoomDB_Usage_Demo) — Room/SQLite CRUD and Flow sample; compare database singleton and observable data patterns.
+
+### Implementation impact for SAHAB
+
+- Keep transfer records in a dedicated app-private SQLite database, separate from notebook content and model byte files; this avoids coupling unrelated data lifecycles.
+- Use one atomic SQL update with an expected revision to prevent a stale worker from overwriting a newer pause/cancel/recovery decision.
+- Persist only non-secret transfer metadata. Never store source URLs, credentials, cookies, authorization headers, or response bodies in transfer rows or diagnostics.
+- Database transaction durability does not prove that the matching partial file bytes reached stable storage. The future writer must order file flush, byte-count checkpoint and metadata commit, then reconcile both after process death.
+- Encryption is not automatically required for every metadata table; if future records contain user-specific or secret material, reassess the threat model and key lifecycle rather than silently reusing the notebook encryption key.
+- Room/SQLCipher samples are not a reason to add new dependencies now. SAHAB already uses platform SQLiteOpenHelper and has no Room dependency in its app module; the first transfer store therefore follows the existing dependency footprint.
