@@ -38,15 +38,23 @@ internal object ActionPostconditionContractPolicy {
 
             UniversalInteractionAction.CLICK,
             UniversalInteractionAction.LONG_PRESS,
-            UniversalInteractionAction.DRAG,
-            UniversalInteractionAction.SCROLL,
             UniversalInteractionAction.SELECT,
             UniversalInteractionAction.DELETE,
             UniversalInteractionAction.FORMAT,
             UniversalInteractionAction.UNDO,
-            UniversalInteractionAction.NAVIGATE,
-            UniversalInteractionAction.MEDIA_CONTROL,
+            UniversalInteractionAction.MEDIA_CONTROL ->
+                setOf(ActionEvidenceSource.TARGET_STATE)
+
+            UniversalInteractionAction.DRAG ->
+                setOf(ActionEvidenceSource.ELEMENT_BOUNDS)
+
+            UniversalInteractionAction.SCROLL ->
+                setOf(ActionEvidenceSource.SCROLL_POSITION)
+
+            UniversalInteractionAction.NAVIGATE ->
+                setOf(ActionEvidenceSource.NAVIGATION_DESTINATION)
+
             UniversalInteractionAction.CUSTOM_ACTION ->
-                setOf(ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE)
+                setOf(ActionEvidenceSource.CUSTOM_ACTION_STATE)
         }
 }
