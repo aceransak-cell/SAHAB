@@ -1198,3 +1198,14 @@ The following sources were reviewed for locator stability, hierarchy interpretat
 - Extended GeminiSearchClientTest.malformedResponseDoesNotBecomeAnAnswer() with an explicit missing-steps case. The existing wrong-shape and invalid-JSON cases remain.
 - Direct commits to main: parser a81de8516b0f6b5ee21bdade0667cdb3edddff33; regression test 5e0dd198c36b86782f6e2a937dcfbd0379a51d12.
 - Verification boundary: both changed files were re-fetched from GitHub after commit. No Gradle build, unit tests, lint, APK install, GitHub Actions, or OnePlus 13 runtime validation was run. The regression is source-reviewed but not yet test-executed.
+
+
+## P0 continuation — ambiguous text-write outcomes must not train failure (2026-11-27)
+
+- Audit traced the planned text-entry path through VoiceTaskTextInputHandler -> VoiceTaskPlanExecutor -> VoiceTaskLifecycleManager -> SkillMemory / NavigationKnowledgeStore.
+- Found a learning-contract violation: when a text transaction returned AMBIGUOUS or NOT_APPLICABLE, VoiceTaskTextInputHandler passed succeeded=false to finish(). The lifecycle manager then persisted that as a skill failure, despite the privacy/learning contract explicitly excluding uncertain outcomes from training.
+- Added VoiceTaskActionVerifier.learningOutcome(ActionOutcome): verified success maps to true, verified failure to false, and ambiguous/not-applicable to null.
+- Updated VoiceTaskTextInputHandler to use that mapping for non-successful text transactions. A missing/stale postcondition can no longer be counted as a failure observation.
+- Added a unit test covering all four ActionOutcome values in VoiceTaskActionVerifierTest.
+- Direct main commits: 7dc267f1e28d42abcd9667ce1482002db466b451 (policy), 8d627c902ecf7d600e128c500cdefaf4133c792c (handler), b7c31bbe3501477d9c9e53bb08200765ff737398 (test).
+- Verification boundary: source commits only. No Gradle test/build, APK installation, GitHub Actions, or OnePlus runtime test was run. Re-fetch and inspect all changed files before treating the patch as verified.
