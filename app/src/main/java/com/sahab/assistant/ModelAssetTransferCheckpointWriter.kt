@@ -13,10 +13,15 @@ import java.io.InputStream
  * lifecycle must still have a single process owner; this is not a multi-process
  * file-locking protocol.
  */
-internal class ModelAssetTransferCheckpointWriter(
-    private val transferStore: ModelAssetTransferStore,
+internal class ModelAssetTransferCheckpointWriter private constructor(
+    private val loadTransfer: (String) -> ModelAssetTransferStore.VersionedTransfer?,
+    private val commitRecord: (ModelAssetTransferRecord, Long) -> Long?,
     private val fileStore: ModelAssetFileStore
 ) {
+    constructor(
+        transferStore: ModelAssetTransferStore,
+        fileStore: ModelAssetFileStore
+    ) : this(transferStore::get, transferStore::compareAndSet, fileStore)
     enum class Status {
         COMPLETE,
         INPUT_EXHAUSTED,
@@ -52,7 +57,7 @@ internal class ModelAssetTransferCheckpointWriter(
         val lock = transferLocks[(initial.record.transferId.hashCode() and Int.MAX_VALUE) %
             transferLocks.size]
         synchronized(lock) {
-            var current = transferStore.get(initial.record.transferId)
+            var current = loadTransfer(initial.record.transferId)
                 ?: return report(Status.REVISION_CONFLICT_MANUAL_REVIEW, 0L, 0, null)
 
             if (current.revision != initial.revision || current.record != initial.record) {
@@ -91,9 +96,9 @@ internal class ModelAssetTransferCheckpointWriter(
                     newDownloadedBytes = slice.downloadedBytes,
                     nowEpochMillis = nowEpochMillis.coerceAtLeast(record.updatedAtEpochMillis)
                 )
-                val nextRevision = transferStore.compareAndSet(nextRecord, current.revision)
+                val nextRevision = commitRecord(nextRecord, current.revision)
                 if (nextRevision == null) {
-                    val winner = transferStore.get(record.transferId)
+                    val winner = loadTransfer(record.transferId)
                     if (winner == null) {
                         return report(Status.REVISION_CONFLICT_MANUAL_REVIEW, bytesWritten, checkpoints, null)
                     }
