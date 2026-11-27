@@ -433,3 +433,33 @@ The next 15 community repositories were reviewed for Android GUI-agent boundarie
 - A final file is accepted only after exact size and SHA-256 checks, and only a READY_TO_INSTALL row can be reported as final-ready. Runtime activation remains a separate operation.
 - Invalid final files and state/file contradictions are surfaced for manual review; recovery does not silently delete them.
 - Model downloads, runtime activation and model-generated Android actions remain separate trust boundaries.
+
+
+## Independent Android transfer and phone-agent repositories — 2026-11-27 (bounded checkpoint design)
+
+The following 15 additional community repositories were reviewed for durable streaming, byte-range resume, Android agent orchestration, semantic UI targeting, reflection, and tool safety. These are comparison sources, not dependencies; repository claims are not treated as verified behavior until independently tested.
+
+249. [SteadyFetch](https://github.com/void-memories/SteadyFetch) — Kotlin Android transfer SDK describing resumable chunks, process-death recovery, storage checks and checksums; compare checkpoint ownership and error propagation.
+250. [MobileUse](https://github.com/MadeAgents/mobile-use) — multimodal Android GUI agent with hierarchical reflection, proactive exploration and benchmark assets; compare long-horizon recovery and evaluation design.
+251. [Tug Android](https://github.com/nanio-dev/Tug-Android) — Android download manager and reusable Kotlin core with HTTP range resume and background transfer; compare reusable transport boundaries.
+252. [OpenDroid](https://github.com/JMAN730/opendroid) — self-planning Android assistant with Accessibility-driven automation; compare plan ownership and action execution boundaries.
+253. [OAssist](https://github.com/outsidepro-arts/OAssist) — Kotlin/Compose Android assistant with on-device tools, Accessibility-first interaction and optional MCP; compare capability exposure and permission boundaries.
+254. [Open Jarvis](https://github.com/tokenarc/open-jarvis) — Android voice agent describing OCR, app chaining, pattern learning and a self-healing executor; compare failure diagnosis while requiring independent evidence for each claimed feature.
+255. [Nimbus](https://github.com/giovanniandreuzza/Nimbus) — Kotlin Multiplatform download manager separating persisted transfer state/retry policy from pluggable byte transports; compare transport-independent state-machine design.
+256. [JARVIS](https://github.com/ansaribilal14/jarvis) — local-first Android phone agent describing observe/plan/act/verify/replan loops; compare evidence-driven task completion and recovery.
+257. [droid-mcp](https://github.com/stixez/droid-mcp) — Android accessibility/MCP tool surface with on-device approvals; compare least-authority tool exposure and human confirmation.
+258. [OpenTasker](https://github.com/SysAdminDoc/OpenTasker) — local-first Android automation with readable rules and permission gates; compare deterministic automation and privacy-first defaults.
+259. [PokeClaw](https://github.com/agents-io/PokeClaw) — on-device Android phone agent using LiteRT/Gemma; compare model/runtime constraints and device-local inference.
+260. [clickclickclick](https://github.com/instavm/clickclickclick) — Android and desktop computer-use automation with pluggable model providers; compare platform adapters and action-loop separation.
+261. [agent-vscreen](https://github.com/kilolonion/agent-vscreen) — Android virtual-display bridge for agents through Shizuku/root; compare the limits and trust assumptions of background-screen control.
+262. [relaykite](https://github.com/Stervakim/relaykite) — Android/Windows agent integration using a private MCP relay; compare remote-control trust boundaries and local execution ownership.
+263. [MobileAgent](https://github.com/Bilal140202/MobileAgent) — native Kotlin Accessibility agent with structured actions and multi-step screen interaction; compare typed action contracts and screen-observation loops.
+
+### Decisions adopted for the next transfer increment
+
+- Extend the existing single-file append primitive with a byte ceiling so one HTTP response can be consumed in bounded slices without reading into the next checkpoint.
+- Each slice must sync the partial file before the caller persists its new byte offset with SQLite compare-and-set. If the CAS loses to pause/cancel/recovery, reconcile the file back to the winning database checkpoint before another write.
+- Keep one sequential writer. Parallel segments remain out of scope until the database can persist independent range identities, validators and committed offsets.
+- Preserve the existing manifest-size guard, exact response-length validation, identity content encoding, strong validator requirements and final SHA-256 gate.
+- The HTTP transport is not yet enabled. HTTPS-only URL/redirect handling, credential stripping on origin changes, bounded retry policy, cancellation and response-policy integration still need a separately reviewed implementation.
+- No dependency was added and no build, unit test, lint, GitHub Actions run or device test was started in this increment.
