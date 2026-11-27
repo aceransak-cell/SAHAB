@@ -10,7 +10,10 @@ Status: design decision recorded; Android runtime owner not implemented
 - WorkManager is not currently a dependency.
 - The existing transfer stack is deliberately separated: SQLite metadata store, private partial/final file store, HTTPS transport, cancellation token and sequential coordinator.
 - The transfer record/database intentionally excludes source URLs, query strings, cookies, authorization headers and response bodies.
-- `ModelAssetTransferCoordinator.downloadAndVerify` requires a source URL as an ephemeral call argument and only reaches `READY_TO_INSTALL`; it does not activate the model.
+- `ModelAssetManifest.verifyAndParse` now verifies the exact catalog bytes against an externally supplied trusted SHA-256 and returns a typed `VerifiedCatalog`.
+- `ModelAssetSourceResolver` now requires that verified catalog plus an exact host allowlist, and matches `assetId + version + byteLength + SHA-256` against the durable transfer record.
+- The preferred coordinator overload accepts the typed resolved source; the HTTPS transport enforces the same allowlist across every redirect hop. The URL is held in memory only for the active call.
+- The coordinator still only reaches `READY_TO_INSTALL`; it does not activate the model.
 
 ## Platform direction
 
@@ -31,20 +34,22 @@ A scheduler payload must contain only a random/stable transfer ID and non-secret
 
 The runtime owner must resolve `transferId + assetId + version` through a trusted manifest/source provider when the job actually starts. The resulting HTTPS URL is held in memory only for that execution and passed to the existing coordinator. If the resolver requires a credential, it must obtain it just-in-time from the authenticated source and never persist it in JobScheduler extras, notifications, logs or SQLite transfer metadata.
 
-## Why runtime wiring is deliberately deferred
+## Why runtime wiring is still deferred
 
-The inspected transfer store/record and coordinator are present, but the inspected source set did not establish a trusted model-manifest/source resolver that can recreate the URL from a transfer ID after process death. The coordinator accepts a URL parameter, while the durable row intentionally omits it. Passing a URL through `JobInfo` extras would create a persisted secret-bearing scheduling payload and violate the current privacy invariant. Inventing a resolver or silently storing the URL would be an unsafe integration.
+The typed resolver and coordinator overload now exist, but the repository still has no actual model catalog JSON in `app/src/main/assets` and no configured trusted digest/pinned signing key or catalog acquisition provider. The assets directory currently contains only the navigation memory database. A resolver cannot recreate a source after process death until the app has a stable, trusted catalog provider and a non-self-authenticating trust root.
 
-Therefore this checkpoint records the correct platform direction and the concrete missing integration seam, but does not add a dead JobService, an unused permission, a WorkManager dependency, or a fake end-to-end claim.
+The source URL must not be added to SQLite or `JobInfo` extras. The eventual job should persist only a transfer ID and resolve the asset again from the trusted catalog at execution time. Do not invent a URL or accept a digest supplied by the same untrusted catalog.
+
+This increment closes the typed validation seam without adding a dead JobService, unused permission, WorkManager dependency or false end-to-end claim.
 
 ## Required implementation sequence
 
-1. Locate and verify the actual model manifest/catalog and define a typed, trusted source resolver.
-2. Define an application-scoped transfer runtime factory that reconstructs store, file store, transport and coordinator without UI references.
+1. Supply an actual catalog acquisition provider and a trusted out-of-band digest/signature trust root with rotation policy.
+2. Define an application-scoped transfer runtime factory that reconstructs store, file store, transport, verified catalog and coordinator without UI references.
 3. Implement UIDT JobService and a visible-Activity-only scheduler for API 34+.
 4. Add API 26–33 foreground fallback only if product UX needs it; handle API 35 dataSync timeout correctly.
 5. Wire notification pause/cancel to the same cancellation token and durable coordinator transitions.
-6. Add scheduler/service instrumentation for process death, system stop, duplicate work, resolver errors, cancellation and stale SQLite revisions.
+6. Add scheduler/service instrumentation for process death, system stop, duplicate work, resolver errors, redirect allowlist enforcement, cancellation and stale SQLite revisions.
 7. Keep digest verification and model activation separate; activation must have its own explicit policy and evidence.
 
 ## Acceptance boundaries
@@ -58,4 +63,4 @@ Therefore this checkpoint records the correct platform direction and the concret
 
 ## External comparisons
 
-See `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` references 294–308 for download engines and references 309–323 for additional transfer/lifecycle implementations. These are comparison references, not adopted dependencies.
+See `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` references 294–308 for download engines, 309–323 for transfer/lifecycle implementations, and 329–343 for local-model catalog/runtime projects. These are comparison references, not adopted dependencies.
