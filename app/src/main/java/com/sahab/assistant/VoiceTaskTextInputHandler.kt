@@ -33,11 +33,11 @@ internal class VoiceTaskTextInputHandler(
                 if (it.isNotBlank()) taskState.bindExpectedPackage(it)
             }
             if (expectedPackage.isBlank() || currentPackage != expectedPackage) {
-                finish("تغير التطبيق عن هدف المهمة أو لا يوجد تطبيق واضح في المقدمة؛ أوقفت الكتابة دون تعديل أي حقل.", false)
+                finish("تغير التطبيق عن هدف المهمة أو لا يوجد تطبيق واضح في المقدمة؛ أوقفت الكتابة دون تعديل أي حقل.", null)
                 return@post
             }
             if (action.chatComposerOnly && expectedPackage != "com.openai.chatgpt") {
-                finish("حقل ChatGPT لا يمكن استخدامه لأن التطبيق المطلوب ليس في المقدمة.", false)
+                finish("حقل ChatGPT لا يمكن استخدامه لأن التطبيق المطلوب ليس في المقدمة.", null)
                 return@post
             }
             val transaction = if (action.chatComposerOnly) {
