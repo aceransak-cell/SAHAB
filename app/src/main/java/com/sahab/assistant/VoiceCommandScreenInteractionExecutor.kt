@@ -31,8 +31,8 @@ internal class VoiceCommandScreenInteractionExecutor(
                     SahabDiagnostics.record(context, "REFERENCE_TAP", result.isVerifiedSuccess)
                     saveStatus(when {
                         !result.actionAccepted -> "لم أجد مرجعاً واضحاً وصالحاً على الشاشة الحالية. قل اسم العنصر أو اقرأ النتائج مجدداً."
-                        result.isVerifiedSuccess -> "نفذت الإجراء على العنصر الذي أشرت إليه وتغيرت الشاشة."
-                        else -> "أرسلت الضغط على العنصر المشار إليه، لكن لم أتحقق من تغير الشاشة. لن أكرره تلقائياً."
+                        result.isVerifiedSuccess -> "نفذت الإجراء على العنصر الذي أشرت إليه وتحققت من تغير حالته."
+                        else -> "أرسلت الضغط على العنصر المشار إليه، لكن لم أتحقق من تغير حالته. لن أكرره تلقائياً."
                     })
                 }
             }
@@ -46,8 +46,8 @@ internal class VoiceCommandScreenInteractionExecutor(
                     SahabDiagnostics.record(context, "ELEMENT_TAP", result.isVerifiedSuccess)
                     saveStatus(when {
                         !result.actionAccepted -> "لم يظهر هدف فريد قابل للنقر ضمن المهلة أو تغيّر التطبيق الحالي؛ لم أنقر على عنصر بديل."
-                        result.isVerifiedSuccess -> "ضغطت على العنصر وتغيرت الشاشة."
-                        else -> "أرسلت الضغط، لكن لم أتحقق من تغير الشاشة. لن أكرر الإجراء تلقائياً."
+                        result.isVerifiedSuccess -> "ضغطت على العنصر وتحققت من تغير حالته."
+                        else -> "أرسلت الضغط، لكن لم أتحقق من تغير حالة العنصر. لن أكرر الإجراء تلقائياً."
                     })
                 }
             }
