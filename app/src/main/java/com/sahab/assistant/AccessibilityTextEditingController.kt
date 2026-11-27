@@ -798,6 +798,46 @@ internal class AccessibilityTextEditingController(
         return containsVisibleText(root, wanted, 0)
     }
 
+    /**
+     * Counts distinct leaf-most visible accessibility nodes matching the
+     * expected message text. A null result means the active tree was missing
+     * or traversal was truncated, so callers must not treat a partial count as
+     * evidence. Parent containers that repeat a child's text are not counted.
+     */
+    fun visibleTextMatchCount(expected: String): Int? {
+        if (expected.isBlank()) return null
+        val root = service.currentApplicationRoot() ?: return null
+        val wanted = AccessibilityTargetResolver.normalizeLabel(expected)
+        if (wanted.isBlank()) return null
+
+        var visitedNodes = 0
+        var traversalTruncated = false
+
+        fun count(node: AccessibilityNodeInfo, depth: Int): Int {
+            if (!AccessibilityNodeTraversalPolicy.canVisit(depth, visitedNodes)) {
+                traversalTruncated = true
+                return 0
+            }
+            visitedNodes++
+            if (node.isPassword || (depth > 0 && !node.isVisibleToUser)) return 0
+
+            var descendantMatches = 0
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                descendantMatches += count(child, depth + 1)
+                if (traversalTruncated) return 0
+            }
+
+            val ownText = if (node.isEditable) "" else
+                AccessibilityTargetResolver.normalizeLabel(node.text?.toString().orEmpty())
+            val ownMatch = ownText.contains(wanted)
+            return if (descendantMatches > 0) descendantMatches else if (ownMatch) 1 else 0
+        }
+
+        val matches = count(root, 0)
+        return matches.takeUnless { traversalTruncated }
+    }
+
     private fun containsVisibleText(
         node: AccessibilityNodeInfo,
         wanted: String,
