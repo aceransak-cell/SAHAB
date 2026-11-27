@@ -433,3 +433,18 @@ Architecture decision: optional intelligence assets may occupy up to a configure
 
 Detailed contract: docs/SAHAB_SCALABLE_INTELLIGENCE_ARCHITECTURE.md. External comparison: docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md.
 
+
+
+## Durable irreversible-action journal — 2026-11-27
+
+- [x] Add a metadata-only journal contract for SEND_MESSAGE with PREPARED, DISPATCHED, VERIFIED, FAILED and UNKNOWN.
+- [x] Persist DISPATCHED synchronously before invoking the Android send action.
+- [x] Mark a confirmed new-message postcondition VERIFIED; mark timeout, lost polling or ambiguous completion UNKNOWN.
+- [x] Recover PREPARED as FAILED and DISPATCHED as UNKNOWN after process interruption; never replay.
+- [x] Keep journal free of message body, recipient text, URLs, OCR and screen contents.
+- [ ] Connect startup recovery to a user-visible interrupted-action notice and manual reconciliation.
+- [ ] Extend the journal to other irreversible actions only after each action's exact dispatch boundary and verifier are mapped.
+- [ ] Add Android-context persistence tests and process-death integration coverage.
+- [ ] Manually validate send, crash-before-dispatch, crash-after-dispatch, verifier success, verifier timeout and storage-write failure on device.
+
+The current implementation is intentionally limited to the message-send path. It does not claim that every Android action is journaled yet.
