@@ -129,8 +129,15 @@ internal class ModelAssetTransferStore(context: Context) : SQLiteOpenHelper(
         val changed = writableDatabase.update(
             TABLE,
             record.toContentValues(nextRevision),
-            "transfer_id = ? AND revision = ?",
-            arrayOf(record.transferId, expectedRevision.toString())
+            "transfer_id = ? AND revision = ? AND asset_id = ? AND asset_version = ? AND expected_bytes = ? AND expected_sha256 = ?",
+            arrayOf(
+                record.transferId,
+                expectedRevision.toString(),
+                record.assetId,
+                record.version,
+                record.expectedBytes.toString(),
+                record.expectedSha256.lowercase()
+            )
         )
         return if (changed == 1) nextRevision else null
     }
