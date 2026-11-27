@@ -70,6 +70,16 @@ class ModelAssetManifestTest {
     }
 
     @Test
+    fun rejectsMalformedModalitiesAndUnknownProperties() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ModelAssetManifest.parse(validManifest(mapOf("modalities" to "text")))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ModelAssetManifest.parse(validManifest(mapOf("unexpectedExecutableField" to "run")))
+        }
+    }
+
+    @Test
     fun rejectsDuplicateIdentityAndUnknownSchema() {
         val asset = JSONObject(validManifest()).getJSONArray("assets").getJSONObject(0)
         val duplicate = JSONObject()
