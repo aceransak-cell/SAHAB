@@ -39,6 +39,44 @@ internal class ModelAssetTransferCheckpointWriter internal constructor(
     )
 
     /**
+     * Captures the validator from the first accepted full response before any
+     * body bytes are committed. This allows a later process restart to resume
+     * with If-Range even when no separate metadata probe was available.
+     */
+    fun persistInitialValidator(
+        initial: ModelAssetTransferStore.VersionedTransfer,
+        validator: ModelAssetTransferPolicy.Validator,
+        nowEpochMillis: Long
+    ): ModelAssetTransferStore.VersionedTransfer? {
+        require(nowEpochMillis >= 0L) { "nowEpochMillis must not be negative" }
+        require(validator.usableIfRangeValue() != null) {
+            "A strong ETag or valid Last-Modified value is required"
+        }
+        val lock = transferLocks[(initial.record.transferId.hashCode() and Int.MAX_VALUE) %
+            transferLocks.size]
+        synchronized(lock) {
+            val current = loadTransfer(initial.record.transferId) ?: return null
+            if (current.revision != initial.revision || current.record != initial.record) {
+                return null
+            }
+            if (current.record.state != ModelAssetTransferRecord.State.DOWNLOADING ||
+                current.record.downloadedBytes != 0L
+            ) return null
+            val existing = current.record.validator
+            if (existing != null) {
+                return current.takeIf { existing.matches(validator) }
+            }
+            val updatedAt = nowEpochMillis.coerceAtLeast(current.record.updatedAtEpochMillis)
+            val nextRecord = current.record.copy(
+                validator = validator,
+                updatedAtEpochMillis = updatedAt
+            )
+            val nextRevision = commitRecord(nextRecord, current.revision) ?: return null
+            return ModelAssetTransferStore.VersionedTransfer(nextRecord, nextRevision)
+        }
+    }
+
+    /**
      * Reads at most [chunkBytes] from [input] per durable checkpoint.
      * The caller owns and closes the stream and must compare the final byte
      * count with the HTTP policy's expected response body length.
