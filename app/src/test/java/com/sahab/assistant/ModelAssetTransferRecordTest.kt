@@ -86,6 +86,7 @@ class ModelAssetTransferRecordTest {
         assertEquals(0L, reset.downloadedBytes)
         assertNull(reset.validator)
         assertNull(reset.failureCode)
+        assertEquals("REMOTE_OBJECT_CHANGED", reset.lastResetReasonCode)
     }
 
     @Test
