@@ -687,3 +687,16 @@ Research supplement: references 329–343 in `docs/EXTERNAL_MOBILE_AGENT_RESEARC
 - [ ] Compare the live OnePlus 13 behavior only after the user explicitly requests device testing; no device validation is claimed by this research pass.
 
 Research index now includes references 85–101 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md`. Detailed analysis: `docs/ONEPLUS_OEM_INTEGRATION_REVIEW.md`.
+
+
+## OEM-aware app discovery and resilient spoken app matching — 2026-11-28
+
+- [x] Add read-only OEM fingerprint through public Android APIs: manufacturer, brand, model, device, SDK, resolved HOME component and HOME package version.
+- [x] Classify OnePlus/OPPO/realme/other families without inferring private API support from the OEM name.
+- [x] Keep OnePlus behavior on generic public Android APIs until an explicit, versioned and publicly supported capability is verified.
+- [x] Extract app ranking into a pure policy and add bounded single-token typo tolerance below all deterministic exact/prefix/substring matches.
+- [x] Add unit-test source for OEM classification and ranking behavior.
+- [ ] Run JVM tests/build only when explicitly requested; tests have not been run in this pass.
+- [ ] Add app-facing diagnostics UI for the OEM fingerprint after reviewing current settings/diagnostics UX and privacy requirements.
+- [ ] Add real OnePlus 13 package/version observations only from an explicitly authorized device diagnostic capture; do not guess the installed launcher package or version.
+- [ ] Validate search ranking with Arabic dialect speech transcripts from the user's actual installed app labels, including ambiguous matches and saved-choice behavior.
