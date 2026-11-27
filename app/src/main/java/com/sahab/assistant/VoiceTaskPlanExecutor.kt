@@ -44,8 +44,20 @@ internal class VoiceTaskPlanExecutor(
         val guardedActionSteps = mutableSetOf<Int>()
         val stepRunner = VoiceTaskStepRunner(context, taskState)
 
+        // Record every foreground package seen at a step boundary. A task
+        // that leaves an app and later returns must not train a single-app recipe.
+        val observedPackages = linkedSetOf<String>().apply {
+            session.learningPackage.takeIf(String::isNotBlank)?.let(::add)
+        }
+
         fun finish(message: String, succeeded: Boolean? = null) {
-            lifecycle.finish(session, message, succeeded)
+            val finalPackage = SahabAccessibilityService.currentPackage().orEmpty()
+            val allowAppScopedRecipe = NavigationRecipePolicy.isSingleAppSession(
+                startPackage = session.learningPackage,
+                observedPackages = observedPackages,
+                finalPackage = finalPackage
+            )
+            lifecycle.finish(session, message, succeeded, allowAppScopedRecipe)
         }
 
         val searchHandler = VoiceTaskSearchHandler(
@@ -78,6 +90,9 @@ internal class VoiceTaskPlanExecutor(
             // In particular, never resume or cancel TaskExecutionState before
             // proving that this callback still owns the active task.
             if (!isCurrentTask(generation)) return
+            SahabAccessibilityService.currentPackage()
+                ?.takeIf(String::isNotBlank)
+                ?.let(observedPackages::add)
             if (!isServiceActive()) {
                 finish("توقفت المهمة لأن الاستماع لم يعد نشطاً.")
                 return
