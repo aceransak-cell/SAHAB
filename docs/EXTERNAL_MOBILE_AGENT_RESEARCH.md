@@ -58,6 +58,41 @@ This is a research index for engineering comparison, not a dependency list and n
 40. [Repoworthy: Mika project profile](https://repoworthy.com/mika) — independent project-health and activity snapshot; treat popularity/activity metrics as time-sensitive metadata.
 41. [Olud: Mika project profile](https://olud.ai/project/wangzan101-mika.html) — independent project summary and language/license metadata; verify current details at the upstream repository.
 
+## Additional independent projects and fresh research — 2026-11-27
+
+These are additional candidates beyond the first survey. They are community projects or independent research artifacts; they are not SAHAB dependencies and their README claims are not device qualification.
+
+42. [Coati Agent](https://github.com/coati-os/coati-agent) — on-device Android agent reporting cross-app task execution, per-app manuals, and result-screen verification; compare how it distinguishes per-step completion from overall task completion.
+43. [GAgent](https://github.com/shenhao-stu/GAgent) — self-evolving Android/iOS agent with local vision, reusable procedures and verified experience; inspect its memory promotion boundary and local execution model.
+44. [Juyu Phone Agent](https://github.com/goehou/Juyu-phone-agent) — AccessibilityService plus screenshot/gesture loop with visible action overlay; compare transparency and pause/stop affordances.
+45. [Android Global Agent](https://github.com/TQYM/android-global-agent) — Android 11+ semantic/visual agent with sensitive-operation handoff; compare its permission and privilege boundaries.
+46. [jev-mobile](https://github.com/lanbaoshen/jev-mobile) — typed bounded action loop for Android/HarmonyOS with revisioned snapshots and stale-reference rejection; compare this to SAHAB's action identity and evidence freshness.
+47. [AutoLXB](https://github.com/wuwei-crg/AutoLXB) — route-then-act model for repeatable tasks with visual fallback; compare deterministic route reuse and trace recovery.
+48. [Omni](https://github.com/stevancarlon/omni) — native Kotlin Android agent with a self-hostable backend; compare service/UI separation and backend trust boundaries.
+49. [Android Agent by Fox-Islam](https://github.com/Fox-Islam/android-agent) — on-device Accessibility agent with checklist and user-question handling; compare task pause/resume and known platform limitations.
+50. [ClosePaw](https://github.com/imoonkey/closepaw) — Kotlin Android phone-use agent; inspect task orchestration, tool gating and service lifecycle.
+51. [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse) — Android-native agent with explicit confirmation around sensitive sends, deletion and payments; compare consent gates.
+52. [BoxAgent](https://github.com/boxshell-org/BoxAgent) — Kotlin/Rust on-device agent with atomic tools and risk-based confirmation; compare tool granularity and action batching.
+53. [Midscene Android](https://github.com/lhuanyu/midscene-android) — community Android/HarmonyOS head-unit agent; compare local runtime packaging and real-device workflow traces.
+54. [MobiAgent](https://github.com/badhope/MobiAgent) — Android/HarmonyOS mobile agent with planner/decider separation and record/replay acceleration; compare reusable route evidence.
+55. [OMG-Agent](https://github.com/Safphere/OMG-Agent) — open mobile GUI agent client; compare model adapters and the distinction between desktop controller and device executor.
+56. [AutoGLM community framework site](https://www.autoglmai.net/) — independent explanatory site for observable Android/HarmonyOS action loops and human approval; verify implementation details against the linked upstream code.
+57. [AndroidDaily benchmark analysis](https://rainpot.github.io/blog/2026-06-18-androiddaily-verifiable-mobile-gui-benchmark/) — independent technical analysis of process-verifiable evaluation on closed-source Android apps; useful for designing intermediate-step evidence.
+58. [Awesome Agent Benchmarks](https://github.com/dataanswer/awesome-agent-benchmarks) — cross-project benchmark index including Mobile-Env, B-MOCA, AndroidWorld, AndroidArena, ANDROIDLAB and AITW.
+59. [Awesome CUA Accessibility frameworks](https://github.com/AwesomeCUA/Awesome-CUA-Accessibility/blob/main/docs/frameworks.md) — community index of Android agent implementations, GUI-CIDER, GUIPivot, MobileRL and memory-routing work.
+60. [MobileWorldSafety paper](https://arxiv.org/abs/2608.17659) — evaluates environmental-injection risks in real Android GUI tasks; use it to create hostile-screen and untrusted-text test cases.
+61. [MobiInfer paper](https://arxiv.org/abs/2611.08496) — studies workload-aware inference and structured action generation for on-device mobile agents; useful for later latency optimization, not a reason to weaken verification.
+62. [Android Harness](https://github.com/yang1ming/android-harness) — host-side ADB primitives for screenshots, UI inspection, diagnostics and extensible skills; compare its deterministic harness/testing boundaries.
+63. [Android automation topic index](https://github.com/topics/android-automation) — discovery feed for new projects such as PokeClaw and droid-mcp; treat topic listings as leads, not verified evidence.
+
+### Engineering conclusions from this round
+
+- **Memory must be scoped by the whole observed journey.** Matching only the first and last package is insufficient: a task can leave an app and return. A single-app recipe must be suppressed if any observed step boundary belongs to another package.
+- **Step success and task success are different.** A cross-app workflow needs evidence for each app transition and its postcondition; a final success flag alone cannot safely create reusable per-app procedures.
+- **Use a bounded action vocabulary.** Typed actions, snapshot revisions, stale-reference rejection, and human handoff reduce the risk of acting on an obsolete screen.
+- **Treat visible third-party content as untrusted.** Environmental instructions inside messages, pages, notifications or OCR must never authorize sending, deleting, purchasing, permission changes or credential entry.
+- **Do not copy a project wholesale.** Check its license, data flows, external services, threat model, platform/API levels and device assumptions before borrowing a design.
+
 ## How SAHAB should use these sources
 
 - Treat external code as untrusted input. Read the license, inspect dependencies, and review the exact implementation before adapting anything.
