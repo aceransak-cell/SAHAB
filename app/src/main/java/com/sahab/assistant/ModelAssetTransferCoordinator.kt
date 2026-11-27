@@ -8,25 +8,22 @@ package com.sahab.assistant
 internal class ModelAssetTransferCoordinator internal constructor(
     private val loadTransfer: (String) -> ModelAssetTransferStore.VersionedTransfer?,
     private val commitRecord: (ModelAssetTransferRecord, Long) -> Long?,
-    private val checkpointWriter: ModelAssetTransferCheckpointWriter,
     private val httpTransport: ModelAssetHttpTransport,
     private val fileStore: ModelAssetFileStore,
     private val nowEpochMillis: () -> Long = System::currentTimeMillis,
-    private val waitForRetry: (Long, ModelAssetCancellationToken?) -> Boolean = ::defaultWaitForRetry,
+    private val waitForRetry: (Long, ModelAssetCancellationToken?) -> Boolean = { delay, token -> defaultWaitForRetry(delay, token) },
     private val maxRetries: Int = DEFAULT_MAX_RETRIES,
     private val baseRetryDelayMillis: Long = DEFAULT_BASE_RETRY_DELAY_MILLIS,
     private val maxRetryDelayMillis: Long = DEFAULT_MAX_RETRY_DELAY_MILLIS
 ) {
     constructor(
         transferStore: ModelAssetTransferStore,
-        checkpointWriter: ModelAssetTransferCheckpointWriter,
         httpTransport: ModelAssetHttpTransport,
         fileStore: ModelAssetFileStore,
         maxRetries: Int = DEFAULT_MAX_RETRIES
     ) : this(
         transferStore::get,
         transferStore::compareAndSet,
-        checkpointWriter,
         httpTransport,
         fileStore,
         maxRetries = maxRetries
@@ -126,9 +123,14 @@ internal class ModelAssetTransferCoordinator internal constructor(
                 }
 
                 ModelAssetHttpTransport.Status.RETRYABLE_HTTP,
-                ModelAssetHttpTransport.Status.NETWORK_ERROR -> {
+                ModelAssetHttpTransport.Status.NETWORK_ERROR,
+                ModelAssetHttpTransport.Status.SHORT_RESPONSE_BODY -> {
                     if (retries >= maxRetries) {
-                        return result(Status.RETRIES_EXHAUSTED, response.reasonCode, current, requests, retries)
+                        val paused = pauseCurrent(current, requests, retries)
+                        return paused.copy(
+                            status = Status.RETRIES_EXHAUSTED,
+                            reasonCode = response.reasonCode
+                        )
                     }
                     retries += 1
                     val delay = response.retryAfterMillis ?: exponentialDelay(retries)
@@ -146,7 +148,6 @@ internal class ModelAssetTransferCoordinator internal constructor(
                     return failCurrent(current, "LOCAL_STORAGE_IO_FAILURE", requests, retries)
                 }
 
-                ModelAssetHttpTransport.Status.SHORT_RESPONSE_BODY,
                 ModelAssetHttpTransport.Status.OVERLONG_RESPONSE_BODY,
                 ModelAssetHttpTransport.Status.RESPONSE_REJECTED,
                 ModelAssetHttpTransport.Status.CHECKPOINT_NOT_COMMITTED,
@@ -284,7 +285,11 @@ internal class ModelAssetTransferCoordinator internal constructor(
         val revision = commitRecord(paused, current.revision) ?: return result(
             Status.STATE_CONFLICT, "PAUSE_REVISION_CONFLICT", loadTransfer(current.record.transferId), requests, retries
         )
-        fileStore.reconcile(paused)
+        val reconciliation = fileStore.reconcile(paused)
+        if (reconciliation == ModelAssetFileStore.Reconciliation.SHORTER_THAN_CHECKPOINT) {
+            return result(Status.MANUAL_REVIEW_REQUIRED, "PARTIAL_FILE_SHORTER_THAN_CHECKPOINT", 
+                ModelAssetTransferStore.VersionedTransfer(paused, revision), requests, retries)
+        }
         return result(
             Status.PAUSED,
             "TRANSFER_PAUSED",
@@ -301,6 +306,15 @@ internal class ModelAssetTransferCoordinator internal constructor(
         retries: Int
     ): Result {
         val state = current.record.state
+        if (state == ModelAssetTransferRecord.State.DOWNLOADING) {
+            val reconciliation = runCatching { fileStore.reconcile(current.record) }.getOrNull()
+            if (reconciliation == ModelAssetFileStore.Reconciliation.SHORTER_THAN_CHECKPOINT ||
+                reconciliation == null
+            ) {
+                return result(Status.MANUAL_REVIEW_REQUIRED, "PARTIAL_FILE_RECONCILIATION_FAILED",
+                    current, requests, retries)
+            }
+        }
         if (state == ModelAssetTransferRecord.State.FAILED) {
             return result(Status.FAILED, current.record.failureCode ?: reasonCode, current, requests, retries)
         }
