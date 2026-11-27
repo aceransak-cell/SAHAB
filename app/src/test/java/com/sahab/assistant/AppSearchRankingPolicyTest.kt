@@ -22,7 +22,7 @@ class AppSearchRankingPolicyTest {
 
     @Test
     fun fuzzyMatchDoesNotAcceptShortOrMultiWordQueries() {
-        assertEquals(0, AppSearchRankingPolicy.score("Maps", "com.google.android.apps.maps", "map"))
+        assertEquals(0, AppSearchRankingPolicy.score("Maps", "com.google.android.apps.maps", "mps"))
         assertEquals(0, AppSearchRankingPolicy.score("WhatsApp", "com.whatsapp", "what sap"))
     }
 
