@@ -346,10 +346,13 @@ internal class ModelAssetHttpTransport(
             }
         }
         val retryAt = runCatching {
-            java.time.ZonedDateTime.parse(
-                candidate,
-                java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
-            ).toInstant().toEpochMilli()
+            java.text.SimpleDateFormat(
+                "EEE, dd MMM yyyy HH:mm:ss z",
+                java.util.Locale.US
+            ).apply {
+                isLenient = false
+                timeZone = java.util.TimeZone.getTimeZone("GMT")
+            }.parse(candidate)?.time
         }.getOrNull() ?: return null
         return (retryAt - nowEpochMillis).coerceAtLeast(0L)
             .coerceAtMost(MAX_RETRY_AFTER_MILLIS)
