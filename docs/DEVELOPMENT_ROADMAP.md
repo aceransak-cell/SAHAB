@@ -462,3 +462,19 @@ The current implementation is intentionally limited to the message-send path. It
 - [ ] Run the new unit tests and compile manually when explicitly requested; no build or test was run for this checkpoint.
 
 **Current source-only status:** policy and tests are committed; no downloader, model runtime, device probe, model weights, or install UI is claimed complete.
+
+
+## HTTP resume protocol contract — 2026-11-27
+
+- [x] Add a pure transfer-response policy; it performs no network I/O and cannot mutate files.
+- [x] Require HTTP 200 for a fresh full transfer and validate Content-Length when supplied.
+- [x] Require HTTP 206, exact Content-Range start/total, matching response length when supplied, and a matching strong ETag or Last-Modified validator before resuming.
+- [x] Reject non-identity content encoding so byte offsets remain aligned with the stored partial file.
+- [x] Restart from byte zero when the server ignores Range, returns 416, or the remote validator/total changes; reject malformed or contradictory responses.
+- [x] Add tests for full transfer, valid resume, ignored ranges, validator changes, weak/missing validators, malformed ranges, encoding and invalid offsets.
+- [ ] Implement the HTTP transport, durable resume metadata, stream byte-count enforcement, SHA-256 verification, fsync and atomic promotion.
+- [ ] Add a local HTTP test server covering redirects, truncated bodies, connection loss, 429/5xx retry policy, validator changes and disk-full behavior.
+- [ ] Connect to a user-visible transfer lifecycle only after choosing the Android 16-compatible execution model.
+- [ ] No build or tests were run for this checkpoint.
+
+**Boundary:** source currently contains the pure preflight and HTTP response policies. It does not yet contain a production downloader, persisted transfer queue, file writer, checksum installer, model weights, or inference runtime.
