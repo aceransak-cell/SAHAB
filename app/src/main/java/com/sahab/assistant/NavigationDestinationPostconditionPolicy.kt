@@ -21,7 +21,7 @@ internal object NavigationDestinationPostconditionPolicy {
         before: NavigationDestinationSnapshot?,
         after: NavigationDestinationSnapshot?,
         expectedHomePackage: String?,
-        expectedRecentsPackage: String?
+        expectedRecentsPackage: String? = null
     ): Boolean {
         after ?: return false
         if (after.packageName.isBlank() || after.screenSignature.isBlank()) return false
