@@ -9,21 +9,21 @@ import android.content.Intent
 import android.os.Build
 
 /**
- * Owns the Android foreground-service notification presentation.
- * Service lifecycle and notification update policy remain in SahabVoiceService.
+ * Android owns the final system notification rendering. SAHAB supplies a
+ * restrained graphite tint, private visibility and quiet channel defaults.
  */
 internal object VoiceServiceNotifications {
-
-    fun build(context: Context, channelId: String, message: String = "سحاب يستمع للأوامر الصوتية"): Notification {
+    fun build(
+        context: Context,
+        channelId: String,
+        message: String = "سحاب يستمع للأوامر الصوتية"
+    ): Notification {
         val open = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java),
+            context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val stop = PendingIntent.getService(
-            context,
-            1,
+            context, 1,
             Intent(context, SahabVoiceService::class.java).setAction(SahabVoiceService.ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -32,11 +32,11 @@ internal object VoiceServiceNotifications {
             .setContentTitle("سحاب")
             .setContentText(message.take(120))
             .setContentIntent(open)
+            .setColor(0xFF9EADB7.toInt())
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .addAction(
                 Notification.Action.Builder(
-                    android.R.drawable.ic_media_pause,
-                    "إيقاف الاستماع",
-                    stop
+                    android.R.drawable.ic_media_pause, "إيقاف الاستماع", stop
                 ).build()
             )
             .setOngoing(true)
@@ -46,13 +46,13 @@ internal object VoiceServiceNotifications {
 
     fun createChannel(context: Context, channelId: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         val channel = NotificationChannel(
-            channelId,
-            "استماع سحاب",
-            NotificationManager.IMPORTANCE_LOW
+            channelId, "استماع سحاب", NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "إشعار دائم أثناء الاستماع الصوتي"
+            description = "إشعار داكن منخفض الإزعاج أثناء الاستماع الصوتي"
+            lightColor = 0xFF9ED9E5.toInt()
+            enableLights(false)
+            enableVibration(false)
         }
         context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(channel)

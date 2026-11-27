@@ -73,57 +73,55 @@ class ArticleReaderActivity : Activity() {
     }
 
     private fun buildReaderUi() {
+        SahabGlassUi.applySystemBars(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
-            setPadding(dp(12), dp(12), dp(12), dp(8))
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(16), dp(18), dp(16), dp(10))
+            background = SahabGlassUi.verticalGradient(
+                intArrayOf(SahabGlassUi.CANVAS, 0xFF151B21.toInt(), SahabGlassUi.CANVAS),
+                dp(26).toFloat(),
+                0x334E626D
+            )
         }
-        status = TextView(this).apply {
-            text = "جاهز لقراءة المقالة"
-            textSize = 16f
-            setTextColor(Color.BLACK)
-            gravity = Gravity.RIGHT
-            textDirection = View.TEXT_DIRECTION_RTL
-            setPadding(dp(4), dp(8), dp(4), dp(8))
-        }
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-        }
-        urlInput = EditText(this).apply {
-            hint = "https://example.com/article"
-            textSize = 14f
-            setSingleLine(true)
+        SahabGlassUi.addFull(root, SahabGlassUi.hero(
+            this, "SAHAB / DEEP READING", "قارئ المقالات",
+            "قراءة آمنة، استخراج تدريجي، ثم تلخيص بعد التحقق من اكتمال المحتوى."
+        ), bottom = 10)
+
+        val controlCard = SahabGlassUi.surface(this, 22f, true)
+        status = SahabGlassUi.label(this, "جاهز لقراءة المقالة", 12f, false, SahabGlassUi.ACCENT)
+        status.setPadding(0, dp(3), 0, dp(10))
+        urlInput = SahabGlassUi.field(this, "رابط المقالة الآمن https://", false).apply {
+            textSize = 13f
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+            setTextColor(SahabGlassUi.TEXT)
         }
-        val openButton = Button(this).apply {
-            text = "افتح واقرأ"
-            setOnClickListener { openArticle(urlInput.text?.toString().orEmpty()) }
+        SahabGlassUi.addFull(controlCard, status, bottom = 8)
+        SahabGlassUi.addFull(controlCard, urlInput, bottom = 10)
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        controls.addView(urlInput, LinearLayout.LayoutParams(0, dp(54), 1f))
-        controls.addView(openButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, dp(54)
-        ))
-        val settingsButton = Button(this).apply {
-            text = "إعداد Gemini"
-            setOnClickListener {
-                startActivity(Intent(this@ArticleReaderActivity, GeminiSearchSettingsActivity::class.java))
-            }
+        controls.addView(SahabGlassUi.action(this, "افتح واقرأ", true) {
+            openArticle(urlInput.text?.toString().orEmpty())
+        }, LinearLayout.LayoutParams(0, dp(50), 1.1f).apply { marginEnd = dp(6) })
+        controls.addView(SahabGlassUi.action(this, "إعداد Gemini", false) {
+            startActivity(Intent(this@ArticleReaderActivity, GeminiSearchSettingsActivity::class.java))
+        }, LinearLayout.LayoutParams(0, dp(50), 0.9f).apply { marginStart = dp(6) })
+        controlCard.addView(controls)
+        SahabGlassUi.addFull(root, controlCard, bottom = 12)
+
+        webView = WebView(this).apply {
+            setBackgroundColor(0xFF11161B.toInt())
+            elevation = dp(5).toFloat()
         }
-        controls.addView(settingsButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, dp(54)
-        ))
-        webView = WebView(this)
-        root.addView(status, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-        root.addView(controls, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
         root.addView(webView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
+        ).apply { topMargin = dp(4) })
         setContentView(root)
     }
 

@@ -59,7 +59,11 @@ class KnowledgeNotebookActivity : Activity() {
 
     private fun renderNotebookList() {
         val root = page()
-        root.addView(title("دفاتر معرفة سحاب"))
+        SahabGlassUi.addFull(root, SahabGlassUi.hero(this,
+            "SAHAB / PRIVATE LIBRARY", "دفاتر المعرفة",
+            "مكتبتك الخاصة، منظمة ومحفوظة محلياً."
+        ), bottom = 14)
+        root.addView(title("مساحات المعرفة"))
         root.addView(paragraph(
             "أنشئ دفاتر خاصة على جهازك، وأضف إليها نصوصاً وملاحظات وملفات TXT وMarkdown وPDF. لا تُرفع المصادر تلقائياً."
         ))
@@ -72,7 +76,7 @@ class KnowledgeNotebookActivity : Activity() {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(14), dp(10), dp(14), dp(10))
-                    setBackgroundColor(0xFFF0F4F6.toInt())
+                    background = SahabGlassUi.glassDrawable(this@KnowledgeNotebookActivity, 20f, false)
                 }
                 card.addView(title(notebook.title, 18f))
                 card.addView(paragraph(
@@ -82,7 +86,7 @@ class KnowledgeNotebookActivity : Activity() {
                     startActivity(Intent(this, KnowledgeNotebookActivity::class.java)
                         .putExtra(EXTRA_NOTEBOOK_ID, notebook.id))
                 })
-                root.addView(card)
+                root.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 root.addView(spacer())
             }
         }
@@ -99,7 +103,11 @@ class KnowledgeNotebookActivity : Activity() {
             return
         }
         val root = page()
-        root.addView(title(notebook.title))
+        SahabGlassUi.addFull(root, SahabGlassUi.hero(this,
+            "SAHAB / KNOWLEDGE SPACE", notebook.title,
+            "مصادر موثوقة في مساحة محلية تتحكم بها أنت."
+        ), bottom = 14)
+        root.addView(title("إدارة الدفتر"))
         root.addView(paragraph(
             "المصادر محفوظة محلياً ومشفّرة على الجهاز. عند طرح سؤال، سترى أسماء المصادر المحددة وتوافق قبل إرسال محتواها إلى Gemini."
         ))
@@ -124,11 +132,13 @@ class KnowledgeNotebookActivity : Activity() {
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(12), dp(8), dp(12), dp(8))
-                    setBackgroundColor(0xFFF2F5F6.toInt())
+                    background = SahabGlassUi.glassDrawable(this@KnowledgeNotebookActivity, 18f, false)
                 }
                 val check = CheckBox(this).apply {
                     text = source.title
-                    textSize = 16f
+                    textSize = 14f
+                    setTextColor(SahabGlassUi.TEXT)
+                    buttonTintList = android.content.res.ColorStateList.valueOf(SahabGlassUi.ACCENT)
                     isChecked = source.selected
                     setOnCheckedChangeListener { _, checked ->
                         store.setSourceSelected(source.id, checked)
@@ -174,7 +184,7 @@ class KnowledgeNotebookActivity : Activity() {
                         }
                         .show()
                 })
-                root.addView(row)
+                root.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 root.addView(spacer())
             }
         }
@@ -634,45 +644,24 @@ class KnowledgeNotebookActivity : Activity() {
         }
     }
 
-    private fun page() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(18), dp(18), dp(24))
-        setBackgroundColor(0xFFF9FBFC.toInt())
-    }
+    private fun page() = SahabGlassUi.screen(this)
 
-    private fun wrap(content: LinearLayout) = ScrollView(this).apply {
-        isFillViewport = true
-        addView(content)
-    }
+    private fun wrap(content: LinearLayout) = SahabGlassUi.scrollRoot(this, content)
 
-    private fun title(value: String, size: Float = 24f) = TextView(this).apply {
-        text = value
-        textSize = size
-        setTextColor(0xFF12232B.toInt())
-        setTypeface(typeface, android.graphics.Typeface.BOLD)
-        textDirection = View.TEXT_DIRECTION_RTL
-        gravity = Gravity.RIGHT
-        setPadding(0, dp(8), 0, dp(8))
-    }
+    private fun title(value: String, size: Float = 24f) =
+        SahabGlassUi.label(this, value, size, true, SahabGlassUi.TEXT).apply {
+            setPadding(0, dp(8), 0, dp(8))
+        }
 
-    private fun paragraph(value: String) = TextView(this).apply {
-        text = value
-        textSize = 14f
-        setTextColor(0xFF40545D.toInt())
-        textDirection = View.TEXT_DIRECTION_RTL
-        gravity = Gravity.RIGHT
-        setPadding(0, dp(6), 0, dp(8))
-    }
+    private fun paragraph(value: String) =
+        SahabGlassUi.body(this, value).apply {
+            setPadding(0, dp(6), 0, dp(8))
+        }
 
-    private fun actionButton(value: String, action: () -> Unit) = Button(this).apply {
-        text = value
-        isAllCaps = false
-        setOnClickListener { action() }
-    }
+    private fun actionButton(value: String, action: () -> Unit) =
+        SahabGlassUi.action(this, value, false, action)
 
-    private fun spacer() = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, dp(8))
-    }
+    private fun spacer() = SahabGlassUi.space(this, 10f)
 
     private fun toast(message: String) =
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
