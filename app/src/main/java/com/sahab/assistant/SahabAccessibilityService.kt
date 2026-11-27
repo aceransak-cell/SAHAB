@@ -661,16 +661,129 @@ class SahabAccessibilityService : AccessibilityService() {
         expectedScreenSignature: String? = null,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        actionVerifier().verifyAsyncResult(
-            actionKind = UniversalInteractionAction.CLICK,
-            delayMillis = 700L,
-            dispatch = { packageAtStart, signatureAtStart, completed ->
-                interactionController.clickByLabelAsync(target, packageAtStart, signatureAtStart, completed)
-            },
-            callback = callback,
-            requireSamePackage = true,
-            expectedPackage = expectedPackage,
-            expectedScreenSignature = expectedScreenSignature
+        val rootBefore = currentApplicationRoot()
+        val packageBefore = rootBefore?.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        val before = rootBefore?.let { clickTargetStateSnapshot(it, target) }
+        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank() ||
+            (!expectedPackage.isNullOrBlank() && packageBefore != expectedPackage) ||
+            (!expectedScreenSignature.isNullOrBlank() && signatureBefore != expectedScreenSignature) ||
+            before == null
+        ) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "CLICK_TARGET_PRECONDITION_UNAVAILABLE",
+                    action = UniversalInteractionAction.CLICK
+                )
+            )
+            return
+        }
+
+        interactionController.clickByLabelAsync(target, packageBefore, signatureBefore) { accepted ->
+            if (!accepted) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = false,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "CLICK_DISPATCH_REJECTED",
+                        action = UniversalInteractionAction.CLICK
+                    )
+                )
+                return@clickByLabelAsync
+            }
+
+            val verification = Runnable {
+                if (instance !== this) {
+                    callback(
+                        VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = null,
+                            evidenceFresh = false,
+                            evidenceSource = ActionEvidenceSource.NONE,
+                            reasonCode = "CLICK_SERVICE_REPLACED_BEFORE_POSTCONDITION",
+                            action = UniversalInteractionAction.CLICK
+                        )
+                    )
+                    return@Runnable
+                }
+                val rootAfter = currentApplicationRoot()
+                val packageAfter = rootAfter?.packageName?.toString()
+                val after = if (rootAfter != null && packageAfter == packageBefore) {
+                    clickTargetStateSnapshot(rootAfter, target)
+                } else null
+                val verified = AccessibilityClickPostconditionPolicy.hasChanged(before, after)
+                val sameScope = rootAfter != null &&
+                    packageAfter == before.packageName &&
+                    rootAfter.windowId == before.windowId
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = if (verified) true else null,
+                        evidenceFresh = sameScope && after != null,
+                        evidenceSource = if (sameScope && after != null) {
+                            ActionEvidenceSource.TARGET_STATE
+                        } else {
+                            ActionEvidenceSource.NONE
+                        },
+                        reasonCode = when {
+                            verified -> "CLICK_TARGET_STATE_CHANGED"
+                            !sameScope -> "CLICK_TARGET_SCOPE_CHANGED"
+                            after == null -> "CLICK_TARGET_POSTCONDITION_UNAVAILABLE"
+                            else -> "CLICK_TARGET_STATE_UNCHANGED"
+                        },
+                        action = UniversalInteractionAction.CLICK
+                    )
+                )
+            }
+            if (!scrollHandler.postDelayed(verification, 700L)) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "CLICK_POSTCONDITION_SCHEDULING_FAILED",
+                        action = UniversalInteractionAction.CLICK
+                    )
+                )
+            }
+        }
+    }
+
+    private fun clickTargetStateSnapshot(
+        root: AccessibilityNodeInfo,
+        target: String
+    ): AccessibilityClickTargetSnapshot? {
+        val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val resolved = AccessibilityTargetResolver.resolveUnique(
+            root,
+            AccessibilityTargetResolver.normalizeLabel(target),
+            resources.displayMetrics.density
+        ) ?: return null
+        val node = resolved.node
+        if (node.packageName?.toString() != packageName || node.windowId != root.windowId ||
+            !node.isVisibleToUser || !node.isEnabled || node.isPassword
+        ) return null
+        return AccessibilityClickTargetSnapshot(
+            packageName = packageName,
+            windowId = node.windowId,
+            viewId = node.viewIdResourceName?.takeIf { it.isNotBlank() },
+            className = node.className?.toString().orEmpty(),
+            left = resolved.bounds.left,
+            top = resolved.bounds.top,
+            right = resolved.bounds.right,
+            bottom = resolved.bounds.bottom,
+            checkable = node.isCheckable,
+            checked = node.isChecked,
+            selected = node.isSelected,
+            focused = node.isFocused,
+            enabled = node.isEnabled
         )
     }
 
