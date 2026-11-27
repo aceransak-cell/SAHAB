@@ -132,13 +132,13 @@ class ModelAssetTransferPolicyTest {
         assertEquals(
             null,
             ModelAssetTransferPolicy.Validator(
-                etag = "\"model\"\\r\\nAuthorization: attacker"
+                etag = "\"model\"\r\nAuthorization: attacker"
             ).usableIfRangeValue()
         )
         assertEquals(
             null,
             ModelAssetTransferPolicy.Validator(
-                lastModified = "Tue, 25 Nov 2026 10:00:00 GMT\\r\\nRange: bytes=0-9"
+                lastModified = "Tue, 25 Nov 2026 10:00:00 GMT\r\nRange: bytes=0-9"
             ).usableIfRangeValue()
         )
     }
