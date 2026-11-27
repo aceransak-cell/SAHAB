@@ -127,7 +127,6 @@ class ModelAssetTransferCoordinatorTest {
                 revision
             }
         },
-        checkpointWriter = writer(),
         httpTransport = transport(factory),
         fileStore = fileStore,
         nowEpochMillis = { 100L },
