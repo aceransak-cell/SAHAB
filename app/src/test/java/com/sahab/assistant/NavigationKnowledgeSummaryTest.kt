@@ -161,6 +161,46 @@ class NavigationKnowledgeSummaryTest {
         )
     }
 
+    @Test
+    fun appScopedRecipeRequiresEveryObservedStepToStayInStartingPackage() {
+        assertTrue(
+            NavigationRecipePolicy.isSingleAppSession(
+                "com.whatsapp",
+                listOf("com.whatsapp", "com.whatsapp"),
+                "com.whatsapp"
+            )
+        )
+    }
+
+    @Test
+    fun appScopedRecipeRejectsCrossAppDetourEvenWhenTaskReturnsToStartApp() {
+        assertFalse(
+            NavigationRecipePolicy.isSingleAppSession(
+                "com.whatsapp",
+                listOf("com.whatsapp", "org.telegram.messenger", "com.whatsapp"),
+                "com.whatsapp"
+            )
+        )
+    }
+
+    @Test
+    fun appScopedRecipeRejectsDifferentFinalPackageAndMissingStartPackage() {
+        assertFalse(
+            NavigationRecipePolicy.isSingleAppSession(
+                "com.whatsapp",
+                listOf("com.whatsapp"),
+                "org.telegram.messenger"
+            )
+        )
+        assertFalse(
+            NavigationRecipePolicy.isSingleAppSession(
+                "",
+                emptyList(),
+                ""
+            )
+        )
+    }
+
     private fun field(
         hint: String = "",
         label: String = "",
