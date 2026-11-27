@@ -91,8 +91,10 @@ internal class VoiceTaskPlanExecutor(
             // In particular, never resume or cancel TaskExecutionState before
             // proving that this callback still owns the active task.
             if (!isCurrentTask(generation)) return
+            // Preserve an unknown observation as an empty sentinel. Dropping
+            // it would make an app transition look single-app by accident.
             val foregroundPackage = SahabAccessibilityService.currentPackage().orEmpty()
-            if (foregroundPackage.isNotBlank()) observedPackages.add(foregroundPackage)
+            observedPackages.add(foregroundPackage)
             if (!isServiceActive()) {
                 finish("توقفت المهمة لأن الاستماع لم يعد نشطاً.")
                 return
