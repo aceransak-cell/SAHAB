@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aceransak-cell.github.io/SAHAB/model-asset-manifest.schema.json",
+  "title": "SAHAB Model Asset Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "assets"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "assets": {
+      "type": "array",
+      "maxItems": 128,
+      "items": { "$ref": "#/$defs/asset" }
+    }
+  },
+  "$defs": {
+    "httpsUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assetId", "version", "kind", "fileName", "byteLength", "sha256",
+        "sourceUrl", "licenseId", "licenseUrl", "runtimeId",
+        "minimumAppVersion", "estimatedRamBytes", "requiredFreeStorageBytes"
+      ],
+      "properties": {
+        "assetId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+        "version": { "type": "string", "maxLength": 64 },
+        "kind": {
+          "enum": ["LANGUAGE_MODEL", "VISION_MODEL", "OCR_MODEL", "ASR_MODEL", "TTS_MODEL", "EMBEDDING_MODEL", "KNOWLEDGE_PACK"]
+        },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180, "pattern": "^[^./\\\\][^/\\\\]*$" },
+        "byteLength": { "type": "integer", "minimum": 1, "maximum": 1000000000 },
+        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "sourceUrl": { "$ref": "#/$defs/httpsUrl" },
+        "licenseId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "licenseUrl": { "$ref": "#/$defs/httpsUrl" },
+        "runtimeId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "minimumAppVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "estimatedRamBytes": { "type": "integer", "minimum": 1 },
+        "requiredFreeStorageBytes": { "type": "integer", "minimum": 1 },
+        "contextLength": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "modalities": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" }
+        }
+      }
+    }
+  }
+}
