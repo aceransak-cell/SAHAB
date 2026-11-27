@@ -63,30 +63,40 @@ class NavigationDestinationPostconditionPolicyTest {
     }
 
     @Test
-    fun recentsRequiresSystemOverviewPackageAndChangedDestination() {
+    fun recentsRequiresTheConfiguredOverviewPackageAndChangedDestination() {
         val before = snapshot()
         assertTrue(NavigationDestinationPostconditionPolicy.isReached(
             SahabCommand.Navigation.RECENTS,
             before,
             snapshot(packageName = "com.android.systemui", screenSignature = "overview"),
-            expectedHomePackage = null
+            expectedHomePackage = null,
+            expectedRecentsPackage = "com.android.systemui"
         ))
         assertFalse(NavigationDestinationPostconditionPolicy.isReached(
             SahabCommand.Navigation.RECENTS,
             before,
-            snapshot(packageName = "com.example.launcher", screenSignature = "overview"),
-            expectedHomePackage = null
+            snapshot(packageName = "com.android.launcher3", screenSignature = "overview"),
+            expectedHomePackage = null,
+            expectedRecentsPackage = "com.android.launcher3"
         ))
         assertFalse(NavigationDestinationPostconditionPolicy.isReached(
             SahabCommand.Navigation.RECENTS,
             before,
             snapshot(packageName = "com.android.systemui", screenSignature = "screen-a"),
-            expectedHomePackage = null
+            expectedHomePackage = null,
+            expectedRecentsPackage = "com.android.systemui"
         ))
         assertFalse(NavigationDestinationPostconditionPolicy.isReached(
             SahabCommand.Navigation.RECENTS,
             before,
             snapshot(packageName = "com.android.systemui", windowType = 2, screenSignature = "overview"),
+            expectedHomePackage = null,
+            expectedRecentsPackage = "com.android.systemui"
+        ))
+        assertFalse(NavigationDestinationPostconditionPolicy.isReached(
+            SahabCommand.Navigation.RECENTS,
+            before,
+            snapshot(packageName = "com.android.systemui", screenSignature = "overview"),
             expectedHomePackage = null
         ))
     }
