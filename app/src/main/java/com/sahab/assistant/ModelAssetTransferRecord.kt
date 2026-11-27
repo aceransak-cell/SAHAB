@@ -18,7 +18,8 @@ internal data class ModelAssetTransferRecord(
     val state: State = State.QUEUED,
     val updatedAtEpochMillis: Long = 0L,
     val failureCode: String? = null,
-    val lastResetReasonCode: String? = null
+    val lastResetReasonCode: String? = null,
+    val verifiedSha256: String? = null
 ) {
     enum class State {
         QUEUED,
@@ -53,6 +54,15 @@ internal data class ModelAssetTransferRecord(
         require(state != State.FAILED || failureCode != null) {
             "FAILED records require a stable failure code"
         }
+        require(verifiedSha256 == null || verifiedSha256.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+            "verifiedSha256 must be null or exactly 64 hexadecimal characters"
+        }
+        require(verifiedSha256 == null || verifiedSha256.equals(expectedSha256, ignoreCase = true)) {
+            "verifiedSha256 must match the manifest digest"
+        }
+        require(state != State.READY_TO_INSTALL && state != State.INSTALLED ||
+            verifiedSha256 != null
+        ) { "$state requires a verified SHA-256 digest" }
         require(state != State.INSTALLED || downloadedBytes == expectedBytes) {
             "INSTALLED records must have all expected bytes"
         }
@@ -70,11 +80,14 @@ internal data class ModelAssetTransferRecord(
         if (next == State.FAILED) {
             require(!reasonCode.isNullOrBlank()) { "FAILED transition requires a reason code" }
         }
-        if (next == State.VERIFYING || next == State.READY_TO_INSTALL ||
-            next == State.INSTALLED
-        ) {
+        if (next == State.VERIFYING || next == State.READY_TO_INSTALL || next == State.INSTALLED) {
             require(downloadedBytes == expectedBytes) {
                 "$next requires the complete expected byte count"
+            }
+        }
+        if (next == State.READY_TO_INSTALL || next == State.INSTALLED) {
+            require(verifiedSha256?.equals(expectedSha256, ignoreCase = true) == true) {
+                "$next requires a matching verified SHA-256 digest"
             }
         }
         return copy(
@@ -82,6 +95,33 @@ internal data class ModelAssetTransferRecord(
             updatedAtEpochMillis = nowEpochMillis,
             failureCode = if (next == State.FAILED) reasonCode else null
         )
+    }
+
+    /** Hash verification is the only path that can authorize READY_TO_INSTALL. */
+    fun verifySha256(
+        actualSha256: String,
+        nowEpochMillis: Long
+    ): ModelAssetTransferRecord {
+        require(state == State.VERIFYING) { "digest verification is valid only while VERIFYING" }
+        require(nowEpochMillis >= updatedAtEpochMillis) { "time must be monotonic" }
+        require(downloadedBytes == expectedBytes) { "all expected bytes must be present before hashing" }
+        require(actualSha256.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+            "actualSha256 must contain exactly 64 hexadecimal characters"
+        }
+        return if (actualSha256.equals(expectedSha256, ignoreCase = true)) {
+            copy(
+                verifiedSha256 = actualSha256.lowercase(),
+                updatedAtEpochMillis = nowEpochMillis,
+                failureCode = null
+            )
+        } else {
+            copy(
+                state = State.FAILED,
+                verifiedSha256 = null,
+                updatedAtEpochMillis = nowEpochMillis,
+                failureCode = "SHA256_MISMATCH"
+            )
+        }
     }
 
     /** Progress is monotonic within a transfer attempt and is accepted only while downloading. */
@@ -161,7 +201,7 @@ internal data class ModelAssetTransferRecord(
             State.VERIFYING to setOf(State.READY_TO_INSTALL, State.FAILED),
             State.READY_TO_INSTALL to setOf(State.INSTALLED, State.FAILED),
             State.INSTALLED to emptySet(),
-            State.FAILED to setOf(State.QUEUED, State.CANCELLED),
+            State.FAILED to setOf(State.CANCELLED),
             State.CANCELLED to emptySet()
         )
     }
