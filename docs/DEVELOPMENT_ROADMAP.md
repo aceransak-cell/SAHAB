@@ -449,3 +449,16 @@ Detailed contract: docs/SAHAB_SCALABLE_INTELLIGENCE_ARCHITECTURE.md. External co
 - [ ] Manually validate send, crash-before-dispatch, crash-after-dispatch, verifier success, verifier timeout and storage-write failure on device.
 
 The current implementation is intentionally limited to the message-send path. It does not claim that every Android action is journaled yet.
+
+
+## Model capacity preflight — 2026-11-27
+
+- [x] Add a pure storage/RAM preflight policy that counts only remaining download bytes, explicit storage reserve, and optional copy-based promotion space.
+- [x] Require peak RAM estimates to include model weights, runtime overhead, context/KV cache, and a caller-supplied reserve.
+- [x] Treat missing device capacity as UNKNOWN_CAPACITY (not READY); reject negative, inconsistent, and overflowed estimates.
+- [x] Add unit coverage for ready, partial-download, promotion-copy, storage boundary, RAM boundary, unknown capacity, invalid input and arithmetic overflow.
+- [ ] Connect the policy to a real device probe and model installation flow after downloader/storage ownership is designed.
+- [ ] Calibrate model and KV-cache estimates against measured OnePlus 13 peak memory; metadata estimates alone are not device evidence.
+- [ ] Run the new unit tests and compile manually when explicitly requested; no build or test was run for this checkpoint.
+
+**Current source-only status:** policy and tests are committed; no downloader, model runtime, device probe, model weights, or install UI is claimed complete.
