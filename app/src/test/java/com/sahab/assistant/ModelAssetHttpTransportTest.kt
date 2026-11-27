@@ -150,6 +150,30 @@ class ModelAssetHttpTransportTest {
     }
 
     @Test
+    fun acceptsRedirectOnlyWhenBothHostsAreInVerifiedAllowlist() {
+        current = transfer(expectedBytes = 5L)
+        val redirect = FakeConnection(
+            code = 302,
+            headers = mapOf("Location" to "https://cdn.example/model.bin")
+        )
+        val destination = FakeConnection(
+            code = 200,
+            headers = mapOf("Content-Length" to "5"),
+            payload = byteArrayOf(1, 2, 3, 4, 5)
+        )
+        val factory = FakeFactory(redirect, destination)
+        val result = transport(factory).download(
+            transfer = current,
+            sourceUrl = "https://models.example/model.bin",
+            nowEpochMillis = 4L,
+            allowedRedirectHosts = setOf("models.example", "cdn.example")
+        )
+
+        assertEquals(ModelAssetHttpTransport.Status.COMPLETE, result.status)
+        assertEquals(2, factory.opened.size)
+    }
+
+    @Test
     fun rejectsHttpsRedirectOutsideVerifiedSourceAllowlist() {
         current = transfer(expectedBytes = 5L)
         val redirect = FakeConnection(
