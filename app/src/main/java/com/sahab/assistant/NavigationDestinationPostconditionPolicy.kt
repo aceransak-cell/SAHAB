@@ -39,6 +39,7 @@ internal object NavigationDestinationPostconditionPolicy {
             SahabCommand.Navigation.RECENTS ->
                 before != null &&
                     after.packageName == recentsSystemPackage &&
+                    after.windowType == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
                     hasDestinationChanged(before, after)
         }
     }
