@@ -1209,3 +1209,13 @@ The following sources were reviewed for locator stability, hierarchy interpretat
 - Added a unit test covering all four ActionOutcome values in VoiceTaskActionVerifierTest.
 - Direct main commits: 7dc267f1e28d42abcd9667ce1482002db466b451 (policy), 8d627c902ecf7d600e128c500cdefaf4133c792c (handler), b7c31bbe3501477d9c9e53bb08200765ff737398 (test).
 - Verification boundary: source commits only. No Gradle test/build, APK installation, GitHub Actions, or OnePlus runtime test was run. Re-fetch and inspect all changed files before treating the patch as verified.
+
+
+### Follow-up — preflight refusals are not skill failures (2026-11-27)
+
+- Extended the same learning-integrity rule to actions that never reached dispatch.
+- Text entry now records an unknown outcome (null) when the foreground package is missing/wrong or a ChatGPT-only composer is requested in another app. These are preflight refusals, not evidence that the text-entry capability failed.
+- Screen-click task execution now records unknown when the foreground package/window no longer matches the task target; no click was attempted, so it must not train a failed-click recipe.
+- Verified-failure remains reserved for a rejected or disproven action after a meaningful attempt. Ambiguous and unattempted operations do not update learning counters.
+- Direct main commits: 56e097a52666ff7a2302c6dc27e44ea9380eaf14 (text preflight); 55766a522a93ebb54c9f2f74311a70cbf77ebe1f (screen-click preflight).
+- Source-level only; runtime tests/build remain intentionally unrun.
