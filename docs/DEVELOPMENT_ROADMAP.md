@@ -384,3 +384,17 @@ This entry records source inspection and a focused source fix only. It does not 
 - [ ] Continue reviewing terminal/irreversible actions and graph-level safety invariants; do not assume Send is the only action that may require terminal placement.
 
 The source change and test source are committed directly to `main`. This is not a claim that the tests or build passed.
+
+
+## Whole-task app-scope learning guard — 2026-11-27
+
+- [x] Trace recipe promotion from `VoiceTaskLifecycleManager.finish` and confirm the old predicate only compared the starting and terminal foreground package.
+- [x] Track foreground package identity at every task step boundary in `VoiceTaskPlanExecutor`.
+- [x] Add a pure `NavigationRecipePolicy.isSingleAppSession` gate: a single-app recipe is eligible only when the starting package is non-empty, every observed package equals it, and the final package still equals it.
+- [x] Suppress app-scoped recipe promotion when a task leaves an app and later returns, or finishes in a different package.
+- [x] Add JVM test source for same-app success, cross-app detour rejection (including return to the original app), different final package, and missing starting package.
+- [ ] Execute the affected unit tests and compile manually; not run during this source-only pass.
+- [ ] Add step-level verified outcome records for cross-app workflows. This change deliberately prevents false single-app recipes; it does not yet create reusable cross-app recipes.
+- [ ] Audit whether aggregate skill outcomes should be split by app/context before using them to influence retries for tasks without a stable starting screen.
+
+Research update: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` now contains 63 numbered references, including additional independent Android/HarmonyOS agents, benchmark indexes, community engineering notes, and safety/performance research. External code remains reference material only; no external dependency was added.
