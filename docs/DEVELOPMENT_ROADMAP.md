@@ -420,8 +420,9 @@ Architecture decision: optional intelligence assets may occupy up to a configure
 - [x] Define a manifest-driven asset contract with version, byte length, SHA-256, provenance, license, runtime compatibility and resource estimates.
 - [x] Define resumable download/import, temporary files, integrity verification and atomic promotion as mandatory lifecycle rules.
 - [x] Record independent Android local-inference and model-lifecycle projects in the external research index.
-- [ ] Inventory current ml assets, formats, licenses, provenance, runtime and download code before adding model files.
-- [ ] Implement the asset manifest parser and strict validation.
+- [x] Inventory current ml assets: two training notebooks, one compressed navigation-memory seed, no model-weight files or local LLM runtime in the current tree; ONNX Runtime, ML Kit and Tesseract dependencies are present.
+- [x] Add a strict version-1 JSON model-asset catalog parser, schema and empty catalog; rejects unsafe filenames, non-HTTPS sources, duplicate identities, invalid SHA-256 and unsupported sizes.
+- [ ] Review training notebooks and the seed database for provenance, licensing and reproducibility before treating them as distributable packs.
 - [ ] Implement user-confirmed resumable model/pack download and import with checksum verification.
 - [ ] Add storage, RAM, thermal and ABI preflight; never infer runtime fit from file size alone.
 - [ ] Integrate one local inference backend behind a provider-neutral interface only after runtime/license/device comparison.
