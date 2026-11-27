@@ -157,7 +157,7 @@ internal class VoiceTaskActionExecutor(
                 } else if (intendedPackage.isNullOrBlank() || currentPackage != intendedPackage ||
                     !SahabAccessibilityService.isPackageForeground(intendedPackage)
                 ) {
-                    finish("تغير التطبيق أو الشاشة عن هدف المهمة؛ أوقفت النقر دون نقل الأمر إلى نافذة أخرى.", false)
+                    finish("تغير التطبيق أو الشاشة عن هدف المهمة؛ أوقفت النقر دون نقل الأمر إلى نافذة أخرى.", null)
                 } else {
                     saveStatus("أبحث عن العنصر الظاهر: ${action.target}...")
                     SahabAccessibilityService.clickScreenElementWhenAvailableVerifiedResult(
