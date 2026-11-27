@@ -480,7 +480,20 @@ class SahabAccessibilityService : AccessibilityService() {
         scrollController.scrollVerified(
             direction, steps, fraction, expectedPackage, expectedSignature
         ) { accepted, changed ->
-            callback(screenActionResult(UniversalInteractionAction.SCROLL, accepted, changed, "SCROLL"))
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = accepted,
+                    postconditionVerified = if (changed) true else null,
+                    evidenceFresh = changed,
+                    evidenceSource = if (changed) ActionEvidenceSource.SCROLL_POSITION else ActionEvidenceSource.NONE,
+                    reasonCode = when {
+                        !accepted -> "SCROLL_DISPATCH_REJECTED"
+                        changed -> "SCROLL_POSITION_CHANGED"
+                        else -> "SCROLL_POSITION_UNCONFIRMED"
+                    },
+                    action = UniversalInteractionAction.SCROLL
+                )
+            )
         }
     }
 
