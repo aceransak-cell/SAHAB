@@ -183,7 +183,11 @@ internal class ModelAssetHttpTransport(
             val body = try {
                 connection.body()
             } catch (_: IOException) {
-                return result(Status.NETWORK_ERROR, "HTTP_BODY_OPEN_FAILED", statusCode, latest = activeTransfer)
+                return if (cancellation?.isCancelled == true) {
+                    result(Status.CANCELLED, "TRANSFER_CANCELLED", statusCode, latest = activeTransfer)
+                } else {
+                    result(Status.NETWORK_ERROR, "HTTP_BODY_OPEN_FAILED", statusCode, latest = activeTransfer)
+                }
             }
             val guardedBody = NetworkGuardInputStream(body)
             val boundedBody = ExactLengthInputStream(guardedBody, expectedBodyBytes)
