@@ -1229,3 +1229,14 @@ The following sources were reviewed for locator stability, hierarchy interpretat
 - Reviewed the message-send path at the same time: it verifies the exact text in the same package, consumes a one-shot send gate before dispatch, applies a cross-task duplicate guard, requires a new visible message match plus a cleared composer, and never retries an accepted-but-unconfirmed send. The `SendMessage` exclusion in the step-level duplicate guard is therefore not itself evidence of a duplicate-send defect; the dedicated one-shot gate is the relevant protection.
 - Commit: `726e92879080d1545f1a718f7192203b1524748b`.
 - Verification boundary: the changed handler was committed to `main` and is being re-fetched for source inspection. No Gradle build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
+
+
+## P0 continuation — make app-scoped adaptive retry isolation an explicit tested policy (2026-11-27)
+
+- Traced the complete learning path from VoiceTaskLifecycleManager.begin() to NavigationKnowledgeStore.retryBudget() and SkillMemory.outcomes().
+- Confirmed the current behavior: when a valid app + starting-screen fingerprint exists, SAHAB reads only the matching app/screen recipe. If that scoped record is absent or stale, it uses the neutral budget of 2; it must not borrow aggregate success/failure history learned in another app. Without a usable app/screen context, the aggregate skill history may be used.
+- Extracted this selection rule into the pure TaskRetryBudgetPolicy and wired task startup to use it. Added a unit test proving (a) missing app-scoped evidence remains neutral even when aggregate history would allow 3 retries, (b) a fresh app-scoped budget wins, and (c) aggregate history is used only without app/screen context.
+- Direct main commits: b244d5babe4b6035f57d175370ed7520634bc0a9 (policy), 4e6724dceb0b08d07fa8da02afe651b674be94ce (lifecycle wiring), edc5f92ed76d2517ed42c862f9e2f235a41eb173 (test).
+- Important capability boundary: app-scoped learned recipes currently affect the bounded retry budget only. Although the database stores a privacy-minimized steps_json, the production read path does not yet load/replay/reorder that sequence. Repeated field observations can separately inform safe editor-role discovery. Do not describe this as autonomous skill-sequence learning yet.
+- Added a fresh external comparison section covering MobileClaw, Android Use, Coati Agent, JARVIS, MobileAgent, OAssist, OpenRing, android-agent and the Awesome CUA Accessibility index. The sources are architectural comparisons only; no external code or dependencies were copied.
+- Verification boundary: commits were made directly to main. No Gradle build, unit tests, lint, GitHub Actions, APK installation, or OnePlus 13 runtime validation was run.
