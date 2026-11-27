@@ -35,7 +35,14 @@ internal object ModelAssetManifest {
     fun parse(json: String): Catalog {
         require(json.length <= 1_000_000) { "Manifest exceeds 1 MB" }
         val root = JSONObject(json)
-        val schemaVersion = root.optInt("schemaVersion", -1)
+        require(root.keys().asSequence().all { it in setOf("schemaVersion", "assets") }) {
+            "Unknown catalog property"
+        }
+        val schemaValue = root.opt("schemaVersion")
+        require(schemaValue is Number && schemaValue.toDouble() % 1.0 == 0.0) {
+            "schemaVersion must be an integer"
+        }
+        val schemaVersion = schemaValue.toInt()
         require(schemaVersion == SUPPORTED_SCHEMA_VERSION) { "Unsupported manifest schema version" }
         val array = root.optJSONArray("assets") ?: throw IllegalArgumentException("assets array is required")
         require(array.length() <= MAX_ASSETS) { "Too many assets in one catalog" }
@@ -55,6 +62,13 @@ internal object ModelAssetManifest {
     }
 
     private fun parseAsset(item: JSONObject): Asset {
+        val allowedKeys = setOf(
+            "assetId", "version", "kind", "fileName", "byteLength", "sha256",
+            "sourceUrl", "licenseId", "licenseUrl", "runtimeId", "minimumAppVersion",
+            "estimatedRamBytes", "requiredFreeStorageBytes", "contextLength", "modalities"
+        )
+        require(item.keys().asSequence().all { it in allowedKeys }) { "Unknown asset property" }
+
         val assetId = requiredString(item, "assetId")
         require(assetId.matches(Regex("^[a-z0-9][a-z0-9._-]{1,63}$"))) { "Invalid assetId" }
 
@@ -95,7 +109,11 @@ internal object ModelAssetManifest {
         }
 
         val contextLength = if (item.has("contextLength") && !item.isNull("contextLength")) {
-            item.optInt("contextLength", -1).also {
+            val rawContextLength = item.opt("contextLength")
+            require(rawContextLength is Number && rawContextLength.toDouble() % 1.0 == 0.0) {
+                "contextLength must be an integer"
+            }
+            rawContextLength.toInt().also {
                 require(it in 1..1_000_000) { "Invalid contextLength" }
             }
         } else null
@@ -103,7 +121,9 @@ internal object ModelAssetManifest {
         val modalitiesArray = item.optJSONArray("modalities") ?: JSONArray()
         require(modalitiesArray.length() <= 16) { "Too many modalities" }
         val modalities = (0 until modalitiesArray.length()).map { i ->
-            val value = modalitiesArray.optString(i, "").trim()
+            val rawValue = modalitiesArray.opt(i)
+            require(rawValue is String) { "Modality must be a string" }
+            val value = rawValue.trim()
             require(value.matches(Regex("^[a-z][a-z0-9_-]{0,31}$"))) { "Invalid modality" }
             value
         }.distinct()
@@ -128,16 +148,22 @@ internal object ModelAssetManifest {
     }
 
     private fun requiredString(item: JSONObject, key: String): String {
-        val value = item.optString(key, "").trim()
+        val rawValue = item.opt(key)
+        require(rawValue is String) { "Missing or invalid $key" }
+        val value = rawValue.trim()
         require(value.isNotEmpty() && value.length <= 2048) { "Missing or invalid $key" }
         return value
     }
 
     private fun requiredLong(item: JSONObject, key: String): Long {
         require(item.has(key) && !item.isNull(key)) { "Missing $key" }
-        val value = item.optLong(key, -1L)
-        require(value >= 0L) { "Invalid $key" }
-        return value
+        val rawValue = item.opt(key)
+        require(rawValue is Number) { "Invalid $key" }
+        val number = rawValue.toDouble()
+        require(number.isFinite() && number >= 0.0 && number % 1.0 == 0.0 &&
+            number <= Long.MAX_VALUE.toDouble()
+        ) { "Invalid $key" }
+        return rawValue.toLong()
     }
 
     private fun requiredHttpsUrl(item: JSONObject, key: String): String {
