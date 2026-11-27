@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     // --- Lifecycle ---
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ModelAssetStartupReconciliationScheduler.schedule(applicationContext)
         buildInterface()
         requestRequiredPermissions()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
