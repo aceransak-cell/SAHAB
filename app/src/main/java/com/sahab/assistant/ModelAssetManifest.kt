@@ -49,7 +49,7 @@ internal object ModelAssetManifest {
         }
         val actual = java.security.MessageDigest.getInstance("SHA-256")
             .digest(json.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         require(java.security.MessageDigest.isEqual(
             actual.toByteArray(Charsets.US_ASCII),
             trustedSha256.lowercase().toByteArray(Charsets.US_ASCII)
