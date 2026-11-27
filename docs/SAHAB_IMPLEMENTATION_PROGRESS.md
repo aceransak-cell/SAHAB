@@ -1,3 +1,37 @@
+## P0 continuation — detect a newly added message node instead of a boolean text match (2026-11-27)
+
+- Found a false-negative in explicit SendMessage verification: the previous precondition was a Boolean "is this text already visible?" check. Sending a repeated identical message could never verify, even when the conversation correctly gained a second message bubble.
+- Added `AccessibilityTextEditingController.visibleTextMatchCount`: a bounded (30 levels / 1,500 nodes) traversal that counts leaf-most visible, non-editable, non-password accessibility nodes matching the pending message. Parent containers that repeat a child's text are not counted. A missing root or truncated traversal returns `null`, never a partial count.
+- Exposed the count through `SahabAccessibilityService`. The explicit send flow captures the count immediately before its one-shot dispatch, then captures it again after the wait, only if the same app is still foreground.
+- `messageSendPostconditionVerified` now requires the after-count to be strictly greater than the before-count, in addition to the same package, unchanged interaction generation, fresh screen signature, and cleared composer. This permits an identical repeated message when a new matching accessibility node appears, while rejecting unchanged/decreased counts and incomplete trees.
+- Added regression coverage for repeated identical text, first occurrence, unchanged/decreased counts, missing counts, package/generation changes, missing signature, and uncleared composer.
+- The evidence remains UI-only. A new matching node and cleared composer do not prove server acceptance, remote delivery, or recipient read status. The UI tree may also omit or merge message semantics; such cases remain ambiguous rather than falling back to OCR or a blind retry.
+- External sources reviewed for this batch (independent / non-Android-platform sources):
+  - OWASP MASTG UI hierarchy inspection: https://mas.owasp.org/MASTG/techniques/android/MASTG-TECH-0177/
+  - Android Authority OxygenOS Recents observations: https://www.androidauthority.com/oxygen-os-vs-one-ui-1090176/
+  - OnePlus Community OxygenOS UI reports: https://community.oneplus.com/thread/2022157206358589442
+  - Endtest mobile locator strategies: https://endtest.io/docs/mobile-tests/finding-elements-in-mobile-applications
+  - Sauce Labs Appium locator guidance: https://docs.saucelabs.com/mobile-apps/automated-testing/appium/configuration/
+  - BrowserStack Appium mobile automation: https://www.browserstack.com/docs/app-automate/appium/advanced-features/appium-gestures
+  - Appium UiAutomator2 driver documentation: https://appium.github.io/appium-uiautomator2-driver/latest/
+  - Maestro hierarchy and UI assertions: https://docs.maestro.dev/
+  - Detox actions and synchronization: https://wix.github.io/Detox/docs/api/actions/
+  - Airtest UI automation tutorial: https://airtest.netease.com/tutorial/Tutorial.html
+  - Poco interaction library: https://github.com/AirtestProject/Poco
+  - Selenium explicit waits: https://www.selenium.dev/documentation/webdriver/waits/
+  - WebdriverIO waitUntil: https://webdriver.io/docs/api/browser/waitUntil/
+  - Playwright actionability: https://playwright.dev/docs/actionability
+  - Cypress retryability: https://docs.cypress.io/app/core-concepts/retry-ability
+  - Robot Framework ecosystem: https://docs.robotframework.org/
+  - Katalon mobile live interaction: https://docs.katalon.com/katalon-testcloud/live-interaction
+  - Kobiton mobile testing: https://docs.kobiton.com/
+  - Perfecto mobile automation: https://help.perfecto.io/
+  - HeadSpin mobile diagnostics: https://www.headspin.io/
+- Platform references used to bound the implementation:
+  - Android accessibility hierarchy and node attributes: https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo
+  - Android accessibility collection semantics: https://developer.android.com/guide/topics/ui/accessibility/principles
+- These non-official references inform locator stability, hierarchy inspection, synchronization, and retry design. They are not treated as proof that any specific messaging app exposes a sent-message bubble in its accessibility tree.
+- No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
 ## P0 continuation — tighten explicit message-send UI postconditions (2026-11-27)
 
 - Reviewed the explicit `SendMessage` path and found that it still called the older signature-change helper even though a stricter `messageSendPostconditionVerified` contract and tests already existed.
