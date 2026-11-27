@@ -7,6 +7,14 @@ import org.junit.Test
 
 class VoiceTaskActionVerifierTest {
     @Test
+    fun onlyVerifiedTaskOutcomesUpdateLearningCounters() {
+        assertEquals(true, VoiceTaskActionVerifier.learningOutcome(ActionOutcome.VERIFIED_SUCCESS))
+        assertEquals(false, VoiceTaskActionVerifier.learningOutcome(ActionOutcome.VERIFIED_FAILURE))
+        assertEquals(null, VoiceTaskActionVerifier.learningOutcome(ActionOutcome.AMBIGUOUS))
+        assertEquals(null, VoiceTaskActionVerifier.learningOutcome(ActionOutcome.NOT_APPLICABLE))
+    }
+
+    @Test
     fun sharedOutcomeClassificationDistinguishesSuccessFailureAndAmbiguity() {
         val success = VoiceTaskActionVerifier.classify(
             actionAccepted = true,
