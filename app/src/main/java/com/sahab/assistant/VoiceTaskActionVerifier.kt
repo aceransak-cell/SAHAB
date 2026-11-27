@@ -147,8 +147,8 @@ internal object VoiceTaskActionVerifier {
         beforeGeneration: Long,
         afterGeneration: Long,
         afterSignature: String?,
-        textVisibleBefore: Boolean,
-        textVisibleAfter: Boolean,
+        beforeTextMatchCount: Int?,
+        afterTextMatchCount: Int?,
         composerCleared: Boolean
     ): Boolean =
         expectedPackage.isNotBlank() &&
@@ -157,8 +157,10 @@ internal object VoiceTaskActionVerifier {
             beforeGeneration >= 0L &&
             afterGeneration == beforeGeneration &&
             !afterSignature.isNullOrBlank() &&
-            !textVisibleBefore &&
-            textVisibleAfter &&
+            beforeTextMatchCount != null &&
+            beforeTextMatchCount >= 0 &&
+            afterTextMatchCount != null &&
+            afterTextMatchCount > beforeTextMatchCount &&
             composerCleared
 
     fun messageSendVerified(
