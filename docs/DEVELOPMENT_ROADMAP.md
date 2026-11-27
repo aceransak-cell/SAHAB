@@ -604,11 +604,33 @@ Research supplement: references 264–278 in `docs/EXTERNAL_MOBILE_AGENT_RESEARC
 - [x] Persist a valid strong ETag or Last-Modified from the first accepted full response with SQLite CAS before writing the first body byte; reject a changed validator before appending.
 - [x] Pass response bytes through the fsync-then-SQLite-CAS checkpoint writer; return the latest versioned row for the next range request.
 - [x] Add JVM test source for exact 200, exact 206 resume, HTTPS downgrade rejection, bounded HTTPS redirect, malformed Content-Length, validator change, truncated response and overlong response.
-- [ ] Add tests for redirect loops/limits, invalid redirect URI, HTTP 416 restart, network timeout, disk-full, CAS pause during a live HTTP response and process death between fsync and CAS.
-- [ ] Implement bounded retry/backoff and Retry-After parsing; avoid retrying permanent policy rejections.
-- [ ] Add cancellation propagation that closes the active connection and reconciles uncommitted bytes.
-- [ ] Add a higher-level transfer loop that repeats range requests using the latest CAS revision, handles restart-from-zero through an explicit CAS state transition, and only enters VERIFYING after the full expected byte count and successful body validation.
-- [ ] Connect to Android 16 user-visible transfer scheduling and model activation only after local HTTP integration tests and explicit device validation.
+- [x] Add a thread-safe cancellation token; cancellation disconnects the active HTTPS connection, and the coordinator reconciles any uncommitted file tail to the last SQLite CAS checkpoint.
+- [x] Implement bounded retry/backoff for 408, 429, 5xx, network interruptions and short response bodies; parse Retry-After delta-seconds and RFC-1123 dates, with bounded exponential fallback. Permanent policy rejections are not retried.
+- [x] Add a higher-level sequential transfer loop that reloads the latest CAS revision between requests, follows partial 206 responses, and restarts safely from byte zero after 416, ignored ranges, validator changes or remote-size changes.
+- [x] Gate READY_TO_INSTALL on the complete expected byte count, a VERIFYING transition and a fresh SHA-256 calculation; this coordinator does not promote or activate the asset.
+- [x] Add JVM test source for retry-after seconds/date, truncated-response resume, HTTP 416 reset/restart, explicit cancellation, active-connection disconnect and SHA-256 gating. Not executed.
+- [ ] Add deterministic tests for redirect loops/limits, invalid redirect URI, network timeout, disk-full, CAS pause during a live multi-checkpoint HTTP response and process death between fsync and CAS.
+- [ ] Connect the coordinator to Android 16 user-visible transfer scheduling/foreground execution and the model-asset lifecycle owner; validate process death, network change, cancellation and notification behavior on OnePlus 13.
 - [ ] Execute build, JVM tests, instrumentation tests and device acceptance only when explicitly requested.
 
-Research supplement: references 279–293 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` (15 new independent repositories). No external library was adopted.
+Research supplement: references 279–308 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` (30 new repositories across the two latest increments). No external library was adopted.
+
+
+## Resumable model-asset transfer coordinator — 2026-11-28
+
+- [x] Add race-safe `ModelAssetCancellationToken` with exactly-once cancellation listeners.
+- [x] Register active HTTPS connection disconnect on cancellation; preserve cancellation as a typed result even when the response-code/body read is interrupted.
+- [x] Add `ModelAssetTransferCoordinator` as the sole sequential owner above the one-response HTTP transport.
+- [x] Reload SQLite after each response and continue from the latest revision, never from a stale in-memory offset.
+- [x] Retry HTTP 408/429/5xx, network interruptions and truncated bodies with bounded attempts and backoff.
+- [x] Parse Retry-After integer seconds and RFC-1123 HTTP dates; cap parsed values and guard arithmetic overflow.
+- [x] Reset to byte zero through CAS when Range is rejected (including 416), the validator changes, or the remote total changes; reconcile and remove the previous partial file before the fresh full GET.
+- [x] Cooperative cancellation transitions DOWNLOADING to PAUSED and reconciles the partial file; explicit cancel commits CANCELLED and deletes partial bytes.
+- [x] Recalculate SHA-256 only after the full byte count, transition to VERIFYING, and commit READY_TO_INSTALL only on digest match.
+- [x] Add source tests for HTTP date Retry-After, truncated response continuation, 416 restart, explicit cancel cleanup, live connection disconnect and digest-gated readiness.
+- [ ] Add tests for Retry-After overflow/malformed dates, retry exhaustion, HTTP 408, 5xx and 429 matrices, redirect cycles, read timeout, disk-full, process interruption and CAS races while bytes are arriving.
+- [ ] Add a WorkManager or Android user-initiated data-transfer owner only after confirming current minSdk/targetSdk and Android 16 foreground-service restrictions in the app manifest.
+- [ ] Integrate with model asset verification/activation owner without allowing download completion to imply model installation.
+- [ ] Run the manual build and unit/instrumentation suite only after the user explicitly authorizes validation.
+
+Research supplement: references 294–308 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` add 15 newly inspected repositories; no dependency was introduced.
