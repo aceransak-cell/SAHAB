@@ -635,3 +635,22 @@ Research supplement: references 279–308 in `docs/EXTERNAL_MOBILE_AGENT_RESEARC
 - [ ] Run the manual build and unit/instrumentation suite only after the user explicitly authorizes validation.
 
 Research supplement: references 294–308 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` add 15 newly inspected repositories; no dependency was introduced.
+
+
+## Android 14–16 user-visible model-transfer execution owner — 2026-11-28
+
+- [x] Re-check current `main`, manifest and Gradle configuration before selecting a platform scheduler. Current project baseline: minSdk 26, compileSdk 35, targetSdk 35; no WorkManager dependency is present.
+- [x] Review current Android guidance and independent transfer implementations. For a transfer explicitly started by the user, Android 14+ User-Initiated Data Transfer (UIDT) JobScheduler jobs are the preferred direction to evaluate; they must be scheduled while the app is visible (or under an allowed condition) and require a user-visible notification.
+- [x] Record the Android 15 dataSync foreground-service timeout and Android 16 JobScheduler quota considerations; do not assume a WorkManager long-running worker avoids those platform limits.
+- [x] Preserve the current security invariant: source URLs, query strings, credentials and response bodies are not persisted in the transfer SQLite row.
+- [ ] Implement the UIDT JobService and a visible-Activity-only scheduling entry point after a trusted source resolver exists. The JobInfo extras must carry only a non-secret transfer ID and bounded metadata, never a URL or token.
+- [ ] Add a trusted `transferId + assetId + version -> ephemeral HTTPS source` resolver backed by the actual model manifest/catalog. This source registry was not identified in the files inspected in this increment; do not invent one or pass a possibly signed URL through persisted job extras.
+- [ ] Add notification actions that route pause/cancel into the same cancellation token and coordinator, with progress sourced from the durable SQLite revision.
+- [ ] Handle `onStopJob` / system interruption by cancelling the active request, pausing and reconciling to the last committed checkpoint, and returning a retry decision only for recoverable states.
+- [ ] Add API 26–33 fallback behavior, API 34+ UIDT behavior, API 35 dataSync timeout handling if a foreground-service fallback is retained, and API 36 quota/interruption coverage.
+- [ ] Add service/job manifest declarations and permissions only with the implementation; do not add unused permissions or components pre-emptively.
+- [ ] Add instrumentation coverage for visible-app scheduling, notification cancel, scheduler stop, process death, duplicate jobs, stale revisions, source resolver failure and model activation separation.
+- [ ] Keep READY_TO_INSTALL separate from model activation; no transfer completion may imply INSTALLED or load unverified model bytes.
+- [ ] Build, tests, lint, GitHub Actions and device validation remain manual and were not run in this increment.
+
+Research supplement: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md`, references 309–323. Android guidance reviewed: User-Initiated Data Transfer Jobs, long-running WorkManager workers, foreground-service type requirements and Android 15/16 execution limits.
