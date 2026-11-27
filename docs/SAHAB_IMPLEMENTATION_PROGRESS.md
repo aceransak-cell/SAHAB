@@ -1189,3 +1189,12 @@ The following sources were reviewed for locator stability, hierarchy interpretat
 - This is intentionally conservative: if a third-party app exposes the message body only as a combined description with timestamps or metadata, SAHAB may return an ambiguous send result rather than infer a match. The traversal still does not establish a universal chat-bubble role, and UI appearance is not delivery proof.
 - Research basis: BrowserStack and Sauce Labs recommend stable accessibility/resource identifiers over fragile positional matching; Detox recommends unique identifiers over text/index selectors; OWASP notes that accessibility-based hierarchy inspection is limited to attributes exposed by the app. These sources support conservative identity and evidence handling, not a claim that every chat app exposes equivalent semantics.
 - External references for this change are recorded in the preceding 16-source research section. No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
+
+
+## P0 continuation — reject Gemini responses without a steps array (2026-11-27)
+
+- Reopened the exact parser regression left from the previous audit. The current GeminiSearchClient.parseResponse() still used root.optJSONArray("steps") ?: JSONArray(), so a valid JSON object with no steps field was silently converted into an empty Answer instead of a parse failure.
+- Changed the parser to return null when steps is missing or is not a JSON array. This keeps malformed provider responses out of the success-shaped parser result; the request layer continues to reject blank model output separately.
+- Extended GeminiSearchClientTest.malformedResponseDoesNotBecomeAnAnswer() with an explicit missing-steps case. The existing wrong-shape and invalid-JSON cases remain.
+- Direct commits to main: parser a81de8516b0f6b5ee21bdade0667cdb3edddff33; regression test 5e0dd198c36b86782f6e2a937dcfbd0379a51d12.
+- Verification boundary: both changed files were re-fetched from GitHub after commit. No Gradle build, unit tests, lint, APK install, GitHub Actions, or OnePlus 13 runtime validation was run. The regression is source-reviewed but not yet test-executed.
