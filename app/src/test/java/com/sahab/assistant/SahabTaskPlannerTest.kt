@@ -48,4 +48,35 @@ class SahabTaskPlannerTest {
     fun typingAloneNeverCreatesAnImplicitSendAction() {
         assertNull(SahabTaskPlanner.plan("اكتب كلمة المرور"))
     }
+
+    @Test
+    fun sendMessageMustBeTheFinalActionBecauseItsHandlerCompletesTheTask() {
+        val actions = listOf(
+            SahabTaskAction.TypeText("رسالة"),
+            SahabTaskAction.SendMessage,
+            SahabTaskAction.OpenInstalledApp("Telegram")
+        )
+        val plan = SahabTaskPlan(
+            description = "إرسال ثم فتح تطبيق",
+            actions = actions,
+            graph = SahabTaskGraph.linear(actions)
+        )
+
+        assertNull(plan.orderedActionsOrNull())
+    }
+
+    @Test
+    fun sendMessageIsAllowedWhenItIsTheFinalAction() {
+        val actions = listOf(
+            SahabTaskAction.TypeText("رسالة"),
+            SahabTaskAction.SendMessage
+        )
+        val plan = SahabTaskPlan(
+            description = "كتابة وإرسال",
+            actions = actions,
+            graph = SahabTaskGraph.linear(actions)
+        )
+
+        assertEquals(actions, plan.orderedActionsOrNull())
+    }
 }
