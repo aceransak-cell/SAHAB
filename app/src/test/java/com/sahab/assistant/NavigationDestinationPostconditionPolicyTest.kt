@@ -72,12 +72,19 @@ class NavigationDestinationPostconditionPolicyTest {
             expectedHomePackage = null,
             expectedRecentsPackage = "com.android.systemui"
         ))
-        assertFalse(NavigationDestinationPostconditionPolicy.isReached(
+        assertTrue(NavigationDestinationPostconditionPolicy.isReached(
             SahabCommand.Navigation.RECENTS,
             before,
             snapshot(packageName = "com.android.launcher3", screenSignature = "overview"),
             expectedHomePackage = null,
             expectedRecentsPackage = "com.android.launcher3"
+        ))
+        assertFalse(NavigationDestinationPostconditionPolicy.isReached(
+            SahabCommand.Navigation.RECENTS,
+            before,
+            snapshot(packageName = "com.android.launcher3", screenSignature = "overview"),
+            expectedHomePackage = null,
+            expectedRecentsPackage = "com.android.systemui"
         ))
         assertFalse(NavigationDestinationPostconditionPolicy.isReached(
             SahabCommand.Navigation.RECENTS,
