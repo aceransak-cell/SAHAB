@@ -373,3 +373,14 @@ Additional safety work in the 2026-11-26 source reconciliation:
 - [ ] Continue call-path audit for task graph ordering, cancellation, checkpoint recovery and every action's terminal outcome before marking the task engine complete.
 
 This entry records source inspection and a focused source fix only. It does not claim successful compilation, test execution, APK generation, installation, or device qualification.
+
+
+## Task graph terminal-action hardening — 2026-11-27
+
+- [x] Trace `SendMessage` dispatch through `VoiceTaskPlanExecutor` and `VoiceTaskTextInputHandler`: the send handler owns the terminal task transition and does not invoke the next-step callback.
+- [x] Reject a dependency graph when its topologically ordered actions place `SendMessage` before another action. This prevents a valid-looking graph from silently abandoning dependent steps after an irreversible send.
+- [x] Add JVM test source for rejecting a non-terminal send and accepting a final send.
+- [ ] Execute the planner/graph unit tests and compile manually; not run in this audit.
+- [ ] Continue reviewing terminal/irreversible actions and graph-level safety invariants; do not assume Send is the only action that may require terminal placement.
+
+The source change and test source are committed directly to `main`. This is not a claim that the tests or build passed.
