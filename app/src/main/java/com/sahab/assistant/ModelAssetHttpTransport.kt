@@ -135,17 +135,35 @@ internal class ModelAssetHttpTransport(
                 return result(Status.RESPONSE_REJECTED, decision.reason, statusCode, latest = transfer)
             }
 
-            if (offset == 0L && validator != null &&
-                !validator.matches(ModelAssetTransferPolicy.Validator(response.etag, response.lastModified))
-            ) {
+            val responseValidator = ModelAssetTransferPolicy.Validator(
+                etag = response.etag,
+                lastModified = response.lastModified
+            )
+            if (offset == 0L && validator != null && !validator.matches(responseValidator)) {
                 return result(Status.RESTART_REQUIRED, "PROBED_VALIDATOR_CHANGED", statusCode, latest = transfer)
+            }
+
+            var activeTransfer = transfer
+            if (offset == 0L && validator == null &&
+                responseValidator.usableIfRangeValue() != null
+            ) {
+                activeTransfer = checkpointWriter.persistInitialValidator(
+                    initial = transfer,
+                    validator = responseValidator,
+                    nowEpochMillis = nowEpochMillis
+                ) ?: return result(
+                    Status.CHECKPOINT_NOT_COMMITTED,
+                    "VALIDATOR_CAS_CONFLICT",
+                    statusCode,
+                    latest = transfer
+                )
             }
 
             val expectedBodyBytes = decision.expectedBodyBytes ?: record.expectedBytes
             val body = connection.body()
             val boundedBody = ExactLengthInputStream(body, expectedBodyBytes)
             val report = checkpointWriter.append(
-                initial = transfer,
+                initial = activeTransfer,
                 input = boundedBody,
                 nowEpochMillis = nowEpochMillis,
                 chunkBytes = minOf(rangeChunkBytes, MAX_WRITER_CHUNK_BYTES)
