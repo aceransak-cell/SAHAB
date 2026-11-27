@@ -700,3 +700,7 @@ Research index now includes references 85–101 in `docs/EXTERNAL_MOBILE_AGENT_R
 - [ ] Add app-facing diagnostics UI for the OEM fingerprint after reviewing current settings/diagnostics UX and privacy requirements.
 - [ ] Add real OnePlus 13 package/version observations only from an explicitly authorized device diagnostic capture; do not guess the installed launcher package or version.
 - [ ] Validate search ranking with Arabic dialect speech transcripts from the user's actual installed app labels, including ambiguous matches and saved-choice behavior.
+
+- [x] Compare SAHAB's local app resolver against the inspected OxygenOS 16 OnePlus Search Enhancer ranking pipeline; add ordered-subsequence fallback below bounded edit-distance matches.
+- [x] Record source-level analysis of OnePlus Search Enhancer hooks and explicitly reject private launcher reflection/LSPosed integration for the non-root SAHAB path.
+- [ ] Validate fuzzy and subsequence ranking on real Arabic voice transcripts and the user's actual installed app labels before enabling any broader matching.
