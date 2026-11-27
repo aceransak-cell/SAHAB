@@ -1179,3 +1179,13 @@ The following sources were reviewed for locator stability, hierarchy interpretat
 - Treat UI hierarchy and screenshots as complementary observations, not interchangeable proof. If the hierarchy does not expose a reliable message-row/container signal, report the send result as ambiguous rather than inventing a bubble classification.
 - Use explicit postconditions and bounded observation instead of arbitrary sleeps. A stable screen or visible message node confirms only local UI state, never remote delivery/read status.
 - The 16 sources above are supplemental engineering references. Official Android API contracts remain authoritative for platform behavior.
+
+
+## P0 continuation — reject substring collisions in message-send evidence (2026-11-27)
+
+- Continued the send-verification audit and found that the count routine used `contains(expected)` for visible text and content descriptions. This could count unrelated words containing a short message body (for example, the expected text `ok` matching inside `token`), inflating the after-send count and creating false-positive local UI evidence.
+- Added `AccessibilityTargetResolver.matchesExactLabel`, which normalizes both strings with SAHAB's existing Arabic-aware label normalization and then requires exact equality. The message evidence counter now uses exact normalized equality for both node text and content description; parent nodes remain suppressed when a matching descendant exists.
+- Added focused tests for substring collisions, exact matches, Arabic diacritic/alef normalization, and blank values.
+- This is intentionally conservative: if a third-party app exposes the message body only as a combined description with timestamps or metadata, SAHAB may return an ambiguous send result rather than infer a match. The traversal still does not establish a universal chat-bubble role, and UI appearance is not delivery proof.
+- Research basis: BrowserStack and Sauce Labs recommend stable accessibility/resource identifiers over fragile positional matching; Detox recommends unique identifiers over text/index selectors; OWASP notes that accessibility-based hierarchy inspection is limited to attributes exposed by the app. These sources support conservative identity and evidence handling, not a claim that every chat app exposes equivalent semantics.
+- External references for this change are recorded in the preceding 16-source research section. No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
