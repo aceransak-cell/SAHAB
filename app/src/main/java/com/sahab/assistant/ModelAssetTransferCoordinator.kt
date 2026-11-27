@@ -69,6 +69,28 @@ internal class ModelAssetTransferCoordinator internal constructor(
         initial: ModelAssetTransferStore.VersionedTransfer,
         sourceUrl: String,
         cancellation: ModelAssetCancellationToken? = null
+    ): Result = downloadAndVerifyInternal(initial, sourceUrl, null, cancellation)
+
+    /**
+     * Preferred entry point: only a digest-verified catalog resolution can
+     * supply this source object, and its host allowlist also constrains redirects.
+     */
+    fun downloadAndVerify(
+        initial: ModelAssetTransferStore.VersionedTransfer,
+        source: ModelAssetSourceResolver.ResolvedSource,
+        cancellation: ModelAssetCancellationToken? = null
+    ): Result = downloadAndVerifyInternal(
+        initial,
+        source.sourceUrl,
+        source.allowedHosts,
+        cancellation
+    )
+
+    private fun downloadAndVerifyInternal(
+        initial: ModelAssetTransferStore.VersionedTransfer,
+        sourceUrl: String,
+        allowedRedirectHosts: Set<String>?,
+        cancellation: ModelAssetCancellationToken?
     ): Result {
         var current = loadTransfer(initial.record.transferId) ?: return result(
             Status.STATE_CONFLICT, "TRANSFER_RECORD_MISSING", null, 0, 0
@@ -104,7 +126,8 @@ internal class ModelAssetTransferCoordinator internal constructor(
                     transfer = current,
                     sourceUrl = sourceUrl,
                     nowEpochMillis = nowEpochMillis(),
-                    cancellation = cancellation
+                    cancellation = cancellation,
+                    allowedRedirectHosts = allowedRedirectHosts
                 )
             } catch (_: Exception) {
                 current = loadTransfer(current.record.transferId) ?: current
