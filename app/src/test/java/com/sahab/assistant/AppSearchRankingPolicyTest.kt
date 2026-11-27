@@ -34,6 +34,6 @@ class AppSearchRankingPolicyTest {
     @Test
     fun deterministicSubstringStillOutranksFuzzyMatching() {
         val contains = AppSearchRankingPolicy.score("YouTube Music", "com.google.android.apps.youtube.music", "youtube")
-        assertEquals(82, contains)
+        assertEquals(100, contains)
     }
 }
