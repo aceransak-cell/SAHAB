@@ -391,16 +391,124 @@ class SahabAccessibilityService : AccessibilityService() {
         destination: String,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        actionVerifier().verifyAsyncResult(
-            actionKind = UniversalInteractionAction.DRAG,
-            delayMillis = 1000L,
-            dispatch = { expectedPackage, expectedSignature, completed ->
-                interactionController.dragBetweenLabelsAsync(
-                    source, destination, expectedPackage, expectedSignature, completed
+        val rootBefore = currentApplicationRoot()
+        val packageBefore = rootBefore?.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        val before = rootBefore?.let {
+            dragTargetPostconditionSnapshot(it, source, destination)
+        }
+        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank() ||
+            before == null
+        ) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    false, null, false, ActionEvidenceSource.NONE,
+                    "DRAG_TARGET_PRECONDITION_UNAVAILABLE", UniversalInteractionAction.DRAG
                 )
-            },
-            callback = callback,
-            requireSamePackage = true
+            )
+            return
+        }
+
+        interactionController.dragBetweenLabelsAsync(
+            source, destination, packageBefore, signatureBefore
+        ) { gestureCompleted ->
+            if (!gestureCompleted) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        false, null, false, ActionEvidenceSource.NONE,
+                        "DRAG_GESTURE_NOT_COMPLETED", UniversalInteractionAction.DRAG
+                    )
+                )
+                return@dragBetweenLabelsAsync
+            }
+            val verify = Runnable {
+                if (instance !== this) {
+                    callback(
+                        VoiceTaskActionVerifier.classify(
+                            true, null, false, ActionEvidenceSource.NONE,
+                            "DRAG_SERVICE_REPLACED_BEFORE_POSTCONDITION", UniversalInteractionAction.DRAG
+                        )
+                    )
+                    return@Runnable
+                }
+                val rootAfter = currentApplicationRoot()
+                val after = rootAfter?.let {
+                    dragTargetPostconditionSnapshot(it, source, destination)
+                }
+                val sameScope = rootAfter != null &&
+                    rootAfter.packageName?.toString() == before.packageName &&
+                    rootAfter.windowId == before.windowId &&
+                    after != null
+                val moved = sameScope &&
+                    AccessibilityDragPostconditionPolicy.hasMovedToDestination(before, after)
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = true,
+                        postconditionVerified = if (moved) true else null,
+                        evidenceFresh = sameScope,
+                        evidenceSource = if (sameScope) ActionEvidenceSource.ELEMENT_BOUNDS else ActionEvidenceSource.NONE,
+                        reasonCode = when {
+                            moved -> "DRAG_SOURCE_REACHED_DESTINATION"
+                            !sameScope -> "DRAG_POSTCONDITION_SCOPE_UNAVAILABLE"
+                            else -> "DRAG_DESTINATION_NOT_CONFIRMED"
+                        },
+                        action = UniversalInteractionAction.DRAG
+                    )
+                )
+            }
+            if (!scrollHandler.postDelayed(verify, 750L)) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        true, null, false, ActionEvidenceSource.NONE,
+                        "DRAG_POSTCONDITION_SCHEDULING_FAILED", UniversalInteractionAction.DRAG
+                    )
+                )
+            }
+        }
+    }
+
+    private fun dragTargetPostconditionSnapshot(
+        root: AccessibilityNodeInfo,
+        source: String,
+        destination: String
+    ): AccessibilityDragPostconditionSnapshot? {
+        val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val sourceTarget = AccessibilityTargetResolver.resolveUnique(
+            root, AccessibilityTargetResolver.normalizeLabel(source), resources.displayMetrics.density
+        ) ?: return null
+        val destinationTarget = AccessibilityTargetResolver.resolveUnique(
+            root, AccessibilityTargetResolver.normalizeLabel(destination), resources.displayMetrics.density
+        ) ?: return null
+        val sourceNode = sourceTarget.node
+        val destinationNode = destinationTarget.node
+        if (sourceNode.packageName?.toString() != packageName ||
+            destinationNode.packageName?.toString() != packageName ||
+            sourceNode.windowId != root.windowId || destinationNode.windowId != root.windowId ||
+            !sourceNode.isVisibleToUser || !sourceNode.isEnabled || sourceNode.isPassword ||
+            !destinationNode.isVisibleToUser || !destinationNode.isEnabled || destinationNode.isPassword
+        ) return null
+        val sourceBounds = sourceTarget.bounds
+        val destinationBounds = destinationTarget.bounds
+        if (sourceBounds.width() <= 0 || sourceBounds.height() <= 0 ||
+            destinationBounds.width() <= 0 || destinationBounds.height() <= 0 ||
+            sourceBounds == destinationBounds ||
+            sourceBounds.contains(destinationBounds.exactCenterX().toInt(), destinationBounds.exactCenterY().toInt())
+        ) return null
+        return AccessibilityDragPostconditionSnapshot(
+            packageName = packageName,
+            windowId = root.windowId,
+            sourceViewId = sourceNode.viewIdResourceName?.takeIf { it.isNotBlank() },
+            sourceClassName = sourceNode.className?.toString().orEmpty(),
+            sourceLeft = sourceBounds.left,
+            sourceTop = sourceBounds.top,
+            sourceRight = sourceBounds.right,
+            sourceBottom = sourceBounds.bottom,
+            destinationViewId = destinationNode.viewIdResourceName?.takeIf { it.isNotBlank() },
+            destinationClassName = destinationNode.className?.toString().orEmpty(),
+            destinationLeft = destinationBounds.left,
+            destinationTop = destinationBounds.top,
+            destinationRight = destinationBounds.right,
+            destinationBottom = destinationBounds.bottom
         )
     }
 
