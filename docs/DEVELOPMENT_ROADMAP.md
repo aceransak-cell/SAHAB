@@ -622,7 +622,7 @@ Research supplement: references 279–308 in `docs/EXTERNAL_MOBILE_AGENT_RESEARC
 - [x] Register active HTTPS connection disconnect on cancellation; preserve cancellation as a typed result even when the response-code/body read is interrupted.
 - [x] Add `ModelAssetTransferCoordinator` as the sole sequential owner above the one-response HTTP transport.
 - [x] Reload SQLite after each response and continue from the latest revision, never from a stale in-memory offset.
-- [x] Retry HTTP 408/429/5xx, network interruptions and truncated bodies with bounded attempts and backoff.
+- [x] Retry HTTP 408/429/5xx, network interruptions and truncated bodies with bounded attempts and backoff; cap restart-from-zero attempts at two per run and total HTTP requests at 8,192 by default (configurable to 65,536).
 - [x] Parse Retry-After integer seconds and RFC-1123 HTTP dates; cap parsed values and guard arithmetic overflow.
 - [x] Reset to byte zero through CAS when Range is rejected (including 416), the validator changes, or the remote total changes; reconcile and remove the previous partial file before the fresh full GET.
 - [x] Cooperative cancellation transitions DOWNLOADING to PAUSED and reconciles the partial file; explicit cancel commits CANCELLED and deletes partial bytes.
