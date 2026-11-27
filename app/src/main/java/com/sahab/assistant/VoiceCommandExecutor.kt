@@ -63,8 +63,8 @@ internal class VoiceCommandExecutor(
                 }
 
                 val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
-                val identicalMessageAlreadyVisible =
-                    SahabAccessibilityService.screenContainsText(pendingText)
+                val beforeTextMatchCount =
+                    SahabAccessibilityService.visibleTextMatchCount(pendingText)
                 val accepted = SahabAccessibilityService.sendMessage(targetPackage, pendingText)
                 SahabDiagnostics.record(context, "EXPLICIT_SEND", accepted)
                 if (!accepted) {
@@ -78,8 +78,11 @@ internal class VoiceCommandExecutor(
                     val sameApp = afterPackage == targetPackage
                     val afterSignature = SahabAccessibilityService.currentScreenSignature()
                     val afterGeneration = SahabAccessibilityService.currentInteractionGeneration()
-                    val textVisible = sameApp &&
-                        SahabAccessibilityService.screenContainsText(pendingText)
+                    val afterTextMatchCount = if (sameApp) {
+                        SahabAccessibilityService.visibleTextMatchCount(pendingText)
+                    } else {
+                        null
+                    }
                     val composerCleared = sameApp &&
                         SahabAccessibilityService.readFocusedFieldText().orEmpty().isBlank()
                     val sendVerified = VoiceTaskActionVerifier.messageSendPostconditionVerified(
@@ -89,23 +92,25 @@ internal class VoiceCommandExecutor(
                         beforeGeneration = beforeGeneration,
                         afterGeneration = afterGeneration,
                         afterSignature = afterSignature,
-                        textVisibleBefore = identicalMessageAlreadyVisible,
-                        textVisibleAfter = textVisible,
+                        beforeTextMatchCount = beforeTextMatchCount,
+                        afterTextMatchCount = afterTextMatchCount,
                         composerCleared = composerCleared
                     )
                     val verification = VoiceTaskActionVerifier.classify(
                         actionAccepted = true,
                         postconditionVerified = if (sendVerified) true else null,
                         evidenceFresh = afterSignature != null,
-                        evidenceSource = if (sendVerified) {
+                        evidenceSource = if (afterTextMatchCount != null) {
                             ActionEvidenceSource.VISIBLE_SCREEN_TEXT
                         } else {
-                            ActionEvidenceSource.SCREEN_SIGNATURE
+                            ActionEvidenceSource.NONE
                         },
                         reasonCode = if (sendVerified) {
-                            "EXPLICIT_SEND_CONFIRMED"
+                            "EXPLICIT_SEND_NEW_MESSAGE_NODE_CONFIRMED"
+                        } else if (beforeTextMatchCount == null || afterTextMatchCount == null) {
+                            "EXPLICIT_SEND_TEXT_TREE_INCOMPLETE"
                         } else {
-                            "EXPLICIT_SEND_CONFIRMATION_MISSING"
+                            "EXPLICIT_SEND_NEW_MESSAGE_NODE_NOT_OBSERVED"
                         },
                         action = UniversalInteractionAction.SEND
                     )
