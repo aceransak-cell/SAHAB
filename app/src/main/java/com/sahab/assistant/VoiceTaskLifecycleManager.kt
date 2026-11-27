@@ -23,6 +23,9 @@ internal class VoiceTaskLifecycleManager(
     )
 
     fun begin(plan: SahabTaskPlan): Session? {
+        // Resolve any prior process interruption before a new explicit task
+        // can replace the one-record journal. DISPATCHED is never replayed.
+        TaskActionJournal.recoverInterrupted(context)
         if (!taskState.start(plan.actions.size)) return null
         val checkpointSaved = TaskCheckpointStore.begin(
             context,
