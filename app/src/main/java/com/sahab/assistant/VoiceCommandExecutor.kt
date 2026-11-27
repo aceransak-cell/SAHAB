@@ -62,7 +62,7 @@ internal class VoiceCommandExecutor(
                     return
                 }
 
-                val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
+                val beforeWindowId = SahabAccessibilityService.currentApplicationWindowId()
                 val beforeTextMatchCount =
                     SahabAccessibilityService.visibleTextMatchCount(pendingText)
                 val accepted = SahabAccessibilityService.sendMessage(targetPackage, pendingText)
@@ -77,7 +77,11 @@ internal class VoiceCommandExecutor(
                     val afterPackage = SahabAccessibilityService.currentPackage()
                     val sameApp = afterPackage == targetPackage
                     val afterSignature = SahabAccessibilityService.currentScreenSignature()
-                    val afterGeneration = SahabAccessibilityService.currentInteractionGeneration()
+                    val afterWindowId = if (sameApp) {
+                        SahabAccessibilityService.currentApplicationWindowId()
+                    } else {
+                        null
+                    }
                     val afterTextMatchCount = if (sameApp) {
                         SahabAccessibilityService.visibleTextMatchCount(pendingText)
                     } else {
@@ -89,8 +93,8 @@ internal class VoiceCommandExecutor(
                         expectedPackage = targetPackage,
                         beforePackage = targetPackage,
                         afterPackage = afterPackage,
-                        beforeGeneration = beforeGeneration,
-                        afterGeneration = afterGeneration,
+                        beforeWindowId = beforeWindowId,
+                        afterWindowId = afterWindowId,
                         afterSignature = afterSignature,
                         beforeTextMatchCount = beforeTextMatchCount,
                         afterTextMatchCount = afterTextMatchCount,
