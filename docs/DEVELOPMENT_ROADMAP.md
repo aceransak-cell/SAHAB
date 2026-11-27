@@ -528,3 +528,17 @@ Research supplement: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md`, references 186–
 - [ ] Add Android instrumentation tests for actual filesystem sync/atomic move and SQLite-vs-file process-death windows.
 
 Research supplement: references 204–218 in docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md (15 additional third-party sources). Key design choice: sequential writer first; parallel ranges require a per-segment durable schema, so no chunk concurrency is introduced into the current single-offset record.
+
+## Model asset startup reconciliation — 2026-11-27
+
+- [x] Add a startup reconciliation result that checks the final asset path before the partial path, verifies exact manifest byte length and recomputes SHA-256 for any existing final file.
+- [x] Recognize the post-atomic-move process-death window without falsely marking the model INSTALLED; a valid promoted file remains READY_TO_INSTALL until a separate runtime installation/activation operation succeeds.
+- [x] Detect the case where both final and partial files exist. A verified final file is authoritative, but the partial file is retained for explicit metadata-aware cleanup rather than deleted during recovery.
+- [x] Report an invalid final file without silently deleting or overwriting it.
+- [x] Add JVM test source for verified-final recovery and invalid-final preservation.
+- [ ] Wire startup reconciliation across ModelAssetTransferStore.listPending() and persist any required state decisions with revision compare-and-set.
+- [ ] Define a user-visible quarantine/repair policy for invalid final files and stale partial files.
+- [ ] Run compilation and unit tests only after explicit user authorization; no build or test command was run for this checkpoint.
+- [ ] Add Android instrumentation coverage for process death around atomic move, directory fsync and SQLite revision commit.
+
+Research supplement: docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md, references 219–233 (15 additional non-official projects). These are comparison references, not adopted dependencies.
