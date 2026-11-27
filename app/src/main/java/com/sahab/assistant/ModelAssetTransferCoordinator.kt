@@ -14,7 +14,8 @@ internal class ModelAssetTransferCoordinator internal constructor(
     private val waitForRetry: (Long, ModelAssetCancellationToken?) -> Boolean = { delay, token -> defaultWaitForRetry(delay, token) },
     private val maxRetries: Int = DEFAULT_MAX_RETRIES,
     private val baseRetryDelayMillis: Long = DEFAULT_BASE_RETRY_DELAY_MILLIS,
-    private val maxRetryDelayMillis: Long = DEFAULT_MAX_RETRY_DELAY_MILLIS
+    private val maxRetryDelayMillis: Long = DEFAULT_MAX_RETRY_DELAY_MILLIS,
+    private val maxHttpRequests: Int = DEFAULT_MAX_HTTP_REQUESTS
 ) {
     constructor(
         transferStore: ModelAssetTransferStore,
@@ -37,7 +38,8 @@ internal class ModelAssetTransferCoordinator internal constructor(
         RETRIES_EXHAUSTED,
         STATE_CONFLICT,
         MANUAL_REVIEW_REQUIRED,
-        INVALID_INITIAL_STATE
+        INVALID_INITIAL_STATE,
+        REQUEST_BUDGET_EXHAUSTED
     }
 
     data class Result(
@@ -53,6 +55,9 @@ internal class ModelAssetTransferCoordinator internal constructor(
         require(baseRetryDelayMillis in 1L..60_000L) { "Invalid base retry delay" }
         require(maxRetryDelayMillis in baseRetryDelayMillis..300_000L) {
             "Invalid maximum retry delay"
+        }
+        require(maxHttpRequests in 1..MAX_HTTP_REQUESTS) {
+            "maxHttpRequests is outside the supported range"
         }
     }
 
@@ -77,7 +82,18 @@ internal class ModelAssetTransferCoordinator internal constructor(
 
         var requests = 0
         var retries = 0
+        var restartAttempts = 0
         while (true) {
+            if (current.record.downloadedBytes == current.record.expectedBytes) {
+                return verifyAndPrepare(current, requests, retries)
+            }
+            if (requests >= maxHttpRequests) {
+                val paused = pauseCurrent(current, requests, retries)
+                return paused.copy(
+                    status = Status.REQUEST_BUDGET_EXHAUSTED,
+                    reasonCode = "HTTP_REQUEST_BUDGET_EXHAUSTED"
+                )
+            }
             if (cancellation?.isCancelled == true) {
                 current = loadTransfer(current.record.transferId) ?: current
                 return pauseCurrent(current, requests, retries)
@@ -110,6 +126,14 @@ internal class ModelAssetTransferCoordinator internal constructor(
                 }
 
                 ModelAssetHttpTransport.Status.RESTART_REQUIRED -> {
+                    if (restartAttempts >= MAX_RESTART_ATTEMPTS) {
+                        val paused = pauseCurrent(current, requests, retries)
+                        return paused.copy(
+                            status = Status.RETRIES_EXHAUSTED,
+                            reasonCode = "RESTART_ATTEMPTS_EXHAUSTED"
+                        )
+                    }
+                    restartAttempts += 1
                     val restarted = restartFromZero(current, response.reasonCode)
                         ?: return result(
                             Status.STATE_CONFLICT,
@@ -368,6 +392,9 @@ internal class ModelAssetTransferCoordinator internal constructor(
 
     companion object {
         private const val DEFAULT_MAX_RETRIES = 3
+        private const val MAX_RESTART_ATTEMPTS = 2
+        private const val DEFAULT_MAX_HTTP_REQUESTS = 8_192
+        private const val MAX_HTTP_REQUESTS = 65_536
         private const val DEFAULT_BASE_RETRY_DELAY_MILLIS = 1_000L
         private const val DEFAULT_MAX_RETRY_DELAY_MILLIS = 30_000L
 
