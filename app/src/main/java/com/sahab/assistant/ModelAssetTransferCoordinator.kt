@@ -11,7 +11,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
     private val httpTransport: ModelAssetHttpTransport,
     private val fileStore: ModelAssetFileStore,
     private val nowEpochMillis: () -> Long = System::currentTimeMillis,
-    private val waitForRetry: (Long, ModelAssetCancellationToken?) -> Boolean = { delay, token -> defaultWaitForRetry(delay, token) },
+    private val waitForRetry: (Long, ModelAssetCancellationToken?) -> Boolean = { delay, token -> Companion.defaultWaitForRetry(delay, token) },
     private val maxRetries: Int = DEFAULT_MAX_RETRIES,
     private val baseRetryDelayMillis: Long = DEFAULT_BASE_RETRY_DELAY_MILLIS,
     private val maxRetryDelayMillis: Long = DEFAULT_MAX_RETRY_DELAY_MILLIS,
