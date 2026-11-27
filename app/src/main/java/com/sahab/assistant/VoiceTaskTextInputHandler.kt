@@ -144,7 +144,13 @@ internal class VoiceTaskTextInputHandler(
         val beforeSignature = SahabAccessibilityService.currentScreenSignature()
         val textVisibleBefore = SahabAccessibilityService.screenContainsText(textToVerify)
         // Re-check ownership immediately before the one-shot Send dispatch.
-        if (!isCurrentTask(generation)) return
+        // If ownership was lost before invoking Android, the action is known
+        // not to have been sent, so close the journal as FAILED rather than
+        // leaving a false in-flight marker.
+        if (!isCurrentTask(generation)) {
+            TaskActionJournal.markFailed(context, journalId)
+            return
+        }
         val dispatch = SahabAccessibilityService.sendMessageResult(targetPackage, focusedText)
         if (!dispatch.actionAccepted) {
             TaskActionJournal.markFailed(context, journalId)
