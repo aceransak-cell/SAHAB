@@ -188,6 +188,19 @@ internal object NavigationRecipePolicy {
         SkillLearningPolicy.isReliable(successes, failures)
     ) "verified" else "candidate"
 
+    /**
+     * A recipe is app-scoped only if every observed step boundary and the
+     * terminal foreground package remain in the original app. Returning to
+     * the start app after a detour does not make the workflow single-app.
+     */
+    fun isSingleAppSession(
+        startPackage: String,
+        observedPackages: Collection<String>,
+        finalPackage: String
+    ): Boolean = startPackage.isNotBlank() &&
+        finalPackage == startPackage &&
+        observedPackages.all { it == startPackage }
+
     fun retryBudget(
         successes: Int,
         failures: Int,
