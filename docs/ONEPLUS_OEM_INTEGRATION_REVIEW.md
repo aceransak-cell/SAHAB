@@ -81,3 +81,36 @@ These are existing repository observations, not claims that all app interactions
 ## Status
 
 Research and architecture mapping only. No Kotlin implementation, dependency, manifest permission, privileged service or device-side setting was changed in this review. The next code change should implement the read-only OEM fingerprint only after checking whether an equivalent abstraction already exists elsewhere in the current repository.
+
+
+## Implementation checkpoint — 2026-11-28
+
+### Implemented on main
+
+- Added `OemDeviceProfile`, a read-only runtime fingerprint using public Android APIs:
+  - manufacturer, brand, model, device and SDK level;
+  - resolved default HOME component;
+  - installed HOME package version name and version code when readable;
+  - conservative OEM family classification for OnePlus, OPPO, realme and other devices.
+- Added an explicit OnePlus integration status. Even when OnePlus and the HOME package/version are detected, status remains `GENERIC_PUBLIC_API_FALLBACK`. This is intentional: no private launcher hook or unsupported OEM behavior is enabled merely because the device is OnePlus.
+- Exposed the profile through `AppCatalog.deviceProfile(context)` for diagnostics and later capability gating. No extra permission or package-visibility wildcard was added.
+- Extracted installed-app ranking into `AppSearchRankingPolicy` and connected it to `AppCatalog.findMatches`.
+- Added bounded Levenshtein typo tolerance for single-token app names of 4–32 characters. Fuzzy results score 70–77, below exact matches, prefix matches, token matches and substring matches. Multi-word fuzzy matching is deliberately disabled to avoid turning arbitrary spoken commands into app launches.
+- Added JVM test sources for OEM family classification and app ranking. These tests have not been executed.
+
+### Files changed
+
+- `app/src/main/java/com/sahab/assistant/OemDeviceProfile.kt`
+- `app/src/main/java/com/sahab/assistant/AppSearchRankingPolicy.kt`
+- `app/src/main/java/com/sahab/assistant/AppCatalog.kt`
+- `app/src/test/java/com/sahab/assistant/OemDeviceProfilePolicyTest.kt`
+- `app/src/test/java/com/sahab/assistant/AppSearchRankingPolicyTest.kt`
+
+### Safety and compatibility boundaries
+
+- No root, Magisk, KernelSU, APatch, LSPosed, Xposed, reflection into private launcher code, or hidden API was introduced.
+- No new Android permission or `QUERY_ALL_PACKAGES` declaration was introduced.
+- The OEM fingerprint is read-only and does not transmit or persist device identifiers.
+- A HOME component/version is diagnostic metadata only; it is not proof that a private launcher API exists.
+- Generic Android LauncherApps/PackageManager resolution remains authoritative. The OEM fingerprint does not replace the current profile-aware app catalog.
+- No Gradle build, unit tests, lint, GitHub Actions, APK install, or device validation was run in this pass.
