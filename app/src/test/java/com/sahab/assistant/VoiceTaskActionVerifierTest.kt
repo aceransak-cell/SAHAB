@@ -164,16 +164,16 @@ class VoiceTaskActionVerifierTest {
             afterCount: Int? = 2,
             beforePackage: String? = "chat.app",
             afterPackage: String? = "chat.app",
-            beforeGeneration: Long = 4L,
-            afterGeneration: Long = 4L,
+            beforeWindowId: Int? = 12,
+            afterWindowId: Int? = 12,
             signature: String? = "fresh-screen",
             composerCleared: Boolean = true
         ) = VoiceTaskActionVerifier.messageSendPostconditionVerified(
             expectedPackage = "chat.app",
             beforePackage = beforePackage,
             afterPackage = afterPackage,
-            beforeGeneration = beforeGeneration,
-            afterGeneration = afterGeneration,
+            beforeWindowId = beforeWindowId,
+            afterWindowId = afterWindowId,
             afterSignature = signature,
             beforeTextMatchCount = beforeCount,
             afterTextMatchCount = afterCount,
@@ -188,7 +188,8 @@ class VoiceTaskActionVerifierTest {
         assertFalse(verify(beforeCount = null, afterCount = 2))
         assertFalse(verify(beforeCount = 1, afterCount = null))
         assertFalse(verify(afterPackage = "other.app"))
-        assertFalse(verify(afterGeneration = 5L))
+        assertFalse(verify(beforeWindowId = null))
+        assertFalse(verify(afterWindowId = 13))
         assertFalse(verify(signature = null))
         assertFalse(verify(composerCleared = false))
     }
