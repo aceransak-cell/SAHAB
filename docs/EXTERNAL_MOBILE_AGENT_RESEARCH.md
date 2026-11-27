@@ -665,3 +665,15 @@ This pass deliberately separates OEM-specific implementation evidence from porta
 - README/source-level review completed for Oxygen Customizer, OnePlusPlusLauncher, OS Updater, build-props, OPLongshotXposed, OnePlusExtension, OpenRing, OpenDroid and Automatist Android.
 - OpenTasker and the remaining automation candidates are recorded as discovery leads where this pass did not establish a complete source review. They must not be cited as implementation proof.
 - No dependency, root requirement, hidden API, Xposed hook, firmware payload or third-party binary was added to SAHAB.
+
+## OxygenOS 16 launcher search source inspection — 2026-11-28
+
+344. [OnePlus Search Enhancer](https://github.com/zhangbaoshengrio/OnePlusSearchEnhancer) — OxygenOS 16 / OnePlus System Launcher 16.4.15 (`com.android.launcher`) LSPosed module. Source files inspected: `SearchResultHook.kt`, `EnterKeyLaunchHook.kt`, and `SearchHistoryManager.kt`. The ranking implementation orders exact title, prefix, substring, then ordered subsequence; it also caps results. The Enter-key hook documents the OEM-specific listener replacement and a fallback from the native highlighted-item path to the first result's launch intent. This is strong implementation evidence but depends on version-sensitive private reflection and root/LSPosed.
+345. [OnePlusPlusLauncher OOS16 adaptation](https://github.com/zhangbaoshengrio/OnePlusPlusLauncher-OOS16) — candidate OxygenOS 16 adaptation of the earlier OnePlusPlusLauncher, targeting a specific launcher build. Treat as compatibility evidence only; do not assume the target package/build matches another OnePlus device.
+
+### Code-derived implementation transfer
+
+- Ported only the pure search-ranking concept to SAHAB: deterministic exact/prefix/substring ranking, bounded edit-distance typo tolerance, and a lower-confidence ordered-subsequence fallback.
+- SAHAB's ranking remains local and operates on Android's publicly discovered launchable apps; it does not inspect or replace OnePlus launcher internals.
+- The upstream module's private hook targets are deliberately not copied. Its README and source comments identify launcher class/method descriptors and anonymous listener class names as version-sensitive; this reinforces fail-closed OEM version gating.
+- The source's recent-app history was not copied because SAHAB already has app-focus memory and any additional app-history persistence needs a separate retention/privacy review.
