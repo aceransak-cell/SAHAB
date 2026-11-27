@@ -28,6 +28,11 @@
 - [Perfecto element click command](https://help.perfecto.io/perfecto-help/content/perfecto/sm-commands-and-checkpoints/command-application-element-click.htm)
 - [Katalon mobile wait command](https://docs.katalon.com/katalon-studio/keywords/keyword-description-in-katalon-studio/mobile-keywords/mobile-wait-for-element-present)
 - [W3C WebDriver specification](https://www.w3.org/TR/webdriver2/)
+- [Airtest/Poco Android UI hierarchy tutorial](https://airtest.netease.com/tutorial/Tutorial.html)
+- [Airtest/Poco framework documentation](https://airtest.doc.io.netease.com/en/)
+- [Poco framework source and selector model](https://github.com/AirtestProject/Poco)
+- [Appium community discussion: click after scrolling and idle timing](https://discuss.appium.io/t/cant-click-on-element-after-scrolling/45285)
+- [HeadSpin Appium synchronization guide](https://wf.headspin.io/blog/appium-automation-testing-a-step-by-step-guide)
 
 - No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
 
