@@ -27,7 +27,8 @@ enum class SahabTaskGraphIssue {
     MISSING_DEPENDENCY,
     SELF_DEPENDENCY,
     CYCLE,
-    ACTION_MISMATCH
+    ACTION_MISMATCH,
+    TERMINAL_ACTION_NOT_LAST
 }
 
 data class SahabTaskGraphValidation(
@@ -89,6 +90,14 @@ data class SahabTaskGraph(val steps: List<SahabTaskStep>) {
 
         if (ordered.size != steps.size) {
             issues += SahabTaskGraphIssue.CYCLE
+            return SahabTaskGraphValidation(emptyList(), issues)
+        }
+
+        // SendMessage is terminal in the current executor: its handler owns
+        // task completion and cannot safely dispatch dependent steps afterward.
+        val sendIndex = ordered.indexOfFirst { it.action == SahabTaskAction.SendMessage }
+        if (sendIndex >= 0 && sendIndex != ordered.lastIndex) {
+            issues += SahabTaskGraphIssue.TERMINAL_ACTION_NOT_LAST
             return SahabTaskGraphValidation(emptyList(), issues)
         }
         return SahabTaskGraphValidation(ordered, emptySet())
