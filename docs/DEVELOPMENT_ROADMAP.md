@@ -664,6 +664,7 @@ Research supplement: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md`, references 309–
 - [x] Require exact `assetId + version + byteLength + SHA-256` agreement between catalog and SQLite transfer metadata before returning a source.
 - [x] Reject non-HTTPS URLs, user-info, fragments, non-default ports and source hosts outside the allowlist. The returned URL is ephemeral and is not written to transfer persistence.
 - [x] Add a preferred coordinator overload that consumes the typed resolved source rather than an arbitrary URL.
+- [x] Deprecate the legacy raw-URL coordinator overload; production app wiring must use the verified `ResolvedSource` overload so redirect allowlisting cannot be accidentally skipped.
 - [x] Thread the verified host allowlist through the HTTPS transport and enforce it on every redirect hop; reject off-list redirect hosts and non-default redirect ports.
 - [x] Add source test cases for catalog digest mismatch, exact asset identity/size/digest, disallowed source host, invalid host configuration, transfer state, allowed CDN redirect and rejected redirect/port. Tests have not been run.
 - [ ] Add the actual catalog acquisition source and a trust root for its digest (app-pinned release config or a separately verified signature/key rotation design). No catalog JSON currently exists in `app/src/main/assets`; that directory contains only the navigation memory database.
