@@ -1219,3 +1219,13 @@ The following sources were reviewed for locator stability, hierarchy interpretat
 - Verified-failure remains reserved for a rejected or disproven action after a meaningful attempt. Ambiguous and unattempted operations do not update learning counters.
 - Direct main commits: 56e097a52666ff7a2302c6dc27e44ea9380eaf14 (text preflight); 55766a522a93ebb54c9f2f74311a70cbf77ebe1f (screen-click preflight).
 - Source-level only; runtime tests/build remain intentionally unrun.
+
+
+## P0 continuation — current-app search preflight must not train a failed skill (2026-11-27)
+
+- Traced the current-app search branch in `VoiceTaskSearchHandler.executeCurrentAppSearch()` through `VoiceTaskPlanExecutor` and `VoiceTaskLifecycleManager.finish()`.
+- Found one remaining mismatch with the learning contract: when the active package was missing or no longer matched the task's expected package, the handler stopped before invoking the search adapter but passed `false` to `finish()`. That incorrectly recorded a failed search-skill observation for an action that never ran.
+- Changed this preflight branch to pass `null`. It now stops safely without training success or failure. Actual attempted search failures continue to use their existing failure/ambiguous handling.
+- Reviewed the message-send path at the same time: it verifies the exact text in the same package, consumes a one-shot send gate before dispatch, applies a cross-task duplicate guard, requires a new visible message match plus a cleared composer, and never retries an accepted-but-unconfirmed send. The `SendMessage` exclusion in the step-level duplicate guard is therefore not itself evidence of a duplicate-send defect; the dedicated one-shot gate is the relevant protection.
+- Commit: `726e92879080d1545f1a718f7192203b1524748b`.
+- Verification boundary: the changed handler was committed to `main` and is being re-fetched for source inspection. No Gradle build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
