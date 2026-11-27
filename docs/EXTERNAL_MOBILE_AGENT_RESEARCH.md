@@ -219,3 +219,38 @@ Additional community and practitioner references reviewed for SAHAB's asset-mana
 - Model-fit estimates must include runtime overhead and context/KV cache; file-size-only selection is unsafe.
 - Keep the first backend narrow and benchmarked. A multi-runtime catalog can be a later extension, not a first integration.
 - Hybrid search is not a mandate to bundle a native vector extension. FTS5 remains the portable baseline until Android ABI, licensing and maintenance costs are measured.
+
+
+## Independent Android agent, inference and transfer references — 2026-11-27 (continued)
+
+The following non-official projects and practitioner resources were reviewed as additional design comparisons. They are research inputs only; no dependency or code was copied into SAHAB. Check the current source, license, maintenance and device evidence before reuse.
+
+130. [TurboDownloader](https://github.com/Rarestardev/TurboDownloader) — Kotlin download manager with persisted progress, pause/resume and foreground notifications; compare its state ownership and merge safety.
+131. [Downpour](https://github.com/AlirezaJavan/Downpour) — coroutine-first Android downloader with process-death and network-change recovery; compare its persistent queue and cancellation rules.
+132. [SQLite RAG](https://github.com/sqliteai/sqlite-rag) — FTS5/vector hybrid retrieval and reciprocal-rank fusion; use as a comparison, not a reason to add vector extensions prematurely.
+133. [OUCAI](https://github.com/ZalanLykos/OUCAI) — Android local LLM and vision-model inference; compare model/runtime separation.
+134. [XDM](https://github.com/itsolaph/xdm) — HTTP Range segmentation, persisted resume progress, and ETag/Last-Modified consistency checks.
+135. [forge-rag](https://github.com/blittlemore/forge-rag) — local hybrid retrieval with content-hash incremental indexing and SQLite FTS/vector stores.
+136. [OpenWeights](https://github.com/ExperimentalMachines/openweights) — device-fit model discovery and multi-runtime dispatch; compare fit disclosure and format boundaries.
+137. [Vireo Android](https://github.com/kareem1207/vireo-android) — model downloads with SHA-256, local RAG, thermal governor and benchmark evidence; compare resource gating.
+138. [OnDeviceAi](https://github.com/GeoSId/OnDeviceAi) — Android comparison harness for LiteRT and llama.cpp inference; compare controlled benchmark methodology.
+139. [SteadyFetch](https://github.com/void-memories/SteadyFetch) — Kotlin resumable transfer SDK with storage preflight and checksum validation; compare cancellation and error propagation.
+140. [LocalSLM](https://github.com/rushi-gulum/LocalSLM) — Android model manager, GGUF storage validation and background download architecture.
+141. [TinyAI](https://github.com/YashBhadange2006/TinyAI) — Android on-device inference using multiple local runtimes and model formats; compare capability routing.
+142. [MobileCore](https://github.com/Harzva/mobilecore) — app-private model placement, byte/hash verification, atomic promotion and runtime benchmark telemetry.
+143. [PrismLocal](https://github.com/gthgomez/PrismLocal) — JNI runtime, model lifecycle and memory/thermal governor boundaries.
+144. [Omni Android agent](https://github.com/stevancarlon/omni) — experimental Android computer-use agent built around Accessibility interaction; compare perception/action boundaries.
+145. [OfflineLLM](https://github.com/jegly/OfflineLLM) — local inference, model import and privacy-minimized diagnostics; compare explicit local-data handling.
+146. [VectorLite](https://github.com/kkokotero/VectorLite) — Android-first SQLite/vector platform; assess extension portability and maturity before adoption.
+147. [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse) — Android Accessibility plus screenshot-driven computer-use workflow; compare explicit confirmation gates.
+148. [PocketLlama](https://github.com/technobird22/llama-Android-example) — Kotlin/JNI llama.cpp example with backend and quantization benchmarking; treat as a proof of concept.
+149. [DownloadLib](https://github.com/jlcvp/DownloadLib) — Android download pause/resume and integrity verification for intermittent networks.
+150. [llama.kt](https://github.com/tensai-app/llama.kt) — Kotlin JNI binding for GGUF inference; compare the minimal native-runtime adapter surface.
+151. [Android local inference field notes](https://satz1483.github.io/posts/on-device-ai-android.html) — practitioner report on GGUF import, app-private storage and native integration pitfalls.
+
+### Implementation impact for the new preflight policy
+
+- Model download bytes are not a safe proxy for peak inference RAM. The caller must separately budget model weights, runtime allocations, context/KV cache and a safety reserve.
+- A resumed transfer should budget only remaining bytes, but a copy-based promotion must budget its extra duplicate space. A same-filesystem atomic rename can pass zero additional promotion-copy bytes.
+- Unknown storage or memory capacity must block automatic installation rather than silently treating unknown as sufficient.
+- Benchmark reports from emulators and other phones are not transferable as OnePlus 13 measurements; SAHAB must collect its own peak-memory and thermal evidence.
