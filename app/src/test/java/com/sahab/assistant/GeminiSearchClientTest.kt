@@ -137,6 +137,7 @@ class GeminiSearchClientTest {
     @Test
     fun malformedResponseDoesNotBecomeAnAnswer() {
         assertNull(GeminiSearchClient.parseResponse("{not-json"))
+        assertNull(GeminiSearchClient.parseResponse("""{"id":"response-without-steps"}"""))
         assertNull(GeminiSearchClient.parseResponse("""{"steps":"wrong-shape"}"""))
     }
 
