@@ -103,7 +103,8 @@ internal class ModelAssetHttpTransport(
             "Accept-Encoding" to "identity"
         )
         if (offset > 0L) {
-            val end = minOf(record.expectedBytes - 1L, offset + rangeChunkBytes - 1L)
+            val requestedLength = minOf(rangeChunkBytes, record.expectedBytes - offset)
+            val end = offset + requestedLength - 1L
             requestHeaders["Range"] = "bytes=$offset-$end"
             requestHeaders["If-Range"] = validator!!.usableIfRangeValue()!!
         }
