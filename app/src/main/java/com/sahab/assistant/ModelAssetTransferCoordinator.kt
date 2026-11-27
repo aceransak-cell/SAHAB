@@ -177,9 +177,31 @@ internal class ModelAssetTransferCoordinator internal constructor(
                     return failCurrent(current, "LOCAL_STORAGE_IO_FAILURE", requests, retries)
                 }
 
+                ModelAssetHttpTransport.Status.CHECKPOINT_NOT_COMMITTED -> {
+                    when (current.record.state) {
+                        ModelAssetTransferRecord.State.PAUSED ->
+                            return result(Status.PAUSED, response.reasonCode, current, requests, retries)
+                        ModelAssetTransferRecord.State.CANCELLED ->
+                            return result(Status.CANCELLED, response.reasonCode, current, requests, retries)
+                        else -> Unit
+                    }
+                    if (response.reasonCode == ModelAssetTransferCheckpointWriter.Status.REVISION_CONFLICT_ROLLED_BACK.name &&
+                        current.record.state == ModelAssetTransferRecord.State.DOWNLOADING
+                    ) {
+                        val reconciliation = runCatching { fileStore.reconcile(current.record) }.getOrNull()
+                        if (reconciliation in SAFE_RECONCILIATION_RESULTS) continue
+                    }
+                    return result(
+                        Status.MANUAL_REVIEW_REQUIRED,
+                        response.reasonCode,
+                        current,
+                        requests,
+                        retries
+                    )
+                }
+
                 ModelAssetHttpTransport.Status.OVERLONG_RESPONSE_BODY,
                 ModelAssetHttpTransport.Status.RESPONSE_REJECTED,
-                ModelAssetHttpTransport.Status.CHECKPOINT_NOT_COMMITTED,
                 ModelAssetHttpTransport.Status.REDIRECT_REJECTED -> {
                     if (current.record.state == ModelAssetTransferRecord.State.PAUSED ||
                         current.record.state == ModelAssetTransferRecord.State.CANCELLED
@@ -407,6 +429,11 @@ internal class ModelAssetTransferCoordinator internal constructor(
     ) = Result(status, reason, latest, requests, retries)
 
     companion object {
+        private val SAFE_RECONCILIATION_RESULTS = setOf(
+            ModelAssetFileStore.Reconciliation.MATCHED,
+            ModelAssetFileStore.Reconciliation.TRUNCATED_UNCOMMITTED_TAIL,
+            ModelAssetFileStore.Reconciliation.MISSING_AT_ZERO
+        )
         private const val DEFAULT_MAX_RETRIES = 3
         private const val MAX_RESTART_ATTEMPTS = 2
         private const val DEFAULT_MAX_HTTP_REQUESTS = 8_192
