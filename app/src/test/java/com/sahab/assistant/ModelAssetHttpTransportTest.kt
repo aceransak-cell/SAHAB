@@ -35,6 +35,7 @@ class ModelAssetHttpTransportTest {
 
         assertEquals(ModelAssetHttpTransport.Status.COMPLETE, result.status)
         assertEquals(5L, result.bytesCommitted)
+        assertEquals("\\"model-v1\\"", result.latest?.record?.validator?.etag)
         assertEquals("identity", connection.requestHeaders["Accept-Encoding"])
         assertFalse(connection.requestHeaders.containsKey("Range"))
         assertTrue(connection.disconnected)
@@ -180,7 +181,7 @@ class ModelAssetHttpTransportTest {
         current = transfer(expectedBytes = 5L)
         val connection = FakeConnection(
             code = 200,
-            headers = mapOf("Content-Length" to "5"),
+            headers = mapOf("Content-Length" to "5", "ETag" to "\\"model-v1\\""),
             payload = byteArrayOf(1, 2, 3)
         )
         val result = transport(FakeFactory(connection))
@@ -189,6 +190,7 @@ class ModelAssetHttpTransportTest {
         assertEquals(ModelAssetHttpTransport.Status.SHORT_RESPONSE_BODY, result.status)
         assertEquals(3L, result.bytesCommitted)
         assertEquals(3L, result.latest?.record?.downloadedBytes)
+        assertEquals("\\"model-v1\\"", result.latest?.record?.validator?.etag)
     }
 
     private fun transport(factory: FakeFactory) = ModelAssetHttpTransport(
