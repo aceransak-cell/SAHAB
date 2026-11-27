@@ -43,9 +43,7 @@ object SkillLearningPolicy {
         )
     }
 
-    /**
-     * Laplace-smoothed success estimate; avoids treating tiny samples as certainty.
-     */
+    /** Laplace-smoothed success estimate; avoids treating tiny samples as certainty. */
     fun confidence(successes: Int, failures: Int): Float {
         val safeSuccesses = successes.coerceAtLeast(0).toDouble()
         val safeFailures = failures.coerceAtLeast(0).toDouble()
@@ -85,5 +83,21 @@ object SkillLearningPolicy {
             confidence(safeSuccesses, safeFailures) <= 0.35f -> MIN_RETRY_BUDGET
             else -> 2
         }.coerceIn(MIN_RETRY_BUDGET, MAX_RETRY_BUDGET)
+    }
+}
+
+/**
+ * Prevents aggregate skill history from one app being reused for another app's
+ * starting screen. App-scoped evidence wins; missing app evidence stays neutral.
+ */
+internal object TaskRetryBudgetPolicy {
+    fun select(
+        hasAppScreenContext: Boolean,
+        appScopedRetryBudget: Int?,
+        aggregateRetryBudget: Int
+    ): Int = if (hasAppScreenContext) {
+        appScopedRetryBudget ?: 2
+    } else {
+        aggregateRetryBudget
     }
 }
