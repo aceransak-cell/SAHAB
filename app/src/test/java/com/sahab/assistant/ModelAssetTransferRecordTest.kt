@@ -102,8 +102,9 @@ class ModelAssetTransferRecordTest {
             3L,
             "NETWORK_TIMEOUT"
         )
-        val retry = failed.transitionTo(ModelAssetTransferRecord.State.QUEUED, 4L)
-        assertEquals(ModelAssetTransferRecord.State.QUEUED, retry.state)
+        val retry = failed.restartFromZero(4L, "RETRY_FROM_ZERO")
+        assertEquals(ModelAssetTransferRecord.State.PROBING, retry.state)
+        assertEquals(0L, retry.downloadedBytes)
     }
 
     @Test
@@ -112,11 +113,28 @@ class ModelAssetTransferRecordTest {
         assertThrows(IllegalArgumentException::class.java) {
             partial.transitionTo(ModelAssetTransferRecord.State.VERIFYING, 2L)
         }
-        val ready = record(state = ModelAssetTransferRecord.State.DOWNLOADING, downloaded = 1_000L)
+        val verifying = record(state = ModelAssetTransferRecord.State.DOWNLOADING, downloaded = 1_000L)
             .transitionTo(ModelAssetTransferRecord.State.VERIFYING, 2L)
-            .transitionTo(ModelAssetTransferRecord.State.READY_TO_INSTALL, 3L)
-        val installed = ready.transitionTo(ModelAssetTransferRecord.State.INSTALLED, 4L)
+        assertThrows(IllegalArgumentException::class.java) {
+            verifying.transitionTo(ModelAssetTransferRecord.State.READY_TO_INSTALL, 3L)
+        }
+        val ready = verifying.verifySha256("a".repeat(64), 3L)
+            .transitionTo(ModelAssetTransferRecord.State.READY_TO_INSTALL, 4L)
+        val installed = ready.transitionTo(ModelAssetTransferRecord.State.INSTALLED, 5L)
         assertEquals(ModelAssetTransferRecord.State.INSTALLED, installed.state)
+    }
+
+
+    @Test
+    fun digestMismatchFailsAndCannotBeInstalled() {
+        val verifying = record(state = ModelAssetTransferRecord.State.DOWNLOADING, downloaded = 1_000L)
+            .transitionTo(ModelAssetTransferRecord.State.VERIFYING, 2L)
+        val failed = verifying.verifySha256("b".repeat(64), 3L)
+        assertEquals(ModelAssetTransferRecord.State.FAILED, failed.state)
+        assertEquals("SHA256_MISMATCH", failed.failureCode)
+        assertThrows(IllegalArgumentException::class.java) {
+            failed.transitionTo(ModelAssetTransferRecord.State.INSTALLED, 4L)
+        }
     }
 
     @Test
