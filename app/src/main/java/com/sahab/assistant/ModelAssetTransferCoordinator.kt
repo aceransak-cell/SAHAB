@@ -99,12 +99,17 @@ internal class ModelAssetTransferCoordinator internal constructor(
                 return pauseCurrent(current, requests, retries)
             }
 
-            val response = httpTransport.download(
-                transfer = current,
-                sourceUrl = sourceUrl,
-                nowEpochMillis = nowEpochMillis(),
-                cancellation = cancellation
-            )
+            val response = try {
+                httpTransport.download(
+                    transfer = current,
+                    sourceUrl = sourceUrl,
+                    nowEpochMillis = nowEpochMillis(),
+                    cancellation = cancellation
+                )
+            } catch (_: Exception) {
+                current = loadTransfer(current.record.transferId) ?: current
+                return failCurrent(current, "TRANSFER_INTERNAL_OR_PERSISTENCE_FAILURE", requests, retries)
+            }
             requests += 1
             current = loadTransfer(current.record.transferId) ?: return result(
                 Status.STATE_CONFLICT, "TRANSFER_RECORD_DISAPPEARED", null, requests, retries
@@ -213,7 +218,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
             Status.STATE_CONFLICT, "CANCEL_REVISION_CONFLICT", loadTransfer(transferId), 0, 0
         )
         current = ModelAssetTransferStore.VersionedTransfer(cancelled, revision)
-        val deleted = fileStore.deletePartial(cancelled)
+        val deleted = runCatching { fileStore.deletePartial(cancelled) }.getOrDefault(false)
         return result(
             if (deleted) Status.CANCELLED else Status.MANUAL_REVIEW_REQUIRED,
             if (deleted) "TRANSFER_CANCELLED" else "CANCELLED_PARTIAL_CLEANUP_FAILED",
@@ -231,7 +236,9 @@ internal class ModelAssetTransferCoordinator internal constructor(
         val resetRevision = commitRecord(reset, current.revision) ?: return null
         var versioned = ModelAssetTransferStore.VersionedTransfer(reset, resetRevision)
 
-        when (fileStore.reconcile(reset)) {
+        val resetReconciliation = runCatching { fileStore.reconcile(reset) }.getOrNull()
+            ?: return null
+        when (resetReconciliation) {
             ModelAssetFileStore.Reconciliation.MATCHED,
             ModelAssetFileStore.Reconciliation.TRUNCATED_UNCOMMITTED_TAIL,
             ModelAssetFileStore.Reconciliation.MISSING_AT_ZERO -> Unit
@@ -319,8 +326,10 @@ internal class ModelAssetTransferCoordinator internal constructor(
         val revision = commitRecord(paused, current.revision) ?: return result(
             Status.STATE_CONFLICT, "PAUSE_REVISION_CONFLICT", loadTransfer(current.record.transferId), requests, retries
         )
-        val reconciliation = fileStore.reconcile(paused)
-        if (reconciliation == ModelAssetFileStore.Reconciliation.SHORTER_THAN_CHECKPOINT) {
+        val reconciliation = runCatching { fileStore.reconcile(paused) }.getOrNull()
+        if (reconciliation == ModelAssetFileStore.Reconciliation.SHORTER_THAN_CHECKPOINT ||
+            reconciliation == null
+        ) {
             return result(Status.MANUAL_REVIEW_REQUIRED, "PARTIAL_FILE_SHORTER_THAN_CHECKPOINT", 
                 ModelAssetTransferStore.VersionedTransfer(paused, revision), requests, retries)
         }
