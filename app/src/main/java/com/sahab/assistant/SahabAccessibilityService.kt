@@ -1571,6 +1571,9 @@ class SahabAccessibilityService : AccessibilityService() {
     fun screenContainsText(expected: String): Boolean =
         textEditingController.screenContainsText(expected)
 
+    fun visibleTextMatchCount(expected: String): Int? =
+        textEditingController.visibleTextMatchCount(expected)
+
     fun appendToFocusedField(value: String): Boolean =
         textEditingController.appendToFocusedField(value)
 
@@ -1985,6 +1988,7 @@ class SahabAccessibilityService : AccessibilityService() {
         ): UniversalInteractionResult? =
             instance?.typeIntoMessageFieldTransaction(value, expectedPackage)
         fun screenContainsText(expected: String): Boolean = instance?.screenContainsText(expected) ?: false
+        fun visibleTextMatchCount(expected: String): Int? = instance?.visibleTextMatchCount(expected)
         fun appendText(value: String): Boolean = instance?.appendToFocusedField(value) ?: false
         internal fun appendTextTransaction(
             value: String,
