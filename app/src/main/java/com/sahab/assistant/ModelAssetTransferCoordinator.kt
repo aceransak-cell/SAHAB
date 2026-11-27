@@ -189,7 +189,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
                         current.record.state == ModelAssetTransferRecord.State.DOWNLOADING
                     ) {
                         val reconciliation = runCatching { fileStore.reconcile(current.record) }.getOrNull()
-                        if (reconciliation in SAFE_RECONCILIATION_RESULTS) continue
+                        if (reconciliation != null && reconciliation in SAFE_RECONCILIATION_RESULTS) continue
                     }
                     return result(
                         Status.MANUAL_REVIEW_REQUIRED,
