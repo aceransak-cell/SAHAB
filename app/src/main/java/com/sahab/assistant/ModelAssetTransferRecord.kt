@@ -186,7 +186,8 @@ internal data class ModelAssetTransferRecord(
             state = State.PROBING,
             updatedAtEpochMillis = nowEpochMillis,
             failureCode = null,
-            lastResetReasonCode = reasonCode
+            lastResetReasonCode = reasonCode,
+            verifiedSha256 = null
         )
     }
 
