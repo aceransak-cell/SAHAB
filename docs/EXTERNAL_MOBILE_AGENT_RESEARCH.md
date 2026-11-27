@@ -404,3 +404,32 @@ The following 15 non-official projects were reviewed as additional comparison ma
 - Foreground execution and WorkManager are scheduling choices, not durability guarantees; persisted state and file reconciliation remain necessary after process death.
 - Keep the first implementation sequential and deterministic. Parallel range workers need per-segment durable checkpoints, validator consistency and a defined merge/verification stage.
 - Benchmark reports and declared device requirements are hypotheses until reproduced on the target OnePlus 13 / Android 16 hardware.
+
+
+## Independent Android agent and transfer-engine comparisons — 2026-11-27 (continued)
+
+The next 15 community repositories were reviewed for Android GUI-agent boundaries, local-model lifecycle, transfer recovery, execution ownership and action verification. They are research references only; SAHAB does not add their dependencies or copy their code.
+
+234. [Open Horizon](https://github.com/XYETHER/Open-Horizon) — local Android agent with a pinned GGUF runtime, resumable checksum-verified model retrieval and a restricted app-owned workspace; compare model provenance and workspace capability boundaries.
+235. [PrismLocal](https://github.com/gthgomez/PrismLocal) — local GGUF runtime with foreground service, JNI bridge, RAG and runtime resource governors; compare process ownership and model/runtime separation.
+236. [MobileCore](https://github.com/Harzva/mobilecore) — Android GGUF runtime, device-aware recommendations and measured benchmark reporting; compare evidence-based model fit instead of relying on file size.
+237. [Sibi Download Manager](https://github.com/espitman/sibi-download-manager) — Android Kotlin downloader with versioned SQLite metadata, bounded redirects, temporary files, queueing and retry controls; compare persistent state and destination reservation.
+238. [PocketLLM Lite](https://github.com/PocketLLM/pocketllm-lite) — local-first Android model catalog, verified downloads, voice/OCR packs and an explicit network policy gateway; compare provenance and network visibility.
+239. [Locus](https://github.com/springmusk026/locus) — Android local-first agent with selectable model/runtime setup and checksum/signing-aware app update checks; compare trust boundaries for downloadable artifacts.
+240. [LLMobi](https://github.com/12ziyad/llmobi) — Android local-model catalog with direct publisher-hosted weight downloads and per-model licensing; compare metadata-only catalogs and license separation.
+241. [OnDevice LLM](https://github.com/sebytzr16/on-device-llm) — Android/Windows local assistant with on-device voice, multiple agents and explicit network-use boundaries; compare modality/runtime capability gating.
+242. [Android Use](https://github.com/j0taaa/android-use) — native phone agent with sequential service ownership, structured observations, target revalidation and a durable action journal; compare action lifecycle and replay prevention.
+243. [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse) — Android Accessibility + screenshot agent with confirmation gates for payments, deletion and sending; compare high-risk action confirmation and mixed visual/semantic targeting.
+244. [Omni](https://github.com/stevancarlon/omni) — experimental Android computer-use agent using Accessibility with a self-hostable backend; compare screen-to-action feedback loops and backend boundary.
+245. [MagicPhone](https://github.com/fazakis/magicphone) — Android assistant with app allowlists, approvals, deterministic practice mode and app-specific playbooks; compare policy enforcement outside model output.
+246. [Closepaw](https://github.com/imoonkey/closepaw) — open-source Android phone-use agent; compare task execution and device-control workflow structure.
+247. [android-agent](https://github.com/Fox-Islam/android-agent) — Accessibility-based on-device Android agent with stepwise task execution and explicit limitations around secure screens and permission dialogs; compare fail-closed capability reporting.
+248. [PhoneClaw](https://github.com/meikis/phoneclaw-v2) — early Android phone agent with staged Accessibility tools and explicit feature status; compare capability maturity labels and avoiding claims for unfinished actions.
+
+### Design decisions informed by this comparison
+
+- Startup recovery now claims an interrupted SQLite row with compare-and-set before it mutates the partial file. This prevents a stale worker from successfully committing progress after recovery has claimed the record.
+- The scheduler runs once per app process on a dedicated background thread; SHA-256 over a large final asset never runs on the UI thread.
+- A final file is accepted only after exact size and SHA-256 checks, and only a READY_TO_INSTALL row can be reported as final-ready. Runtime activation remains a separate operation.
+- Invalid final files and state/file contradictions are surfaced for manual review; recovery does not silently delete them.
+- Model downloads, runtime activation and model-generated Android actions remain separate trust boundaries.
