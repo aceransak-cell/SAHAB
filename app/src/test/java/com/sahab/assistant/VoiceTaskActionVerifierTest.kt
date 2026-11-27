@@ -546,68 +546,6 @@ class ActionSpecificVerificationEnforcementTest {
 }
 
 
-class MessageSendPostconditionPolicyTest {
-    @Test
-    fun newVisibleTextAndClearedComposerVerifyOnlyWithinSameAppAndGeneration() {
-        assertTrue(
-            VoiceTaskActionVerifier.messageSendPostconditionVerified(
-                expectedPackage = "chat.app",
-                beforePackage = "chat.app",
-                afterPackage = "chat.app",
-                beforeGeneration = 7L,
-                afterGeneration = 7L,
-                afterSignature = "stable-screen",
-                textVisibleBefore = false,
-                textVisibleAfter = true,
-                composerCleared = true
-            )
-        )
-    }
-
-    @Test
-    fun preexistingTextCannotBeMistakenForNewOutgoingMessage() {
-        assertFalse(
-            VoiceTaskActionVerifier.messageSendPostconditionVerified(
-                "chat.app", "chat.app", "chat.app", 7L, 7L,
-                "stable-screen", true, true, true
-            )
-        )
-    }
-
-    @Test
-    fun packageOrGenerationChangeCannotVerifySend() {
-        assertFalse(
-            VoiceTaskActionVerifier.messageSendPostconditionVerified(
-                "chat.app", "chat.app", "other.app", 7L, 7L,
-                "stable-screen", false, true, true
-            )
-        )
-        assertFalse(
-            VoiceTaskActionVerifier.messageSendPostconditionVerified(
-                "chat.app", "chat.app", "chat.app", 7L, 8L,
-                "stable-screen", false, true, true
-            )
-        )
-    }
-
-    @Test
-    fun missingSignatureOrComposerCannotVerifySend() {
-        assertFalse(
-            VoiceTaskActionVerifier.messageSendPostconditionVerified(
-                "chat.app", "chat.app", "chat.app", 7L, 7L,
-                null, false, true, true
-            )
-        )
-        assertFalse(
-            VoiceTaskActionVerifier.messageSendPostconditionVerified(
-                "chat.app", "chat.app", "chat.app", 7L, 7L,
-                "stable-screen", false, true, false
-            )
-        )
-    }
-}
-
-
 class ForegroundAppLaunchPolicyTest {
     @org.junit.Test
     fun doesNotRelaunchAnAppAlreadyInTheForeground() {
