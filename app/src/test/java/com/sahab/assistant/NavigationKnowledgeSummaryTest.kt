@@ -184,6 +184,17 @@ class NavigationKnowledgeSummaryTest {
     }
 
     @Test
+    fun appScopedRecipeRejectsUnknownForegroundObservation() {
+        assertFalse(
+            NavigationRecipePolicy.isSingleAppSession(
+                "com.whatsapp",
+                listOf("com.whatsapp", ""),
+                "com.whatsapp"
+            )
+        )
+    }
+
+    @Test
     fun appScopedRecipeRejectsDifferentFinalPackageAndMissingStartPackage() {
         assertFalse(
             NavigationRecipePolicy.isSingleAppSession(
