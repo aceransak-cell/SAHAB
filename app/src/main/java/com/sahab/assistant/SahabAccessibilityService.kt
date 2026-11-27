@@ -355,11 +355,180 @@ class SahabAccessibilityService : AccessibilityService() {
         action: SahabCommand.Navigation,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        actionVerifier().verifyResult(
-            actionKind = UniversalInteractionAction.NAVIGATE,
-            delayMillis = 850L,
-            action = { performNavigation(action) },
-            callback = callback
+        val before = navigationDestinationSnapshot()
+        val expectedHomePackage = if (action == SahabCommand.Navigation.HOME) {
+            runCatching {
+                val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                packageManager.resolveActivity(homeIntent, 0)?.activityInfo?.packageName
+            }.getOrNull()
+        } else {
+            null
+        }
+        val accepted = performNavigation(action)
+        if (!accepted) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "GLOBAL_NAVIGATION_DISPATCH_REJECTED",
+                    action = UniversalInteractionAction.NAVIGATE
+                )
+            )
+            return
+        }
+
+        val deadline = SystemClock.uptimeMillis() + 2_500L
+        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
+        var previousStableKey: String? = null
+        var stableSamples = 0
+
+        fun finish(result: ActionVerificationResult) {
+            if (completed.compareAndSet(false, true)) callback(result)
+        }
+
+        val poll = object : Runnable {
+            override fun run() {
+                if (completed.get()) return
+                if (instance !== this@SahabAccessibilityService) {
+                    finish(
+                        VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = null,
+                            evidenceFresh = false,
+                            evidenceSource = ActionEvidenceSource.NONE,
+                            reasonCode = "NAVIGATION_SERVICE_REPLACED",
+                            action = UniversalInteractionAction.NAVIGATE
+                        )
+                    )
+                    return
+                }
+
+                val after = navigationDestinationSnapshot()
+                val reached = NavigationDestinationPostconditionPolicy.isReached(
+                    action = action,
+                    before = before,
+                    after = after,
+                    expectedHomePackage = expectedHomePackage
+                )
+                if (reached && after != null) {
+                    val stableKey = listOf(
+                        after.packageName,
+                        after.windowId,
+                        after.windowType,
+                        after.screenSignature
+                    ).joinToString("|")
+                    if (stableKey == previousStableKey) {
+                        stableSamples++
+                    } else {
+                        previousStableKey = stableKey
+                        stableSamples = 1
+                    }
+                    if (stableSamples >= 2) {
+                        finish(
+                            VoiceTaskActionVerifier.classify(
+                                actionAccepted = true,
+                                postconditionVerified = true,
+                                evidenceFresh = true,
+                                evidenceSource = ActionEvidenceSource.NAVIGATION_DESTINATION,
+                                reasonCode = when (action) {
+                                    SahabCommand.Navigation.HOME -> "NAVIGATION_HOME_DESTINATION_CONFIRMED"
+                                    SahabCommand.Navigation.BACK -> "NAVIGATION_BACK_DESTINATION_CONFIRMED"
+                                    SahabCommand.Navigation.RECENTS -> "NAVIGATION_RECENTS_DESTINATION_CONFIRMED"
+                                },
+                                action = UniversalInteractionAction.NAVIGATE
+                            )
+                        )
+                        return
+                    }
+                } else {
+                    previousStableKey = null
+                    stableSamples = 0
+                }
+
+                if (SystemClock.uptimeMillis() >= deadline) {
+                    finish(
+                        VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = null,
+                            evidenceFresh = after != null,
+                            evidenceSource = if (after != null) {
+                                ActionEvidenceSource.NAVIGATION_DESTINATION
+                            } else {
+                                ActionEvidenceSource.NONE
+                            },
+                            reasonCode = when (action) {
+                                SahabCommand.Navigation.HOME ->
+                                    if (expectedHomePackage.isNullOrBlank()) "NAVIGATION_HOME_LAUNCHER_UNRESOLVED"
+                                    else "NAVIGATION_HOME_DESTINATION_NOT_CONFIRMED"
+                                SahabCommand.Navigation.BACK -> "NAVIGATION_BACK_DESTINATION_NOT_CONFIRMED"
+                                SahabCommand.Navigation.RECENTS -> "NAVIGATION_RECENTS_DESTINATION_NOT_CONFIRMED"
+                            },
+                            action = UniversalInteractionAction.NAVIGATE
+                        )
+                    )
+                    return
+                }
+
+                if (!scrollHandler.postDelayed(this, 150L)) {
+                    finish(
+                        VoiceTaskActionVerifier.classify(
+                            actionAccepted = true,
+                            postconditionVerified = null,
+                            evidenceFresh = false,
+                            evidenceSource = ActionEvidenceSource.NONE,
+                            reasonCode = "NAVIGATION_POSTCONDITION_SCHEDULING_FAILED",
+                            action = UniversalInteractionAction.NAVIGATE
+                        )
+                    )
+                }
+            }
+        }
+
+        if (!scrollHandler.postDelayed(poll, 180L)) {
+            finish(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = true,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "NAVIGATION_POSTCONDITION_SCHEDULING_FAILED",
+                    action = UniversalInteractionAction.NAVIGATE
+                )
+            )
+        }
+    }
+
+    private fun navigationDestinationSnapshot(): NavigationDestinationSnapshot? {
+        val activeWindow = runCatching { windows }
+            .getOrNull()
+            .orEmpty()
+            .asSequence()
+            .filter { it.isActive || it.isFocused }
+            .sortedWith(
+                compareByDescending<android.view.accessibility.AccessibilityWindowInfo> { it.isFocused }
+                    .thenByDescending { it.isActive }
+                    .thenByDescending { it.layer }
+            )
+            .firstOrNull()
+        val root = activeWindow?.let { runCatching { it.root }.getOrNull() }
+            ?: currentApplicationRoot()
+            ?: return null
+        val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val signature = ScreenFingerprint.create(root).takeIf { it.isNotBlank() } ?: return null
+        val window = activeWindow ?: runCatching { root.window }.getOrNull()
+        val windowId = window?.id ?: root.windowId
+        val windowType = window?.type
+            ?: runCatching { root.window?.type }.getOrNull()
+            ?: return null
+        return NavigationDestinationSnapshot(
+            packageName = packageName,
+            windowId = windowId,
+            windowType = windowType,
+            isActive = window?.isActive ?: true,
+            isFocused = window?.isFocused ?: true,
+            screenSignature = signature
         )
     }
 
