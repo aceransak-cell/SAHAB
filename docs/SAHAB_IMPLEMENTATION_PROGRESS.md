@@ -1141,3 +1141,41 @@ The eight phases are present in source and have dedicated pure/unit-test coverag
   - Appium troubleshooting documents the race between lookup and interaction, and why disabling idle waits can cause taps to land on the wrong UI: https://appium.github.io/appium-uiautomator2-driver/latest/troubleshooting/
 - Deliberate design choice: SAHAB does not copy Appium's private cache-reset mechanism or reflection into production. It uses public `AccessibilityNodeInfo.refresh()`, a fresh root, semantic identity, and a fail-closed dispatch gate. It also avoids a blanket idle wait in the live voice path because it would add latency and can stall on continuously animated interfaces.
 - Verification boundary: the three async paths, policy and regression-test source were written to `main` and re-fetched from GitHub. No Gradle build, unit tests, lint, APK install, or OnePlus 13 runtime validation was run.
+
+
+## P0 continuation — remove stale send-verification test calls and align evidence research (2026-11-27)
+
+- Re-audited the current `main` source after the count-based send-verification change. The production API now requires before/after package, window ID, visible-text match counts, a fresh screen signature, and a cleared composer.
+- Found a leftover `MessageSendPostconditionPolicyTest` class that still called the removed generation/Boolean-based signature (`beforeGeneration`, `afterGeneration`, `textVisibleBefore`, `textVisibleAfter`). This was inconsistent with the current production method and could cause test-source compilation failure.
+- Removed only that obsolete test class. The newer `sendPostconditionRequiresANewVisibleMessageNodeAndAllowsRepeatedIdenticalText` test remains and covers count growth, repeated identical messages, unchanged/decreased counts, incomplete trees, package/window mismatch, missing signature, and uncleared composer.
+- Important limitation retained: `visibleTextMatchCount` currently counts leaf-most visible text matches, not a proven chat-bubble role. A matching text node plus composer clearing and same-window evidence is still weaker than an app-specific message-row semantic marker. Do not interpret this as proof of message delivery; a later refinement should use reliable collection-item/container metadata where exposed and fail closed where it is not.
+- No build or test command was run. The change removes an obsolete source-level test invocation, but compile status remains unverified until the user explicitly authorizes a build/test run.
+
+### External engineering research — 16 non-Android-platform sources
+
+The following sources were reviewed for locator stability, hierarchy interpretation, UI synchronization, device variability, and postcondition design. They are independent vendor/project documentation rather than Android platform documentation; they inform design choices but do not prove SAHAB runtime behavior.
+
+1. Sauce Labs — accessibility IDs map to Android content descriptions and are preferred when unique: https://docs.saucelabs.com/mobile-apps/automated-testing/appium/configuration/
+2. BrowserStack — prefer accessibility IDs/resource IDs over positional XPath and wait for explicit state transitions: https://www.browserstack.com/docs/app-automate/appium/stability-best-practices
+3. Detox — prefer unique identifiers over text/index matching; its synchronization model explains why arbitrary sleeps are weak: https://wix.github.io/Detox/docs/api/matchers/ and https://wix.github.io/Detox/docs/articles/how-detox-works/
+4. Kobiton — Appium-based end-to-end testing and accessibility validation workflows: https://docs.kobiton.com/automation-testing/
+5. Perfecto — object trees expose resource IDs, package, class, bounds and hierarchy, while alignment can be imperfect: https://help.perfecto.io/perfecto-help/content/perfecto/ide/scriptless-mobile-object-spy.htm
+6. Katalon — build a real mobile journey and assert outcomes, not merely replay interactions: https://docs.katalon.com/katalon-studio/get-started/quick-start-guide-for-mobile-testing
+7. HeadSpin — real-device Android testing and integration with Appium/ADB are relevant to OEM-specific validation: https://www.headspin.io/solutions/android-app-testing
+8. NetEase Airtest/Poco — inspect Android native UI trees, use attribute/relative selectors, and account for OEM background-service restrictions; its FAQ specifically notes device-specific OnePlus service behavior: https://airtest.doc.io.netease.com/en/tutorial/5_Android_automated_testing_two/ and https://airtest.doc.io.netease.com/en/IDEdocs/poco_framework/3_UI_script/
+9. Appium — ecosystem and locator tooling provide a cross-framework reference for selector trade-offs: https://appium.io/docs/en/latest/ecosystem/tools/
+10. Applitools — visual checkpoints complement semantic hierarchy evidence when validating screen changes: https://www.applitools.com/docs/eyes/getting-started/writing-tests
+11. Robot Framework — AppiumLibrary documents reusable cross-platform interaction keywords: https://docs.robotframework.org/docs/different_libraries/appium
+12. OWASP MASTG — Maestro reads Android UI through the accessibility framework, so hierarchy coverage is limited to exposed attributes: https://mas.owasp.org/MASTG/tools/generic/MASTG-TOOL-0154/
+13. Google ARTEMIS project — combines live hierarchy/OCR/screenshot observations with pre-execution checks and post-action verification: https://github.com/google/artemis
+14. Droidrun Mobilerun — combines accessibility trees and screenshots for agent-driven mobile workflows: https://github.com/droidrun/mobilerun
+15. noqa mobile testing — demonstrates an inspect → act → verify loop on connected real devices: https://github.com/noqa-ai/noqa
+16. TestSigma — ranks accessibility ID ahead of XPath for Android element location and describes recorder-based element inspection: https://testsigma.com/docs/v2/application-types/mobile/create-android-test-case/
+
+### Design consequences for SAHAB
+
+- Keep the production action path grounded in live Accessibility nodes; do not copy test-framework private APIs or rely on positional XPath/index selectors.
+- Use semantic identifiers and stable resource IDs when available; use text only with package/window/context constraints and uniqueness checks.
+- Treat UI hierarchy and screenshots as complementary observations, not interchangeable proof. If the hierarchy does not expose a reliable message-row/container signal, report the send result as ambiguous rather than inventing a bubble classification.
+- Use explicit postconditions and bounded observation instead of arbitrary sleeps. A stable screen or visible message node confirms only local UI state, never remote delivery/read status.
+- The 16 sources above are supplemental engineering references. Official Android API contracts remain authoritative for platform behavior.
