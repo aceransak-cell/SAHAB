@@ -25,6 +25,9 @@ data class InstalledSahabApp(
  * It never requests QUERY_ALL_PACKAGES and never substitutes a browser for an app.
  */
 object AppCatalog {
+    /** Read-only OEM and default-launcher fingerprint for diagnostics/capability gating. */
+    internal fun deviceProfile(context: Context): OemDeviceProfile = OemDeviceProfile.read(context)
+
     fun installedApps(context: Context): List<InstalledSahabApp> {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         if (launcherApps != null) {
