@@ -13,15 +13,17 @@ import java.util.Locale
  * outside the untrusted catalog itself.
  */
 internal class ModelAssetSourceResolver(
-    private val allowedSourceHosts: Set<String>
+    allowedSourceHosts: Set<String>
 ) {
+    private val normalizedAllowedSourceHosts = allowedSourceHosts.map { it.lowercase(Locale.ROOT) }.toSet()
     data class ResolvedSource internal constructor(
         val asset: ModelAssetManifest.Asset,
-        val sourceUrl: String
+        val sourceUrl: String,
+        val allowedHosts: Set<String>
     )
 
     init {
-        require(allowedSourceHosts.isNotEmpty()) { "At least one trusted source host is required" }
+        require(normalizedAllowedSourceHosts.isNotEmpty()) { "At least one trusted source host is required" }
         require(allowedSourceHosts.all(::isValidHost)) { "Invalid trusted source host" }
     }
 
@@ -60,11 +62,15 @@ internal class ModelAssetSourceResolver(
         require(uri.port == -1 || uri.port == 443) {
             "ASSET_SOURCE_PORT_NOT_ALLOWED"
         }
-        require(host in allowedSourceHosts) {
+        require(host in normalizedAllowedSourceHosts) {
             "ASSET_SOURCE_HOST_NOT_ALLOWLISTED"
         }
 
-        return ResolvedSource(asset = asset, sourceUrl = asset.sourceUrl)
+        return ResolvedSource(
+            asset = asset,
+            sourceUrl = asset.sourceUrl,
+            allowedHosts = normalizedAllowedSourceHosts
+        )
     }
 
     companion object {
