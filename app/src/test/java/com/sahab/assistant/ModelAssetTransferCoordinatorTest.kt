@@ -131,6 +131,36 @@ class ModelAssetTransferCoordinatorTest {
     }
 
     @Test
+    fun capsRepeatedRestartWhenServerNeverProvidesAResumeValidator() {
+        val payload = byteArrayOf(1, 2, 3, 4, 5)
+        current = transfer(
+            payload,
+            downloadedBytes = 2L,
+            validator = ModelAssetTransferPolicy.Validator(etag = "\"initial-v1\"")
+        )
+        fileStore.partialFile(current.record).writeBytes(payload.copyOfRange(0, 2))
+        val rejectedRange = FakeConnection(416)
+        val shortFullA = FakeConnection(
+            200,
+            mapOf("Content-Length" to "5"),
+            payload.copyOfRange(0, 2)
+        )
+        val shortFullB = FakeConnection(
+            200,
+            mapOf("Content-Length" to "5"),
+            payload.copyOfRange(0, 2)
+        )
+        val result = coordinator(
+            FakeFactory(rejectedRange, shortFullA, shortFullB)
+        ).downloadAndVerify(current, "https://models.example/model.bin")
+
+        assertEquals(ModelAssetTransferCoordinator.Status.RETRIES_EXHAUSTED, result.status)
+        assertEquals("RESTART_ATTEMPTS_EXHAUSTED", result.reasonCode)
+        assertEquals(ModelAssetTransferRecord.State.PAUSED, result.latest?.record?.state)
+        assertEquals(3, result.httpRequests)
+    }
+
+    @Test
     fun cancellationBeforeRequestPersistsPausedStateWithoutDeletingCheckpoint() {
         val payload = byteArrayOf(1, 2, 3, 4)
         current = transfer(payload, downloadedBytes = 2L)
