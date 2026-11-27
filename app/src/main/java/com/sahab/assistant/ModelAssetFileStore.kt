@@ -44,6 +44,21 @@ internal class ModelAssetFileStore internal constructor(
         SHORTER_THAN_CHECKPOINT
     }
 
+    /**
+     * Startup result across the SQLite row and both possible on-disk names.
+     * A valid final file is authoritative only after its size and manifest
+     * digest are rechecked. An invalid final file is never silently deleted.
+     */
+    enum class StartupReconciliation {
+        VERIFIED_FINAL_PRESENT,
+        VERIFIED_FINAL_AND_PARTIAL_PRESENT,
+        INVALID_FINAL_PRESENT,
+        PARTIAL_MATCHED,
+        PARTIAL_TRUNCATED_UNCOMMITTED_TAIL,
+        PARTIAL_MISSING_AT_ZERO,
+        PARTIAL_SHORTER_THAN_CHECKPOINT
+    }
+
     data class AppendResult(
         val downloadedBytes: Long,
         val bytesWritten: Long
@@ -99,6 +114,41 @@ internal class ModelAssetFileStore internal constructor(
             downloadedBytes = currentLength + written,
             bytesWritten = written
         )
+    }
+
+
+    /**
+     * Reconciles startup state after process death, including the window where
+     * ATOMIC_MOVE completed but the caller did not get to finish its workflow.
+     *
+     * A valid final file remains READY_TO_INSTALL; promotion is not installation.
+     * If both names exist, the verified final file wins but the partial is kept
+     * for explicit cleanup after the caller has committed its metadata decision.
+     */
+    @Synchronized
+    fun reconcileStartup(record: ModelAssetTransferRecord): StartupReconciliation {
+        val finalFile = installedFile(record)
+        if (finalFile.exists()) {
+            val valid = finalFile.isFile &&
+                finalFile.length() == record.expectedBytes &&
+                calculateSha256ForPromotion(finalFile)
+                    .equals(record.expectedSha256, ignoreCase = true)
+            if (!valid) return StartupReconciliation.INVALID_FINAL_PRESENT
+            return if (partialFile(record).exists()) {
+                StartupReconciliation.VERIFIED_FINAL_AND_PARTIAL_PRESENT
+            } else {
+                StartupReconciliation.VERIFIED_FINAL_PRESENT
+            }
+        }
+
+        return when (reconcile(record)) {
+            Reconciliation.MATCHED -> StartupReconciliation.PARTIAL_MATCHED
+            Reconciliation.TRUNCATED_UNCOMMITTED_TAIL ->
+                StartupReconciliation.PARTIAL_TRUNCATED_UNCOMMITTED_TAIL
+            Reconciliation.MISSING_AT_ZERO -> StartupReconciliation.PARTIAL_MISSING_AT_ZERO
+            Reconciliation.SHORTER_THAN_CHECKPOINT ->
+                StartupReconciliation.PARTIAL_SHORTER_THAN_CHECKPOINT
+        }
     }
 
     /**
