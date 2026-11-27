@@ -120,7 +120,12 @@ internal object ModelAssetManifest {
             }
         } else null
 
-        val modalitiesArray = item.optJSONArray("modalities") ?: JSONArray()
+        val modalitiesArray = if (item.has("modalities") && !item.isNull("modalities")) {
+            item.optJSONArray("modalities")
+                ?: throw IllegalArgumentException("modalities must be an array")
+        } else {
+            JSONArray()
+        }
         require(modalitiesArray.length() <= 16) { "Too many modalities" }
         val modalities = (0 until modalitiesArray.length()).map { i ->
             val rawValue = modalitiesArray.opt(i)
