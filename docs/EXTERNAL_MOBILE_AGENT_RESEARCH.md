@@ -620,3 +620,48 @@ The following 15 additional GitHub projects were checked against the existing in
 - Source hosts are exact allowlist entries, not suffix/wildcard matches. The same allowlist must constrain every redirect hop, not just the first URL.
 - Signed query parameters may be necessary for CDN delivery, but the resolved URL remains in memory only for the active transfer. Never persist it in SQLite, JobInfo, notifications or logs.
 - Keep runtime format/capability claims distinct from file integrity: a matching SHA-256 proves byte identity, not that the model is compatible, safe to load, licensed for the intended use, or within device RAM.
+
+
+## OnePlus / OxygenOS and independent Android automation source review — 2026-11-28
+
+This pass deliberately separates OEM-specific implementation evidence from portable Android patterns. The sources below are research targets, not dependencies. A repository search result establishes that a repository exists; it does not establish that its implementation is mature, safe, licensed for reuse, or compatible with SAHAB.
+
+### OnePlus / OxygenOS community implementations
+
+85. [Oxygen Customizer](https://github.com/DHD2280/Oxygen-Customizer) — community OxygenOS customizer. README and project site describe System UI, launcher, notifications, gestures, and feature-specific toggles. Its Root + LSPosed requirement is a hard boundary: study feature decomposition and OEM-version gating, but do not transplant its privileged hooks into SAHAB.
+86. [OnePlusPlusLauncher](https://github.com/oenderg/OnePlusPlusLauncher) — focused libxposed module for OnePlus System Launcher. README specifies a narrow launcher build target and describes search autofocus, Enter-to-launch, fuzzy matching, and independent toggles. Study exact-version guards, preservation of native ranking/aliases, and keyboard focus handling; SAHAB must use public Android APIs and graceful fallback.
+87. [OPLongshotXposed](https://github.com/Noisyfox/OPLongshotXposed) — legacy Xposed extension for OnePlus Longshot screenshot behavior. Historical compatibility example only; do not reuse without current API and license review.
+88. [OnePlusExtension](https://github.com/ttimasdf/OnePlusExtension) — older OxygenOS/HydrogenOS feature-extension project covering call recording, SMS classification and caller identification. Treat as legacy OEM integration evidence; its extracted companion APK dependencies and privileged assumptions are not suitable for direct adoption.
+89. [OS Updater](https://github.com/oxygen-updater/os-updater) — independent OPPO/OnePlus/realme update client. README distinguishes official distribution channels and identical source commits; useful for release provenance, device targeting and update-state UX, not as a source of firmware payloads.
+90. [OnePlus build properties](https://github.com/oxygen-updater/build-props) — community-maintained build.prop/getprop snapshots by device and region. Useful for building a read-only OEM/device compatibility matrix; never treat a property string alone as proof that a hidden system API is available.
+
+### Independent Android interaction and automation implementations
+
+91. [OpenRing](https://github.com/SunZhi-Will/OpenRing) — Kotlin on-device RPA built around AccessibilityService, with optional cloud or local model paths. README describes a no-root, no-PC execution model; inspect bounded workflows, local execution and explicit distinction between automation runtime and model provider.
+92. [OpenDroid](https://github.com/JMAN730/opendroid) — open-source autonomous Android agent. Repository README was inspected as a candidate; implementation maturity and real-device behavior still require code-level review.
+93. [Automatist Android](https://github.com/atj393/automatist-android) — mobile-first AI automation app with Kotlin/Compose and an Android 8+ target stated in its README. Compare how it packages phone-side workflows and exposes setup/permission requirements.
+94. [OpenTasker](https://github.com/SysAdminDoc/OpenTasker) — local-first Android automation project. Public project description emphasizes rule-based automation and encrypted local storage; inspect its task/context model and permission-minimizing approach before any reuse.
+95. [AutoInteraction Library](https://github.com/littleRich/AutoInteraction-Library) — candidate interaction abstraction/library discovered through GitHub repository search. Treat as an unreviewed lead until source files, license and maintenance are inspected.
+96. [VoiceTrigger](https://github.com/w568w/VoiceTrigger) — candidate voice-trigger implementation discovered through repository search. Review microphone lifecycle, wake/trigger policy, battery use and user-visible recording indicators before considering any pattern.
+97. [Android automation demo](https://github.com/Vampire427/android-automation-demo) — small sample candidate for comparing Android automation primitives; sample code is not production evidence.
+98. [Android accessibility automation](https://github.com/cal-ass/android-accessibility-automation) — candidate AccessibilityService automation repository discovered through GitHub search; inspect event filtering, stale-node handling and action verification before reuse.
+99. [OpenClaw Android](https://github.com/8crsk/openclaw-android) — Android agent candidate discovered through repository search; inspect execution boundaries and remote-control/data-flow assumptions before adoption.
+100. [Axon](https://github.com/magomedov-dev/axon) — Android automation/agent candidate discovered through repository search; inspect the actual source and license before drawing implementation conclusions.
+101. [Auto-clicker](https://github.com/RRNDev/auto-clicker) — candidate automation utility; useful only as a narrow comparison for gesture timing and cancellation, not as a task-planning architecture.
+
+### Engineering findings to carry into SAHAB
+
+- **OEM features are versioned capabilities, not universal Android behavior.** OnePlusPlusLauncher explicitly targets one launcher build. SAHAB should record manufacturer/model/API level and inspect installed package versions, then enable only capabilities whose public contract is confirmed. Unknown or changed versions must fall back to generic AccessibilityService behavior.
+- **Do not import root-only customization into an unrooted assistant.** Oxygen Customizer's documented Magisk/KernelSU/APatch + LSPosed requirement means its SystemUI hooks are outside SAHAB's normal permission model. No root request, hidden API hook, SystemUI injection, or boot-time module is justified by this research.
+- **Preserve OEM-native search behavior.** The launcher module's fuzzy title matching is additive to OnePlus aliases, pinyin and native ranking. SAHAB's app resolution should similarly rank package/activity evidence and user aliases without replacing verified system resolution with a brittle hard-coded list.
+- **Make interaction affordances independently controllable.** Feature-specific toggles are preferable to a single opaque “enhanced mode”; SAHAB should expose independent opt-ins for optional overlay, OCR fallback, learned shortcuts and automation continuation.
+- **Treat automation as an evidence loop.** OpenRing and the other agent candidates are prompts for reviewing observe → resolve → act → wait → reacquire → verify. Dispatch acceptance is not proof of completion; a stale AccessibilityNodeInfo must not be reused after a window or generation change.
+- **Keep voice capture lifecycle separate from task execution.** A voice-trigger source is not proof that always-on microphone capture is safe or battery-efficient. SAHAB must preserve explicit listening state, cancellation and OS-visible microphone behavior.
+- **Use build properties only as diagnostics.** A collected getprop value can help classify a device/ROM but cannot authorize a privileged operation or prove a component exists.
+- **No source is copied into SAHAB in this pass.** The next implementation should be based on a specific inspected call path, compatible license, tests and a public Android API—not on a README feature list.
+
+### Review status
+
+- README/source-level review completed for Oxygen Customizer, OnePlusPlusLauncher, OS Updater, build-props, OPLongshotXposed, OnePlusExtension, OpenRing, OpenDroid and Automatist Android.
+- OpenTasker and the remaining automation candidates are recorded as discovery leads where this pass did not establish a complete source review. They must not be cited as implementation proof.
+- No dependency, root requirement, hidden API, Xposed hook, firmware payload or third-party binary was added to SAHAB.
