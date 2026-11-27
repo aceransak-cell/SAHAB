@@ -103,10 +103,11 @@ internal class VoiceTaskLifecycleManager(
         if (succeeded != null) {
             SkillMemory.recordOutcome(context, session.learningSkillId, succeeded)
 
-            // A recipe is app-scoped only when the task began and ended in the
-            // same foreground package and a structural (text-free) fingerprint
-            // was available before execution. Cross-app tasks remain in the
-            // existing aggregate skill memory until step-level evidence exists.
+            // A recipe is app-scoped only when the executor confirms that
+            // every observed step boundary and the terminal state stayed in the
+            // starting foreground package, with a structural (text-free)
+            // fingerprint available before execution. Cross-app tasks remain in
+            // aggregate skill memory until per-app step evidence exists.
             val finalPackage = SahabAccessibilityService.currentPackage().orEmpty()
             if (
                 allowAppScopedRecipe &&
