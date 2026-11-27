@@ -478,3 +478,19 @@ The current implementation is intentionally limited to the message-send path. It
 - [ ] No build or tests were run for this checkpoint.
 
 **Boundary:** source currently contains the pure preflight and HTTP response policies. It does not yet contain a production downloader, persisted transfer queue, file writer, checksum installer, model weights, or inference runtime.
+
+## Model asset transfer lifecycle checkpoint — 2026-11-27
+
+- [x] Add a pure immutable transfer record with manifest identity, expected size and SHA-256, byte progress, remote validator, lifecycle state, timestamp and stable failure/reset reason codes.
+- [x] Define explicit legal transitions and reject progress outside DOWNLOADING, backward progress, byte overflow, time regression and verification before the exact expected byte count.
+- [x] Recover PROBING, DOWNLOADING and VERIFYING records to PAUSED after process death; mark them for remote/partial-file revalidation instead of blindly replaying an in-flight write.
+- [x] Clear the old byte offset and validator when a remote object changes or resume must restart from zero.
+- [x] Add pure unit-test coverage for lifecycle transitions, progress invariants, process-death recovery, restart reset, terminal states and verification gates.
+- [ ] Add a durable private persistence adapter and transactional schema migration; this checkpoint is a model/policy only and does not yet write metadata to disk.
+- [ ] Implement HTTP transport, partial-file byte-count enforcement, checkpoint ordering, bounded retry/backoff and cancellation-safe writes.
+- [ ] Implement streaming SHA-256 verification, fsync/atomic app-private promotion and crash-safe reconciliation of temp/final files.
+- [ ] Select Android 16 execution mechanism (user-initiated data transfer job vs foreground service vs WorkManager) based on the actual user-visible transfer flow and target-SDK constraints.
+- [ ] Add local HTTP integration tests for range resume, ignored Range, validator changes, truncated bodies, process interruption and checksum mismatch.
+- [ ] Run the manual compile/test/device acceptance gate only when explicitly requested.
+
+Research supplement: docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md, references 167–185. These are non-official comparison leads, not adopted dependencies. Android's current guidance notes that long-running WorkManager workers can consume job quota on Android 16 and recommends considering user-initiated data transfer jobs for user-triggered transfers.
