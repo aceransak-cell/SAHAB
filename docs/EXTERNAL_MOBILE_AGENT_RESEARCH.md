@@ -529,3 +529,35 @@ The following 15 additional community repositories were inspected at their READM
 - A body/storage IOException is surfaced separately from connection-establishment failure; no exception message, URL, query string, or response body is logged.
 - JVM test source now covers full 200 transfer, exact 206 resume, HTTPS downgrade rejection, malformed Content-Length rejection, and overlong response detection. These tests have not been executed.
 - No build, test, lint, GitHub Actions, live network request or device validation was run in this increment.
+
+
+## Independent download engines and on-device agent references — 2026-11-28 (coordinator/retry/cancel)
+
+The following 15 repositories were newly inspected at README level and checked against the existing index to avoid duplicate entries. They are comparative references, not dependencies. Older or small repositories are retained as historical design examples, not endorsements of production readiness.
+
+294. [Fetch](https://github.com/tonyofrancis/Fetch) — Android download manager with persistent requests, pause/resume, retries, grouping and pluggable HTTP downloaders; compare queue/state ownership and downloader adapters.
+295. [FileDownloader](https://github.com/lingochamp/FileDownloader) — multi-task Android download engine; compare task scheduling, per-task progress and file/network separation.
+296. [OkDownload](https://github.com/lingochamp/okdownload) — modular reliable Android download engine; compare block/task boundaries and storage/network abstractions.
+297. [RxDownload](https://github.com/ssseasonnn/RxDownload) — Kotlin/RxJava multi-thread downloader; compare progress observability and range scheduling, while avoiding its older Rx-specific coupling.
+298. [Android-Download-Component](https://github.com/xckevin/Android-Download-Component) — small HTTP(S) download component with pause/resume/cancel and observer-style progress; compare the minimal transport/control API.
+299. [Download Navi](https://github.com/TachibanaGeneralLaboratories/download-navi) — open-source Android download manager with hash calculation, background tasks, parallel parts and power/network controls; compare integrity checks and battery-aware scheduling.
+300. [PRDownloader](https://github.com/amitshekhariitbhu/PRDownloader) — Android pause/resume downloader; compare simple task APIs and failure callbacks, not its older dependency assumptions.
+301. [Umeng Android Download Manager](https://github.com/umeng/android_download_manager) — historical Android multi-thread/broken-point-resume implementation; use only for protocol and segmented-file study, not modern platform lifecycle guidance.
+302. [Android-Download-Manager by eriffanani](https://github.com/eriffanani/Android-Download-Manager) — compact Android/Kotlin downloader library; compare the small public API surface and implementation size.
+303. [FT Downloader](https://github.com/Foysalofficial/FT-Downloader) — Android pause/resume/cancel downloader with callbacks; README reuses PRDownloader artwork, so treat implementation independence and code provenance as unverified until source diff review.
+304. [Maglev](https://github.com/Kaos599/Maglev) — open-source Android download/torrent client; compare user-visible download state, transfer controls and integrity UX, not its unrelated torrent/media features.
+305. [Hey Mike](https://github.com/Yoni-Raich/hey-mike) — Android on-device phone agent with visible task execution; compare interruption controls and transparent task progress.
+306. [PocketPilot](https://github.com/muhammadusama96/PocketPilot) — on-device-first Android agent; compare local privacy boundary and task memory claims against concrete source behavior.
+307. [Stitch](https://github.com/thekhalidsha/stitch) — Android assistant that operates the phone through natural-language tasks; compare agent orchestration and user-facing control.
+308. [codai phone](https://github.com/codai-ro/codai-phone) — Android phone-use assistant; compare cross-app task framing and execution architecture.
+
+### Coordinator implementation notes
+
+- Added `ModelAssetCancellationToken`: cancellation listeners are race-safe and invoked once; the active HTTPS connection registers `disconnect()` so a blocked body read can be interrupted without interrupting an unrelated thread.
+- Added `ModelAssetTransferCoordinator`: one owner drives sequential range requests from the latest SQLite revision, handles a 200/206 response, and never starts a second writer from a stale checkpoint.
+- HTTP 408, 429 and 5xx are retryable; connection/read interruptions and truncated response bodies are retryable. Retry-After accepts bounded delta-seconds or an RFC-1123 date; otherwise an exponential delay is used (default 1s, 2s, 4s; three retries, max backoff 30s).
+- HTTP 416, changed validators, ignored ranges and changed remote sizes trigger a CAS reset to PROBING, truncate/delete the old partial file, then restart with a fresh full GET. This is a safe full-body restart, not a HEAD probe.
+- Cooperative cancellation pauses and reconciles the partial file to the last durable SQLite offset. Explicit `cancel()` transitions to CANCELLED and deletes the partial file; it accepts the same cancellation token so the active connection can be disconnected first.
+- After the full expected byte count is committed, the coordinator transitions to VERIFYING, recalculates SHA-256 from the private partial file, and only then commits READY_TO_INSTALL. It does not promote or activate the asset.
+- Test source covers Retry-After seconds/date, retry after a truncated response, HTTP 416 reset/restart, explicit cancellation, cancellation of an opened connection, and SHA-256 gating. Tests have not been run.
+- Remaining gaps: durable scheduler/foreground user-initiated transfer integration, redirect loop/limit tests, timeout/disk-full/process-death tests, cancellation during a live multi-checkpoint stream with real storage, and device acceptance.
