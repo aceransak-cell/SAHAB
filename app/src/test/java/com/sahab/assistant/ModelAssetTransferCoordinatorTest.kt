@@ -48,6 +48,60 @@ class ModelAssetTransferCoordinatorTest {
     }
 
     @Test
+    fun honorsHttpDateRetryAfterWithinBoundedCoordinatorLoop() {
+        val payload = byteArrayOf(2, 4, 6)
+        current = transfer(payload)
+        val throttled = FakeConnection(
+            429,
+            mapOf("Retry-After" to "Thu, 01 Jan 1970 00:00:02 GMT")
+        )
+        val complete = FakeConnection(
+            200,
+            mapOf("Content-Length" to "3", "ETag" to "\"retry-v1\""),
+            payload
+        )
+        var waitedMillis = -1L
+        val result = coordinator(
+            FakeFactory(throttled, complete),
+            wait = { delay, _ -> waitedMillis = delay; true }
+        ).downloadAndVerify(current, "https://models.example/model.bin")
+
+        assertEquals(ModelAssetTransferCoordinator.Status.READY_TO_INSTALL, result.status)
+        assertEquals(1_900L, waitedMillis)
+        assertEquals(2, result.httpRequests)
+    }
+
+    @Test
+    fun resumesAfterTruncatedBodyInsteadOfFailingTheTransfer() {
+        val payload = byteArrayOf(10, 20, 30, 40, 50, 60)
+        current = transfer(payload)
+        val truncated = FakeConnection(
+            200,
+            mapOf("Content-Length" to "6", "ETag" to "\"stable-v1\""),
+            payload.copyOfRange(0, 3)
+        )
+        val resumed = FakeConnection(
+            206,
+            mapOf(
+                "Content-Length" to "3",
+                "Content-Range" to "bytes 3-5/6",
+                "ETag" to "\"stable-v1\""
+            ),
+            payload.copyOfRange(3, 6)
+        )
+        val factory = FakeFactory(truncated, resumed)
+        val result = coordinator(factory).downloadAndVerify(
+            current,
+            "https://models.example/model.bin"
+        )
+
+        assertEquals(ModelAssetTransferCoordinator.Status.READY_TO_INSTALL, result.status)
+        assertEquals(2, result.httpRequests)
+        assertEquals("bytes=3-5", factory.connections[1].requestHeaders["Range"])
+        assertEquals(payload.toList(), fileStore.partialFile(current.record).readBytes().toList())
+    }
+
+    @Test
     fun restartsRejected416RangeFromZeroBeforeRequestingFullBody() {
         val payload = byteArrayOf(1, 3, 5, 7, 9)
         current = transfer(
