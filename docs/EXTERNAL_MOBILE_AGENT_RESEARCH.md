@@ -54,6 +54,10 @@ This is a research index for engineering comparison, not a dependency list and n
 37. [DroidTask / GUI-agent evaluation tables](https://aclanthology.org/2025.emnlp-main.1346.pdf) — comparative task/action metrics.
 38. [Phone GUI-agent benchmark review](https://openreview.net/pdf/f6d3034cfa1948967181ce02e0c2c787face7f0d.pdf) — dimensions such as completion awareness, action quality and efficiency.
 
+39. [AgenticMart mobile-agent catalog](https://agenticmart.org/mobile-agents) — third-party directory comparing community phone agents and MCP servers; use it to discover candidates, then verify every claim against the actual repository.
+40. [Repoworthy: Mika project profile](https://repoworthy.com/mika) — independent project-health and activity snapshot; treat popularity/activity metrics as time-sensitive metadata.
+41. [Olud: Mika project profile](https://olud.ai/project/wangzan101-mika.html) — independent project summary and language/license metadata; verify current details at the upstream repository.
+
 ## How SAHAB should use these sources
 
 - Treat external code as untrusted input. Read the license, inspect dependencies, and review the exact implementation before adapting anything.
