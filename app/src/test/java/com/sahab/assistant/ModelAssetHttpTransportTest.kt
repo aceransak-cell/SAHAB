@@ -125,6 +125,72 @@ class ModelAssetHttpTransportTest {
         assertEquals(3L, result.bytesCommitted)
     }
 
+    @Test
+    fun followsHttpsRedirectWithoutForwardingCredentialsOrCookies() {
+        current = transfer(expectedBytes = 5L)
+        val redirect = FakeConnection(
+            code = 302,
+            headers = mapOf("Location" to "https://cdn.example/model.bin")
+        )
+        val destination = FakeConnection(
+            code = 200,
+            headers = mapOf("Content-Length" to "5"),
+            payload = byteArrayOf(1, 2, 3, 4, 5)
+        )
+        val factory = FakeFactory(redirect, destination)
+        val result = transport(factory).download(current, "https://models.example/model.bin", 4L)
+
+        assertEquals(ModelAssetHttpTransport.Status.COMPLETE, result.status)
+        assertEquals(2, factory.opened.size)
+        assertEquals("https", factory.opened.last().scheme)
+        assertFalse(destination.requestHeaders.containsKey("Authorization"))
+        assertFalse(destination.requestHeaders.containsKey("Proxy-Authorization"))
+        assertEquals("", destination.requestHeaders["Cookie"])
+        assertTrue(redirect.disconnected)
+        assertTrue(destination.disconnected)
+    }
+
+    @Test
+    fun requestsRestartWhenResumeValidatorChanges() {
+        current = transfer(
+            expectedBytes = 5L,
+            downloadedBytes = 2L,
+            validator = ModelAssetTransferPolicy.Validator(etag = "\"model-v1\"")
+        )
+        fileStore.partialFile(current.record).writeBytes(byteArrayOf(1, 2))
+        val connection = FakeConnection(
+            code = 206,
+            headers = mapOf(
+                "Content-Length" to "3",
+                "Content-Range" to "bytes 2-4/5",
+                "ETag" to "\"model-v2\""
+            ),
+            payload = byteArrayOf(3, 4, 5)
+        )
+        val result = transport(FakeFactory(connection))
+            .download(current, "https://models.example/model.bin", 5L)
+
+        assertEquals(ModelAssetHttpTransport.Status.RESTART_REQUIRED, result.status)
+        assertEquals("REMOTE_VALIDATOR_CHANGED", result.reasonCode)
+        assertEquals(2L, fileStore.partialFile(current.record).length())
+    }
+
+    @Test
+    fun reportsShortBodyWithoutClaimingTransferComplete() {
+        current = transfer(expectedBytes = 5L)
+        val connection = FakeConnection(
+            code = 200,
+            headers = mapOf("Content-Length" to "5"),
+            payload = byteArrayOf(1, 2, 3)
+        )
+        val result = transport(FakeFactory(connection))
+            .download(current, "https://models.example/model.bin", 4L)
+
+        assertEquals(ModelAssetHttpTransport.Status.SHORT_RESPONSE_BODY, result.status)
+        assertEquals(3L, result.bytesCommitted)
+        assertEquals(3L, result.latest?.record?.downloadedBytes)
+    }
+
     private fun transport(factory: FakeFactory) = ModelAssetHttpTransport(
         checkpointWriter = writer(),
         connectionFactory = factory
