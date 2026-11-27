@@ -186,3 +186,30 @@ This pass adds independently maintained repositories discovered in current commu
 - **No external implementation or dependency was copied or added in this pass.** These sources expand the comparison set; license, maintenance, API compatibility and device behavior require separate review before any reuse.
 
 The benchmark now includes well over 15 non-official sites and repositories across its sections. The added projects are a research set, not a claim that SAHAB is functionally equivalent to them.
+
+## 10. Fresh mobile-agent and skill-learning comparison (2026-11-27)
+
+This review adds current open-source Android agents and a community-maintained comparison index. Project claims below come from public repository descriptions and are leads for source inspection, not proof of production reliability.
+
+| External project / site | Publicly described engineering pattern | SAHAB lesson to validate |
+|---|---|---|
+| https://github.com/kevinmetten/metten.ai | MobileClaw Android agent runtime combining Accessibility, screenshots, skill routing, task workspaces and an observe/reason/act/verify loop. | Compare skill routing and bounded observations; retain SAHAB's local permission and target gates. |
+| https://github.com/j0taaa/android-use | Native on-device agent with unique per-snapshot element references, target revalidation, sequential service ownership, budgets, pause/stop states and an action journal. | Compare ephemeral node handles, task cancellation, append-only action records and bounded execution budgets. |
+| https://github.com/coati-os/coati-agent | Android agent describing per-app manuals learned from verified observations and host-side completion checks. | Compare verified per-app memory and explicit completion checks; do not persist raw user content or trust unverified completion claims. |
+| https://github.com/ansaribilal14/jarvis | Local-first phone agent with observe-plan-act-verify, adaptive replanning and a skill builder with wait-for-element and per-action verification. | Compare skill authoring and recovery boundaries; learned workflows must be tested before promotion and every step must re-resolve its target. |
+| https://github.com/Bilal140202/MobileAgent | Kotlin-native agent using Accessibility snapshots, structured actions and a repeated observe/act loop. | Compare typed action schemas and perception/dispatch separation; add no generic model action without strict validation. |
+| https://github.com/outsidepro-arts/OAssist | Kotlin/Compose assistant with tool tiers, Accessibility, optional Shizuku/root, MCP, encrypted secrets and category-based approval gates. | Compare permission tiers and approval persistence; privileged actions must remain opt-in and independently scoped. |
+| https://github.com/cAN586/openring | Kotlin local RPA engine combining Accessibility parsing, action executor, intent router, script engine, scheduler, agent tools and local model adapter. | Compare deterministic workflow execution and scheduler ownership; cancel asynchronous work with its task generation. |
+| https://github.com/Fox-Islam/android-agent | Accessibility-based phone agent with semantic screen reading, bounded actions and explicit capability limitations for secure screens and permission dialogs. | Document unsupported surfaces honestly; do not claim universal control over FLAG_SECURE, system permission dialogs or locked screens. |
+| https://github.com/AwesomeCUA/Awesome-CUA-Accessibility/blob/main/docs/frameworks.md | Community-maintained index of mobile GUI-agent frameworks and research implementations, including AgentProg, AndroTMem, CHOP, MobileRL and SwitchMem. | Use as a discovery map for structured task memory and memory routing; inspect papers, code licenses and evaluation protocols independently. |
+| https://github.com/topics/android-automation | Community discovery index with recent Android automation and agent projects, including virtual-screen and Shizuku-backed experiments. | Discovery only; topic presence or update date does not establish maturity, safety or API compatibility. |
+
+### Specific learning-system comparison
+
+1. **A learned record is not yet a learned execution recipe.** SAHAB currently writes a privacy-minimized steps_json with an app/screen-scoped recipe, but the production read path uses fresh success/failure counters to choose a bounded retry budget. It does not yet load and replay or reorder steps_json. Field observations are a separate repeated-observation hint for editor discovery. Keep this distinction explicit in status reporting.
+2. **Do not replay old coordinates or node IDs.** Snapshot references reinforce that element handles belong to one observation. A future SAHAB recipe must store semantic action categories and discovery constraints, then resolve a fresh live node before every mutation.
+3. **Learning needs a promotion gate.** Verified outcomes, repeated evidence, freshness windows and app/screen scoping are safer than treating one successful gesture as a reusable skill. Failed, ambiguous, skipped and cancelled actions must not be mixed into one negative label.
+4. **Task ownership is part of correctness.** Pause, stop, cancellation, action budgets and append-only journals are execution invariants, not UI conveniences.
+5. **Unsupported surfaces must stay explicit.** Secure windows, permission prompts, lock-screen restrictions and OEM background limits cannot be generalized from one project's README to every Android device.
+
+No third-party source code, model weights, scripts or dependencies were copied into SAHAB in this review. License and maintenance review remains mandatory before reuse.
