@@ -410,3 +410,26 @@ Research update: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` now contains 63 number
 - [ ] Add independently verified per-step records before promoting cross-app workflows into reusable procedures.
 
 Rationale: a missing observation is not evidence that the foreground stayed in the original app. Learning fails closed rather than silently treating an incomplete execution trace as a single-app trace.
+
+
+## Scalable intelligence and optional 1 GB asset runtime — 2026-11-27
+
+Architecture decision: optional intelligence assets may occupy up to a configured 1 GB storage envelope, but the base APK and core executor remain small and usable without them. The 1 GB is not a RAM budget, model-size promise, or requirement to download every modality.
+
+- [x] Document separation between core execution, model runtime, perception/speech packs, reviewed knowledge packs, notebooks and diagnostics.
+- [x] Define a manifest-driven asset contract with version, byte length, SHA-256, provenance, license, runtime compatibility and resource estimates.
+- [x] Define resumable download/import, temporary files, integrity verification and atomic promotion as mandatory lifecycle rules.
+- [x] Record independent Android local-inference and model-lifecycle projects in the external research index.
+- [ ] Inventory current ml assets, formats, licenses, provenance, runtime and download code before adding model files.
+- [ ] Implement the asset manifest parser and strict validation.
+- [ ] Implement user-confirmed resumable model/pack download and import with checksum verification.
+- [ ] Add storage, RAM, thermal and ABI preflight; never infer runtime fit from file size alone.
+- [ ] Integrate one local inference backend behind a provider-neutral interface only after runtime/license/device comparison.
+- [ ] Keep model output limited to schema-validated plans; never grant a model direct Android action authority.
+- [ ] Add FTS-first knowledge retrieval and passage-verified citations before considering vector indexing.
+- [ ] Add a durable action journal with PREPARED/DISPATCHED/VERIFIED/FAILED/UNKNOWN states before any crash recovery or replay behavior.
+- [ ] Keep large models/corpora out of ordinary Git blobs; use versioned external assets and retain manifests/checksums in Git.
+- [ ] Validate manually on OnePlus 13 with measured cold load, latency, peak RAM, battery, thermal behavior, low-storage handling and process interruption.
+
+Detailed contract: docs/SAHAB_SCALABLE_INTELLIGENCE_ARCHITECTURE.md. External comparison: docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md.
+
