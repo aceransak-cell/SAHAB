@@ -347,3 +347,32 @@ These additional community projects and practitioner repositories were reviewed 
 - Database transaction durability does not prove that the matching partial file bytes reached stable storage. The future writer must order file flush, byte-count checkpoint and metadata commit, then reconcile both after process death.
 - Encryption is not automatically required for every metadata table; if future records contain user-specific or secret material, reassess the threat model and key lifecycle rather than silently reusing the notebook encryption key.
 - Room/SQLCipher samples are not a reason to add new dependencies now. SAHAB already uses platform SQLiteOpenHelper and has no Room dependency in its app module; the first transfer store therefore follows the existing dependency footprint.
+
+## Independent download-engine and crash-consistency references — 2026-11-27 (file-store implementation)
+
+The following 15 third-party projects/articles were compared for the file/metadata boundary, durable progress checkpoints, resume validation, bounded streaming, atomic publication, retry behavior and Android execution constraints. They are research references only; no downloader dependency was copied or adopted.
+
+204. [XDM Android](https://github.com/itsolaph/xdm) — Room-backed per-segment progress, ETag/Last-Modified/size revalidation, and private storage fallback; compare process-restart recovery and redirect credential stripping.
+205. [chunked-downloader](https://github.com/thejesusyung/chunked-downloader) — bounded streaming writes, .part staging, atomic promotion and retry classification; its own README marks resumability as out of scope, so do not treat it as a complete resume reference.
+206. [MobileDownloadManeger](https://github.com/mirajabi/MobileDownloadManeger) — flushed checkpoints, pause/reboot behavior and byte-range downloads; inspect its weak/missing ETag behavior carefully.
+207. [Suman File Downloader](https://github.com/Suman942/file-downloader) — HttpURLConnection + coroutine queue and persistent progress; compare the no-new-network-dependency approach.
+208. [Hydra Downloader](https://github.com/khsuzan/hydra-downloader) — SQLite chunk checkpoints, app-private storage, FileChannel syncing and notification throttling.
+209. [FileTransfer Android](https://github.com/Ankan947/FileTransfer) — crash recovery and database-backed transfer state; use as a comparison, not proof of production maturity.
+210. [TurboDownloader](https://github.com/Rarestardev/TurboDownloader) — Kotlin multi-thread transfer, persistence and service controls; compare dependency weight and ownership boundaries.
+211. [Ketch](https://github.com/khushpanchal/Ketch) — WorkManager-based pause/resume API; compare scheduling trade-offs rather than adopting it blindly on Android 16.
+212. [android-file-downloader](https://github.com/PriyadarshiniNB/android-file-downloader) — coroutine/HttpURLConnection progress and pause/resume example; compare simple transport interfaces.
+213. [Downpour](https://github.com/AlirezaJavan/Downpour) — serialized transfer state machine, process-death recovery and checksums; compare stale-worker exclusion.
+214. [media-downloader](https://github.com/mohamedahmed10032/media-downloader) — segmented Range transfers, sidecar state and bounded retry/backoff; only the transport concepts are relevant to model assets.
+215. [Downstorm](https://github.com/enaium/downstorm) — persisted part files, per-piece retry and resume after app restart; compare multipart file layout.
+216. [AndroidTransferServer](https://github.com/Code-xed/AndroidTransferServer) — streamed bodies, Range semantics and FileChannel positioning across local/private and SAF storage.
+217. [ReliaDL](https://github.com/PxA-Labs/ReliaDL) — per-chunk SHA-256, retry and fault-tolerance concepts; platform is not Android, so use only for protocol reasoning.
+218. [Android Notebook — User-Initiated Data Transfer](https://android-notebook.hanmajid.com/docs/downloads/user-initiated-data-transfer-job) — third-party Kotlin JobService walkthrough for Android UIDT scheduling and notification lifecycle.
+
+### File-store decisions adopted in this checkpoint
+
+- Keep a single sequential writer first. Parallel/chunked downloads require a different durable per-range checkpoint schema and must not be layered onto a single byte-offset record.
+- Sync partial bytes before returning a new progress offset; only then may the caller commit the new SQLite revision. A crash between those steps leaves an uncommitted tail that can be truncated to the previous DB checkpoint.
+- If the physical file is shorter than the DB checkpoint, report a mismatch and restart safely; never manufacture missing bytes or silently lower the checkpoint.
+- Stream SHA-256 from the exact-size private partial file and re-check immediately before same-directory atomic promotion. Refuse destination overwrite.
+- A file rename and SQLite state transition cannot be one cross-resource transaction. Startup reconciliation must handle the crash window after rename but before the READY/INSTALLED database update.
+- Android UIDT is a candidate for user-triggered long transfers on API 34+, while Android 16 long-running WorkManager quota behavior must be evaluated against the actual UX. No scheduler is selected in this file-store-only step.
