@@ -72,6 +72,13 @@ class AccessibilityClickPostconditionPolicyTest {
     }
 
     @Test
+    fun verifiesBoundsIdentifiedTargetWithoutResourceId() {
+        val before = snapshot(viewId = null, checkable = true, checked = false)
+        val after = snapshot(viewId = null, checkable = true, checked = true)
+        assertTrue(AccessibilityClickPostconditionPolicy.hasChanged(before, after))
+    }
+
+    @Test
     fun rejectsMissingPostActionTarget() {
         assertFalse(AccessibilityClickPostconditionPolicy.hasChanged(snapshot(), null))
     }
