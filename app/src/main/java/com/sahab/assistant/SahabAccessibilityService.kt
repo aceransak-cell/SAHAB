@@ -544,15 +544,70 @@ class SahabAccessibilityService : AccessibilityService() {
         bounds: ScreenElementBounds,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        actionVerifier().verifyAsyncResult(
-            actionKind = UniversalInteractionAction.CLICK,
-            delayMillis = 700L,
-            dispatch = { expectedPackage, expectedSignature, completed ->
-                interactionController.clickByBoundsAsync(bounds, expectedPackage, expectedSignature, completed)
-            },
-            callback = callback,
-            requireSamePackage = true
-        )
+        val rootBefore = currentApplicationRoot()
+        val packageBefore = rootBefore?.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        val before = rootBefore?.let { clickBoundsTargetStateSnapshot(it, bounds) }
+        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank() ||
+            !bounds.isValid || before == null
+        ) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    false, null, false, ActionEvidenceSource.NONE,
+                    "CLICK_BOUNDS_PRECONDITION_UNAVAILABLE", UniversalInteractionAction.CLICK
+                )
+            )
+            return
+        }
+        interactionController.clickByBoundsAsync(bounds, packageBefore, signatureBefore) { accepted ->
+            completeClickTargetPostcondition(
+                accepted = accepted,
+                packageBefore = packageBefore,
+                before = before,
+                targetLabel = null,
+                targetViewId = null,
+                targetBounds = bounds,
+                callback = callback
+            )
+        }
+    }
+
+    private fun clickBoundsTargetStateSnapshot(
+        root: AccessibilityNodeInfo,
+        expected: ScreenElementBounds
+    ): AccessibilityClickTargetSnapshot? {
+        if (!expected.isValid) return null
+        val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val matches = ArrayList<AccessibilityNodeInfo>(2)
+        var visitedNodes = 0
+        var traversalTruncated = false
+        fun collect(node: AccessibilityNodeInfo, depth: Int) {
+            if (matches.size > 1 || !node.isVisibleToUser || !node.isEnabled || node.isPassword) return
+            if (AccessibilityTargetTraversalPolicy.requiresAbort(
+                    depth = depth, visitedNodes = visitedNodes, candidateCount = matches.size
+                )
+            ) {
+                traversalTruncated = true
+                return
+            }
+            visitedNodes++
+            if (node.packageName?.toString() == packageName && node.isClickable) {
+                val rect = Rect()
+                node.getBoundsInScreen(rect)
+                if (rect.left == expected.left && rect.top == expected.top &&
+                    rect.right == expected.right && rect.bottom == expected.bottom
+                ) matches.add(node)
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child, depth + 1)
+                if (traversalTruncated || matches.size > 1) return
+            }
+        }
+        collect(root, 0)
+        if (traversalTruncated) return null
+        val selected = matches.singleOrNull() ?: return null
+        return clickNodeStateSnapshot(root, selected)
     }
 
     fun clickOrdinalVerifiedResult(
@@ -648,6 +703,7 @@ class SahabAccessibilityService : AccessibilityService() {
         targetLabel: String?,
         targetViewId: String?,
         ordinal: Int? = null,
+        targetBounds: ScreenElementBounds? = null,
         callback: (ActionVerificationResult) -> Unit
     ) {
         if (!accepted) {
@@ -671,6 +727,7 @@ class SahabAccessibilityService : AccessibilityService() {
             val packageAfter = rootAfter?.packageName?.toString()
             val after = if (rootAfter != null && packageAfter == packageBefore) {
                 when {
+                    targetBounds != null -> clickBoundsTargetStateSnapshot(rootAfter, targetBounds)
                     ordinal != null -> clickOrdinalTargetStateSnapshot(rootAfter, ordinal, screenFingerprint())
                     !targetViewId.isNullOrBlank() -> clickViewIdTargetStateSnapshot(rootAfter, targetViewId)
                     !targetLabel.isNullOrBlank() -> clickTargetStateSnapshot(rootAfter, targetLabel)
