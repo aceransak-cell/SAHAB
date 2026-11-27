@@ -146,3 +146,40 @@ The following sources add implementation details and evaluation cases. These are
 3. Preserve action identity and evidence freshness through app/window transitions.
 4. Build a repeatable task-evaluation set inspired by AndroidWorld, MobileAgentBench and DroidTask, adapted to installed apps and explicit user consent.
 5. Keep builds, tests, lint, CI and device qualification manual unless the user explicitly requests them.
+
+
+## Independent local-model and scalable-asset survey — 2026-11-27
+
+The following community projects and practitioner resources were reviewed as implementation leads for optional Android inference, model lifecycle, local RAG and resource management. They are not SAHAB dependencies; README claims are not SAHAB device measurements.
+
+87. [Open Horizon](https://github.com/XYETHER/Open-Horizon) — Android local agent using a compact GGUF model; compare resumable model downloads and app-owned workspaces.
+88. [Cairn](https://github.com/Giedel/Cairn) — native llama.cpp Android assistant; compare JNI/runtime separation, KV-cache reuse and ARM optimization.
+89. [Vesta](https://github.com/RisorseArtificiali/vesta) — local Android assistant with model manager, document RAG and action confirmation; inspect tool authorization and device evidence.
+90. [PocketOrca-LLM](https://github.com/PocketOrca/PocketOrca-LLM) — Qualcomm-oriented inference, multi-engine routing and local retrieval; compare hardware detection and thermal constraints.
+91. [Llamatik](https://github.com/llamatik/Llamatik) — Kotlin SDK spanning inference, agent workflows, memory and RAG; compare provider-neutral contracts and approval pipeline.
+92. [llama.kt](https://github.com/tensai-app/llama.kt) — Kotlin/Android JNI binding for GGUF inference; inspect native lifecycle and ABI support.
+93. [PrismLocal](https://github.com/gthgomez/PrismLocal) — Android inference with resumable checksum-verified downloads and SQLite vector retrieval.
+94. [ToolNeuron](https://github.com/vapordude/ToolNeuron-cai) — Android local AI with encrypted storage, model selection and knowledge packs.
+95. [OUCAI](https://github.com/ZalanLykos/OUCAI) — local LLM/VLM app; compare model/runtime selection and modality separation.
+96. [Pocket-AI](https://github.com/Airuxn/Pocket-AI) — Android model catalog and per-model memory estimates; compare device-fit disclosure.
+97. [OpenWeights](https://github.com/ExperimentalMachines/openweights) — Android app supporting multiple local model runtimes; compare format-based runtime dispatch.
+98. [llmedge](https://github.com/Aatricks/llmedge) — Android inference library covering GGUF, speech, OCR and RAG; compare modality maturity boundaries.
+99. [Vireo Android](https://github.com/kareem1207/vireo-android) — local model manager, thermal governor and PDF RAG; compare model catalog/runtime separation.
+100. [AiPaca](https://github.com/dojekon/AIPaca) — Android GGUF server wrapper with resumable downloads and health checks.
+101. [Android AI Kit](https://github.com/its-hazratbilal/android-ai-kit) — modular Kotlin/JNI inference API; compare minimal adapter surface.
+102. [Offline AI Assistant](https://github.com/its-hazratbilal/offline-ai-assistant) — local GGUF Android assistant; compare model switching and private persistence.
+103. [ProjectCharlie](https://github.com/vinaytz/ProjectCharlie) — constrained-budget offline voice assistant; compare explicit RAM budgeting.
+104. [Hugging Face edge inference guide](https://huggingface.co/blog/llm-inference-on-edge) — community tutorial on quantization and mobile inference tradeoffs.
+105. [SQLite vec1 extension](https://www.sqlite.org/vec1.html) — vector search extension design; evaluate Android portability and index-size tradeoffs.
+106. [SQLite WAL overview](https://sqlite.org/wal.html) — transaction durability and concurrency behavior relevant to local stores.
+107. [Android SQLite performance notes](https://developer.android.com/topic/performance/sqlite-performance-best-practices) — storage and WAL tuning context; device-specific durability still needs deliberate selection.
+
+### Findings for SAHAB
+
+- Keep model bytes outside the base APK and ordinary Git history; store versioned manifests and checksums in the repository.
+- Resumable download, SHA-256 verification and atomic promotion form one safety contract. Partial or mismatched assets must never become loadable.
+- Quantization reduces weight storage and often runtime memory, but does not remove KV-cache, compute-buffer, context-length, thermal or battery costs.
+- Prefer one inference backend initially. Multiple runtimes increase APK size, native ABI complexity, test surface and failure modes.
+- Use SQLite FTS and deterministic package/action lookup first. Vector retrieval is optional and must be justified by benchmark data.
+- Model output remains an untrusted proposal. The typed task planner, action verifier and safety gate retain execution authority.
+- Separate reusable public knowledge from private notebooks and task experiences. Never train or index personal messages, transcripts, contacts or raw screen content.
