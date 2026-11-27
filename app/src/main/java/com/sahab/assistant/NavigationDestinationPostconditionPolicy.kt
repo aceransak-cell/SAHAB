@@ -21,7 +21,7 @@ internal object NavigationDestinationPostconditionPolicy {
         before: NavigationDestinationSnapshot?,
         after: NavigationDestinationSnapshot?,
         expectedHomePackage: String?,
-        recentsSystemPackage: String = "com.android.systemui"
+        expectedRecentsPackage: String?
     ): Boolean {
         after ?: return false
         if (after.packageName.isBlank() || after.screenSignature.isBlank()) return false
@@ -38,7 +38,8 @@ internal object NavigationDestinationPostconditionPolicy {
 
             SahabCommand.Navigation.RECENTS ->
                 before != null &&
-                    after.packageName == recentsSystemPackage &&
+                    !expectedRecentsPackage.isNullOrBlank() &&
+                    after.packageName == expectedRecentsPackage &&
                     after.windowType == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
                     hasDestinationChanged(before, after)
         }
