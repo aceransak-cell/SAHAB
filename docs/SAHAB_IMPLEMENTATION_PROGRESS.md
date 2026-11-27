@@ -1,3 +1,13 @@
+## P0 continuation — tighten explicit message-send UI postconditions (2026-11-27)
+
+- Reviewed the explicit `SendMessage` path and found that it still called the older signature-change helper even though a stricter `messageSendPostconditionVerified` contract and tests already existed.
+- The send flow now captures the interaction generation immediately before the single send dispatch, then checks the post-action package, generation, a fresh non-empty screen signature, newly visible message text (not already visible before dispatch), and an empty composer.
+- A package change, window/focus/scroll generation invalidation, missing signature, pre-existing identical text, or uncleared composer leaves the result ambiguous. No automatic resend is performed.
+- Updated the success wording to explicitly state that the visible conversation UI was updated and the composer cleared; this is not proof of server acceptance, remote delivery, or recipient read status.
+- Existing `MessageSendPostconditionPolicyTest` coverage already exercises the same-package/same-generation success path and rejects pre-existing text, package changes, generation changes, missing signature, and uncleared composer. These tests were not executed.
+- External engineering patterns considered: Appium activity/package waits, AndroidX UI Automator app-visibility and stable-tree waits, OWASP UI hierarchy inspection, Maestro/Detox synchronization, Airtest/Poco assertions, and the broader independent automation ecosystem catalogued in the navigation section below. The 17 non-official domains listed there are practical implementation references, not guarantees of Android runtime behavior.
+- No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
+
 ## P0 continuation — verify global navigation against the actual destination (2026-11-27)
 
 - Found and corrected a contract mismatch: `performNavigationVerifiedResult` previously delegated to the generic screen-change verifier, which emitted `ACCESSIBILITY_SCREEN_CHANGE` while `ActionPostconditionContractPolicy` requires `NAVIGATION_DESTINATION`. A generic signature change could therefore never satisfy the declared navigation contract.
