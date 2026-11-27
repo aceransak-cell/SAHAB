@@ -654,3 +654,22 @@ Research supplement: references 294–308 in `docs/EXTERNAL_MOBILE_AGENT_RESEARC
 - [ ] Build, tests, lint, GitHub Actions and device validation remain manual and were not run in this increment.
 
 Research supplement: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md`, references 309–323. Android guidance reviewed: User-Initiated Data Transfer Jobs, long-running WorkManager workers, foreground-service type requirements and Android 15/16 execution limits.
+
+
+## Verified model catalog source resolution — 2026-11-28
+
+- [x] Reuse the existing strict metadata-only `ModelAssetManifest` parser; do not create a second catalog schema.
+- [x] Add `verifyAndParse`: the exact UTF-8 catalog bytes must match a 64-character SHA-256 supplied by trusted app configuration outside the catalog. A digest shipped inside the same untrusted response is explicitly not an authenticity root.
+- [x] Add `ModelAssetSourceResolver` accepting only a `VerifiedCatalog`, an exact transfer record, and a non-empty exact-host allowlist.
+- [x] Require exact `assetId + version + byteLength + SHA-256` agreement between catalog and SQLite transfer metadata before returning a source.
+- [x] Reject non-HTTPS URLs, user-info, fragments, non-default ports and source hosts outside the allowlist. The returned URL is ephemeral and is not written to transfer persistence.
+- [x] Add a preferred coordinator overload that consumes the typed resolved source rather than an arbitrary URL.
+- [x] Thread the verified host allowlist through the HTTPS transport and enforce it on every redirect hop; reject off-list redirect hosts and non-default redirect ports.
+- [x] Add source test cases for catalog digest mismatch, exact asset identity/size/digest, disallowed source host, invalid host configuration, transfer state, allowed CDN redirect and rejected redirect/port. Tests have not been run.
+- [ ] Add the actual catalog acquisition source and a trust root for its digest (app-pinned release config or a separately verified signature/key rotation design). No catalog JSON currently exists in `app/src/main/assets`; that directory contains only the navigation memory database.
+- [ ] Wire the verified catalog provider into an application-scoped transfer runtime factory and the Android UIDT JobService. Job extras must still contain only a transfer ID and non-secret bounded metadata.
+- [ ] Decide how the pinned catalog trust root is updated/rotated without allowing an untrusted catalog to replace its own digest.
+- [ ] Add tests for signed-query source handling, DNS/redirect edge cases, catalog rollback policy, malformed/oversized catalog inputs and process-death re-resolution.
+- [ ] Build, tests, lint, GitHub Actions and device validation remain manual; none were run in this increment.
+
+Research supplement: references 329–343 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` (15 additional projects). No dependency was added.
