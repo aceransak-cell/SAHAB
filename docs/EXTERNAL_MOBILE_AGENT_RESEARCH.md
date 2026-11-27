@@ -495,3 +495,37 @@ The next 15 community repositories were inspected at their README/source-entry l
 - The coordinator deliberately documents a single-process owner. SQLite CAS alone is not a cross-process file lock; multi-process writers remain unsupported.
 - The caller remains responsible for checking the total response byte count against ModelAssetTransferPolicy and for closing the stream. The coordinator does not make an HTTP request and does not claim that transport is implemented.
 - No new dependency was added. No Gradle build, tests, lint, GitHub Actions or device test was run.
+
+
+## Independent HTTP-transfer, checksum and Android-agent references — 2026-11-28 (HTTPS transport)
+
+The following 15 additional community repositories were inspected at their README/source-entry level. They inform transport validation, checksum boundaries, accessibility-tree execution, action verification, and reproducible evaluation. They are research references only; no dependency or copied implementation was adopted.
+
+279. [android-agent-mcp — baiamansama](https://github.com/baiamansama/android-agent-mcp) — in-process Android accessibility tree, node actions and post-action verification; compare evidence-driven UI execution.
+280. [mobile-use-mcp](https://github.com/NeoAgentman/mobile-use-mcp) — device selection, screenshots, paginated UI hierarchy, validated gestures and bounded video capture; compare explicit device/session lifecycle.
+281. [Phone-MCP](https://github.com/Mirochill/Phone-MCP) — independent app sessions, conditional plans, transfer of local files and documented verification limits; compare task completion vs plan completion.
+282. [Android Agent MCP — EF-Code](https://github.com/EF-Code/android-agent-mcp) — authorized-device control, semantic selectors, bounded diagnostics and evidence sessions; compare testable adapters and reversible controls.
+283. [Thumbs](https://github.com/nbitslabs/thumbs) — on-device accessibility, input-method Unicode entry and authenticated MCP transport; compare local service exposure and permission boundaries.
+284. [Ultra-Agent](https://github.com/dafarusd/Ultra-Agent) — Kotlin Android agent with on-device inference and a device-side destructive-action policy gate; compare separation of model proposal from action authorization.
+285. [mobile-agent](https://github.com/gesposito/mobile-agent) — live screen/accessibility mirrors and settle checks for mobile agents; compare observation freshness and latency-aware verification.
+286. [AndroidAgentBridge](https://github.com/pluginslab/android-agent-bridge) — on-device Ktor/MCP bridge with accessibility-driven UI actions; compare local endpoint authentication and service ownership.
+287. [MCP Phone Use](https://github.com/nic01asFr/MCP-Phone-Use) — self-hosted Android perception/action relay with UI-tree and screenshot tools; compare explicit relay ownership and action surface.
+288. [MobileClaw](https://github.com/kevinmetten/metten.ai) — native Android phone operator with observe/reason/act/verify and durable task context; compare bounded action loops and honest result states.
+289. [DigiWorld](https://github.com/facebookresearch/digiworld) — reproducible Android app task benchmark with programmatic completion verifiers; compare deterministic test scenarios and state-based scoring.
+290. [File Downloader Library](https://github.com/Suman942/file-downloader) — Kotlin/HttpURLConnection downloader with Range resume, pause/cancel and progress callbacks; compare stream ownership and cancellation contracts.
+291. [HashPony for Android](https://github.com/norsehorse-dev/HashPonyAndroid) — offline checksum verification and SHA-256 sum handling; compare independent digest verification and least-permission design.
+292. [AndroidHarness](https://github.com/Sanuu7/AndroidHarness) — native Android coding agent with inspectable tool calls, file operations and test workflows; compare auditability of tool execution.
+293. [TouchPilot](https://github.com/touchpilot/touchpilot) — local-first Android agent runtime with typed permissioned tools and audit logs; compare explicit capability and approval models.
+
+### HTTPS transport implementation notes
+
+- The new `ModelAssetHttpTransport` uses the platform `HttpsURLConnection` adapter; no OkHttp, downloader SDK, or other dependency was added.
+- Redirects are manual and bounded (default 5, maximum configurable 10). Every redirect target is re-parsed and must remain HTTPS, have a host, and contain neither user-info nor a fragment. Automatic redirects are disabled.
+- Requests use explicit connect/read timeouts, disabled caches, `Accept-Encoding: identity`, and only internally generated GET/Range/If-Range headers. The transport accepts no caller-supplied Authorization, Cookie, proxy credentials, or arbitrary request headers; it explicitly sends an empty Cookie header.
+- Strong ETags and RFC-1123-shaped Last-Modified values are validated before use as If-Range headers; CR/LF injection and malformed validators are rejected.
+- Response status, Content-Length, Content-Range, ETag/Last-Modified and Content-Encoding pass through the existing pure ModelAssetTransferPolicy before the body is opened.
+- A bounded input wrapper limits bytes offered to the checkpoint writer. The transport separately detects short and overlong bodies and reports stable reason codes. The checkpoint writer commits each synced slice through SQLite CAS.
+- One invocation handles one HTTP response. A caller must issue another request using the returned latest checkpoint after PARTIAL_RESPONSE_COMMITTED. Retry/backoff, Retry-After, lifecycle scheduling, state transitions on failures, and automatic restart-from-zero orchestration are not implemented yet.
+- A body/storage IOException is surfaced separately from connection-establishment failure; no exception message, URL, query string, or response body is logged.
+- JVM test source now covers full 200 transfer, exact 206 resume, HTTPS downgrade rejection, malformed Content-Length rejection, and overlong response detection. These tests have not been executed.
+- No build, test, lint, GitHub Actions, live network request or device validation was run in this increment.
