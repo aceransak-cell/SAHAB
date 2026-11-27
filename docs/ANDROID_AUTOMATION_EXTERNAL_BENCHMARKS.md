@@ -123,3 +123,38 @@ These sources supplement the 16 engineering references above. They are not Andro
 ### Research quality rule
 
 At least 15 non-platform external sources are now catalogued across the two sections above. Source diversity does not equal source authority: platform contracts govern Android API behavior; maintained project code informs implementation patterns; vendor documentation informs testing practices; forums and community posts identify edge cases that must be reproduced before adoption. No dependency or code was copied from these sources as part of this review.
+
+
+## 8. Fresh community project review — Android agents, Accessibility and OCR (2026-11-27)
+
+The following independent projects and community indexes were reviewed as implementation leads. They are additional to the earlier non-official references; their descriptions are not treated as proof that a technique is safe or reliable on every OEM.
+
+| External source | What it contributes to the comparison | SAHAB design implication |
+|---|---|---|
+| https://github.com/topics/android-accessibility | Current Kotlin/Java Accessibility project discovery, including Android-Auto-Api and accessibility-oriented tools. | Compare traversal helpers and service lifecycle handling; retain SAHAB's own freshness and package gates. |
+| https://github.com/topics/accessibility-service | Broader discovery of Android AccessibilityService implementations, including recently updated projects. | Use as a discovery index only; inspect source and license before adopting anything. |
+| https://github.com/gkd-kit/gkd | Rule-driven Accessibility selectors and user-controlled screen tapping. | Study selector specificity and rule explainability; never import third-party rules as trusted app targets. |
+| https://github.com/mobile-next/mobile-mcp | Cross-platform native mobile automation exposed as MCP tools. | Compare tool schemas, explicit action boundaries and separation between planning and device execution. |
+| https://github.com/kuafuai/andee | Android-first autonomous agent using Accessibility to tap/type across apps. | Compare its end-to-end agent loop, but keep SAHAB's irreversible-action gates and explicit verification. |
+| https://github.com/stixez/droid-mcp | Android app/SDK exposing device capabilities to AI clients with on-device approvals. | Study capability scoping and user approval surfaces; avoid broad unrestricted tool access. |
+| https://github.com/imoonkey/closepaw | Open-source Android phone-use agent built around Accessibility and local-device control. | Compare lifecycle, local execution and task orchestration patterns. |
+| https://github.com/SysAdminDoc/OpenTasker | Local-first Android automation with readable rules and permission boundaries. | Reinforces deterministic local rules and visible permission gates as a complement to model planning. |
+| https://github.com/keymapperorg/KeyMapper | Accessibility-based input remapping and Android event handling. | Review event ownership and conflicts with keyboard/navigation input; do not assume key remapping equals semantic app control. |
+| https://github.com/suzyeth/gridbot | OCR-driven black-box Android automation with screenshot, OCR, state graph and coordinate input. | Compare OCR-to-state mapping and explicit screen-state graphs; coordinate actions still need fresh geometry and postconditions. |
+| https://github.com/AirtestProject/Airtest | Image-based automation with assertions, reports and device-farm execution; Poco adds hierarchy-based inspection. | Treat visual matching as a fallback signal and keep assertions/reporting independent of action dispatch. |
+| https://github.com/hamibot/hamibot | No-root Android automation ecosystem with scriptable workflows. | Compare script ergonomics and Accessibility primitives; no direct code import. |
+| https://github.com/KnifeLemon/Droidline | Accessibility-based phone automation exposed to Python, Node, CLI, HTTP and agent clients. | Compare remote-control boundaries and asynchronous action acknowledgement; SAHAB remains a local Android assistant. |
+| https://github.com/root-intruder/awesome-android-app-automation | Comparative catalog of UIAutomator, Appium, Espresso and older exploration tools, including license and instrumentation notes. | Use as a method-selection matrix, not as a current API compatibility guarantee. |
+| https://github.com/krzkawa/awesome-shizuku-website | Curated Shizuku-enabled Android apps and automation projects, including rule engines and JavaScript automation. | Evaluate Shizuku as an optional privileged backend only where its permission model and device support justify it. |
+| https://github.com/SA-SUJON/Shizuku-APPS | Additional Shizuku app catalog with automation and system-control examples. | Discover optional integrations; keep Accessibility-only baseline functional without Shizuku. |
+| https://github.com/lgg/android-power-user-toolkit | Curated Android power-user tools and automation projects, including ShizukuAutoTask and Easer. | Compare UI-tree inspection and event/condition/action architecture. |
+
+### Cross-project conclusions
+
+1. **Use multiple observation channels, not multiple unverified click channels.** Accessibility semantics should be preferred; OCR can discover text absent from the tree; coordinate gestures must be tied to the same current package/window/screen and verified after dispatch.
+2. **Separate planning, permissions, dispatch and postcondition verification.** MCP/agent wrappers make control composable, but a successful tool call or accepted gesture is not proof of the requested app state.
+3. **Keep the default execution local and narrow.** Remote control, Shizuku, root and device-farm features are optional architectures, not prerequisites for SAHAB's everyday AccessibilityService path.
+4. **Treat project catalogs as leads, not evidence.** Verify maintenance, source code, license, target SDK and OEM behavior before copying patterns or adding dependencies.
+5. **Do not import third-party code or dependencies from this review.** This section records architecture research only; no external source code was copied into SAHAB.
+
+The source list now spans more than 15 distinct non-official websites/projects across the research sections. Official Android documentation remains the normative authority for Android API contracts; independent repositories and community reports are used to discover edge cases and implementation patterns that must be validated locally.
