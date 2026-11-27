@@ -111,7 +111,9 @@ internal class ModelAssetTransferCheckpointWriter(
                 current = ModelAssetTransferStore.VersionedTransfer(nextRecord, nextRevision)
                 bytesWritten += slice.bytesWritten
                 checkpoints += 1
-                if (slice.bytesWritten < chunkBytes) {
+                if (slice.bytesWritten < chunkBytes &&
+                    current.record.downloadedBytes < current.record.expectedBytes
+                ) {
                     return report(Status.INPUT_EXHAUSTED, bytesWritten, checkpoints, current)
                 }
             }
