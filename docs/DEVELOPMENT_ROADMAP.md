@@ -494,3 +494,5 @@ The current implementation is intentionally limited to the message-send path. It
 - [ ] Run the manual compile/test/device acceptance gate only when explicitly requested.
 
 Research supplement: docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md, references 167–185. These are non-official comparison leads, not adopted dependencies. Android's current guidance notes that long-running WorkManager workers can consume job quota on Android 16 and recommends considering user-initiated data transfer jobs for user-triggered transfers.
+
+- [x] Add an explicit SHA-256 gate: only an exact manifest-digest match can move a complete transfer from VERIFYING to READY_TO_INSTALL; mismatches become FAILED with a stable reason code. Restart-from-zero clears any prior verified digest.
