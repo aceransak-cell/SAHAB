@@ -13,7 +13,7 @@ import java.io.InputStream
  * lifecycle must still have a single process owner; this is not a multi-process
  * file-locking protocol.
  */
-internal class ModelAssetTransferCheckpointWriter private constructor(
+internal class ModelAssetTransferCheckpointWriter internal constructor(
     private val loadTransfer: (String) -> ModelAssetTransferStore.VersionedTransfer?,
     private val commitRecord: (ModelAssetTransferRecord, Long) -> Long?,
     private val fileStore: ModelAssetFileStore
