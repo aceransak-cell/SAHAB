@@ -1,13 +1,11 @@
 package com.sahab.assistant
 
 import java.io.ByteArrayInputStream
-import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
