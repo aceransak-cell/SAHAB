@@ -32,6 +32,31 @@ internal object ModelAssetManifest {
 
     data class Catalog(val schemaVersion: Int, val assets: List<Asset>)
 
+    /**
+     * A catalog becomes trusted only after its exact UTF-8 bytes match a digest
+     * supplied by a trust root outside the catalog (for example, app-pinned
+     * release configuration). A digest copied from the same untrusted response
+     * is not an authenticity check.
+     */
+    data class VerifiedCatalog internal constructor(
+        val catalog: Catalog,
+        val sha256: String
+    )
+
+    fun verifyAndParse(json: String, trustedSha256: String): VerifiedCatalog {
+        require(trustedSha256.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+            "Invalid trusted catalog digest"
+        }
+        val actual = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(json.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        require(java.security.MessageDigest.isEqual(
+            actual.toByteArray(Charsets.US_ASCII),
+            trustedSha256.lowercase().toByteArray(Charsets.US_ASCII)
+        )) { "Catalog digest does not match trusted configuration" }
+        return VerifiedCatalog(parse(json), actual)
+    }
+
     fun parse(json: String): Catalog {
         require(json.length <= 1_000_000) { "Manifest exceeds 1 MB" }
         val root = JSONObject(json)
