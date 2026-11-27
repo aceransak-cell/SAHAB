@@ -566,10 +566,10 @@ Research supplement: references 234–248 in docs/EXTERNAL_MOBILE_AGENT_RESEARCH
 - [x] Sync each bounded slice before returning its next byte offset; preserve the existing exact manifest-size guard.
 - [x] Add unit-test cases for successive bounded appends and for not consuming bytes beyond a checkpoint.
 - [x] Integrate the bounded append with SQLite compare-and-set; on CAS conflict, reconcile the partial file to the winning persisted offset before any further write (implemented in the 2026-11-28 checkpoint writer).
-- [ ] Implement HTTPS-only transport with bounded redirects, no HTTPS-to-HTTP downgrade, origin-aware sensitive-header stripping, identity encoding and explicit timeouts.
-- [ ] Bind Range/If-Range response metadata to ModelAssetTransferPolicy and require exact Content-Range, total size and validator consistency before appending.
+- [x] Implement HTTPS-only transport with bounded manual redirects, reject HTTPS-to-HTTP downgrade, disable automatic redirects, send no caller-supplied credentials or arbitrary headers, force identity encoding and apply explicit timeouts.
+- [x] Bind HTTP 200/206 response metadata, Range/If-Range, Content-Range start/total, strong ETag or Last-Modified and Content-Length checks to ModelAssetTransferPolicy before reading response bytes.
 - [ ] Add bounded retry/backoff, Retry-After handling, cancellation and stable privacy-safe failure codes.
-- [ ] Add deterministic tests for transport redirects, cross-origin headers, interrupted chunks, CAS conflicts, 200/206/416 responses, short/overlong bodies and validator changes.
+- [ ] Complete deterministic transport tests for redirect limits, cross-origin behavior, interrupted chunks, HTTP 416, all validator variants and disk/stream failures. Source tests currently cover full 200, exact 206 resume, HTTPS downgrade, redirect without credentials, malformed Content-Length, validator change, short body and overlong body; not yet executed.
 - [ ] Only after the above gates, connect transfer execution to a lifecycle owner and model-asset activation flow.
 - [x] Keep builds, tests, lint, GitHub Actions and device validation manual; none were run for this checkpoint.
 
@@ -589,3 +589,25 @@ Research supplement: references 234–248 in docs/EXTERNAL_MOBILE_AGENT_RESEARCH
 - [ ] Run compile/unit/instrumentation/device validation only when explicitly requested.
 
 Research supplement: references 264–278 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` (15 additional independent repositories). These are comparison references, not adopted dependencies.
+
+
+## HTTPS model-asset transport — 2026-11-28
+
+- [x] Add `ModelAssetHttpTransport` using platform `HttpsURLConnection`; no new network dependency.
+- [x] Require absolute HTTPS URLs with host; reject embedded user-info and fragments.
+- [x] Disable automatic redirects and manually follow a bounded chain (default 5, maximum 10); reject missing/invalid Location, HTTPS downgrade, user-info and fragment targets.
+- [x] Apply explicit connect/read timeouts, disable caches, force `Accept-Encoding: identity`, and restrict requests to internally generated GET, Range and If-Range headers; do not accept caller credentials or arbitrary headers.
+- [x] Explicitly clear Cookie and never set Authorization or Proxy-Authorization.
+- [x] Validate strong ETag / Last-Modified header values against CR/LF injection before using them as If-Range.
+- [x] Evaluate status, Content-Length, Content-Range, validator and content-encoding through ModelAssetTransferPolicy before opening the response body.
+- [x] Bound the response stream to the declared full/range byte count; separately report short and overlong bodies with stable reason codes.
+- [x] Pass response bytes through the fsync-then-SQLite-CAS checkpoint writer; return the latest versioned row for the next range request.
+- [x] Add JVM test source for exact 200, exact 206 resume, HTTPS downgrade rejection, bounded HTTPS redirect, malformed Content-Length, validator change, truncated response and overlong response.
+- [ ] Add tests for redirect loops/limits, invalid redirect URI, HTTP 416 restart, network timeout, disk-full, CAS pause during a live HTTP response and process death between fsync and CAS.
+- [ ] Implement bounded retry/backoff and Retry-After parsing; avoid retrying permanent policy rejections.
+- [ ] Add cancellation propagation that closes the active connection and reconciles uncommitted bytes.
+- [ ] Add a higher-level transfer loop that repeats range requests using the latest CAS revision, handles restart-from-zero through an explicit CAS state transition, and only enters VERIFYING after the full expected byte count and successful body validation.
+- [ ] Connect to Android 16 user-visible transfer scheduling and model activation only after local HTTP integration tests and explicit device validation.
+- [ ] Execute build, JVM tests, instrumentation tests and device acceptance only when explicitly requested.
+
+Research supplement: references 279–293 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` (15 new independent repositories). No external library was adopted.
