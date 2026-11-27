@@ -60,7 +60,7 @@ internal class VoiceTaskTextInputHandler(
                     ActionOutcome.NOT_APPLICABLE ->
                         "عملية الكتابة غير قابلة للتطبيق على الحقل الحالي. لم أرسل أي شيء."
                 }
-                finish(message, false)
+                finish(message, VoiceTaskActionVerifier.learningOutcome(transaction.outcome))
                 return@post
             }
             fieldAttempts = 0
