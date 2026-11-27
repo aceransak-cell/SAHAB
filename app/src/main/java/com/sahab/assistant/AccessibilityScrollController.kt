@@ -7,7 +7,7 @@ import android.graphics.Rect
 import android.os.Handler
 import android.view.accessibility.AccessibilityNodeInfo
 
-/** Full success requires every requested scroll step to move the same app screen. */
+/** Full success requires every requested step to move the same scroll container. */
 internal object ScrollCompletionPolicy {
     fun isFullyVerified(requestedSteps: Int, completedSteps: Int, changedAny: Boolean): Boolean =
         requestedSteps > 0 && completedSteps >= requestedSteps && changedAny
@@ -29,6 +29,29 @@ internal class AccessibilityScrollController(
 
     fun cancelActiveOperation() {
         activeCancellation?.invoke()
+    }
+
+    private fun captureScrollPosition(
+        root: AccessibilityNodeInfo,
+        target: AccessibilityNodeInfo
+    ): ScrollPositionSnapshot? {
+        val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val className = target.className?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val bounds = Rect()
+        target.getBoundsInScreen(bounds)
+        if (bounds.width() <= 0 || bounds.height() <= 0 || target.windowId < 0) return null
+        return ScrollPositionSnapshot(
+            packageName = packageName,
+            windowId = target.windowId,
+            viewId = target.viewIdResourceName?.takeIf { it.isNotBlank() },
+            className = className,
+            left = bounds.left,
+            top = bounds.top,
+            right = bounds.right,
+            bottom = bounds.bottom,
+            scrollX = target.scrollX,
+            scrollY = target.scrollY
+        )
     }
 
     /**
@@ -103,7 +126,7 @@ internal class AccessibilityScrollController(
         var completed = 0
         var acceptedAny = false
         var changedAny = false
-        var previousFingerprint = initialFingerprint
+        var stepBeforePosition: ScrollPositionSnapshot? = null
         var finished = false
         var performNext: (() -> Unit)? = null
 
@@ -132,13 +155,17 @@ internal class AccessibilityScrollController(
                 return
             }
 
+            val afterTarget = AccessibilityNodeQueries.findScrollableNode(currentRoot) ?: currentRoot
+            val afterPosition = captureScrollPosition(currentRoot, afterTarget)
+            val changed = stepBeforePosition?.let { before ->
+                AccessibilityScrollPostconditionPolicy.hasMoved(
+                    before = before,
+                    after = afterPosition,
+                    horizontal = horizontal
+                )
+            } == true
             completed++
-            val afterFingerprint = ScreenFingerprint.create(currentRoot)
-            val changed = previousFingerprint.isNotBlank() &&
-                afterFingerprint.isNotBlank() &&
-                previousFingerprint != afterFingerprint
             changedAny = changedAny || changed
-            previousFingerprint = afterFingerprint
 
             // Never stack gestures while the page is loading or when movement
             // cannot be confirmed.
@@ -249,7 +276,11 @@ internal class AccessibilityScrollController(
                     finish()
                 } else {
                     val scrollable = AccessibilityNodeQueries.findScrollableNode(root) ?: root
-                    if (!horizontal && scrollable.performAction(action)) {
+                    stepBeforePosition = captureScrollPosition(root, scrollable)
+                    val accessibilityScrollAccepted = !horizontal && runCatching {
+                        scrollable.performAction(action)
+                    }.getOrDefault(false)
+                    if (accessibilityScrollAccepted) {
                         acceptedAny = true
                         if (!handler.postDelayed({ verifyStep() }, 650L)) finish()
                     } else {
