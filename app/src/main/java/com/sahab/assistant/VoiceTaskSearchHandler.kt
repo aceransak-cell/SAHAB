@@ -28,7 +28,9 @@ internal class VoiceTaskSearchHandler(
             if (it.isNotBlank()) taskState.bindExpectedPackage(it)
         }
         if (expectedPackage.isBlank() || currentPackage != expectedPackage) {
-            finish("تغير التطبيق عن هدف المهمة؛ أوقفت البحث دون نقل الأمر إلى تطبيق آخر.", false)
+            // No search interaction was dispatched. This is a skipped action,
+            // not evidence that the underlying search skill failed.
+            finish("تغير التطبيق عن هدف المهمة؛ أوقفت البحث دون نقل الأمر إلى تطبيق آخر.", null)
             return
         }
         searchCurrentApp(query, generation, retryBudget) { message, verified ->
