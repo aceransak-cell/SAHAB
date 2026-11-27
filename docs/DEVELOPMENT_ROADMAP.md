@@ -625,7 +625,8 @@ Research supplement: references 279–308 in `docs/EXTERNAL_MOBILE_AGENT_RESEARC
 - [x] Retry HTTP 408/429/5xx, network interruptions and truncated bodies with bounded attempts and backoff; cap restart-from-zero attempts at two per run and total HTTP requests at 8,192 by default (configurable to 65,536).
 - [x] Parse Retry-After integer seconds and RFC-1123 HTTP dates; cap parsed values and guard arithmetic overflow.
 - [x] Reset to byte zero through CAS when Range is rejected (including 416), the validator changes, or the remote total changes; reconcile and remove the previous partial file before the fresh full GET.
-- [x] Cooperative cancellation transitions DOWNLOADING to PAUSED and reconciles the partial file; explicit cancel commits CANCELLED and deletes partial bytes.
+- [x] Cooperative cancellation transitions DOWNLOADING to PAUSED and reconciles the partial file; explicit cancel commits CANCELLED and deletes partial bytes, reporting cleanup failure for manual review.
+- [x] Reconcile a recoverable writer CAS conflict to the winning SQLite checkpoint and continue only when file/database reconciliation is safe; otherwise stop for manual review.
 - [x] Recalculate SHA-256 only after the full byte count, transition to VERIFYING, and commit READY_TO_INSTALL only on digest match.
 - [x] Add source tests for HTTP date Retry-After, truncated response continuation, 416 restart, explicit cancel cleanup, live connection disconnect and digest-gated readiness.
 - [ ] Add tests for Retry-After overflow/malformed dates, retry exhaustion, HTTP 408, 5xx and 429 matrices, redirect cycles, read timeout, disk-full, process interruption and CAS races while bytes are arriving.
