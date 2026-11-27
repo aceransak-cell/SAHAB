@@ -131,4 +131,32 @@ class SkillLearningPolicyTest {
         assertFalse(base == NavigationRecipePolicy.recipeId("com.example.one", "type_text", fingerprintA))
     }
 
+
+    @Test
+    fun appScopedRetryBudgetNeverBorrowsAnotherAppsAggregateHistory() {
+        assertEquals(
+            2,
+            TaskRetryBudgetPolicy.select(
+                hasAppScreenContext = true,
+                appScopedRetryBudget = null,
+                aggregateRetryBudget = 3
+            )
+        )
+        assertEquals(
+            1,
+            TaskRetryBudgetPolicy.select(
+                hasAppScreenContext = true,
+                appScopedRetryBudget = 1,
+                aggregateRetryBudget = 3
+            )
+        )
+        assertEquals(
+            3,
+            TaskRetryBudgetPolicy.select(
+                hasAppScreenContext = false,
+                appScopedRetryBudget = null,
+                aggregateRetryBudget = 3
+            )
+        )
+    }
 }
