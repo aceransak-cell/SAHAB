@@ -161,6 +161,20 @@ class ModelAssetTransferCoordinatorTest {
     }
 
     @Test
+    fun cancellationListenersAreInvokedExactlyOnceAcrossRepeatedCancelCalls() {
+        val token = ModelAssetCancellationToken()
+        var calls = 0
+        val registration = token.onCancel { calls += 1 }
+
+        token.cancel()
+        token.cancel()
+        registration.close()
+
+        assertEquals(1, calls)
+        assertTrue(token.isCancelled)
+    }
+
+    @Test
     fun cancellationBeforeRequestPersistsPausedStateWithoutDeletingCheckpoint() {
         val payload = byteArrayOf(1, 2, 3, 4)
         current = transfer(payload, downloadedBytes = 2L)
