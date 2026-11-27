@@ -1,3 +1,13 @@
+## P0 continuation — bind visual-bounds clicks to target-local state evidence (2026-11-27)
+
+- Replaced the bounds click verifier's generic screen-change check with a target-local pre/postcondition flow.
+- Before dispatch, SAHAB resolves exactly one visible, enabled, non-password, clickable accessibility node whose screen bounds exactly match the supplied visual bounds. Traversal is bounded; a truncated scan, duplicate match, stale screen, or missing target fails closed.
+- After Android reports gesture completion, SAHAB reacquires the live root and resolves the exact bounds again. TARGET_STATE is emitted only when the same package/window and stable node identity show a checked/selected/focused/enabled state delta. Coordinate equality by itself is never treated as success.
+- Bounds clicks now share the same no-retry completion path as label, ordinal, and view-ID clicks. If the element moves, disappears, or exposes no semantic state change, the outcome remains unverified.
+- Added a pure regression test for a bounds-identified target whose resource ID is unavailable but whose semantic state changes.
+- Research update: Android AccessibilityEvent reference explains TYPE_VIEW_SCROLLED and source-node querying; Appium UiAutomator2 troubleshooting documents gesture coordinate validation, pointer traces, pause timing and native/web context separation; Poco provides cross-engine UI hierarchy inspection and drag examples. <https://developer.android.com/reference/android/view/accessibility/AccessibilityEvent> <https://appium.github.io/appium-uiautomator2-driver/latest/troubleshooting/> <https://github.com/AirtestProject/Poco>
+- Additional independent engineering sources (20+ domains/projects) remain listed in the previous research section of this document.
+- No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
 ## P0 continuation — extend target-state click evidence to ordinal and view-ID actions (2026-11-27)
 
 - Replaced the generic screen-change verifier in `clickOrdinalVerifiedResult` and `clickViewByIdVerifiedResult` with the same target-local state contract already used by spoken-label clicks.
