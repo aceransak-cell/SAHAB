@@ -376,3 +376,31 @@ The following 15 third-party projects/articles were compared for the file/metada
 - Stream SHA-256 from the exact-size private partial file and re-check immediately before same-directory atomic promotion. Refuse destination overwrite.
 - A file rename and SQLite state transition cannot be one cross-resource transaction. Startup reconciliation must handle the crash window after rename but before the READY/INSTALLED database update.
 - Android UIDT is a candidate for user-triggered long transfers on API 34+, while Android 16 long-running WorkManager quota behavior must be evaluated against the actual UX. No scheduler is selected in this file-store-only step.
+
+## Independent Android local-model and agent lifecycle references — 2026-11-27 (continued)
+
+The following 15 non-official projects were reviewed as additional comparison material for model acquisition, model lifecycle, local inference boundaries, agent tool authority, background execution and integrity checks. They are research leads only; none is adopted as a SAHAB dependency. Repository descriptions are not proof of correctness, compatibility or security.
+
+219. [OpenWeights](https://github.com/ExperimentalMachines/openweights) — Kotlin Android app with model discovery, remote GGUF metadata inspection, resumable range downloads and SHA-256 verification; compare pre-download fit checks and verified-ready lifecycle.
+220. [Pocket-AI](https://github.com/Airuxn/Pocket-AI) — on-device Android LLM app with explicit private model storage, test strategy and architecture notes; compare separation of model assets and app state.
+221. [ollama-mobile](https://github.com/jaypetez/ollama-mobile) — Android model manager with resumable checksum-verified downloads, private storage and backup exclusions; compare shard-aware model lifecycle and storage accounting.
+222. [LocalMind](https://github.com/tk85457/LocalMind) — Kotlin/Compose GGUF app with model downloads and native llama.cpp integration; compare model compatibility and device requirement disclosures.
+223. [Hermit](https://github.com/sutirtha0505/hermit) — Kotlin Android local-model app with model download, Room persistence and JNI runtime; compare the boundary between UI, model manager and inference.
+224. [offline-ai-assistant](https://github.com/its-hazratbilal/offline-ai-assistant) — Kotlin/Compose Android assistant with OkHttp model retrieval and local inference; compare downloader/runtime integration without copying its dependency stack.
+225. [Pocket AI](https://github.com/Tah10n/pocket-ai) — offline-first mobile model discovery/download workflow; compare explicit model variant selection and the download-to-load transition.
+226. [AiPaca](https://github.com/dojekon/AIPaca) — Android GGUF manager with resumable Hugging Face transfers, foreground service, model profiles and benchmarks; compare service lifecycle and cancellation semantics.
+227. [OfflineLLM](https://github.com/jegly/OfflineLLM) — Android local inference app emphasizing release integrity, tamper detection and diagnostics; compare verification UX and actionable failure reporting.
+228. [IRIS Android](https://github.com/nerve-sparks/iris_android) — Android llama.cpp app with configurable local model downloads and speech interfaces; compare model settings and runtime integration.
+229. [DroidLlama](https://github.com/rdiazjr/droid-llama) — Android GGUF app with model lifecycle, cancellation and document retrieval; compare cancellation boundaries and user-visible model management.
+230. [OmniDev Workspace](https://github.com/obieda-hussien/OmniDev-Workspace) — Android agent workspace with voice, tool-using agents, learned tasks and model packs; compare tool execution governance and explicit asset verification.
+231. [Foundry Local Android](https://github.com/microsoft/FoundryLocalAndroid) — Android local inference SDK with model download/load/unload and coroutine cancellation; compare runtime lifecycle APIs and download ownership.
+232. [Local AI Services](https://github.com/lucf15/local-ai-services) — Android model manager plus bound-service SDK, pinned artifact size and SHA-256, and install-before-activate semantics; compare process boundary and model activation gate.
+233. [Pocket Assistant](https://github.com/chartmann1590/Pocket-Assistant) — local-first Android assistant with OCR, on-device LLM, learned tasks and a dedicated model worker; compare assistant feature integration and model worker ownership.
+
+### Additional implementation consequences
+
+- Treat model download, model verification, runtime loading and agent tool authorization as separate transitions. A downloaded file is not an active runtime and a model response is not an authorized Android action.
+- Prefer pinned manifest identity (version, exact byte length, digest and provenance) over mutable catalogue labels. Recheck the file immediately before promotion or activation.
+- Foreground execution and WorkManager are scheduling choices, not durability guarantees; persisted state and file reconciliation remain necessary after process death.
+- Keep the first implementation sequential and deterministic. Parallel range workers need per-segment durable checkpoints, validator consistency and a defined merge/verification stage.
+- Benchmark reports and declared device requirements are hypotheses until reproduced on the target OnePlus 13 / Android 16 hardware.
