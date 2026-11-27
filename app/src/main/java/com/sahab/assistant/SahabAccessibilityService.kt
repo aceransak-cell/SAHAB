@@ -2029,6 +2029,8 @@ class SahabAccessibilityService : AccessibilityService() {
             instance?.let { service ->
                 service.currentApplicationRoot()?.let(ScreenContextMemory::liveSignature)
             }
+        fun currentApplicationWindowId(): Int? =
+            instance?.currentApplicationRoot()?.windowId
         fun isEnabled(): Boolean = instance != null
         fun currentInteractionGeneration(): Long =
             instance?.currentInteractionGeneration() ?: -1L
