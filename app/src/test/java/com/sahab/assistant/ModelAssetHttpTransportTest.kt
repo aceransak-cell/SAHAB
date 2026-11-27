@@ -150,6 +150,47 @@ class ModelAssetHttpTransportTest {
     }
 
     @Test
+    fun rejectsHttpsRedirectOutsideVerifiedSourceAllowlist() {
+        current = transfer(expectedBytes = 5L)
+        val redirect = FakeConnection(
+            code = 302,
+            headers = mapOf("Location" to "https://untrusted.example/model.bin")
+        )
+        val factory = FakeFactory(redirect)
+        val result = transport(factory).download(
+            transfer = current,
+            sourceUrl = "https://models.example/model.bin",
+            nowEpochMillis = 4L,
+            allowedRedirectHosts = setOf("models.example", "cdn.example")
+        )
+
+        assertEquals(ModelAssetHttpTransport.Status.REDIRECT_REJECTED, result.status)
+        assertEquals("REDIRECT_HOST_NOT_ALLOWLISTED", result.reasonCode)
+        assertEquals(1, factory.opened.size)
+        assertTrue(redirect.disconnected)
+    }
+
+    @Test
+    fun rejectsNonDefaultPortOnAllowlistedRedirectHost() {
+        current = transfer(expectedBytes = 5L)
+        val redirect = FakeConnection(
+            code = 302,
+            headers = mapOf("Location" to "https://cdn.example:8443/model.bin")
+        )
+        val factory = FakeFactory(redirect)
+        val result = transport(factory).download(
+            transfer = current,
+            sourceUrl = "https://models.example/model.bin",
+            nowEpochMillis = 4L,
+            allowedRedirectHosts = setOf("models.example", "cdn.example")
+        )
+
+        assertEquals(ModelAssetHttpTransport.Status.REDIRECT_REJECTED, result.status)
+        assertEquals("HTTPS_REDIRECT_REQUIRED", result.reasonCode)
+        assertEquals(1, factory.opened.size)
+    }
+
+    @Test
     fun requestsRestartWhenResumeValidatorChanges() {
         current = transfer(
             expectedBytes = 5L,
