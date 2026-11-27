@@ -463,3 +463,35 @@ The following 15 additional community repositories were reviewed for durable str
 - Preserve the existing manifest-size guard, exact response-length validation, identity content encoding, strong validator requirements and final SHA-256 gate.
 - The HTTP transport is not yet enabled. HTTPS-only URL/redirect handling, credential stripping on origin changes, bounded retry policy, cancellation and response-policy integration still need a separately reviewed implementation.
 - No dependency was added and no build, unit test, lint, GitHub Actions run or device test was started in this increment.
+
+
+## Independent Android agent and transfer-core references — 2026-11-28 (CAS checkpoint writer)
+
+The next 15 community repositories were inspected at their README/source-entry level for accessibility-driven phone control, native agent loops, local execution, typed tool boundaries, and reusable download-core design. They are independent research references, not adopted dependencies; maturity, security and device compatibility remain unverified unless separately tested.
+
+264. [OpenGUI](https://github.com/Core-Mate/OpenGUI) — Android mobile GUI-agent framework for observing and operating real app interfaces; compare the separation between screen observation and action execution.
+265. [AURA Android Use](https://github.com/Dinesh210805/aura-android-use) — native phone-use agent with Accessibility, MCP and local phone execution; compare sequential action ownership and remote-client boundaries.
+266. [DroidPilot](https://github.com/youichi-uda/droidpilot) — Kotlin Accessibility + MCP automation with structured UI-tree targeting and gestures; compare semantic targeting versus coordinate-only actions.
+267. [Juyu Phone Agent](https://github.com/goehou/Juyu-phone-agent) — Kotlin Android agent using an iterative tool-calling loop, Accessibility and screenshots; compare result feedback and OEM lifecycle handling.
+268. [Droid](https://github.com/Zfinix/droid) — Android phone agent supporting multiple model/agent providers and local phone interaction; compare provider-neutral capability interfaces.
+269. [DroidBridge](https://github.com/zephyr7030/DroidBridge) — on-device Android MCP server with scheduled automations; compare local service ownership and externally exposed action scope.
+270. [Momoding](https://github.com/1zhangyy1/momoding) — Android personal agent that creates reusable mini-apps and scripts, with explicit confirmation for sensitive system actions; compare bounded learning and script reuse gates.
+271. [See on Phone](https://github.com/SAOS-3624/see-on-phone) — local Android assistant with on-demand camera observation, speech and file workspace; compare least-privilege sensor activation and observation lifetime.
+272. [MobileMCP](https://github.com/Magi-Labs/mobilemcp) — Accessibility-based Android app plus WebSocket/MCP hub and scripted device verification; compare execution policy and device-side observability.
+273. [Pony](https://github.com/oroplex/pony) — Android phone-control harness with UI-tree reading, screenshots and gesture dispatch; compare model/provider separation from device-side controls.
+274. [AndroidClaw](https://github.com/xiuqianli1996/androidclaw) — Android-native agent with snapshot-first UI understanding, tool calling and task memory; compare structured observations and tool execution boundaries.
+275. [Android Agent Bridge](https://github.com/Rudrasamadhiya/android-agent-bridge) — Android phone bridge exposing typed tools to external agents; compare explicit capability surfaces and connection lifecycle.
+276. [AppClaw](https://github.com/appclawhq/AppClaw) — cross-platform natural-language mobile automation runner; compare task decomposition and step-by-step completion reporting.
+277. [TopoClaw](https://github.com/MadeAgents/TopoClaw) — Android/Windows assistant with mobile-use, computer-use and customizable skills; compare cross-device orchestration while keeping SAHAB's Android executor authoritative.
+278. [connecttag downloader](https://github.com/connecttag/downloader) — reusable Android download-service abstraction backed by OkHttp/coroutines, with explicit status models and separation from app-specific scheduling; compare transport abstraction and failure-state modeling.
+
+### Checkpoint-writer decisions
+
+- Add a dedicated sequential checkpoint coordinator between the HTTP response stream and the existing file/SQLite stores.
+- Re-read the current versioned row before writing; reject stale caller snapshots before touching the file.
+- Serialize writers per transfer within the app process, then reconcile any existing uncommitted tail to the authoritative SQLite offset.
+- Write at most one bounded slice, sync the partial file, then CAS the new progress record before reading the next slice.
+- If CAS loses to pause/cancel/recovery, stop immediately and reconcile the partial file to the winning row. A short physical file or missing winning row is surfaced as manual review; never guess or replay.
+- The coordinator deliberately documents a single-process owner. SQLite CAS alone is not a cross-process file lock; multi-process writers remain unsupported.
+- The caller remains responsible for checking the total response byte count against ModelAssetTransferPolicy and for closing the stream. The coordinator does not make an HTTP request and does not claim that transport is implemented.
+- No new dependency was added. No Gradle build, tests, lint, GitHub Actions or device test was run.
