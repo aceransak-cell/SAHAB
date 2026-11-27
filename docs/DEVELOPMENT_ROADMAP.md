@@ -512,3 +512,19 @@ Research supplement: docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md, references 167–18
 - [ ] Select the Android 16 execution mechanism only after the actual user-visible transfer flow and target-SDK restrictions are mapped.
 
 Research supplement: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md`, references 186–203 (18 additional non-official projects). They informed persistence ownership, optimistic concurrency, encryption/key lifecycle and transfer recovery comparisons; they are not adopted dependencies.
+
+## Crash-aware private model asset file store — 2026-11-27
+
+- [x] Add an app-private sequential partial-file writer with a bounded 64 KiB buffer and manifest byte ceiling; the file descriptor is synced before new progress is returned.
+- [x] Define the checkpoint ordering contract: sync partial bytes first, then persist the returned record using SQLite revision compare-and-set.
+- [x] Reconcile a partial file against the last committed SQLite offset: truncate an uncommitted tail, accept an exact match, and explicitly report a file shorter than the durable checkpoint.
+- [x] Add streaming SHA-256 calculation that requires VERIFYING state and exact manifest byte length.
+- [x] Add a final digest re-check and same-directory ATOMIC_MOVE promotion for READY_TO_INSTALL records; refuse destination overwrite and sync the containing directory.
+- [x] Add JVM unit tests for append/checkpoint, uncommitted-tail truncation, short-file detection, streaming digest and manifest-size overflow.
+- [ ] Run compilation and unit tests only after explicit user authorization; no build/test command was run for this checkpoint.
+- [ ] Add crash-window startup reconciliation for a final file already atomically promoted while SQLite still says VERIFYING/READY_TO_INSTALL.
+- [ ] Add HTTP transport with HTTPS-only redirect policy, bounded redirects/timeouts, Range + If-Range, identity encoding, retry/backoff and cancellation-safe stream handling.
+- [ ] Wire store + file writer + transport into an Android 14+ user-initiated data transfer job or a suitable foreground execution path after target-SDK and UX review.
+- [ ] Add Android instrumentation tests for actual filesystem sync/atomic move and SQLite-vs-file process-death windows.
+
+Research supplement: references 204–218 in docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md (15 additional third-party sources). Key design choice: sequential writer first; parallel ranges require a per-segment durable schema, so no chunk concurrency is introduced into the current single-offset record.
