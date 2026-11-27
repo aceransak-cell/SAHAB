@@ -5,8 +5,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
-import java.util.Locale
 
 /**
  * HTTPS-only, sequential HTTP transport for one model-asset response.
@@ -54,6 +52,7 @@ internal class ModelAssetHttpTransport(
         OVERLONG_RESPONSE_BODY,
         CHECKPOINT_NOT_COMMITTED,
         NETWORK_ERROR,
+        IO_FAILURE,
         REDIRECT_REJECTED
     }
 
@@ -188,7 +187,7 @@ internal class ModelAssetHttpTransport(
                         statusCode, report.bytesWritten, report.latest, report)
             }
         } catch (_: IOException) {
-            return result(Status.NETWORK_ERROR, "HTTP_IO_FAILURE", statusCode, latest = transfer)
+            return result(Status.IO_FAILURE, "STREAM_OR_STORAGE_IO_FAILURE", statusCode, latest = transfer)
         } finally {
             connection.disconnect()
         }
