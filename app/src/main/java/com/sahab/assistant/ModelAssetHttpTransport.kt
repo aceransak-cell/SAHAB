@@ -52,6 +52,8 @@ internal class ModelAssetHttpTransport(
         OVERLONG_RESPONSE_BODY,
         CHECKPOINT_NOT_COMMITTED,
         NETWORK_ERROR,
+        RETRYABLE_HTTP,
+        CANCELLED,
         IO_FAILURE,
         REDIRECT_REJECTED
     }
@@ -62,7 +64,8 @@ internal class ModelAssetHttpTransport(
         val httpStatus: Int? = null,
         val bytesCommitted: Long = 0L,
         val latest: ModelAssetTransferStore.VersionedTransfer? = null,
-        val checkpointReport: ModelAssetTransferCheckpointWriter.Report? = null
+        val checkpointReport: ModelAssetTransferCheckpointWriter.Report? = null,
+        val retryAfterMillis: Long? = null
     )
 
     init {
@@ -77,8 +80,12 @@ internal class ModelAssetHttpTransport(
     fun download(
         transfer: ModelAssetTransferStore.VersionedTransfer,
         sourceUrl: String,
-        nowEpochMillis: Long
+        nowEpochMillis: Long,
+        cancellation: ModelAssetCancellationToken? = null
     ): Result {
+        if (cancellation?.isCancelled == true) {
+            return result(Status.CANCELLED, "TRANSFER_CANCELLED", latest = transfer)
+        }
         val record = transfer.record
         if (record.state != ModelAssetTransferRecord.State.DOWNLOADING) {
             return result(Status.CHECKPOINT_NOT_COMMITTED, "TRANSFER_NOT_DOWNLOADING", latest = transfer)
@@ -101,7 +108,7 @@ internal class ModelAssetHttpTransport(
             requestHeaders["If-Range"] = validator!!.usableIfRangeValue()!!
         }
 
-        val opened = openFollowingRedirects(source, requestHeaders)
+        val opened = openFollowingRedirects(source, requestHeaders, cancellation)
         if (opened.connection == null) {
             return result(
                 opened.failureStatus ?: Status.NETWORK_ERROR,
@@ -113,6 +120,18 @@ internal class ModelAssetHttpTransport(
         val connection = opened.connection
         val statusCode = opened.statusCode
         try {
+            if (cancellation?.isCancelled == true) {
+                return result(Status.CANCELLED, "TRANSFER_CANCELLED", statusCode, latest = transfer)
+            }
+            if (statusCode == 408 || statusCode == 429 || statusCode in 500..599) {
+                return result(
+                    Status.RETRYABLE_HTTP,
+                    "HTTP_RETRYABLE_STATUS",
+                    statusCode,
+                    latest = transfer,
+                    retryAfterMillis = parseRetryAfter(connection.header("Retry-After"), nowEpochMillis)
+                )
+            }
             val response = ModelAssetTransferPolicy.Response(
                 statusCode = statusCode,
                 contentLength = parseContentLength(connection.header("Content-Length")),
@@ -160,8 +179,13 @@ internal class ModelAssetHttpTransport(
             }
 
             val expectedBodyBytes = decision.expectedBodyBytes ?: record.expectedBytes
-            val body = connection.body()
-            val boundedBody = ExactLengthInputStream(body, expectedBodyBytes)
+            val body = try {
+                connection.body()
+            } catch (_: IOException) {
+                return result(Status.NETWORK_ERROR, "HTTP_BODY_OPEN_FAILED", statusCode, latest = activeTransfer)
+            }
+            val guardedBody = NetworkGuardInputStream(body)
+            val boundedBody = ExactLengthInputStream(guardedBody, expectedBodyBytes)
             val report = checkpointWriter.append(
                 initial = activeTransfer,
                 input = boundedBody,
@@ -169,7 +193,7 @@ internal class ModelAssetHttpTransport(
                 chunkBytes = minOf(rangeChunkBytes, MAX_WRITER_CHUNK_BYTES)
             )
             val consumed = boundedBody.bytesRead
-            val extraByte = if (consumed == expectedBodyBytes) body.read() else -1
+            val extraByte = if (consumed == expectedBodyBytes) guardedBody.read() else -1
             if (extraByte >= 0) {
                 return result(
                     Status.OVERLONG_RESPONSE_BODY,
@@ -204,9 +228,20 @@ internal class ModelAssetHttpTransport(
                     result(Status.CHECKPOINT_NOT_COMMITTED, report.status.name,
                         statusCode, report.bytesWritten, report.latest, report)
             }
+        } catch (_: NetworkReadException) {
+            return if (cancellation?.isCancelled == true) {
+                result(Status.CANCELLED, "TRANSFER_CANCELLED", statusCode, latest = transfer)
+            } else {
+                result(Status.NETWORK_ERROR, "HTTP_STREAM_INTERRUPTED", statusCode, latest = transfer)
+            }
         } catch (_: IOException) {
-            return result(Status.IO_FAILURE, "STREAM_OR_STORAGE_IO_FAILURE", statusCode, latest = transfer)
+            return if (cancellation?.isCancelled == true) {
+                result(Status.CANCELLED, "TRANSFER_CANCELLED", statusCode, latest = transfer)
+            } else {
+                result(Status.IO_FAILURE, "LOCAL_STORAGE_IO_FAILURE", statusCode, latest = transfer)
+            }
         } finally {
+            opened.cancellationRegistration?.close()
             connection.disconnect()
         }
     }
@@ -215,12 +250,14 @@ internal class ModelAssetHttpTransport(
         val connection: Connection?,
         val statusCode: Int = 0,
         val failureStatus: Status? = null,
-        val failureCode: String? = null
+        val failureCode: String? = null,
+        val cancellationRegistration: AutoCloseable? = null
     )
 
     private fun openFollowingRedirects(
         initialUri: URI,
-        headers: Map<String, String>
+        headers: Map<String, String>,
+        cancellation: ModelAssetCancellationToken?
     ): OpenResult {
         var current = initialUri
         var redirects = 0
@@ -233,6 +270,12 @@ internal class ModelAssetHttpTransport(
                 return OpenResult(null, failureStatus = Status.REDIRECT_REJECTED, failureCode = "INVALID_REDIRECT_TARGET")
             }
 
+            val cancellationRegistration = cancellation?.onCancel { connection.disconnect() }
+            if (cancellation?.isCancelled == true) {
+                cancellationRegistration?.close()
+                connection.disconnect()
+                return OpenResult(null, failureStatus = Status.CANCELLED, failureCode = "TRANSFER_CANCELLED")
+            }
             try {
                 connection.connectTimeout = connectTimeoutMillis
                 connection.readTimeout = readTimeoutMillis
@@ -244,9 +287,16 @@ internal class ModelAssetHttpTransport(
                 // No Cookie, Authorization, Proxy-Authorization, or caller headers are ever forwarded.
                 connection.setRequestProperty("Cookie", "")
                 val code = connection.responseCode()
-                if (code !in REDIRECT_CODES) return OpenResult(connection, code)
+                if (code !in REDIRECT_CODES) {
+                    return OpenResult(
+                        connection,
+                        code,
+                        cancellationRegistration = cancellationRegistration
+                    )
+                }
 
                 val location = connection.header("Location")
+                cancellationRegistration?.close()
                 connection.disconnect()
                 if (redirects >= maxRedirects || location.isNullOrBlank()) {
                     return OpenResult(null, failureStatus = Status.REDIRECT_REJECTED,
@@ -262,6 +312,7 @@ internal class ModelAssetHttpTransport(
                 current = next
                 redirects += 1
             } catch (_: IOException) {
+                cancellationRegistration?.close()
                 connection.disconnect()
                 return OpenResult(null, failureStatus = Status.NETWORK_ERROR, failureCode = "HTTP_IO_FAILURE")
             }
@@ -278,6 +329,23 @@ internal class ModelAssetHttpTransport(
         return uri
     }
 
+    private fun parseRetryAfter(value: String?, nowEpochMillis: Long): Long? {
+        val candidate = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val seconds = candidate.toLongOrNull()
+        if (seconds != null) {
+            if (seconds < 0L) return null
+            return (seconds * 1_000L).coerceAtMost(MAX_RETRY_AFTER_MILLIS)
+        }
+        val retryAt = runCatching {
+            java.time.ZonedDateTime.parse(
+                candidate,
+                java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
+            ).toInstant().toEpochMilli()
+        }.getOrNull() ?: return null
+        return (retryAt - nowEpochMillis).coerceAtLeast(0L)
+            .coerceAtMost(MAX_RETRY_AFTER_MILLIS)
+    }
+
     private fun parseContentLength(value: String?): Long? {
         if (value == null) return null
         return value.trim().takeIf { it.isNotEmpty() }?.toLongOrNull() ?: -1L
@@ -289,8 +357,25 @@ internal class ModelAssetHttpTransport(
         httpStatus: Int? = null,
         bytes: Long = 0L,
         latest: ModelAssetTransferStore.VersionedTransfer? = null,
-        report: ModelAssetTransferCheckpointWriter.Report? = null
-    ) = Result(status, reason, httpStatus, bytes, latest, report)
+        report: ModelAssetTransferCheckpointWriter.Report? = null,
+        retryAfterMillis: Long? = null
+    ) = Result(status, reason, httpStatus, bytes, latest, report, retryAfterMillis)
+
+    private class NetworkReadException(cause: IOException) : IOException(cause)
+
+    private class NetworkGuardInputStream(input: InputStream) : FilterInputStream(input) {
+        override fun read(): Int = try {
+            super.read()
+        } catch (error: IOException) {
+            throw NetworkReadException(error)
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int = try {
+            super.read(buffer, offset, length)
+        } catch (error: IOException) {
+            throw NetworkReadException(error)
+        }
+    }
 
     private class ExactLengthInputStream(
         input: InputStream,
@@ -369,6 +454,7 @@ internal class ModelAssetHttpTransport(
         private const val MIN_RANGE_CHUNK_BYTES = 64L * 1024L
         private const val MAX_RANGE_CHUNK_BYTES = 32L * 1024L * 1024L
         private const val MAX_WRITER_CHUNK_BYTES = 32L * 1024L * 1024L
+        private const val MAX_RETRY_AFTER_MILLIS = 24L * 60L * 60L * 1_000L
         private val REDIRECT_CODES = setOf(
             HttpURLConnection.HTTP_MOVED_PERM,
             HttpURLConnection.HTTP_MOVED_TEMP,
