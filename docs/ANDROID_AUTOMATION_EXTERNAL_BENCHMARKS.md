@@ -99,3 +99,27 @@ A capability is not complete because an external project demonstrates it or beca
 5. Privacy review confirming that only permitted aggregate evidence is retained.
 
 No build, test, APK installation or device interaction was run as part of this external-source review.
+
+
+## 7. Additional independent and community references reviewed (2026-11-27)
+
+These sources supplement the 16 engineering references above. They are not Android platform specifications. Forum posts and vendor-authored comparisons are treated as field observations or hypotheses, not normative API contracts.
+
+| Site / source | Relevant observation | How SAHAB uses it |
+|---|---|---|
+| Stack Overflow — AccessibilityNodeInfo refresh/recycle discussion: https://stackoverflow.com/questions/44921893/android-accessibilitynodeinfo-refresh-and-recycle | Explains why nodes obtained before UI mutations should be refreshed or reacquired, and cautions against retaining/recycling pooled node references carelessly. | Supports the existing fresh-root + refresh + identity validation pattern; API behavior still follows Android contracts. |
+| Stack Overflow — popup/window hierarchy: https://stackoverflow.com/questions/78994459/how-to-access-elements-in-popup-using-accesssibility-service-in-android | Shows practical reports of popup/window event timing and the need to inspect current windows after transitions. | Keep window identity and fresh-root checks; do not assume one root covers every overlay. |
+| Reddit r/androiddev — phonedriver field report: https://www.reddit.com/r/androiddev/comments/1y6akz3/reading_androids_ui_tree_in_13ms_via_app_process/ | Reports large timing differences between persistent UiAutomation and repeated shell dumps, plus stale-tree and OEM-specific caveats. Measurements are author-reported and device-limited. | Consider as a QA/diagnostic benchmark only; do not replace SAHAB's in-app AccessibilityService with an ADB-shell architecture. |
+| SourceForge — GKD mirror: https://sourceforge.net/projects/gkd.mirror/ | Describes a Kotlin Accessibility-based rule/tap automation application and its GPL-3.0 licensing. | Use as a behavior and licensing reference; do not copy code or introduce GPL obligations without a separate license review. |
+| Auto.js community documentation: https://www.autojs.cc/docs/en/v8/ui.html.htm | Describes UI construction and Android View/Widget relationships in the Auto.js ecosystem. | Useful for understanding script ergonomics; not a production Android Accessibility API contract. |
+| Airtest documentation: https://airtest.readthedocs.io/en/latest/ | Documents image-based automation, simulated input, assertions and reporting across apps/devices. | Reinforces using visual evidence as a complementary locator and explicit assertions as postconditions. |
+| Droidline project site: https://droidline.dev/ | Describes an accessibility-service phone-control design and publishes author-run timing comparisons against ADB/UIAutomator/Appium. | Useful architectural and performance comparison; results are not independently reproduced and are not an in-app SAHAB benchmark. |
+| Assembly Line project index: https://assemblyline.org/software/knifelemon/droidline | Provides an independent project summary and notes the project's early maturity. | Use as secondary project-discovery context, not as evidence of reliability. |
+| Bajins Android automation index: https://www.bajins.com/System/Android.html | Curates projects including uiautomator2, Shizuku, Smart AutoClicker, Droidline and Auto.js forks. | Discovery index for candidate repositories; each project still requires direct source, activity and license inspection. |
+| iEasyClick engineering comparison: https://blog.ieasyclick.net/en/blog/android-automation-script-tool-comparison/ | Compares Accessibility, ADB, image recognition and HID-based automation, noting differing privilege and robustness trade-offs. | Helps keep interaction backends explicit rather than pretending one route works for every app. |
+| iEasyTest engineering comparison: https://www.ieasytest.com/en/blog/android-automation-script-tool-comparison/ | Contrasts script engines, test frameworks and device automation, including maintenance and OEM background constraints. | Treats OEM behavior as a validation matrix item, not as a universal claim about every device. |
+| DEV Community — mobile crowd testing: https://dev.to/ovulab/20-ai-testers-20-phones-5-put-your-app-through-a-crowd-test-13dc | Describes multi-device, multi-persona testing as a way to expose device and locale-specific UI defects. | Supports the planned device/locale test matrix; does not replace real OnePlus validation. |
+
+### Research quality rule
+
+At least 15 non-platform external sources are now catalogued across the two sections above. Source diversity does not equal source authority: platform contracts govern Android API behavior; maintained project code informs implementation patterns; vendor documentation informs testing practices; forums and community posts identify edge cases that must be reproduced before adoption. No dependency or code was copied from these sources as part of this review.
