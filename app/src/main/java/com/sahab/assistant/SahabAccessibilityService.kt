@@ -364,6 +364,11 @@ class SahabAccessibilityService : AccessibilityService() {
         } else {
             null
         }
+        val expectedRecentsPackage = if (action == SahabCommand.Navigation.RECENTS) {
+            configuredRecentsPackage()
+        } else {
+            null
+        }
         val accepted = performNavigation(action)
         if (!accepted) {
             callback(
@@ -410,7 +415,8 @@ class SahabAccessibilityService : AccessibilityService() {
                     action = action,
                     before = before,
                     after = after,
-                    expectedHomePackage = expectedHomePackage
+                    expectedHomePackage = expectedHomePackage,
+                    expectedRecentsPackage = expectedRecentsPackage
                 )
                 if (reached && after != null) {
                     val stableKey = listOf(
@@ -499,6 +505,24 @@ class SahabAccessibilityService : AccessibilityService() {
             )
         }
     }
+
+    /**
+     * Reads the framework's configured Recents component so OEM launchers are
+     * not guessed from a hard-coded package name. This is best-effort metadata:
+     * if the resource is absent or malformed, RECENTS verification fails closed.
+     */
+    private fun configuredRecentsPackage(): String? = runCatching {
+        val resourceId = resources.getIdentifier(
+            "config_recentsComponentName",
+            "string",
+            "android"
+        )
+        if (resourceId == 0) return@runCatching null
+        val configuredComponent = android.content.ComponentName.unflattenFromString(
+            resources.getString(resourceId)
+        )
+        configuredComponent?.packageName?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 
     private fun navigationDestinationSnapshot(): NavigationDestinationSnapshot? {
         val activeWindow = runCatching { windows }
