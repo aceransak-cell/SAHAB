@@ -150,6 +150,22 @@ class ModelAssetTransferCoordinatorTest {
     }
 
     @Test
+    fun explicitCancelDeletesPartialBytesAndCommitsTerminalState() {
+        val payload = byteArrayOf(1, 2, 3, 4)
+        current = transfer(
+            payload,
+            downloadedBytes = 2L,
+            validator = ModelAssetTransferPolicy.Validator(etag = "\"cancel-v1\"")
+        )
+        fileStore.partialFile(current.record).writeBytes(payload.copyOfRange(0, 2))
+        val result = coordinator(FakeFactory()).cancel(current.record.transferId)
+
+        assertEquals(ModelAssetTransferCoordinator.Status.CANCELLED, result.status)
+        assertEquals(ModelAssetTransferRecord.State.CANCELLED, result.latest?.record?.state)
+        assertFalse(fileStore.partialFile(current.record).exists())
+    }
+
+    @Test
     fun cancellationDisconnectsAnAlreadyOpenedHttpConnection() {
         val token = ModelAssetCancellationToken()
         val connection = FakeConnection(200, mapOf("Content-Length" to "4"), byteArrayOf(1, 2, 3, 4)) {
