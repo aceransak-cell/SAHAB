@@ -565,7 +565,7 @@ Research supplement: references 234–248 in docs/EXTERNAL_MOBILE_AGENT_RESEARCH
 - [x] Add a maximum byte count to each file-store append so callers can commit bounded slices from one response stream.
 - [x] Sync each bounded slice before returning its next byte offset; preserve the existing exact manifest-size guard.
 - [x] Add unit-test cases for successive bounded appends and for not consuming bytes beyond a checkpoint.
-- [ ] Integrate the bounded append with SQLite compare-and-set; on CAS conflict, reconcile the partial file to the winning persisted offset before any further write.
+- [x] Integrate the bounded append with SQLite compare-and-set; on CAS conflict, reconcile the partial file to the winning persisted offset before any further write (implemented in the 2026-11-28 checkpoint writer).
 - [ ] Implement HTTPS-only transport with bounded redirects, no HTTPS-to-HTTP downgrade, origin-aware sensitive-header stripping, identity encoding and explicit timeouts.
 - [ ] Bind Range/If-Range response metadata to ModelAssetTransferPolicy and require exact Content-Range, total size and validator consistency before appending.
 - [ ] Add bounded retry/backoff, Retry-After handling, cancellation and stable privacy-safe failure codes.
