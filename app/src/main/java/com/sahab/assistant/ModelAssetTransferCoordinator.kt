@@ -65,6 +65,9 @@ internal class ModelAssetTransferCoordinator internal constructor(
      * Downloads sequential ranges until all bytes are checkpointed, then
      * verifies SHA-256 and moves metadata to READY_TO_INSTALL.
      */
+    @Deprecated(
+        message = "Use the VerifiedCatalog-backed ResolvedSource overload so redirect hosts stay allowlisted"
+    )
     fun downloadAndVerify(
         initial: ModelAssetTransferStore.VersionedTransfer,
         sourceUrl: String,
