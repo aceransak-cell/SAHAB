@@ -830,7 +830,9 @@ internal class AccessibilityTextEditingController(
 
             val ownText = if (node.isEditable) "" else
                 AccessibilityTargetResolver.normalizeLabel(node.text?.toString().orEmpty())
-            val ownMatch = ownText.contains(wanted)
+            val ownDescription = if (node.isEditable) "" else
+                AccessibilityTargetResolver.normalizeLabel(node.contentDescription?.toString().orEmpty())
+            val ownMatch = ownText.contains(wanted) || ownDescription.contains(wanted)
             return if (descendantMatches > 0) descendantMatches else if (ownMatch) 1 else 0
         }
 
