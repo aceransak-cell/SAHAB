@@ -79,13 +79,15 @@ internal class ModelAssetFileStore internal constructor(
         record: ModelAssetTransferRecord,
         input: InputStream,
         nowEpochMillis: Long,
-        bufferSize: Int = DEFAULT_BUFFER_SIZE
+        bufferSize: Int = DEFAULT_BUFFER_SIZE,
+        maxBytes: Long = Long.MAX_VALUE
     ): AppendResult {
         require(record.state == ModelAssetTransferRecord.State.DOWNLOADING) {
             "Only DOWNLOADING records may append bytes"
         }
         require(nowEpochMillis >= record.updatedAtEpochMillis) { "time must be monotonic" }
         require(bufferSize in 4 * 1024..256 * 1024) { "Unsupported transfer buffer size" }
+        require(maxBytes > 0L) { "maxBytes must be positive" }
 
         val file = partialFile(record)
         val currentLength = if (file.exists()) file.length() else 0L
@@ -93,20 +95,29 @@ internal class ModelAssetFileStore internal constructor(
             "Partial file length does not match the durable database checkpoint"
         }
 
+        val remainingManifestBytes = record.expectedBytes - currentLength
+        val writeLimit = minOf(maxBytes, remainingManifestBytes)
         var written = 0L
         RandomAccessFile(file, "rw").use { output ->
             output.seek(currentLength)
             val buffer = ByteArray(bufferSize)
-            while (true) {
-                val count = input.read(buffer)
+            while (written < writeLimit) {
+                val allowedRead = minOf(
+                    buffer.size.toLong(),
+                    writeLimit - written
+                ).toInt()
+                val count = input.read(buffer, 0, allowedRead)
                 if (count < 0) break
                 if (count == 0) continue
-                val remaining = record.expectedBytes - currentLength - written
-                require(count.toLong() <= remaining) {
-                    "Response body exceeds the manifest byte length"
-                }
                 output.write(buffer, 0, count)
                 written += count
+            }
+            // Preserve the over-length guard for the final manifest-sized append.
+            // Intermediate checkpoints never consume bytes belonging to the next chunk.
+            if (writeLimit == remainingManifestBytes && written == writeLimit) {
+                require(input.read() == -1) {
+                    "Response body exceeds the manifest byte length"
+                }
             }
             output.fd.sync()
         }
