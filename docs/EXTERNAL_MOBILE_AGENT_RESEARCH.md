@@ -254,3 +254,32 @@ The following non-official projects and practitioner resources were reviewed as 
 - A resumed transfer should budget only remaining bytes, but a copy-based promotion must budget its extra duplicate space. A same-filesystem atomic rename can pass zero additional promotion-copy bytes.
 - Unknown storage or memory capacity must block automatic installation rather than silently treating unknown as sufficient.
 - Benchmark reports from emulators and other phones are not transferable as OnePlus 13 measurements; SAHAB must collect its own peak-memory and thermal evidence.
+
+
+## Independent download-engine and model-fetch references — 2026-11-27 (continued)
+
+Additional non-official implementation leads reviewed for transfer semantics, persistence, scoped storage, model retrieval and Android background execution. These are comparison references, not adopted dependencies; inspect current source, maintenance, license and failure behavior before reuse.
+
+152. [Sibi Download Manager](https://github.com/espitman/sibi-download-manager) — Kotlin/Compose, OkHttp, SQLite-backed task history, temporary-file publication and retry state.
+153. [Mobile Download Manager](https://github.com/mirajabi/MobileDownloadManeger) — Android library with parallel ranges, pause/resume, process-death scheduling and foreground notification handling.
+154. [Ferry](https://github.com/nthuat/ferry) — Kotlin Multiplatform model-repository fetcher for Hugging Face, ModelScope and Ollama; checks disk capacity and per-file SHA-256 before publication.
+155. [Houny Downloader](https://github.com/Houny/Downloader) — legacy Android HTTP(S) downloader; useful as a simple pause/resume baseline, not a production recommendation.
+156. [SimpleDownloader](https://github.com/jeetarc/SimpleDownloader) — Android download task persistence, HTTP Range resume, scoped storage, retries and foreground controls.
+157. [Hydra Downloader](https://github.com/khsuzan/hydra-downloader) — pluggable Android/KMP download engine with SQLite byte checkpoints, range partitioning and scoped-storage sinks.
+158. [Fetch2 Android](https://github.com/Kutikov/fetch2-android) — mature Android download API with persistence, retry, network constraints and SAF/content-provider support.
+159. [Kdownloader](https://github.com/varungulatii/Kdownloader) — Kotlin-first Android download library; compare API and lifecycle design against newer alternatives.
+160. [Nimbus](https://github.com/giovanniandreuzza/Nimbus) — transport-independent Kotlin Multiplatform download state machine with typed errors and pluggable HTTP transport.
+161. [Downstorm](https://github.com/enaium/downstorm) — KMP segmented downloader with persisted parts, resume and local end-to-end HTTP test server.
+162. [Suman File Downloader](https://github.com/Suman942/file-downloader) — coroutine/HttpURLConnection implementation with Range resume and persisted progress.
+163. [Tug Android](https://github.com/nanio-dev/Tug-Android) — modular HTTP download engine, SQLite persistence, per-piece resume, checksum support and storage publication.
+164. [SimpleDownloader on SourceForge](https://sourceforge.net/projects/simpledownloader-jeearc/) — project release/distribution record and feature summary; verify against upstream source before adoption.
+165. [Tauri Download Plugin](https://github.com/silvermine/tauri-plugin-download) — Kotlin Android download module using WorkManager, foreground notifications and HTTP Range resume.
+166. [Local Android AI](https://github.com/renardoberou/Local-android-AI) — sample Android GGUF model downloader and llama.cpp integration; treat README performance claims as device-specific hypotheses.
+
+### Transfer-policy consequences
+
+- Persisted progress alone is insufficient: resume must bind the partial file to the exact remote object using a strong ETag or Last-Modified validator and the expected total length.
+- A server returning HTTP 200 to a resumed request must never be appended at a nonzero offset; restart into a clean partial file instead.
+- Content-Encoding must remain identity for byte-offset resume unless the transport explicitly defines and validates encoded-byte offsets.
+- Publication to shared storage is a separate concern from model installation. SAHAB should keep model bytes app-private and only promote a fully length- and SHA-256-verified file.
+- A reusable downloader is not automatically suitable: compare minSdk, foreground-service type, persistence backend, license, dependency tree, cancellation semantics and process-death behavior before integration.
