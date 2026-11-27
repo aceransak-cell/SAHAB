@@ -183,6 +183,9 @@ internal object ModelAssetStartupReconciliationScheduler {
                         "finalReady=${report.count(ModelAssetStartupReconciler.Outcome.FINAL_READY)}, " +
                         "paused=${report.count(ModelAssetStartupReconciler.Outcome.RECOVERED_TO_PAUSED)}, " +
                         "reset=${report.count(ModelAssetStartupReconciler.Outcome.RESET_TO_ZERO)}, " +
+                        "invalidFinal=${report.count(ModelAssetStartupReconciler.Outcome.INVALID_FINAL_PRESERVED)}, " +
+                        "stalePartial=${report.count(ModelAssetStartupReconciler.Outcome.FINAL_READY_WITH_STALE_PARTIAL)}, " +
+                        "revisionConflicts=${report.count(ModelAssetStartupReconciler.Outcome.REVISION_CONFLICT)}, " +
                         "manualReview=${report.count(ModelAssetStartupReconciler.Outcome.MANUAL_REVIEW)}, " +
                         "errors=${report.count(ModelAssetStartupReconciler.Outcome.ERROR)}"
                 )
