@@ -77,7 +77,7 @@ internal class VoiceCommandScreenInteractionExecutor(
                     SahabDiagnostics.record(context, "DRAG", result.isVerifiedSuccess)
                     saveStatus(when {
                         !result.actionAccepted -> "لم أتعرف على موضعي العنصرين للسحب."
-                        result.isVerifiedSuccess -> "نفذت السحب وتغيرت الشاشة."
+                        result.isVerifiedSuccess -> "نقلت العنصر إلى موضع الوجهة وتحققت من وصوله إليها."
                         else -> "أرسلت السحب، لكن لم أتحقق من تغير الشاشة. لن أكررها تلقائياً."
                     })
                 }
@@ -124,8 +124,8 @@ internal class VoiceCommandScreenInteractionExecutor(
                     SahabDiagnostics.record(context, event, result.isVerifiedSuccess)
                     saveStatus(when {
                         !result.actionAccepted -> "تعذر طلب الانتقال إلى $label."
-                        result.isVerifiedSuccess -> "انتقلت إلى $label وتم التحقق من تغير الشاشة."
-                        else -> "أرسلت أمر الانتقال إلى $label، لكن لم أتحقق من تغير الشاشة. لن أكرر الأمر تلقائياً."
+                        result.isVerifiedSuccess -> "وصلت إلى $label وتحققت من وجهة الانتقال."
+                        else -> "أرسلت أمر الانتقال إلى $label، لكن لم أتحقق من الوجهة المقصودة. لن أكرر الأمر تلقائياً."
                     })
                 }
             }
