@@ -78,6 +78,7 @@ internal class VoiceTaskTextInputHandler(
 
     fun executeSendMessage(
         generation: Long,
+        stepIndex: Int,
         finish: (String, Boolean?) -> Unit
     ) {
         // A delayed step from a cancelled/replaced task must never reach an irreversible action.
@@ -112,6 +113,29 @@ internal class VoiceTaskTextInputHandler(
             finish("تجاهلت محاولة إرسال مكررة خلال ثوانٍ قليلة لحماية المحادثة.", null)
             return
         }
+        val journalId = TaskActionJournal.prepareSend(
+            SahabAccessibilityService.contextForTaskJournal(),
+            targetPackage,
+            stepIndex
+        )
+        if (journalId == null) {
+            finish("تعذر حفظ سجل الإجراء الآمن؛ لم أرسل الرسالة.", null)
+            return
+        }
+        if (!isCurrentTask(generation)) {
+            TaskActionJournal.markFailed(SahabAccessibilityService.contextForTaskJournal(), journalId)
+            return
+        }
+        if (!TaskActionJournal.markDispatched(
+                SahabAccessibilityService.contextForTaskJournal(),
+                journalId
+            )
+        ) {
+            TaskActionJournal.markFailed(SahabAccessibilityService.contextForTaskJournal(), journalId)
+            finish("تعذر تثبيت حالة الإرسال قبل التنفيذ؛ لم أرسل الرسالة.", null)
+            return
+        }
+
         val textToVerify = focusedText
         val beforePackage = SahabAccessibilityService.currentPackage()
         val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
@@ -121,6 +145,7 @@ internal class VoiceTaskTextInputHandler(
         if (!isCurrentTask(generation)) return
         val dispatch = SahabAccessibilityService.sendMessageResult(targetPackage, focusedText)
         if (!dispatch.actionAccepted) {
+            TaskActionJournal.markFailed(SahabAccessibilityService.contextForTaskJournal(), journalId)
             finish("تعذر تنفيذ طلب الإرسال (${dispatch.reasonCode})؛ أوقفت المهمة ولم أكرر المحاولة.", false)
             return
         }
@@ -175,6 +200,11 @@ internal class VoiceTaskTextInputHandler(
                         reasonCode = "NEW_MESSAGE_TEXT_VISIBLE_AND_COMPOSER_CLEARED",
                         action = UniversalInteractionAction.SEND
                     )
+                    if (verification.isVerifiedSuccess) {
+                        TaskActionJournal.markVerified(SahabAccessibilityService.contextForTaskJournal(), journalId)
+                    } else {
+                        TaskActionJournal.markUnknown(SahabAccessibilityService.contextForTaskJournal(), journalId)
+                    }
                     finish(
                         if (verification.isVerifiedSuccess) {
                             "ظهر نص الرسالة الجديدة في واجهة المحادثة بعد الإرسال. هذا لا يثبت وصولها أو قراءتها."
@@ -187,6 +217,7 @@ internal class VoiceTaskTextInputHandler(
                 }
                 if (android.os.SystemClock.uptimeMillis() >= deadline) {
                     finished = true
+                    TaskActionJournal.markUnknown(SahabAccessibilityService.contextForTaskJournal(), journalId)
                     finish(
                         "قبل التطبيق طلب الإرسال مرة واحدة، لكن لم أتمكن من تأكيد ظهور رسالة جديدة. لم أعد الإرسال؛ راجع المحادثة يدوياً.",
                         null
@@ -195,6 +226,7 @@ internal class VoiceTaskTextInputHandler(
                 }
                 if (!handler.postDelayed(this, 120L)) {
                     finished = true
+                    TaskActionJournal.markUnknown(SahabAccessibilityService.contextForTaskJournal(), journalId)
                     finish(
                         "تعذر جدولة متابعة التحقق من نتيجة الإرسال؛ لم أكرر المحاولة. راجع المحادثة يدوياً.",
                         null
@@ -204,6 +236,7 @@ internal class VoiceTaskTextInputHandler(
         }
         if (!handler.post(poll)) {
             finished = true
+            TaskActionJournal.markUnknown(SahabAccessibilityService.contextForTaskJournal(), journalId)
             finish("تعذر بدء التحقق من نتيجة الإرسال؛ لم أكرر المحاولة. راجع المحادثة يدوياً.", null)
         }
     }
