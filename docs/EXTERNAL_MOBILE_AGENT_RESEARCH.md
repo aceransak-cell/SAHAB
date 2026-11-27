@@ -183,3 +183,39 @@ The following community projects and practitioner resources were reviewed as imp
 - Use SQLite FTS and deterministic package/action lookup first. Vector retrieval is optional and must be justified by benchmark data.
 - Model output remains an untrusted proposal. The typed task planner, action verifier and safety gate retain execution authority.
 - Separate reusable public knowledge from private notebooks and task experiences. Never train or index personal messages, transcripts, contacts or raw screen content.
+
+
+## Independent Android local-model and download implementation references — 2026-11-27
+
+Additional community and practitioner references reviewed for SAHAB's asset-manager design. These are comparison inputs, not dependencies; inspect current source, exact license and device evidence before reuse.
+
+108. [OpenWeights Android](https://github.com/ExperimentalMachines/openweights) — runtime routing, device-fit estimates, resumable downloads and GGUF/ExecuTorch model support.
+109. [AiPaca](https://github.com/dojekon/AIPaca) — foreground inference service, resumable multi-connection downloads, SHA-256 verification and runtime profiles.
+110. [PrismLocal](https://github.com/gthgomez/PrismLocal) — WorkManager-based model retrieval, SHA-256 validation and private local RAG.
+111. [MobileCore](https://github.com/Harzva/mobilecore) — model import, preflight, exact byte/hash verification, atomic app-private placement and benchmark telemetry.
+112. [llama.kt](https://github.com/tensai-app/llama.kt) — Kotlin JNI integration surface for llama.cpp.
+113. [OUCAI](https://github.com/ZalanLykos/OUCAI) — Android GGUF and vision-language inference project.
+114. [LocalSLM](https://github.com/rushi-gulum/LocalSLM) — model manager and WorkManager download implementation to inspect.
+115. [OnDeviceLLM-Android](https://github.com/krtarunsingh/OnDeviceLLM-Android) — multi-runtime Android starter and model-pack organization.
+116. [Android local LLM guide](https://github.com/renyouwumingda/Android-Local-LLM) — Chinese-language implementation notes for import/download and model sizing.
+117. [llmobi](https://github.com/12ziyad/llmobi) — GGUF magic, catalog hash, private partial files and atomic installation patterns.
+118. [Ollama Mobile](https://github.com/jaypetez/ollama-mobile) — quantization-aware size arithmetic, private storage and hybrid retrieval design.
+119. [XDM Android downloader](https://github.com/itsolaph/xdm) — HTTP Range segmentation, ETag/Last-Modified validation and persisted resume state.
+120. [Android long-running WorkManager guidance](https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/long-running) — foreground worker behavior and Android 16 job-quota caveat.
+121. [Android SQLite performance guidance](https://developer.android.com/topic/performance/sqlite-performance-best-practices) — practical database access and transaction considerations.
+122. [SQLite RAG](https://github.com/sqliteai/sqlite-rag) — FTS5/vector hybrid search and reciprocal-rank fusion.
+123. [VectorLite](https://github.com/kkokotero/VectorLite) — Android-first SQLite/vector platform; assess stability and native extension support.
+124. [SQLite extension Android guide](https://github.com/sqliteai/sqlite-extensions-guide/blob/main/platforms/android.md) — Android extension loading and alternative SQLite distributions.
+125. [DEV SQLite hybrid-search comparison](https://dev.to/ashish_mishra_26/whats-the-sqlite-equivalent-for-full-text-and-vector-search-38i8) — community comparison of FTS and vector options.
+126. [Redplug Tellama guide](https://redpluglab.github.io/tellama/guide/) — community walkthrough for local Android model setup and API use.
+127. [Reddit local Android LLM discussion](https://www.reddit.com/r/LLMStudio/comments/1v0f79j/tellama_run_local_llms_ondevice_on_android_with/) — practitioner discussion; claims require independent verification.
+128. [OfflineLLM Android](https://github.com/jegly/OfflineLLM) — private local inference and minimal data-retention design.
+129. [Talaria Android agent](https://github.com/h3x-levi/talaria) — local agent orchestration, context compression and app-private persistence.
+
+### New design consequences
+
+- The strongest independent implementations converge on private partial files, range-resume validation, exact length/hash checks, and atomic promotion; SAHAB should treat these as one inseparable acceptance gate.
+- WorkManager is not automatically the right answer for every long transfer on Android 16; the user-visible transfer mechanism and platform quota behavior must be evaluated before implementation.
+- Model-fit estimates must include runtime overhead and context/KV cache; file-size-only selection is unsafe.
+- Keep the first backend narrow and benchmarked. A multi-runtime catalog can be a later extension, not a first integration.
+- Hybrid search is not a mandate to bundle a native vector extension. FTS5 remains the portable baseline until Android ABI, licensing and maintenance costs are measured.
