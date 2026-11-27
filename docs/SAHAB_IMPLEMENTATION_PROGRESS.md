@@ -1,3 +1,15 @@
+## P0 continuation — verify drag-and-drop by source relocation into the destination (2026-11-27)
+
+- Replaced the generic screen-change verifier in `dragVerifiedResult` with an action-specific source/destination postcondition.
+- Before dispatch, SAHAB resolves one unique source and destination in the same application window, rejects stale/hidden/disabled/password targets, and records only package/window, optional resource IDs, class roles, and bounds (no visible text is retained in the snapshot).
+- The existing gesture coordinator still owns the actual drag dispatch and completion callback. After gesture completion, SAHAB reacquires a fresh accessibility root and resolves both labels again.
+- `ELEMENT_BOUNDS` is accepted only when the source has moved, the destination identity remains stable, and the moved source's center is inside the current destination bounds. Gesture completion alone remains ambiguous.
+- This is intentionally conservative: reorder operations that snap beside rather than inside the destination, apps that hide the dragged source, or apps that do not expose stable accessibility targets remain unverified. No automatic retry is performed.
+- Added pure policy tests for successful drop, unchanged source, movement outside the destination, package/window replacement, and target identity replacement.
+- External engineering sources reviewed: Appium W3C pointer actions and mobile gestures (BrowserStack: https://www.browserstack.com/docs/app-automate/appium/advanced-features/appium-gestures); Poco's element-to-element `drag_to` and local coordinate model (https://github.com/AirtestProject/Poco); Detox's long-press-and-drag contract (https://wix.github.io/Detox/docs/api/actions/); Katalon's Android drag-and-drop interaction support (https://docs.katalon.com/katalon-testcloud/live-interaction); UI Automator's element bounds and drag support (https://developer.android.com/training/testing/other-components/ui-automator-legacy); Airtest's UI assertions (https://airtest.netease.com/tutorial/Tutorial.html).
+- Independent sources catalogue: Appium, Maestro, Detox, Airtest, Poco, BrowserStack, Katalon, Phonebox, TestCritic, SmartestQA, Selenium, WebdriverIO, Playwright, Cypress, Robot Framework, Sauce Labs, Kobiton, Perfecto, HeadSpin, Ranorex, TestComplete, and Testsigma. These provide implementation patterns and field failure reports, not Android platform guarantees.
+- No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
+
 ## P0 continuation — bind visual-bounds clicks to target-local state evidence (2026-11-27)
 
 - Replaced the bounds click verifier's generic screen-change check with a target-local pre/postcondition flow.
