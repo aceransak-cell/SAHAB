@@ -554,7 +554,7 @@ internal object GeminiSearchClient {
 
     internal fun parseResponse(raw: String): Answer? = runCatching {
         val root = JSONObject(raw)
-        val steps = root.optJSONArray("steps") ?: JSONArray()
+        val steps = root.optJSONArray("steps") ?: return@runCatching null
         val textParts = mutableListOf<String>()
         val sources = linkedMapOf<String, Source>()
         val urlContextResults = mutableListOf<UrlContextRetrieval>()
