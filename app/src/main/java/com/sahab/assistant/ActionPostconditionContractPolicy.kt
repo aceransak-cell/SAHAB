@@ -47,9 +47,6 @@ internal object ActionPostconditionContractPolicy {
             UniversalInteractionAction.NAVIGATE,
             UniversalInteractionAction.MEDIA_CONTROL,
             UniversalInteractionAction.CUSTOM_ACTION ->
-                setOf(
-                    ActionEvidenceSource.SCREEN_SIGNATURE,
-                    ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE
-                )
+                setOf(ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE)
         }
 }
