@@ -115,7 +115,7 @@ internal class VoiceCommandExecutor(
                         verification.isVerifiedSuccess
                     )
                     saveStatus(
-                        if (verification.isVerifiedSuccess) "تم الإرسال وظهر النص في شاشة التطبيق."
+                        if (verification.isVerifiedSuccess) "ظهر النص الجديد في المحادثة وأصبح حقل الكتابة فارغاً. هذا يؤكد حالة الواجهة فقط، وليس تسليم الرسالة للطرف الآخر."
                         else "نُفذت ضغطة الإرسال مرة واحدة، لكن تعذر التحقق من ظهور الرسالة. راجع التطبيق؛ لن أعيد الإرسال تلقائياً."
                     )
                 }, 900L)
