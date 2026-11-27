@@ -1,3 +1,13 @@
+## P0 continuation — use the configured OEM Recents component instead of assuming SystemUI (2026-11-27)
+
+- Revisited the previous SystemUI-only Recents assumption after checking AOSP's `config_recentsComponentName` configuration: the configured Overview component may be Launcher3 Quickstep or the SystemUI Recents activity.
+- Added a best-effort lookup of the framework string resource `config_recentsComponentName` and parse its `ComponentName` package. `NavigationDestinationPostconditionPolicy` now requires the focused application window package to match that configured package, in addition to a changed destination and application-window type.
+- The policy no longer treats `com.android.systemui` as a universal default. If the framework resource cannot be resolved, RECENTS remains unverified (fail closed).
+- Added policy coverage for both `com.android.systemui` and `com.android.launcher3` configured destinations, mismatched package, missing configuration, unchanged screen, and wrong window type.
+- This is a more portable OEM-aware contract, not proof that the OnePlus overlay exposes the resource or that its Recents surface is reported as an application window. That must be checked on the actual CPH2653 / OxygenOS build before claiming runtime support.
+- External sources used to justify supporting both component families: AOSP framework configuration describes Launcher3 Quickstep as the default Recents component and SystemUI as the alternative; independent OxygenOS coverage documents its own Overview interface. References: https://android.googlesource.com/platform/frameworks/base/%2B/android16-qpr2-release/core/res/res/values/config.xml and https://www.androidauthority.com/oxygen-os-vs-one-ui-1090176/
+- No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
+
 ## P0 continuation — detect a newly added message node instead of a boolean text match (2026-11-27)
 
 - Found a false-negative in explicit SendMessage verification: the previous precondition was a Boolean "is this text already visible?" check. Sending a repeated identical message could never verify, even when the conversation correctly gained a second message bubble.
@@ -48,7 +58,7 @@
 - Added `NavigationDestinationPostconditionPolicy` and content-minimized destination snapshots (package, window ID/type, active/focused state, and a one-way screen fingerprint; no screen text is retained by the snapshot).
 - HOME is confirmed only when the focused application window belongs to the package Android resolves for the HOME intent. BACK is confirmed only when a fresh focused destination differs from the pre-action destination. RECENTS is confirmed only when the focused destination is an application window exposed by `com.android.systemui` and differs from the prior destination.
 - The service now polls for a destination and requires two consecutive identical destination observations before returning `NAVIGATION_DESTINATION`. It reports scheduling failures, service replacement, missing evidence, and timeouts as ambiguous; it never retries a global navigation action.
-- Important OEM limitation: AOSP documents both Launcher3 Quickstep and SystemUI as possible Recents implementations. This first conservative implementation confirms the SystemUI package path only; Launcher3/OEM-specific Recents windows remain ambiguous until device-specific accessibility evidence can distinguish Overview from Home. This avoids claiming success merely because the launcher became visible.
+- Important OEM limitation: AOSP documents both Launcher3 Quickstep and SystemUI as possible Recents implementations. The service now reads the framework `config_recentsComponentName` resource on a best-effort basis and extracts its package, rather than hard-coding `com.android.systemui`. If the resource is missing, malformed, or the observed focused application window does not match the configured package, the result remains ambiguous. This resource lookup is not a public OEM-stable API and still requires OnePlus 13 runtime confirmation.
 - Updated Arabic status messages to say that SAHAB verified the destination, not merely that the screen changed.
 - Added four pure-policy tests covering HOME package resolution, BACK destination change, RECENTS SystemUI destination, and missing/unfocused evidence. Tests are added but have not been executed.
 - External references reviewed for this batch:
