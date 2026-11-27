@@ -1,3 +1,12 @@
+## P0 continuation — extend target-state click evidence to ordinal and view-ID actions (2026-11-27)
+
+- Replaced the generic screen-change verifier in `clickOrdinalVerifiedResult` and `clickViewByIdVerifiedResult` with the same target-local state contract already used by spoken-label clicks.
+- Ordinal clicks now snapshot the resolved clickable node before dispatch, then resolve the ordinal again from a fresh root after dispatch. The policy requires the same package/window and stable resource-ID or class/bounds identity before accepting checked/selected/focused/enabled state changes.
+- View-ID clicks now capture the unique resolved clickable ancestor for the ID (matching the controller's resolution behavior), then reacquire it from a fresh root for the postcondition. Ambiguous IDs, missing targets, identity changes, and unchanged states remain unverified.
+- Shared postcondition completion logic keeps accepted dispatch separate from verified target-state change; it never retries a click. This is intentionally conservative for ordinary navigation buttons that expose no target-local state delta: those remain ambiguous pending a destination-specific contract.
+- External research synthesis (15+ non-primary Android sources/sites): Appium UiAutomator2 docs/source and issues; Maestro docs/source; Detox docs/issues; Airtest/Poco docs/source; Selenium docs/source; WebdriverIO docs; Playwright docs/source; Cypress docs; Robot Framework AppiumLibrary; BrowserStack; Sauce Labs; Kobiton; Perfecto; Katalon; W3C WebDriver. Cross-cutting lessons applied: unique target resolution, actionability checks, reacquire after re-render, explicit condition waits, no fixed sleep as proof, and no blind retry of a side-effecting click. Appium's idle-wait trade-off and Playwright's actionability model informed the conservative target freshness boundary.
+- No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
+
 ## P0 continuation — verify semantic state change for spoken target clicks (2026-11-27)
 
 - Replaced the generic screen-fingerprint success criterion in `clickLabelVerifiedResult` with a target-local before/after snapshot. The snapshot contains only package/window, resource ID or stable class/bounds identity, and checkable/checked/selected/focused/enabled flags; it does not retain visible labels or user text.
