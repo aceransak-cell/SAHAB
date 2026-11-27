@@ -7,27 +7,27 @@
 - External research synthesis (15+ non-primary Android sources/sites): Appium UiAutomator2 docs/source and issues; Maestro docs/source; Detox docs/issues; Airtest/Poco docs/source; Selenium docs/source; WebdriverIO docs; Playwright docs/source; Cypress docs; Robot Framework AppiumLibrary; BrowserStack; Sauce Labs; Kobiton; Perfecto; Katalon; W3C WebDriver. Cross-cutting lessons applied: unique target resolution, actionability checks, reacquire after re-render, explicit condition waits, no fixed sleep as proof, and no blind retry of a side-effecting click. Appium's idle-wait trade-off and Playwright's actionability model informed the conservative target freshness boundary.
 ### External engineering sources consulted (20 independent sites/projects)
 
-- Appium UiAutomator2 troubleshooting: https://appium.github.io/appium-uiautomator2-driver/latest/troubleshooting/
-- Appium UiAutomator2 settings: https://github.com/appium/appium-uiautomator2-driver/blob/master/docs/reference/settings.md
-- Maestro tap and retry semantics: https://docs.maestro.dev/reference/commands-available/tapon
-- Maestro documentation source: https://github.com/mobile-dev-inc/maestro-docs
-- Detox synchronization: https://wix.github.io/Detox/docs/articles/how-detox-works/
-- Detox engineering issues: https://github.com/wix/Detox/issues
-- Airtest/Poco interaction model: https://airtest.doc.io.netease.com/en/IDEdocs/poco_framework/3_UI_script/
-- Poco source: https://github.com/AirtestProject/Poco
-- Selenium explicit waits and stale elements: https://www.selenium.dev/documentation/guides/waiting/
-- Selenium expected conditions source: https://github.com/SeleniumHQ/selenium/blob/trunk/py/selenium/webdriver/support/expected_conditions.py
-- WebdriverIO condition-based wait: https://webdriver.io/docs/api/element/waitUntil
-- Playwright actionability model: https://playwright.dev/docs/actionability
-- Playwright source documentation: https://github.com/microsoft/playwright/blob/main/docs/src/actionability.md
-- Cypress retry-ability: https://docs.cypress.io/app/core-concepts/retry-ability
-- Robot Framework AppiumLibrary: https://docs.robotframework.org/docs/different_libraries/appium
-- BrowserStack Appium stability: https://www.browserstack.com/docs/app-automate/appium/stability-best-practices
-- Sauce Labs Appium configuration: https://docs.saucelabs.com/mobile-apps/automated-testing/appium/configuration/
-- Kobiton Appium capabilities: https://docs.kobiton.com/automation-testing/capabilities/available-capabilities
-- Perfecto element click command: https://help.perfecto.io/perfecto-help/content/perfecto/sm-commands-and-checkpoints/command-application-element-click.htm
-- Katalon mobile wait command: https://docs.katalon.com/katalon-studio/keywords/keyword-description-in-katalon-studio/mobile-keywords/mobile-wait-for-element-present
-- W3C WebDriver specification: https://www.w3.org/TR/webdriver2/
+- [Appium UiAutomator2 troubleshooting](https://appium.github.io/appium-uiautomator2-driver/latest/troubleshooting/)
+- [Appium UiAutomator2 settings source](https://github.com/appium/appium-uiautomator2-driver/blob/master/docs/reference/settings.md)
+- [Maestro tap and retry semantics](https://docs.maestro.dev/reference/commands-available/tapon)
+- [Maestro documentation source](https://github.com/mobile-dev-inc/maestro-docs)
+- [Detox synchronization](https://wix.github.io/Detox/docs/articles/how-detox-works/)
+- [Detox engineering issues](https://github.com/wix/Detox/issues)
+- [Airtest/Poco interaction model](https://airtest.doc.io.netease.com/en/IDEdocs/poco_framework/3_UI_script/)
+- [Poco source](https://github.com/AirtestProject/Poco)
+- [Selenium explicit waits and stale elements](https://www.selenium.dev/documentation/guides/waiting/)
+- [Selenium expected conditions source](https://github.com/SeleniumHQ/selenium/blob/trunk/py/selenium/webdriver/support/expected_conditions.py)
+- [WebdriverIO condition-based wait](https://webdriver.io/docs/api/element/waitUntil)
+- [Playwright actionability model](https://playwright.dev/docs/actionability)
+- [Playwright source documentation](https://github.com/microsoft/playwright/blob/main/docs/src/actionability.md)
+- [Cypress retry-ability](https://docs.cypress.io/app/core-concepts/retry-ability)
+- [Robot Framework AppiumLibrary](https://docs.robotframework.org/docs/different_libraries/appium)
+- [BrowserStack Appium stability](https://www.browserstack.com/docs/app-automate/appium/stability-best-practices)
+- [Sauce Labs Appium configuration](https://docs.saucelabs.com/mobile-apps/automated-testing/appium/configuration/)
+- [Kobiton Appium capabilities](https://docs.kobiton.com/automation-testing/capabilities/available-capabilities)
+- [Perfecto element click command](https://help.perfecto.io/perfecto-help/content/perfecto/sm-commands-and-checkpoints/command-application-element-click.htm)
+- [Katalon mobile wait command](https://docs.katalon.com/katalon-studio/keywords/keyword-description-in-katalon-studio/mobile-keywords/mobile-wait-for-element-present)
+- [W3C WebDriver specification](https://www.w3.org/TR/webdriver2/)
 
 - No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
 
