@@ -144,8 +144,8 @@ internal object VoiceTaskActionVerifier {
         expectedPackage: String,
         beforePackage: String?,
         afterPackage: String?,
-        beforeGeneration: Long,
-        afterGeneration: Long,
+        beforeWindowId: Int?,
+        afterWindowId: Int?,
         afterSignature: String?,
         beforeTextMatchCount: Int?,
         afterTextMatchCount: Int?,
@@ -154,8 +154,8 @@ internal object VoiceTaskActionVerifier {
         expectedPackage.isNotBlank() &&
             beforePackage == expectedPackage &&
             afterPackage == expectedPackage &&
-            beforeGeneration >= 0L &&
-            afterGeneration == beforeGeneration &&
+            beforeWindowId != null &&
+            afterWindowId == beforeWindowId &&
             !afterSignature.isNullOrBlank() &&
             beforeTextMatchCount != null &&
             beforeTextMatchCount >= 0 &&
