@@ -214,7 +214,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
         val cancelled = runCatching {
             current.record.transitionTo(ModelAssetTransferRecord.State.CANCELLED, monotonicNow(current.record))
         }.getOrNull() ?: return result(Status.INVALID_INITIAL_STATE, "CANCEL_NOT_ALLOWED", current, 0, 0)
-        val revision = commitRecord(cancelled, current.revision) ?: return result(
+        val revision = commitRecordSafely(cancelled, current.revision) ?: return result(
             Status.STATE_CONFLICT, "CANCEL_REVISION_CONFLICT", loadTransfer(transferId), 0, 0
         )
         current = ModelAssetTransferStore.VersionedTransfer(cancelled, revision)
@@ -233,7 +233,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
         reasonCode: String
     ): ModelAssetTransferStore.VersionedTransfer? {
         val reset = current.record.restartFromZero(monotonicNow(current.record), reasonCode)
-        val resetRevision = commitRecord(reset, current.revision) ?: return null
+        val resetRevision = commitRecordSafely(reset, current.revision) ?: return null
         var versioned = ModelAssetTransferStore.VersionedTransfer(reset, resetRevision)
 
         val resetReconciliation = runCatching { fileStore.reconcile(reset) }.getOrNull()
@@ -244,13 +244,13 @@ internal class ModelAssetTransferCoordinator internal constructor(
             ModelAssetFileStore.Reconciliation.MISSING_AT_ZERO -> Unit
             ModelAssetFileStore.Reconciliation.SHORTER_THAN_CHECKPOINT -> return null
         }
-        if (!fileStore.deletePartial(reset)) return null
+        if (!runCatching { fileStore.deletePartial(reset) }.getOrDefault(false)) return null
 
         val downloading = reset.transitionTo(
             ModelAssetTransferRecord.State.DOWNLOADING,
             monotonicNow(reset)
         )
-        val downloadingRevision = commitRecord(downloading, versioned.revision) ?: return null
+        val downloadingRevision = commitRecordSafely(downloading, versioned.revision) ?: return null
         versioned = ModelAssetTransferStore.VersionedTransfer(downloading, downloadingRevision)
         return versioned
     }
@@ -270,7 +270,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
             ModelAssetTransferRecord.State.VERIFYING,
             monotonicNow(current.record)
         )
-        val verifyingRevision = commitRecord(verifying, current.revision) ?: return result(
+        val verifyingRevision = commitRecordSafely(verifying, current.revision) ?: return result(
             Status.STATE_CONFLICT, "VERIFYING_REVISION_CONFLICT", loadTransfer(current.record.transferId), requests, retries
         )
         var versioned = ModelAssetTransferStore.VersionedTransfer(verifying, verifyingRevision)
@@ -281,7 +281,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
             return failCurrent(versioned, "LOCAL_SHA256_READ_FAILED", requests, retries)
         }
         val checked = verifying.verifySha256(digest, monotonicNow(verifying))
-        val checkedRevision = commitRecord(checked, versioned.revision) ?: return result(
+        val checkedRevision = commitRecordSafely(checked, versioned.revision) ?: return result(
             Status.STATE_CONFLICT, "DIGEST_REVISION_CONFLICT", loadTransfer(current.record.transferId), requests, retries
         )
         versioned = ModelAssetTransferStore.VersionedTransfer(checked, checkedRevision)
@@ -294,7 +294,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
             ModelAssetTransferRecord.State.READY_TO_INSTALL,
             monotonicNow(checked)
         )
-        val readyRevision = commitRecord(ready, versioned.revision) ?: return result(
+        val readyRevision = commitRecordSafely(ready, versioned.revision) ?: return result(
             Status.STATE_CONFLICT, "READY_REVISION_CONFLICT", loadTransfer(current.record.transferId), requests, retries
         )
         versioned = ModelAssetTransferStore.VersionedTransfer(ready, readyRevision)
@@ -323,7 +323,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
             ModelAssetTransferRecord.State.PAUSED,
             monotonicNow(current.record)
         )
-        val revision = commitRecord(paused, current.revision) ?: return result(
+        val revision = commitRecordSafely(paused, current.revision) ?: return result(
             Status.STATE_CONFLICT, "PAUSE_REVISION_CONFLICT", loadTransfer(current.record.transferId), requests, retries
         )
         val reconciliation = runCatching { fileStore.reconcile(paused) }.getOrNull()
@@ -368,7 +368,7 @@ internal class ModelAssetTransferCoordinator internal constructor(
                 reasonCode
             )
         }.getOrNull() ?: return result(Status.STATE_CONFLICT, "FAILURE_TRANSITION_NOT_ALLOWED", current, requests, retries)
-        val revision = commitRecord(failed, current.revision) ?: return result(
+        val revision = commitRecordSafely(failed, current.revision) ?: return result(
             Status.STATE_CONFLICT, "FAILURE_REVISION_CONFLICT", loadTransfer(current.record.transferId), requests, retries
         )
         return result(
@@ -387,6 +387,13 @@ internal class ModelAssetTransferCoordinator internal constructor(
         }
         return delay.coerceAtMost(maxRetryDelayMillis)
     }
+
+    private fun commitRecordSafely(
+        record: ModelAssetTransferRecord,
+        expectedRevision: Long
+    ): Long? = runCatching {
+        commitRecord(record, expectedRevision)
+    }.getOrNull()
 
     private fun monotonicNow(record: ModelAssetTransferRecord): Long =
         nowEpochMillis().coerceAtLeast(record.updatedAtEpochMillis)
