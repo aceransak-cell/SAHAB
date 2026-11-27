@@ -263,7 +263,7 @@ internal class ModelAssetHttpTransport(
 
     private fun parseContentLength(value: String?): Long? {
         if (value == null) return null
-        return value.trim().takeIf { it.isNotEmpty() }?.toLongOrNull()
+        return value.trim().takeIf { it.isNotEmpty() }?.toLongOrNull() ?: -1L
     }
 
     private fun result(
