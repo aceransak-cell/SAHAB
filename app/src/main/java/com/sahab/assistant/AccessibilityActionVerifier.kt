@@ -301,7 +301,7 @@ internal class AccessibilityActionVerifier(
                     AccessibilityPostconditionWaitPolicy.isReady(progress, stableRequired)
                 ) {
                     finish?.invoke(VoiceTaskActionVerifier.classify(
-                        true, true, true, ActionEvidenceSource.SCREEN_SIGNATURE,
+                        true, true, true, ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
                         "ACCESSIBILITY_POSTCONDITION_STABLE", actionKind
                     ))
                     return
