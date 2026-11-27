@@ -542,3 +542,19 @@ Research supplement: references 204–218 in docs/EXTERNAL_MOBILE_AGENT_RESEARCH
 - [ ] Add Android instrumentation coverage for process death around atomic move, directory fsync and SQLite revision commit.
 
 Research supplement: docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md, references 219–233 (15 additional non-official projects). These are comparison references, not adopted dependencies.
+
+
+## Startup transfer recovery connected to app launch — 2026-11-27
+
+- [x] Add a startup coordinator that reads bounded pending rows from the existing SQLite transfer store.
+- [x] Claim PROBING/DOWNLOADING/VERIFYING rows as PAUSED using revision compare-and-set before reconciling or truncating their partial files.
+- [x] Recover a shorter-than-checkpoint partial by committing a reset-to-zero record first, then reconciling the old bytes as an uncommitted tail.
+- [x] Verify final asset size and SHA-256 before reporting it READY_TO_INSTALL; never mark it INSTALLED during file recovery.
+- [x] Delete a stale partial only after a final file is verified and the durable row is already READY_TO_INSTALL; preserve invalid final files and report them for manual review.
+- [x] Schedule the scan once per app process on a dedicated background executor from MainActivity.onCreate; keep potentially large SHA-256 work off the UI thread.
+- [ ] Add Android instrumentation tests for SQLite CAS conflicts, startup recovery and simultaneous app/service lifecycle.
+- [ ] Add an observable diagnostics surface for FINAL_READY_WITH_STALE_PARTIAL, INVALID_FINAL_PRESERVED, REVISION_CONFLICT, MANUAL_REVIEW and ERROR outcomes.
+- [ ] Implement the HTTPS transport only after the recovery contract is covered by local HTTP integration tests.
+- [ ] Do not run Gradle/build/tests/GitHub Actions/device tests unless explicitly requested.
+
+Research supplement: references 234–248 in docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md (15 additional non-official projects). These are comparison references, not adopted dependencies.
