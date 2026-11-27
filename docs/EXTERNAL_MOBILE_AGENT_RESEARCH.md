@@ -12,7 +12,7 @@ This is a research index for engineering comparison, not a dependency list and n
 4. [Mika](https://github.com/wangzan101/Mika) — Kotlin on-device Android agent; compare app-operation workflows and UI observation.
 5. [AI Assistant for Android](https://github.com/souravanand001/ai-assistant-android) — Kotlin, local ML, MediaPipe and ML Kit; compare on-device inference and privacy boundaries.
 6. [Pocket Agent](https://github.com/ManojDevarajulu/PocketAgent) — on-device Android agent; compare action confirmation and blocked sensitive flows.
-7. [OpenGUI](https://github.com/Core-Mate/open-gui) — screenshot-grounded Android interaction; compare observe-plan-act-verify behavior.
+7. [OpenGUI](https://github.com/Core-Mate/OpenGUI) — screenshot-grounded Android interaction; compare observe-plan-act-verify behavior.
 8. [MobileClaw](https://github.com/eggbrid2/mobileClaw) — Kotlin Android agent runtime; inspect app-side orchestration patterns.
 9. [Ghost in the Droid](https://github.com/ghost-in-the-droid/android-agent) — real-device agent framework; compare reusable skills and device bridge boundaries.
 10. [PhoneClaw](https://github.com/kellyvv/PhoneClaw) — local phone-agent runtime; compare tool isolation and on-device skill execution.
