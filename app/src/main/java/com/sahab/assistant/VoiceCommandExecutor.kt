@@ -62,7 +62,7 @@ internal class VoiceCommandExecutor(
                     return
                 }
 
-                val beforeSignature = SahabAccessibilityService.currentScreenSignature()
+                val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
                 val identicalMessageAlreadyVisible =
                     SahabAccessibilityService.screenContainsText(pendingText)
                 val accepted = SahabAccessibilityService.sendMessage(targetPackage, pendingText)
@@ -74,19 +74,24 @@ internal class VoiceCommandExecutor(
 
                 saveStatus("نفذت ضغطة الإرسال مرة واحدة بناءً على طلبك. أتحقق من ظهور الرسالة...")
                 val verificationScheduled = handler.postDelayed({
-                    val sameApp = SahabAccessibilityService.currentPackage() == targetPackage
+                    val afterPackage = SahabAccessibilityService.currentPackage()
+                    val sameApp = afterPackage == targetPackage
                     val afterSignature = SahabAccessibilityService.currentScreenSignature()
+                    val afterGeneration = SahabAccessibilityService.currentInteractionGeneration()
                     val textVisible = sameApp &&
                         SahabAccessibilityService.screenContainsText(pendingText)
                     val composerCleared = sameApp &&
                         SahabAccessibilityService.readFocusedFieldText().orEmpty().isBlank()
-                    val sendVerified = VoiceTaskActionVerifier.messageSendVerified(
-                        beforeSignature,
-                        afterSignature,
-                        pendingText,
-                        textVisible,
-                        composerCleared,
-                        textAlreadyVisibleBefore = identicalMessageAlreadyVisible
+                    val sendVerified = VoiceTaskActionVerifier.messageSendPostconditionVerified(
+                        expectedPackage = targetPackage,
+                        beforePackage = targetPackage,
+                        afterPackage = afterPackage,
+                        beforeGeneration = beforeGeneration,
+                        afterGeneration = afterGeneration,
+                        afterSignature = afterSignature,
+                        textVisibleBefore = identicalMessageAlreadyVisible,
+                        textVisibleAfter = textVisible,
+                        composerCleared = composerCleared
                     )
                     val verification = VoiceTaskActionVerifier.classify(
                         actionAccepted = true,
