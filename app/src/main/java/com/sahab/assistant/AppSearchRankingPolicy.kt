@@ -47,14 +47,36 @@ internal object AppSearchRankingPolicy {
         val packageLeaf = normalizedPackage.substringAfterLast('.').replace(" ", "")
         val packageSimilarity = similarity(compactQuery, packageLeaf)
         val bestSimilarity = maxOf(labelSimilarity, packageSimilarity)
-        if (bestSimilarity < MIN_FUZZY_SIMILARITY) return 0
+        if (bestSimilarity >= MIN_FUZZY_SIMILARITY) {
+            // 70..77: useful for a minor speech/transcription typo, always below
+            // exact, prefix, token and substring matches.
+            return 70 + (bestSimilarity * 7f).toInt().coerceIn(0, 7)
+        }
 
-        // 70..77: useful for a minor speech/transcription typo, always below
-        // exact, prefix, token and substring matches.
-        return 70 + (bestSimilarity * 7f).toInt().coerceIn(0, 7)
+        // Ordered-subsequence matching is a lower-confidence fallback inspired
+        // by launcher search implementations. It is label-only and deliberately
+        // weaker than edit-distance matching to limit unrelated app launches.
+        if (isSubsequence(compactLabel, compactQuery)) {
+            val coverage = compactQuery.length.toFloat() / compactLabel.length.coerceAtLeast(1)
+            if (coverage >= MIN_SUBSEQUENCE_COVERAGE) {
+                return 54 + (coverage * 7f).toInt().coerceIn(0, 7)
+            }
+        }
+        return 0
     }
 
     private const val MIN_FUZZY_SIMILARITY = 0.78f
+    private const val MIN_SUBSEQUENCE_COVERAGE = 0.45f
+
+    private fun isSubsequence(candidate: String, query: String): Boolean {
+        var candidateIndex = 0
+        var queryIndex = 0
+        while (candidateIndex < candidate.length && queryIndex < query.length) {
+            if (candidate[candidateIndex] == query[queryIndex]) queryIndex++
+            candidateIndex++
+        }
+        return queryIndex == query.length
+    }
 
     private fun similarity(left: String, right: String): Float {
         if (left.isEmpty() || right.isEmpty()) return 0f
