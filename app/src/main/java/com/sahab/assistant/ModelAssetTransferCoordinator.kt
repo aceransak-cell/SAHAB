@@ -230,8 +230,14 @@ internal class ModelAssetTransferCoordinator internal constructor(
             Status.STATE_CONFLICT, "TRANSFER_RECORD_MISSING", null, 0, 0
         )
         if (current.record.state == ModelAssetTransferRecord.State.CANCELLED) {
-            fileStore.deletePartial(current.record)
-            return result(Status.CANCELLED, "ALREADY_CANCELLED", current, 0, 0)
+            val deleted = runCatching { fileStore.deletePartial(current.record) }.getOrDefault(false)
+            return result(
+                if (deleted) Status.CANCELLED else Status.MANUAL_REVIEW_REQUIRED,
+                if (deleted) "ALREADY_CANCELLED" else "CANCELLED_PARTIAL_CLEANUP_FAILED",
+                current,
+                0,
+                0
+            )
         }
         val cancelled = runCatching {
             current.record.transitionTo(ModelAssetTransferRecord.State.CANCELLED, monotonicNow(current.record))
