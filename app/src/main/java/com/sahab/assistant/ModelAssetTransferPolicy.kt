@@ -12,21 +12,34 @@ internal object ModelAssetTransferPolicy {
         val etag: String? = null,
         val lastModified: String? = null
     ) {
-        fun usableIfRangeValue(): String? {
-            val strongEtag = etag?.trim()?.takeIf {
-                it.isNotEmpty() && !it.startsWith("W/", ignoreCase = true)
-            }
-            return strongEtag ?: lastModified?.trim()?.takeIf { it.isNotEmpty() }
-        }
+        fun usableIfRangeValue(): String? = validStrongEtag(etag)
+            ?: validLastModified(lastModified)
 
         fun matches(response: Validator): Boolean {
-            val expectedEtag = etag?.trim()?.takeIf {
-                it.isNotEmpty() && !it.startsWith("W/", ignoreCase = true)
+            val expectedEtag = validStrongEtag(etag)
+            if (expectedEtag != null) return validStrongEtag(response.etag) == expectedEtag
+            val expectedModified = validLastModified(lastModified) ?: return false
+            return validLastModified(response.lastModified) == expectedModified
+        }
+
+        private fun validStrongEtag(value: String?): String? {
+            val candidate = value?.trim() ?: return null
+            if (candidate.length !in 2..512 || candidate.startsWith("W/", ignoreCase = true)) {
+                return null
             }
-            if (expectedEtag != null) return response.etag?.trim() == expectedEtag
-            val expectedModified = lastModified?.trim()?.takeIf { it.isNotEmpty() }
-                ?: return false
-            return response.lastModified?.trim() == expectedModified
+            return candidate.takeIf {
+                it.matches(Regex("^\"[!#-~\\u0080-\\u00FF]*\"$"))
+            }
+        }
+
+        private fun validLastModified(value: String?): String? {
+            val candidate = value?.trim() ?: return null
+            if (candidate.length !in 29..64 || candidate.any { it == '\\r' || it == '\\n' }) {
+                return null
+            }
+            return candidate.takeIf {
+                it.matches(Regex("^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [0-9]{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT$"))
+            }
         }
     }
 
