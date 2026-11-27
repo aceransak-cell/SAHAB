@@ -486,7 +486,8 @@ The current implementation is intentionally limited to the message-send path. It
 - [x] Recover PROBING, DOWNLOADING and VERIFYING records to PAUSED after process death; mark them for remote/partial-file revalidation instead of blindly replaying an in-flight write.
 - [x] Clear the old byte offset and validator when a remote object changes or resume must restart from zero.
 - [x] Add pure unit-test coverage for lifecycle transitions, progress invariants, process-death recovery, restart reset, terminal states and verification gates.
-- [ ] Add a durable private persistence adapter and transactional schema migration; this checkpoint is a model/policy only and does not yet write metadata to disk.
+- [x] Add a dedicated app-private SQLite persistence adapter for transfer metadata, with bounded pending-record queries and optimistic revision compare-and-set to prevent stale workers overwriting newer state.
+- [ ] Add database migration tests, concurrent-worker instrumentation coverage, and process-death reconciliation against the partial-file store.
 - [ ] Implement HTTP transport, partial-file byte-count enforcement, checkpoint ordering, bounded retry/backoff and cancellation-safe writes.
 - [ ] Implement streaming SHA-256 verification, fsync/atomic app-private promotion and crash-safe reconciliation of temp/final files.
 - [ ] Select Android 16 execution mechanism (user-initiated data transfer job vs foreground service vs WorkManager) based on the actual user-visible transfer flow and target-SDK constraints.
@@ -496,3 +497,18 @@ The current implementation is intentionally limited to the message-send path. It
 Research supplement: docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md, references 167–185. These are non-official comparison leads, not adopted dependencies. Android's current guidance notes that long-running WorkManager workers can consume job quota on Android 16 and recommends considering user-initiated data transfer jobs for user-triggered transfers.
 
 - [x] Add an explicit SHA-256 gate: only an exact manifest-digest match can move a complete transfer from VERIFYING to READY_TO_INSTALL; mismatches become FAILED with a stable reason code. Restart-from-zero clears any prior verified digest.
+
+
+## Durable model-transfer metadata checkpoint — 2026-11-27
+
+- [x] Add `ModelAssetTransferStore` using the existing Android SQLiteOpenHelper stack; no new Gradle dependencies or duplicate Room database.
+- [x] Persist manifest identity, expected size/digest, byte progress, ETag/Last-Modified validator, lifecycle state, stable reason codes, verification digest, timestamp and revision.
+- [x] Exclude source URLs, credentials, cookies, authorization headers and response bodies from the schema.
+- [x] Add optimistic compare-and-set updates (`transfer_id + revision`) so stale workers cannot overwrite a more recent state transition.
+- [x] Add bounded pending-transfer listing and unique transfer IDs; keep transfer metadata separate from model partial/final bytes and from the encrypted knowledge notebook.
+- [ ] Add instrumented database tests for insert/read, duplicate IDs, revision conflicts, schema upgrade and concurrent writers.
+- [ ] Connect this store to an actual HTTP transport and a crash-reconciled app-private partial-file writer; a metadata row alone is not evidence that bytes were durably flushed.
+- [ ] Implement ordered file flush/checkpoint commits, stream byte-count enforcement, SHA-256 verification, fsync and atomic promotion.
+- [ ] Select the Android 16 execution mechanism only after the actual user-visible transfer flow and target-SDK restrictions are mapped.
+
+Research supplement: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md`, references 186–203 (18 additional non-official projects). They informed persistence ownership, optimistic concurrency, encryption/key lifecycle and transfer recovery comparisons; they are not adopted dependencies.
