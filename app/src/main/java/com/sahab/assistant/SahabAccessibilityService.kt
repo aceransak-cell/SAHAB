@@ -515,15 +515,29 @@ class SahabAccessibilityService : AccessibilityService() {
         viewId: String,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        actionVerifier().verifyAsyncResult(
-            actionKind = UniversalInteractionAction.CLICK,
-            delayMillis = 700L,
-            dispatch = { expectedPackage, expectedSignature, completed ->
-                interactionController.clickByViewIdAsync(viewId, expectedPackage, expectedSignature, completed)
-            },
-            callback = callback,
-            requireSamePackage = true
-        )
+        val rootBefore = currentApplicationRoot()
+        val packageBefore = rootBefore?.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        val before = rootBefore?.let { clickViewIdTargetStateSnapshot(it, viewId) }
+        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank() || before == null) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    false, null, false, ActionEvidenceSource.NONE,
+                    "CLICK_VIEW_ID_PRECONDITION_UNAVAILABLE", UniversalInteractionAction.CLICK
+                )
+            )
+            return
+        }
+        interactionController.clickByViewIdAsync(viewId, packageBefore, signatureBefore) { accepted ->
+            completeClickTargetPostcondition(
+                accepted = accepted,
+                packageBefore = packageBefore,
+                before = before,
+                targetLabel = null,
+                targetViewId = viewId,
+                callback = callback
+            )
+        }
     }
 
     fun clickBoundsVerifiedResult(
@@ -545,15 +559,148 @@ class SahabAccessibilityService : AccessibilityService() {
         index: Int,
         callback: (ActionVerificationResult) -> Unit
     ) {
-        actionVerifier().verifyAsyncResult(
-            actionKind = UniversalInteractionAction.CLICK,
-            delayMillis = 700L,
-            dispatch = { expectedPackage, expectedSignature, completed ->
-                interactionController.clickOrdinalAsync(index, expectedPackage, expectedSignature, completed)
-            },
-            callback = callback,
-            requireSamePackage = true
+        val rootBefore = currentApplicationRoot()
+        val packageBefore = rootBefore?.packageName?.toString().orEmpty()
+        val signatureBefore = screenFingerprint()
+        val before = rootBefore?.let { clickOrdinalTargetStateSnapshot(it, index, signatureBefore) }
+        if (rootBefore == null || packageBefore.isBlank() || signatureBefore.isBlank() || before == null) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    false, null, false, ActionEvidenceSource.NONE,
+                    "CLICK_ORDINAL_PRECONDITION_UNAVAILABLE", UniversalInteractionAction.CLICK
+                )
+            )
+            return
+        }
+        interactionController.clickOrdinalAsync(index, packageBefore, signatureBefore) { accepted ->
+            completeClickTargetPostcondition(
+                accepted = accepted,
+                packageBefore = packageBefore,
+                before = before,
+                targetLabel = null,
+                targetViewId = null,
+                ordinal = index,
+                callback = callback
+            )
+        }
+    }
+
+    private fun clickOrdinalTargetStateSnapshot(
+        root: AccessibilityNodeInfo,
+        index: Int,
+        signature: String
+    ): AccessibilityClickTargetSnapshot? {
+        val node = AccessibilityOrdinalTargetResolver.resolve(
+            root, index, resources.displayMetrics.density, signature
+        ) ?: return null
+        return clickNodeStateSnapshot(root, node)
+    }
+
+    private fun clickViewIdTargetStateSnapshot(
+        root: AccessibilityNodeInfo,
+        viewId: String
+    ): AccessibilityClickTargetSnapshot? {
+        val requestedId = viewId.trim().removePrefix("@id/").removePrefix("id/")
+        if (requestedId.isBlank()) return null
+        val qualifiedId = if (requestedId.contains(":id/")) requestedId
+            else "${root.packageName}:id/$requestedId"
+        val matches = try {
+            root.findAccessibilityNodeInfosByViewId(qualifiedId)
+        } catch (_: Exception) {
+            emptyList()
+        }.filter {
+            it.packageName?.toString() == root.packageName?.toString() &&
+                it.isVisibleToUser && it.isEnabled && !it.isPassword
+        }
+        val matched = matches.singleOrNull() ?: return null
+        var target: AccessibilityNodeInfo? = matched
+        var depth = 0
+        while (target != null && depth < 8 &&
+            !(target.isClickable && target.isEnabled && target.isVisibleToUser)
+        ) {
+            target = target.parent
+            depth++
+        }
+        return clickNodeStateSnapshot(root, target ?: matched)
+    }
+
+    private fun clickNodeStateSnapshot(
+        root: AccessibilityNodeInfo,
+        node: AccessibilityNodeInfo
+    ): AccessibilityClickTargetSnapshot? {
+        val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        if (node.packageName?.toString() != packageName || node.windowId != root.windowId ||
+            !node.isVisibleToUser || !node.isEnabled || node.isPassword
+        ) return null
+        val bounds = Rect().also(node::getBoundsInScreen)
+        if (bounds.width() <= 0 || bounds.height() <= 0) return null
+        return AccessibilityClickTargetSnapshot(
+            packageName, node.windowId, node.viewIdResourceName?.takeIf { it.isNotBlank() },
+            node.className?.toString().orEmpty(), bounds.left, bounds.top, bounds.right, bounds.bottom,
+            node.isCheckable, node.isChecked, node.isSelected, node.isFocused, node.isEnabled
         )
+    }
+
+    private fun completeClickTargetPostcondition(
+        accepted: Boolean,
+        packageBefore: String,
+        before: AccessibilityClickTargetSnapshot,
+        targetLabel: String?,
+        targetViewId: String?,
+        ordinal: Int? = null,
+        callback: (ActionVerificationResult) -> Unit
+    ) {
+        if (!accepted) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    false, null, false, ActionEvidenceSource.NONE,
+                    "CLICK_DISPATCH_REJECTED", UniversalInteractionAction.CLICK
+                )
+            )
+            return
+        }
+        val verification = Runnable {
+            if (instance !== this) {
+                callback(VoiceTaskActionVerifier.classify(
+                    true, null, false, ActionEvidenceSource.NONE,
+                    "CLICK_SERVICE_REPLACED_BEFORE_POSTCONDITION", UniversalInteractionAction.CLICK
+                ))
+                return@Runnable
+            }
+            val rootAfter = currentApplicationRoot()
+            val packageAfter = rootAfter?.packageName?.toString()
+            val after = if (rootAfter != null && packageAfter == packageBefore) {
+                when {
+                    ordinal != null -> clickOrdinalTargetStateSnapshot(rootAfter, ordinal, screenFingerprint())
+                    !targetViewId.isNullOrBlank() -> clickViewIdTargetStateSnapshot(rootAfter, targetViewId)
+                    !targetLabel.isNullOrBlank() -> clickTargetStateSnapshot(rootAfter, targetLabel)
+                    else -> null
+                }
+            } else null
+            val sameScope = rootAfter != null && packageAfter == before.packageName &&
+                rootAfter.windowId == before.windowId
+            val verified = AccessibilityClickPostconditionPolicy.hasChanged(before, after)
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    true, if (verified) true else null,
+                    sameScope && after != null,
+                    if (sameScope && after != null) ActionEvidenceSource.TARGET_STATE else ActionEvidenceSource.NONE,
+                    when {
+                        verified -> "CLICK_TARGET_STATE_CHANGED"
+                        !sameScope -> "CLICK_TARGET_SCOPE_CHANGED"
+                        after == null -> "CLICK_TARGET_POSTCONDITION_UNAVAILABLE"
+                        else -> "CLICK_TARGET_STATE_UNCHANGED"
+                    },
+                    UniversalInteractionAction.CLICK
+                )
+            )
+        }
+        if (!scrollHandler.postDelayed(verification, 700L)) {
+            callback(VoiceTaskActionVerifier.classify(
+                true, null, false, ActionEvidenceSource.NONE,
+                "CLICK_POSTCONDITION_SCHEDULING_FAILED", UniversalInteractionAction.CLICK
+            ))
+        }
     }
 
     fun clickOrdinalVerified(index: Int, callback: (Boolean, Boolean) -> Unit) {
