@@ -81,6 +81,9 @@ internal class ModelAssetSourceResolver(
             ModelAssetTransferRecord.State.PAUSED
         )
 
+        private fun Char.isAsciiAlphaNumeric(): Boolean =
+            this in 'a'..'z' || this in '0'..'9'
+
         private fun isValidHost(value: String): Boolean {
             val host = value.trim()
             if (host != value || host.isEmpty() || host.length > 253) return false
@@ -88,8 +91,8 @@ internal class ModelAssetSourceResolver(
             if (host.startsWith(".") || host.endsWith(".") || ".." in host) return false
             return host.split('.').all { label ->
                 label.isNotEmpty() && label.length <= 63 &&
-                    label.first().isLetterOrDigit() && label.last().isLetterOrDigit() &&
-                    label.all { it.isLetterOrDigit() || it == '-' }
+                    label.first().isAsciiAlphaNumeric() && label.last().isAsciiAlphaNumeric() &&
+                    label.all { it.isAsciiAlphaNumeric() || it == '-' }
             }
         }
     }
