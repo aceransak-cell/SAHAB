@@ -361,3 +361,15 @@ Additional safety work in the 2026-11-26 source reconciliation:
 
 - [x] Share one content-free task-scoped foreground package across app-open, URL-open, search, text-write and screen-click handlers; reset the in-memory binding on task completion/cancellation. The separate interruption checkpoint may retain the package name only as progress metadata, not task content.
 - [x] Bind named-app search result verification to the same foreground package; results from an app switch cannot prove the original search.
+
+
+## Follow-up audit — 2026-11-27
+
+- [x] Inspect the task execution path across `VoiceTaskPlanExecutor`, `VoiceTaskStepRunner`, `VoiceTaskActionExecutor`, `VoiceTaskSearchHandler`, `VoiceTaskTextInputHandler`, `VoiceTaskLifecycleManager`, `AccessibilityTextEditingController`, and `NavigationKnowledgeStore`.
+- [x] Fix a source-level contract mismatch in task-driven Send verification: the caller previously passed named arguments that did not exist in `VoiceTaskActionVerifier.messageSendPostconditionVerified`. The caller now captures the pre-send screen signature and uses the existing `messageSendVerified` contract, while requiring the same target package and a changed interaction generation.
+- [ ] Run compilation and unit tests manually; not run in this audit, per the repository's manual-build rule.
+- [ ] Validate task-driven message sending on OnePlus 13 / Android 16 and representative target apps. UI evidence still does not prove remote delivery or reading.
+- [ ] Extend evidence-backed learning to cross-app workflows at step granularity. Current app/screen recipes are stored only when task start and finish remain attributable to the same foreground package; cross-app workflows currently rely on aggregate skill outcomes rather than a reusable verified recipe for each app transition.
+- [ ] Continue call-path audit for task graph ordering, cancellation, checkpoint recovery and every action's terminal outcome before marking the task engine complete.
+
+This entry records source inspection and a focused source fix only. It does not claim successful compilation, test execution, APK generation, installation, or device qualification.
