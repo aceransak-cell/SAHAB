@@ -6,7 +6,33 @@
 - Bounds clicks now share the same no-retry completion path as label, ordinal, and view-ID clicks. If the element moves, disappears, or exposes no semantic state change, the outcome remains unverified.
 - Added a pure regression test for a bounds-identified target whose resource ID is unavailable but whose semantic state changes.
 - Research update: Android AccessibilityEvent reference explains TYPE_VIEW_SCROLLED and source-node querying; Appium UiAutomator2 troubleshooting documents gesture coordinate validation, pointer traces, pause timing and native/web context separation; Poco provides cross-engine UI hierarchy inspection and drag examples. <https://developer.android.com/reference/android/view/accessibility/AccessibilityEvent> <https://appium.github.io/appium-uiautomator2-driver/latest/troubleshooting/> <https://github.com/AirtestProject/Poco>
-- Additional independent engineering sources (20+ domains/projects) remain listed in the previous research section of this document.
+### Independent engineering references reviewed for this iteration (15+ non-official sources)
+
+- Appium UiAutomator2 troubleshooting and gesture diagnostics: https://appium.github.io/appium-uiautomator2-driver/latest/troubleshooting/
+- Appium UiAutomator2 source and issue tracker: https://github.com/appium/appium-uiautomator2-driver
+- Maestro tap semantics and coordinate guidance: https://docs.maestro.dev/reference/commands-available/tapon
+- Maestro field issues on idle timing and retry side effects: https://github.com/mobile-dev-inc/Maestro/issues
+- Maestro changelog and retry behavior changes: https://github.com/mobile-dev-inc/Maestro/blob/main/CHANGELOG.md
+- Detox synchronization model: https://wix.github.io/Detox/docs/articles/how-detox-works/
+- Detox Android synchronization and gesture issues: https://github.com/wix/Detox/issues
+- Airtest/Poco drag, wait and coordinate model: https://github.com/AirtestProject/Poco
+- Airtest/Poco documentation: https://airtest.doc.io.netease.com/en/
+- Selenium explicit wait and stale element model: https://www.selenium.dev/documentation/guides/waiting/
+- Selenium implementation of expected conditions: https://github.com/SeleniumHQ/selenium
+- WebdriverIO waitUntil: https://webdriver.io/docs/api/element/waitUntil
+- Playwright actionability and retrying assertions: https://playwright.dev/docs/actionability
+- Cypress retry-ability: https://docs.cypress.io/app/core-concepts/retry-ability
+- Robot Framework AppiumLibrary: https://docs.robotframework.org/docs/different_libraries/appium
+- BrowserStack Appium stability practices: https://www.browserstack.com/docs/app-automate/appium/stability-best-practices
+- Sauce Labs Appium configuration: https://docs.saucelabs.com/mobile-apps/automated-testing/appium/configuration/
+- Kobiton automation capabilities: https://docs.kobiton.com/automation-testing/capabilities/available-capabilities
+- Perfecto element click/checkpoint guidance: https://help.perfecto.io/perfecto-help/content/perfecto/sm-commands-and-checkpoints/command-application-element-click.htm
+- Katalon mobile element wait guidance: https://docs.katalon.com/katalon-studio/keywords/keyword-description-in-katalon-studio/mobile-keywords/mobile-wait-for-element-present
+- HeadSpin mobile automation engineering guide: https://www.headspin.io/blog/appium-automation-testing-a-step-by-step-guide
+- Appium community discussion about post-scroll click failures: https://discuss.appium.io/t/cant-click-on-element-after-scrolling/45285
+
+Implementation lessons applied: prefer semantic element resolution over raw coordinates; require uniqueness, visibility, enabled state and stable identity; reacquire after UI transitions; use condition-based waiting; separate gesture completion from application postconditions; never blindly retry side-effecting actions. These sources are engineering references and cross-platform patterns, not Android platform guarantees.
+
 - No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
 ## P0 continuation — extend target-state click evidence to ordinal and view-ID actions (2026-11-27)
 
