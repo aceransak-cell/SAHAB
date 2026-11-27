@@ -114,3 +114,18 @@ Research and architecture mapping only. No Kotlin implementation, dependency, ma
 - A HOME component/version is diagnostic metadata only; it is not proof that a private launcher API exists.
 - Generic Android LauncherApps/PackageManager resolution remains authoritative. The OEM fingerprint does not replace the current profile-aware app catalog.
 - No Gradle build, unit tests, lint, GitHub Actions, APK install, or device validation was run in this pass.
+
+### Additional OxygenOS 16 source-level comparison
+
+Inspected the Kotlin implementation in [OnePlus Search Enhancer](https://github.com/zhangbaoshengrio/OnePlusSearchEnhancer), specifically `SearchResultHook.kt`, `EnterKeyLaunchHook.kt`, and `SearchHistoryManager.kt`. It targets OnePlus System Launcher 16.4.15 and uses LSPosed/YukiHookAPI to reach private launcher classes.
+
+Portable behavior transferred into SAHAB:
+- Exact title match, prefix match and substring match remain the highest deterministic ranking tiers.
+- A bounded edit-distance fallback tolerates short ASR spelling errors.
+- A lower-confidence ordered-subsequence fallback helps partial app-name input while staying below typo-distance matches.
+- Search is performed over SAHAB's own PackageManager/LauncherApps inventory, not by replacing the OEM launcher result adapter.
+
+Not transferred:
+- Reflection hooks into private launcher classes, anonymous inner listeners, adapter item factories, or internal launch methods.
+- OEM-specific Enter-key interception. SAHAB must use the focused app editor and public Android actions rather than hijacking launcher internals.
+- Search-history persistence from the external module; SAHAB's existing app-focus memory remains the source until a retention policy is explicitly reviewed.
