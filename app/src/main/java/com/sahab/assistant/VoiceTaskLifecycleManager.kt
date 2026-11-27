@@ -85,7 +85,12 @@ internal class VoiceTaskLifecycleManager(
         )
     }
 
-    fun finish(session: Session, message: String, succeeded: Boolean? = null) {
+    fun finish(
+        session: Session,
+        message: String,
+        succeeded: Boolean? = null,
+        allowAppScopedRecipe: Boolean = true
+    ) {
         if (!isCurrentTask(session.generation)) return
         taskState.complete()
         val checkpointCleared = TaskCheckpointStore.clear(context)
@@ -104,6 +109,7 @@ internal class VoiceTaskLifecycleManager(
             // existing aggregate skill memory until step-level evidence exists.
             val finalPackage = SahabAccessibilityService.currentPackage().orEmpty()
             if (
+                allowAppScopedRecipe &&
                 session.learningPackage.isNotBlank() &&
                 session.learningPackage == finalPackage &&
                 session.startingScreenFingerprint.isNotBlank() &&
