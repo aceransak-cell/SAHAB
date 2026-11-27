@@ -138,11 +138,11 @@ Never require a vector extension for core Android execution. If vector storage i
 - [x] Confirm a native SQLite notebook slice and quarantined external-knowledge inbox exist.
 - [x] Confirm the app remains independent of optional LLM inference.
 - [ ] Inventory current ml assets, formats, licenses, provenance, runtime and download code.
-- [ ] Define a versioned asset manifest schema and migration policy.
+- [x] Define a versioned asset manifest schema and migration policy.
 - [ ] Define storage/RAM estimates from measured device data.
 
 ### S1 — Safe asset manager
-- [ ] Implement manifest parser and strict validation.
+- [x] Implement manifest parser and strict validation (catalog metadata only; no downloader is present yet).
 - [ ] Implement resumable download/import with SHA-256, atomic promotion and cancellation.
 - [ ] Add model catalog UI with size/license/storage disclosure and explicit consent.
 - [ ] Add disk-space, RAM and thermal preflight checks.
