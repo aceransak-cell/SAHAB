@@ -1,5 +1,6 @@
 package com.sahab.assistant
 
+import android.content.Context
 import android.os.Handler
 
 /**
@@ -8,6 +9,7 @@ import android.os.Handler
  * so a later SendMessage step can be constrained to that exact field value.
  */
 internal class VoiceTaskTextInputHandler(
+    private val context: Context,
     private val handler: Handler,
     private val taskState: TaskExecutionState,
     private val isCurrentTask: (Long) -> Boolean,
@@ -114,7 +116,7 @@ internal class VoiceTaskTextInputHandler(
             return
         }
         val journalId = TaskActionJournal.prepareSend(
-            SahabAccessibilityService.contextForTaskJournal(),
+            context,
             targetPackage,
             stepIndex
         )
@@ -123,15 +125,15 @@ internal class VoiceTaskTextInputHandler(
             return
         }
         if (!isCurrentTask(generation)) {
-            TaskActionJournal.markFailed(SahabAccessibilityService.contextForTaskJournal(), journalId)
+            TaskActionJournal.markFailed(context, journalId)
             return
         }
         if (!TaskActionJournal.markDispatched(
-                SahabAccessibilityService.contextForTaskJournal(),
+                context,
                 journalId
             )
         ) {
-            TaskActionJournal.markFailed(SahabAccessibilityService.contextForTaskJournal(), journalId)
+            TaskActionJournal.markFailed(context, journalId)
             finish("تعذر تثبيت حالة الإرسال قبل التنفيذ؛ لم أرسل الرسالة.", null)
             return
         }
@@ -145,7 +147,7 @@ internal class VoiceTaskTextInputHandler(
         if (!isCurrentTask(generation)) return
         val dispatch = SahabAccessibilityService.sendMessageResult(targetPackage, focusedText)
         if (!dispatch.actionAccepted) {
-            TaskActionJournal.markFailed(SahabAccessibilityService.contextForTaskJournal(), journalId)
+            TaskActionJournal.markFailed(context, journalId)
             finish("تعذر تنفيذ طلب الإرسال (${dispatch.reasonCode})؛ أوقفت المهمة ولم أكرر المحاولة.", false)
             return
         }
@@ -158,7 +160,12 @@ internal class VoiceTaskTextInputHandler(
         var finished = false
         val poll = object : Runnable {
             override fun run() {
-                if (finished || !isCurrentTask(generation)) return
+                if (finished) return
+                if (!isCurrentTask(generation)) {
+                    TaskActionJournal.markUnknown(context, journalId)
+                    finished = true
+                    return
+                }
                 val afterPackage = SahabAccessibilityService.currentPackage()
                 val afterGeneration = SahabAccessibilityService.currentInteractionGeneration()
                 val afterSignature = SahabAccessibilityService.currentScreenSignature()
@@ -201,9 +208,9 @@ internal class VoiceTaskTextInputHandler(
                         action = UniversalInteractionAction.SEND
                     )
                     if (verification.isVerifiedSuccess) {
-                        TaskActionJournal.markVerified(SahabAccessibilityService.contextForTaskJournal(), journalId)
+                        TaskActionJournal.markVerified(context, journalId)
                     } else {
-                        TaskActionJournal.markUnknown(SahabAccessibilityService.contextForTaskJournal(), journalId)
+                        TaskActionJournal.markUnknown(context, journalId)
                     }
                     finish(
                         if (verification.isVerifiedSuccess) {
@@ -217,7 +224,7 @@ internal class VoiceTaskTextInputHandler(
                 }
                 if (android.os.SystemClock.uptimeMillis() >= deadline) {
                     finished = true
-                    TaskActionJournal.markUnknown(SahabAccessibilityService.contextForTaskJournal(), journalId)
+                    TaskActionJournal.markUnknown(context, journalId)
                     finish(
                         "قبل التطبيق طلب الإرسال مرة واحدة، لكن لم أتمكن من تأكيد ظهور رسالة جديدة. لم أعد الإرسال؛ راجع المحادثة يدوياً.",
                         null
@@ -226,7 +233,7 @@ internal class VoiceTaskTextInputHandler(
                 }
                 if (!handler.postDelayed(this, 120L)) {
                     finished = true
-                    TaskActionJournal.markUnknown(SahabAccessibilityService.contextForTaskJournal(), journalId)
+                    TaskActionJournal.markUnknown(context, journalId)
                     finish(
                         "تعذر جدولة متابعة التحقق من نتيجة الإرسال؛ لم أكرر المحاولة. راجع المحادثة يدوياً.",
                         null
@@ -236,7 +243,7 @@ internal class VoiceTaskTextInputHandler(
         }
         if (!handler.post(poll)) {
             finished = true
-            TaskActionJournal.markUnknown(SahabAccessibilityService.contextForTaskJournal(), journalId)
+            TaskActionJournal.markUnknown(context, journalId)
             finish("تعذر بدء التحقق من نتيجة الإرسال؛ لم أكرر المحاولة. راجع المحادثة يدوياً.", null)
         }
     }
