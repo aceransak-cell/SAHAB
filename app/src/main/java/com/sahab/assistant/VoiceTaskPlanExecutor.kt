@@ -165,7 +165,7 @@ internal class VoiceTaskPlanExecutor(
                     )
                 }
                 SahabTaskAction.SendMessage -> {
-                    textInputHandler.executeSendMessage(generation, ::finish)
+                    textInputHandler.executeSendMessage(generation, index, ::finish)
                 }
                 else -> Unit
             }
