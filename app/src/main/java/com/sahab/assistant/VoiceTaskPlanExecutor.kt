@@ -71,6 +71,7 @@ internal class VoiceTaskPlanExecutor(
         )
 
         val textInputHandler = VoiceTaskTextInputHandler(
+            context,
             handler,
             taskState,
             isCurrentTask,
