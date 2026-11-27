@@ -562,3 +562,32 @@ The following 15 repositories were newly inspected at README level and checked a
 - After the full expected byte count is committed, the coordinator transitions to VERIFYING, recalculates SHA-256 from the private partial file, and only then commits READY_TO_INSTALL. It does not promote or activate the asset.
 - Test source covers Retry-After seconds/date, retry after a truncated response, HTTP 416 reset/restart, explicit cancellation, cancellation of an opened connection, and SHA-256 gating. Tests have not been run.
 - Remaining gaps: durable scheduler/foreground user-initiated transfer integration, redirect loop/limit tests, timeout/disk-full/process-death tests, cancellation during a live multi-checkpoint stream with real storage, and device acceptance.
+
+
+## Independent transfer, Android lifecycle and local-network engineering references — 2026-11-28 (execution-owner review)
+
+The following 15 additional repositories were inspected at README/project-entry level. They are community projects and comparative leads, not adopted dependencies or proof of production readiness. Licensing, source provenance, maintenance, security and device behavior must be independently reviewed before reuse.
+
+309. [KDown](https://github.com/zacharee/KDown) — Kotlin Multiplatform segmented download manager with queueing, scheduling, retries and pluggable source/storage/HTTP adapters; compare engine/adapter boundaries.
+310. [VideoDownloader](https://github.com/NFSAWAN/VideoDownloader) — Kotlin/Compose download app with Clean Architecture, foreground notifications and SAF-backed history; compare lifecycle and storage boundaries. Its GPL-3.0 licensing is a reuse constraint, not a dependency recommendation.
+311. [File Download Service](https://github.com/naumanmir/filedownloadservice) — Kotlin Android background service with notifications; retain as a historical service-lifecycle example and re-check its legacy storage assumptions.
+312. [Linkit](https://github.com/kalki-kgp/Linkit) — Android/macOS local file and text handoff; compare share-intent boundaries and explicit non-resumable transfer tradeoffs.
+313. [tFileTransfer](https://github.com/Tans5/tFileTransfer) — Android LAN/Wi-Fi Direct file transfer using TCP/UDP and Kotlin coroutines; compare network session ownership and peer lifecycle.
+314. [LibreDrop](https://github.com/PolskieWin/libredrop) — Rust/Kotlin local transfer engine with SHA-256 framed acknowledgements and Android foreground service; compare integrity framing and receiver acknowledgements.
+315. [LocalSend Kotlin](https://github.com/mouse233/localsend-kotlin) — unofficial Kotlin LocalSend client with TLS fingerprinting, PIN authentication, checksums and foreground transfer; compare peer identity and device compatibility claims.
+316. [DropZoneKotlin](https://github.com/imilisav/DropZoneKotlin) — Kotlin Android Bluetooth peer-to-peer transfer example; compare peer discovery, socket lifecycle and cancellation.
+317. [QRServ](https://github.com/uintdev/qrserv) — native Kotlin/Compose local HTTP file server with QR/share-intent workflow; compare simple local-transfer UX and server exposure.
+318. [WiFiDirectFileTransfer-Kotlin](https://github.com/dawidolko/WiFiDirectFileTransfer-Kotlin) — Wi-Fi Direct sender/receiver using sockets, transfer history and trusted devices; compare connection-state recovery and battery preflight.
+319. [ZipShare](https://github.com/JainavAgarwal/File-Transfer) — Kotlin/Ktor local file server with foreground service and browser-based upload/download; compare server lifecycle and local-network exposure.
+320. [Klardrop](https://github.com/carlonzo/klardrop) — Kotlin Multiplatform nearby sharing over local network/Bluetooth; compare cross-platform transport separation and discovery lifecycle.
+321. [go-sling](https://github.com/pepperonas/go-sling) — LAN peer-to-peer transfer with native Android foreground auto-receiver and SHA-256 integrity; compare unattended receive policy and integrity verification.
+322. [Hound](https://github.com/straylabs/Hound) — Android LAN file server/client with foreground service and browser upload/download; compare local-server authentication and lifecycle controls.
+323. [RelayPony](https://github.com/norsehorse-dev/RelayPonyAndroid) — encrypted Android peer-to-peer transfer with QR-pinned identity, retry/backoff and protocol versioning; compare secure peer identity and resumable session design.
+
+### Findings applied to SAHAB's execution-owner review
+
+- Separate the byte-transfer engine from Android scheduling. A scheduler must not own or duplicate the SQLite/file checkpoint state machine.
+- Keep signed URLs, cookies, bearer tokens and other source credentials out of WorkManager input, JobScheduler extras, notifications, logs and the transfer metadata database. Resolve the source from a trusted manifest/source provider at execution time and keep it ephemeral.
+- A foreground notification must expose an honest pause/cancel state; cancellation must reach the active socket and then reconcile the partial file to the last durable SQLite revision.
+- Local-network P2P projects are useful for service lifecycle, identity and checksum patterns, but their transfer protocols are not interchangeable with SAHAB's HTTPS model-asset transport.
+- Do not copy downloader libraries into SAHAB solely to obtain a scheduler. Keep the existing HTTPS/SQLite/file-store implementation as the transfer engine and select the platform execution API separately.
