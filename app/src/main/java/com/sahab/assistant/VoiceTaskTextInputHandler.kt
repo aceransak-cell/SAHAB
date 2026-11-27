@@ -115,6 +115,7 @@ internal class VoiceTaskTextInputHandler(
         val textToVerify = focusedText
         val beforePackage = SahabAccessibilityService.currentPackage()
         val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
+        val beforeSignature = SahabAccessibilityService.currentScreenSignature()
         val textVisibleBefore = SahabAccessibilityService.screenContainsText(textToVerify)
         // Re-check ownership immediately before the one-shot Send dispatch.
         if (!isCurrentTask(generation)) return
@@ -144,17 +145,17 @@ internal class VoiceTaskTextInputHandler(
                 } else null
                 // A missing editor is not evidence that the composer cleared.
                 val composerCleared = composerAfterSend != null && composerAfterSend.isBlank()
-                val postcondition = VoiceTaskActionVerifier.messageSendPostconditionVerified(
-                    expectedPackage = targetPackage,
-                    beforePackage = beforePackage,
-                    afterPackage = afterPackage,
-                    beforeGeneration = beforeGeneration,
-                    afterGeneration = afterGeneration,
-                    afterSignature = afterSignature,
-                    textVisibleBefore = textVisibleBefore,
-                    textVisibleAfter = textVisibleAfter,
-                    composerCleared = composerCleared
-                )
+                val postcondition = beforePackage == targetPackage &&
+                    samePackage &&
+                    afterGeneration != beforeGeneration &&
+                    VoiceTaskActionVerifier.messageSendVerified(
+                        beforeSignature = beforeSignature,
+                        afterSignature = afterSignature,
+                        textToVerify = textToVerify,
+                        textAppearedOnScreen = textVisibleAfter,
+                        composerCleared = composerCleared,
+                        textAlreadyVisibleBefore = textVisibleBefore
+                    )
                 progress = AccessibilityPostconditionWaitPolicy.advance(
                     progress,
                     AccessibilityPostconditionSample(
