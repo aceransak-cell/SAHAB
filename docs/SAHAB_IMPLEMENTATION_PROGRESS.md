@@ -1,3 +1,37 @@
+## P0 continuation — verify global navigation against the actual destination (2026-11-27)
+
+- Found and corrected a contract mismatch: `performNavigationVerifiedResult` previously delegated to the generic screen-change verifier, which emitted `ACCESSIBILITY_SCREEN_CHANGE` while `ActionPostconditionContractPolicy` requires `NAVIGATION_DESTINATION`. A generic signature change could therefore never satisfy the declared navigation contract.
+- Added `NavigationDestinationPostconditionPolicy` and content-minimized destination snapshots (package, window ID/type, active/focused state, and a one-way screen fingerprint; no screen text is retained by the snapshot).
+- HOME is confirmed only when the focused application window belongs to the package Android resolves for the HOME intent. BACK is confirmed only when a fresh focused destination differs from the pre-action destination. RECENTS is confirmed only when the focused destination is exposed by `com.android.systemui` and differs from the prior destination.
+- The service now polls for a destination and requires two consecutive identical destination observations before returning `NAVIGATION_DESTINATION`. It reports scheduling failures, service replacement, missing evidence, and timeouts as ambiguous; it never retries a global navigation action.
+- Important OEM limitation: AOSP documents both Launcher3 Quickstep and SystemUI as possible Recents implementations. This first conservative implementation confirms the SystemUI package path only; Launcher3/OEM-specific Recents windows remain ambiguous until device-specific accessibility evidence can distinguish Overview from Home. This avoids claiming success merely because the launcher became visible.
+- Updated Arabic status messages to say that SAHAB verified the destination, not merely that the screen changed.
+- Added four pure-policy tests covering HOME package resolution, BACK destination change, RECENTS SystemUI destination, and missing/unfocused evidence. Tests are added but have not been executed.
+- External references reviewed for this batch:
+  - Android global action semantics and availability: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+  - AOSP global action implementation: https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/accessibilityservice/AccessibilityService.java
+  - AOSP Recents component configuration (Launcher3 Quickstep or SystemUI): https://android.googlesource.com/platform/frameworks/base/+/android16-qpr1-release/core/res/res/values/config.xml
+  - Appium UiAutomator2 activity/package wait contract: https://appium.github.io/appium-uiautomator2-driver/latest/guides/activity-startup/
+  - Appium Espresso activity/package wait contract: https://appium.github.io/appium-espresso-driver/latest/guides/activity-startup/
+  - OWASP Mobile Application Security Testing Guide UI hierarchy inspection: https://mas.owasp.org/MASTG-TECH-0177/
+  - BrowserStack mobile Appium gestures and automation: https://www.browserstack.com/docs/app-automate/appium/advanced-features/appium-gestures
+  - Maestro interaction and assertions: https://docs.maestro.dev/
+  - Detox actions and synchronization: https://wix.github.io/Detox/docs/api/actions/
+  - Airtest UI automation and assertions: https://airtest.netease.com/tutorial/Tutorial.html
+  - Poco element interaction implementation: https://github.com/AirtestProject/Poco
+  - Selenium explicit waits: https://www.selenium.dev/documentation/webdriver/waits/
+  - WebdriverIO waitUntil: https://webdriver.io/docs/api/browser/waitUntil/
+  - Playwright actionability and auto-waiting: https://playwright.dev/docs/actionability
+  - Cypress retryability: https://docs.cypress.io/app/core-concepts/retry-ability
+  - Robot Framework Appium library ecosystem: https://docs.robotframework.org/
+  - Katalon mobile live interaction: https://docs.katalon.com/katalon-testcloud/live-interaction
+  - Sauce Labs mobile automation: https://docs.saucelabs.com/mobile-apps/automated-testing/appium/
+  - Kobiton mobile testing: https://docs.kobiton.com/
+  - Perfecto mobile automation: https://help.perfecto.io/
+  - HeadSpin mobile testing and diagnostics: https://www.headspin.io/
+- The non-official sources above are used for practical wait, synchronization, locator, and failure-handling patterns. They are not treated as Android platform guarantees. Android API/AOSP behavior remains the authority for global-action semantics and OEM variation.
+- No build, unit tests, lint, GitHub Actions, APK install, or OnePlus 13 runtime validation was run.
+
 ## P0 continuation — verify drag-and-drop by source relocation into the destination (2026-11-27)
 
 - Replaced the generic screen-change verifier in `dragVerifiedResult` with an action-specific source/destination postcondition.
