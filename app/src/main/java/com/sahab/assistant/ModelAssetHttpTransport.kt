@@ -314,7 +314,11 @@ internal class ModelAssetHttpTransport(
             } catch (_: IOException) {
                 cancellationRegistration?.close()
                 connection.disconnect()
-                return OpenResult(null, failureStatus = Status.NETWORK_ERROR, failureCode = "HTTP_IO_FAILURE")
+                return if (cancellation?.isCancelled == true) {
+                    OpenResult(null, failureStatus = Status.CANCELLED, failureCode = "TRANSFER_CANCELLED")
+                } else {
+                    OpenResult(null, failureStatus = Status.NETWORK_ERROR, failureCode = "HTTP_IO_FAILURE")
+                }
             }
         }
     }
@@ -334,7 +338,11 @@ internal class ModelAssetHttpTransport(
         val seconds = candidate.toLongOrNull()
         if (seconds != null) {
             if (seconds < 0L) return null
-            return (seconds * 1_000L).coerceAtMost(MAX_RETRY_AFTER_MILLIS)
+            return if (seconds > MAX_RETRY_AFTER_MILLIS / 1_000L) {
+                MAX_RETRY_AFTER_MILLIS
+            } else {
+                seconds * 1_000L
+            }
         }
         val retryAt = runCatching {
             java.time.ZonedDateTime.parse(
