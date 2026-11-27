@@ -398,3 +398,15 @@ The source change and test source are committed directly to `main`. This is not 
 - [ ] Audit whether aggregate skill outcomes should be split by app/context before using them to influence retries for tasks without a stable starting screen.
 
 Research update: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` now contains 63 numbered references, including additional independent Android/HarmonyOS agents, benchmark indexes, community engineering notes, and safety/performance research. External code remains reference material only; no external dependency was added.
+
+ 
+## Fail-closed foreground observation for recipe learning — 2026-11-27
+
+- [x] Review the app-scope learning guard after adding step-boundary package tracking.
+- [x] Preserve an unknown foreground-package observation as an empty sentinel instead of silently dropping it.
+- [x] Because the single-app policy requires every observed package to equal the starting package, an unknown observation now blocks app-scoped recipe promotion.
+- [x] Add a JVM test for an unknown package observation between otherwise matching start/end packages.
+- [ ] Execute affected unit tests and compile manually; not run in this pass.
+- [ ] Add independently verified per-step records before promoting cross-app workflows into reusable procedures.
+
+Rationale: a missing observation is not evidence that the foreground stayed in the original app. Learning fails closed rather than silently treating an incomplete execution trace as a single-app trace.
