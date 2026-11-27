@@ -46,8 +46,9 @@ internal class VoiceTaskPlanExecutor(
 
         // Record every foreground package seen at a step boundary. A task
         // that leaves an app and later returns must not train a single-app recipe.
-        val observedPackages = linkedSetOf<String>().apply {
-            session.learningPackage.takeIf(String::isNotBlank)?.let(::add)
+        val observedPackages = linkedSetOf<String>()
+        if (session.learningPackage.isNotBlank()) {
+            observedPackages.add(session.learningPackage)
         }
 
         fun finish(message: String, succeeded: Boolean? = null) {
@@ -90,9 +91,8 @@ internal class VoiceTaskPlanExecutor(
             // In particular, never resume or cancel TaskExecutionState before
             // proving that this callback still owns the active task.
             if (!isCurrentTask(generation)) return
-            SahabAccessibilityService.currentPackage()
-                ?.takeIf(String::isNotBlank)
-                ?.let(observedPackages::add)
+            val foregroundPackage = SahabAccessibilityService.currentPackage().orEmpty()
+            if (foregroundPackage.isNotBlank()) observedPackages.add(foregroundPackage)
             if (!isServiceActive()) {
                 finish("توقفت المهمة لأن الاستماع لم يعد نشطاً.")
                 return
