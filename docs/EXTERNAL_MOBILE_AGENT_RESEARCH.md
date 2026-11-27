@@ -591,3 +591,32 @@ The following 15 additional repositories were inspected at README/project-entry 
 - A foreground notification must expose an honest pause/cancel state; cancellation must reach the active socket and then reconcile the partial file to the last durable SQLite revision.
 - Local-network P2P projects are useful for service lifecycle, identity and checksum patterns, but their transfer protocols are not interchangeable with SAHAB's HTTPS model-asset transport.
 - Do not copy downloader libraries into SAHAB solely to obtain a scheduler. Keep the existing HTTPS/SQLite/file-store implementation as the transfer engine and select the platform execution API separately.
+
+
+## Independent local-model catalog, download and Android runtime references — 2026-11-28 (trusted source resolver)
+
+The following 15 additional GitHub projects were checked against the existing index and inspected at repository/README level. They are external comparison sources, not dependencies copied into SAHAB. Several are early-stage or forks; the notes preserve those limits. Two entries (MNN and ExecuTorch) are upstream runtime codebases included only for runtime contract comparison, not as unofficial app implementations.
+
+329. [android-local / Pocket LLM](https://github.com/asmutil/android-local) — Android model manager with downloadable LiteRT/ONNX variants, custom model import and local serving; compare artifact-format metadata and private model storage.
+330. [Solus](https://github.com/ShounakPatra/Solus) — Android local AI supporting multiple model formats, model import and checksum-aware selection; compare runtime adapters and model activation boundaries.
+331. [AndroidCraft](https://github.com/Ishuin/AndroidCraft) — Android generative AI app with a curated `ModelCatalog`, direct model downloads and RAM-based recommendations; compare qualification and fit-before-download policy.
+332. [Local LLMs on Android](https://github.com/dineshsoudagar/local-llms-on-android) — Android model manager for ONNX/LiteRT with download, switch and custom import; compare format-aware registry and optional modality support.
+333. [Local-LLM](https://github.com/Leo00703/Local-LLM) — Android llama.cpp app that can also connect to Ollama/LM Studio; compare strict separation between local and remote inference providers. The README identifies it as a fork, so upstream lineage matters.
+334. [NanoMind](https://github.com/Minhajul-Mahib/nanomind) — early-stage low-memory local AI project; Android APK/model browser remains marked in progress, so use only as an exploratory idea, not a proven implementation.
+335. [Android LLM Standalone](https://github.com/Antonius74/android-llm-standalone) — minimal Kotlin/Compose GGUF application downloading and running a local Gemma model; compare the smallest model download/load workflow.
+336. [OfflineLLM fork](https://github.com/smackypants/OfflineLLM-fork) — Android local model app documenting SHA-256 checksums and model import; fork lineage and release provenance need independent review before borrowing patterns.
+337. [Saient Mobile](https://github.com/SaientAI/saient) — local-first mobile AI with a downloadable model catalog, offline fallback, device-aware sizing and app-private model storage; compare catalog fallback behavior.
+338. [Warped](https://github.com/cotizcesar/warped) — Android local/remote LLM client with static model allowlist, download pause/resume/cancel and capability badges; compare allowlist-driven model capabilities.
+339. [PocketLM](https://github.com/shashikant-io/PocketLM) — Flutter Android local-model browser/downloader with GGUF inference; compare cross-platform catalog and transfer-state presentation.
+340. [LocalChat](https://github.com/NeuroMarshal/LocalChat) — Android LiteRT-LM assistant with local tools and document RAG; compare runtime provider isolation from agent tool execution.
+341. [MakdroidHarness](https://github.com/mrmakrider/MakdroidHarness) — Android coding agent with local model downloads/import, on-device safetensors conversion and RAM/storage checks; compare import validation and resource preflight.
+342. [MNN](https://github.com/alibaba/MNN) — mobile inference framework with Android examples and conversion/runtime APIs; upstream code reference for runtime compatibility and memory planning, not an app dependency recommendation.
+343. [ExecuTorch](https://github.com/pytorch/executorch) — mobile inference runtime with Android examples and packaged artifact formats; upstream code reference for model/runtime compatibility contracts, not an adopted dependency.
+
+### Findings applied to the SAHAB source-resolution boundary
+
+- A catalog entry is not trusted merely because it parses as JSON or uses HTTPS. Its exact bytes must match a digest supplied by a trust root outside that catalog.
+- Transfer resolution must match the immutable tuple `assetId + version + byteLength + SHA-256`; a URL match alone is insufficient.
+- Source hosts are exact allowlist entries, not suffix/wildcard matches. The same allowlist must constrain every redirect hop, not just the first URL.
+- Signed query parameters may be necessary for CDN delivery, but the resolved URL remains in memory only for the active transfer. Never persist it in SQLite, JobInfo, notifications or logs.
+- Keep runtime format/capability claims distinct from file integrity: a matching SHA-256 proves byte identity, not that the model is compatible, safe to load, licensed for the intended use, or within device RAM.
