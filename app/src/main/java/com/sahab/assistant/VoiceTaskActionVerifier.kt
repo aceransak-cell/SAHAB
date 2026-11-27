@@ -55,6 +55,16 @@ internal data class ActionVerificationResult(
 internal object VoiceTaskActionVerifier {
 
     /**
+     * Maps task evidence to durable learning without turning uncertainty into failure.
+     * Only a verified success or verified failure is eligible for training.
+     */
+    fun learningOutcome(outcome: ActionOutcome): Boolean? = when (outcome) {
+        ActionOutcome.VERIFIED_SUCCESS -> true
+        ActionOutcome.VERIFIED_FAILURE -> false
+        ActionOutcome.AMBIGUOUS, ActionOutcome.NOT_APPLICABLE -> null
+    }
+
+    /**
      * Classifies a completed action consistently across task handlers.
      *
      * A rejected action is a verified failure. Once an action is accepted,
