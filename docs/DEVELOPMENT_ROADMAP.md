@@ -601,6 +601,7 @@ Research supplement: references 264–278 in `docs/EXTERNAL_MOBILE_AGENT_RESEARC
 - [x] Validate strong ETag / Last-Modified header values against CR/LF injection before using them as If-Range.
 - [x] Evaluate status, Content-Length, Content-Range, validator and content-encoding through ModelAssetTransferPolicy before opening the response body.
 - [x] Bound the response stream to the declared full/range byte count; separately report short and overlong bodies with stable reason codes.
+- [x] Persist a valid strong ETag or Last-Modified from the first accepted full response with SQLite CAS before writing the first body byte; reject a changed validator before appending.
 - [x] Pass response bytes through the fsync-then-SQLite-CAS checkpoint writer; return the latest versioned row for the next range request.
 - [x] Add JVM test source for exact 200, exact 206 resume, HTTPS downgrade rejection, bounded HTTPS redirect, malformed Content-Length, validator change, truncated response and overlong response.
 - [ ] Add tests for redirect loops/limits, invalid redirect URI, HTTP 416 restart, network timeout, disk-full, CAS pause during a live HTTP response and process death between fsync and CAS.
