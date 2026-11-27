@@ -170,7 +170,11 @@ internal class ModelAssetTransferCoordinator internal constructor(
     }
 
     /** Explicit terminal cancellation; unlike cooperative pause, this deletes the partial file. */
-    fun cancel(transferId: String): Result {
+    fun cancel(
+        transferId: String,
+        cancellation: ModelAssetCancellationToken? = null
+    ): Result {
+        cancellation?.cancel()
         var current = loadTransfer(transferId) ?: return result(
             Status.STATE_CONFLICT, "TRANSFER_RECORD_MISSING", null, 0, 0
         )
@@ -272,7 +276,13 @@ internal class ModelAssetTransferCoordinator internal constructor(
         retries: Int
     ): Result {
         if (current.record.state == ModelAssetTransferRecord.State.PAUSED) {
-            fileStore.reconcile(current.record)
+            val reconciliation = runCatching { fileStore.reconcile(current.record) }.getOrNull()
+            if (reconciliation == ModelAssetFileStore.Reconciliation.SHORTER_THAN_CHECKPOINT ||
+                reconciliation == null
+            ) {
+                return result(Status.MANUAL_REVIEW_REQUIRED, "PARTIAL_FILE_RECONCILIATION_FAILED",
+                    current, requests, retries)
+            }
             return result(Status.PAUSED, "TRANSFER_PAUSED", current, requests, retries)
         }
         if (current.record.state != ModelAssetTransferRecord.State.DOWNLOADING) {
