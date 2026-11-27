@@ -81,7 +81,8 @@ internal class ModelAssetHttpTransport(
         transfer: ModelAssetTransferStore.VersionedTransfer,
         sourceUrl: String,
         nowEpochMillis: Long,
-        cancellation: ModelAssetCancellationToken? = null
+        cancellation: ModelAssetCancellationToken? = null,
+        allowedRedirectHosts: Set<String>? = null
     ): Result {
         if (cancellation?.isCancelled == true) {
             return result(Status.CANCELLED, "TRANSFER_CANCELLED", latest = transfer)
@@ -92,6 +93,10 @@ internal class ModelAssetHttpTransport(
         }
         val source = parseHttpsUri(sourceUrl)
             ?: return result(Status.RESPONSE_REJECTED, "SOURCE_URL_NOT_HTTPS", latest = transfer)
+        if (allowedRedirectHosts != null &&
+            (source.host.lowercase(java.util.Locale.ROOT) !in allowedRedirectHosts ||
+                source.port != -1 && source.port != 443)
+        ) return result(Status.RESPONSE_REJECTED, "SOURCE_HOST_NOT_ALLOWLISTED", latest = transfer)
 
         val offset = record.downloadedBytes
         val validator = record.validator
@@ -109,7 +114,7 @@ internal class ModelAssetHttpTransport(
             requestHeaders["If-Range"] = validator!!.usableIfRangeValue()!!
         }
 
-        val opened = openFollowingRedirects(source, requestHeaders, cancellation)
+        val opened = openFollowingRedirects(source, requestHeaders, cancellation, allowedRedirectHosts)
         if (opened.connection == null) {
             return result(
                 opened.failureStatus ?: Status.NETWORK_ERROR,
@@ -262,7 +267,8 @@ internal class ModelAssetHttpTransport(
     private fun openFollowingRedirects(
         initialUri: URI,
         headers: Map<String, String>,
-        cancellation: ModelAssetCancellationToken?
+        cancellation: ModelAssetCancellationToken?,
+        allowedRedirectHosts: Set<String>?
     ): OpenResult {
         var current = initialUri
         var redirects = 0
@@ -310,9 +316,16 @@ internal class ModelAssetHttpTransport(
                 val next = runCatching { current.resolve(location) }.getOrNull()
                     ?: return OpenResult(null, failureStatus = Status.REDIRECT_REJECTED,
                         failureCode = "INVALID_REDIRECT_TARGET")
-                if (parseHttpsUri(next.toString()) == null) {
+                val nextUri = parseHttpsUri(next.toString())
+                if (nextUri == null || nextUri.port != -1 && nextUri.port != 443) {
                     return OpenResult(null, failureStatus = Status.REDIRECT_REJECTED,
                         failureCode = "HTTPS_REDIRECT_REQUIRED")
+                }
+                if (allowedRedirectHosts != null &&
+                    nextUri.host.lowercase(java.util.Locale.ROOT) !in allowedRedirectHosts
+                ) {
+                    return OpenResult(null, failureStatus = Status.REDIRECT_REJECTED,
+                        failureCode = "REDIRECT_HOST_NOT_ALLOWLISTED")
                 }
                 current = next
                 redirects += 1
