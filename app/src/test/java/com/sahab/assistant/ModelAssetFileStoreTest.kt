@@ -67,6 +67,35 @@ class ModelAssetFileStoreTest {
         assertTrue(store.partialFile(record).isFile)
     }
 
+    @Test
+    fun startupRecognizesVerifiedFinalAfterPromotionCrash() {
+        val record = readyRecord()
+        store.installedFile(record).writeBytes(PAYLOAD)
+        store.partialFile(record).writeBytes(PAYLOAD)
+
+        assertEquals(
+            ModelAssetFileStore.StartupReconciliation.VERIFIED_FINAL_AND_PARTIAL_PRESENT,
+            store.reconcileStartup(record)
+        )
+        assertEquals(ModelAssetTransferRecord.State.READY_TO_INSTALL, record.state)
+        assertTrue(store.installedFile(record).isFile)
+        assertTrue(store.partialFile(record).isFile)
+    }
+
+    @Test
+    fun startupDoesNotAcceptOrDeleteInvalidFinalFile() {
+        val record = readyRecord()
+        val finalFile = store.installedFile(record)
+        finalFile.writeBytes(byteArrayOf(1, 2, 3, 4, 5))
+
+        assertEquals(
+            ModelAssetFileStore.StartupReconciliation.INVALID_FINAL_PRESENT,
+            store.reconcileStartup(record)
+        )
+        assertTrue(finalFile.isFile)
+        assertEquals(5L, finalFile.length())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun appendRejectsBytesBeyondManifestLength() {
         store.append(
@@ -75,6 +104,13 @@ class ModelAssetFileStoreTest {
             nowEpochMillis = 3
         )
     }
+
+    private fun readyRecord(): ModelAssetTransferRecord =
+        downloadingRecord()
+            .recordProgress(5, 3)
+            .transitionTo(ModelAssetTransferRecord.State.VERIFYING, 4)
+            .verifySha256(SHA256_HELLO, 5)
+            .transitionTo(ModelAssetTransferRecord.State.READY_TO_INSTALL, 6)
 
     private fun downloadingRecord(): ModelAssetTransferRecord =
         ModelAssetTransferRecord(
