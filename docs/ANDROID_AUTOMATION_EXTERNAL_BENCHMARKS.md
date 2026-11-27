@@ -158,3 +158,31 @@ The following independent projects and community indexes were reviewed as implem
 5. **Do not import third-party code or dependencies from this review.** This section records architecture research only; no external source code was copied into SAHAB.
 
 The source list now spans more than 15 distinct non-official websites/projects across the research sections. Official Android documentation remains the normative authority for Android API contracts; independent repositories and community reports are used to discover edge cases and implementation patterns that must be validated locally.
+
+
+## 9. Additional agent-runtime and observation projects (2026-11-27)
+
+This pass adds independently maintained repositories discovered in current community indexes and direct repository pages. Repository descriptions are author-maintained claims; the table records the engineering pattern worth inspecting, not a certification of quality or compatibility.
+
+| Project / site | Publicly described approach | SAHAB comparison target |
+|---|---|---|
+| https://github.com/Core-Mate/OpenGUI | Android GUI-agent framework that combines screen understanding, planning and app operation. | Compare the observe-plan-act loop and how visual grounding is connected to executable targets. Keep SAHAB's package/window revalidation before every action. |
+| https://github.com/agents-io/PokeClaw | On-device Android agent positioning local model inference and phone control. | Compare local inference boundaries and tool execution isolation; do not assume its model/runtime footprint fits SAHAB's device budget. |
+| https://github.com/youichi-uda/droidpilot | AccessibilityService-based Android control exposed through a local-network MCP interface. | Compare stable semantic target IDs and local transport security; remote control remains outside SAHAB's default local-only task path. |
+| https://github.com/JIEAO-re/Svate | Android agent architecture separating observation, planning, safety, execution and verification, with Accessibility and screenshot paths. | Compare explicit module boundaries, safety checks and telemetry; keep sensitive screen content out of persistent learning. |
+| https://github.com/The-Wordlab/Android-UI-Analyser | Structured UI inspection with tracked element IDs and optional OCR/visual grounding. | Study stable per-observation identifiers and resolve IDs against the current screen rather than treating IDs as durable handles. |
+| https://github.com/seansong2k/ocr-ui-automation | Small Kotlin experiment combining AccessibilityService, screenshot OCR, state detection and automated interaction. | Compare dual-channel discovery for custom-rendered screens; its small project history means it is a concept reference, not a production dependency. |
+| https://github.com/Josh-Reimer/nodetree-demo | Demonstrates live Accessibility tree extraction, window/pane metadata and password-field redaction. | Compare privacy-aware node traversal and multi-window inspection; retain SAHAB's stricter minimization and never persist raw field contents. |
+| https://github.com/abysssnare/swarm-cursors-android | Accessibility automation design describing ticket queues, stale-node retry, snapshot diffs, cancellation and password redaction. | Compare queue ownership, cancellation semantics and bounded retry policy; validate every claimed behavior from code/tests before adoption. |
+| https://github.com/steve1316/android-cv-automation-library | Android computer-vision automation plumbing using MediaProjection, OCR/template matching and Accessibility gesture dispatch. | Compare visual observation adapters and run lifecycle; require explicit capture consent and keep visual evidence distinct from Accessibility evidence. |
+| https://github.com/topics/android-automation | Large community index that surfaced current Android agent and automation projects, including OpenGUI, Droidline and other device-control experiments. | Discovery only; select individual repositories for direct code, license, release and test review before relying on them. |
+
+### Additional engineering conclusions
+
+- **Observation IDs are ephemeral.** A stable ID in an analyzer response is useful only within a versioned screen snapshot; resolve it again before dispatch and reject it after package/window/screen changes.
+- **A multi-channel observer is not permission to issue multi-channel actions blindly.** Accessibility, OCR and screenshots can corroborate target discovery, but the action adapter still needs one explicit target identity and a verified postcondition.
+- **Cancellation belongs to the task owner.** Delayed retries must check task generation before mutating state; a cancelled or superseded task must not resume.
+- **Sensitive data minimization is a first-class design feature.** Password redaction in external demos reinforces SAHAB's existing rule to persist hashes/categories rather than raw text, transcripts or screenshots.
+- **No external implementation or dependency was copied or added in this pass.** These sources expand the comparison set; license, maintenance, API compatibility and device behavior require separate review before any reuse.
+
+The benchmark now includes well over 15 non-official sites and repositories across its sections. The added projects are a research set, not a claim that SAHAB is functionally equivalent to them.
