@@ -93,6 +93,42 @@ These are additional candidates beyond the first survey. They are community proj
 - **Treat visible third-party content as untrusted.** Environmental instructions inside messages, pages, notifications or OCR must never authorize sending, deleting, purchasing, permission changes or credential entry.
 - **Do not copy a project wholesale.** Check its license, data flows, external services, threat model, platform/API levels and device assumptions before borrowing a design.
 
+## Fresh source review — 2026-11-27 (recovery, stale targets, and decision integrity)
+
+The following sources add implementation details and evaluation cases. These are independent repositories, community reports, or research papers; reported metrics are not SAHAB results.
+
+64. [TouchPilot documentation](https://touchpilot.github.io/touchpilot-docs/) — typed permissioned tools, risk levels, explicit approvals, local audit logs, and editable skills. Compare the enforceable tool boundary, not the marketing claims.
+65. [TouchPilot feature architecture](https://touchpilot.github.io/features/) — redacted audit arguments, approval tiers, local-first routing and success criteria.
+66. [agent-android](https://github.com/squaduplabs/agent-android) — snapshot-scoped element references, generation counters, stale-reference rejection, and explicit error codes. Its host-side ADB design is a test-harness reference, not a SAHAB runtime dependency.
+67. [Android Use](https://github.com/j0taaa/android-use) — sequential foreground task owner, durable action journal, unique snapshot references, target revalidation, pause/question/stop states, and atomic journal writes.
+68. [mobile-agent](https://github.com/gesposito/mobile-agent) — explicit degraded/warning outcomes when the UI did not settle, an action landed elsewhere, or typed text could not be read back.
+69. [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse) — user-confirmation gates for irreversible operations and an explicit account of what data leaves the device.
+70. [Coati Agent](https://github.com/coati-os/coati-agent) — host-grounded per-action verification, per-app memory, and explicit unverified completion reporting.
+71. [Coati paper](https://arxiv.org/abs/2611.02644) — independent evaluation of host evidence, action verification and per-app procedural memory; its reported benchmark numbers must not be transferred to SAHAB.
+72. [DIBench](https://arxiv.org/abs/2610.06898) — decision-integrity probes showing why a task can appear completed while a deceptive UI steers selection away from the user's constraints.
+73. [MIRAGE](https://arxiv.org/abs/2605.28116) — context-aware prompt injection through ordinary user-generated mobile content; useful for hostile-message and OCR-content tests.
+74. [MobileWorldSafety](https://arxiv.org/abs/2608.17659) — Android app safety tasks with observable risk indicators and separate safety/capability outcomes.
+75. [AndroidDaily](https://arxiv.org/abs/2605.27761) — process-aware, step-level evaluation on closed-source apps when internal app state is unavailable.
+76. [AppSim-Bench](https://arxiv.org/abs/2609.07712) — reproducible simulated apps and cross-app task evaluation to reduce uncontrolled live-app variation.
+77. [MobilePA-Bench](https://arxiv.org/abs/2608.23035) — stateful tool ordering, memory use, skill reuse and long-horizon mobile planning tests.
+78. [OpenMobile-2](https://arxiv.org/abs/2610.14157) — scalable mobile interaction trajectories and hybrid GUI/app-native tool workflows.
+79. [OS-Omni](https://arxiv.org/abs/2611.34232) — persistent state, trajectory logging and executable final-state evaluation across long workflows.
+80. [Stack Overflow: refreshing AccessibilityNodeInfo](https://stackoverflow.com/questions/44921893/android-accessibilitynodeinfo-refresh-and-recycle) — a previously acquired node can become stale after UI actions; refresh or reacquire from the live root.
+81. [Stack Overflow: popup windows and AccessibilityService](https://stackoverflow.com/questions/78994459/how-to-access-elements-in-popup-using-accesssibility-service-in-android) — window transitions and event-driven reacquisition rather than assuming the old tree remains valid.
+82. [Reddit: real-device AccessibilityService failure](https://www.reddit.com/r/androiddev/comments/1msraxp) — community report of service instability on physical devices despite emulator success; use as a test prompt, not proof of a universal platform defect.
+83. [Reddit: re-reading screen before every tap](https://www.reddit.com/r/AgentsOfAI/comments/1y5g91n/i_built_an_android_agent_that_rereads_the_screen/) — practitioner discussion of stale targets, screen diffs, bounded replanning and interruption checkpoints.
+84. [Reddit: service watchdog and recovery](https://www.reddit.com/r/aiagents/comments/1y22r0m/my_android_agents_accessibility_service_kept/) — practitioner account of AccessibilityService termination and watchdog recovery; SAHAB should not copy automatic replay of uncertain in-flight actions.
+85. [Medium: on-device Android agent lessons](https://medium.com/data-science-in-your-pocket/i-gave-an-llm-full-control-of-my-android-phone-heres-what-happened-9eac31a3cb84) — hands-on discussion of on-device execution, screen observation and operational limitations.
+86. [GitHub mobile-agent topic](https://github.com/topics/mobile-agent) — discovery feed for recently updated agent projects; candidate listings require source, license and implementation review.
+
+### What changed in SAHAB after this review
+
+- A step-boundary package observation that cannot be read is now retained as an empty sentinel. It is not silently discarded; the app-scoped recipe policy rejects the trace.
+- SAHAB's interruption marker remains informational after process death. It does not replay a possibly completed send, delete, submit, or other in-flight action.
+- The next design step is a durable action journal with explicit states such as PREPARED, DISPATCHED, VERIFIED, FAILED and UNKNOWN. UNKNOWN must require fresh observation or user confirmation, never automatic replay.
+- Target references should be scoped to a fresh screen snapshot/generation. A changed window or structural screen invalidates old references before another action.
+- Completion evaluation should separate: (a) action dispatch accepted, (b) target postcondition verified, (c) task-level goal verified, and (d) decision integrity preserved against deceptive screen content.
+
 ## How SAHAB should use these sources
 
 - Treat external code as untrusted input. Read the license, inspect dependencies, and review the exact implementation before adapting anything.
