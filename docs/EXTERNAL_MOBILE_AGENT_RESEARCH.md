@@ -283,3 +283,35 @@ Additional non-official implementation leads reviewed for transfer semantics, pe
 - Content-Encoding must remain identity for byte-offset resume unless the transport explicitly defines and validates encoded-byte offsets.
 - Publication to shared storage is a separate concern from model installation. SAHAB should keep model bytes app-private and only promote a fully length- and SHA-256-verified file.
 - A reusable downloader is not automatically suitable: compare minSdk, foreground-service type, persistence backend, license, dependency tree, cancellation semantics and process-death behavior before integration.
+
+## Independent Android transfer, integrity and local-model references — 2026-11-27 (continued)
+
+The following 19 community projects were reviewed as additional non-official implementation leads. They are not SAHAB dependencies, and their README descriptions are not proof of correctness or compatibility. Source, license, dependency graph, maintenance and device behavior must be checked before adoption.
+
+167. [Downpour](https://github.com/AlirezaJavan/Downpour) — coroutine-first Android transfer queue with Room state, cancellation semantics and process-death recovery.
+168. [TurboDownloader](https://github.com/Rarestardev/TurboDownloader) — Kotlin/Coroutines/Room/OkHttp downloader; compare pause/resume state ownership and foreground notification handling.
+169. [FileDownloader](https://github.com/wlfcolin/file-downloader) — established Android HTTP(S) downloader with breakpoint resume, retry and large-file handling; inspect legacy API and storage assumptions.
+170. [Sieve Android](https://github.com/Massivemiike/sieve-android) — Android media downloader with persistent background queue and restart continuation; inspect licensing and avoid importing unrelated media extraction features.
+171. [Media Downloader](https://github.com/mohamedahmed10032/media-downloader) — Kotlin/Compose segmented HTTP downloads, sidecar progress, queue and bounded retry; compare its transfer metadata boundary.
+172. [HashPony Android](https://github.com/norsehorse-dev/HashPonyAndroid) — local streamed digest calculation and checksum-file verification; useful for integrity UX and large-file hashing.
+173. [OfflineSampleApp](https://github.com/jshvarts/OfflineSampleApp) — offline-first Android sample with persistent queue and Room-backed synchronization; compare separation of durable state from execution.
+174. [ReteGet](https://f-droid.org/en/packages/com.reteget/) — small Android downloader with Range/If-Range resume, bounded retries and credential masking; inspect its redirect and authentication policy.
+175. [dlm-Android](https://github.com/frebergguru/dlm-Android) — Android port of a segmented C download engine with SQLite queue, foreground service and Kotlin scheduler.
+176. [Trunk Android](https://github.com/nawin-viswajith/trunk-android) — local GGUF model discovery/download app; compare separation of catalog browsing from on-device inference.
+177. [llmobi](https://github.com/12ziyad/llmobi) — Android local-model manager with private partial files, size/magic/hash checks and atomic installation.
+178. [Android-Local-LLM](https://github.com/renyouwumingda/Android-Local-LLM) — Android GGUF download/import and llama.cpp integration; compare model onboarding and storage recovery.
+179. [LM Playground](https://github.com/andriydruk/LMPlayground) — Android local LLM application with model downloads, on-device retrieval and multimodal input; compare runtime/model lifecycle boundaries.
+180. [FileSigner Android](https://github.com/pzverkov/FileSigner-Android) — streaming SHA-256/ECDSA file operations and Android Keystore boundaries; useful security comparison, not a downloader.
+181. [0x56erify](https://github.com/0x56dev/0x56erify) — Android streamed SHA-256/SHA-512 verification through SAF with no broad storage access.
+182. [Qwen3 Android App](https://github.com/dankphael/qwen3-android-app) — first-run large GGUF retrieval and local inference; inspect retry/recovery and model/device assumptions.
+183. [HushAI Android](https://github.com/hushai-app/hushai-android) — local Qwen inference and first-run model download; compare app-private model lifecycle and RAM disclosure.
+184. [Velocity Download Manager](https://github.com/izzyjere/velocity) — Java Android downloader with Room recovery, multipart transfer and digest-checked updater; compare update integrity and queue recovery.
+185. [Aurora Downloader](https://github.com/abapqlcm/Aurora-Downloader) — early Android segmented downloader using resource probing, Range/ETag detection and size verification; treat maturity claims cautiously.
+
+### State-machine design consequences
+
+- Durable transfer metadata must be independent from the worker or foreground service that moves bytes. A process restart restores a record, not permission to blindly replay an in-flight write.
+- On process death, active records return to a paused/recovery state. The downloader must inspect the partial file, re-probe the remote object and validate the validator and byte count before resuming.
+- A remote-object change clears the old offset and validator. The next request begins at byte zero in a fresh partial file.
+- A terminal installation state is reachable only after the exact manifest byte count and SHA-256 have been verified; state transitions alone never prove the file contents.
+- Android 16 execution strategy remains a separate integration decision. Compare user-initiated data transfer jobs, foreground services and WorkManager against the exact task, notification and quota constraints before wiring a scheduler.
