@@ -148,29 +148,13 @@ object AppCatalog {
         }
 
         val apps = installedApps(context)
-        fun score(app: InstalledSahabApp): Int {
-            val label = normalize(app.label)
-            val packageName = normalize(app.packageName)
-            val compactQuery = query.replace(" ", "")
-            val compactLabel = label.replace(" ", "")
-            val compactPackage = packageName.replace(" ", "")
-            val queryTokens = query.split(" ").filter { it.isNotBlank() }
-            val labelTokens = label.split(" ").filter { it.isNotBlank() }
-            val packageTokens = packageName.split(" ").filter { it.isNotBlank() }
-            return when {
-                label == query || packageName == query -> 120
-                aliasEntry != null && label == normalize(aliasEntry.key) -> 118
-                compactLabel == compactQuery || compactPackage.endsWith(compactQuery) -> 112
-                label.startsWith(query) -> 100
-                queryTokens.size > 1 && queryTokens.all { it in labelTokens } -> 96
-                queryTokens.size > 1 && queryTokens.all { it in packageTokens } -> 90
-                label.contains(query) -> 82
-                packageName.endsWith(" $query") -> 78
-                packageName.contains(query) -> if (query.length >= 4) 68 else 0
-                query.length >= 4 && compactLabel.contains(compactQuery) -> 62
-                else -> 0
-            }
-        }
+        fun score(app: InstalledSahabApp): Int =
+            AppSearchRankingPolicy.score(
+                label = app.label,
+                packageName = app.packageName,
+                query = query,
+                aliasLabel = aliasEntry?.key
+            )
         val ranked = apps.map { it to score(it) }.filter { it.second > 0 }
         val best = ranked.maxOfOrNull { it.second } ?: return emptyList()
         val bestMatches = ranked.filter { it.second == best }.map { it.first }
