@@ -34,7 +34,7 @@ internal object ModelAssetTransferPolicy {
 
         private fun validLastModified(value: String?): String? {
             val candidate = value?.trim() ?: return null
-            if (candidate.length !in 29..64 || candidate.any { it == '\\r' || it == '\\n' }) {
+            if (candidate.length !in 29..64 || candidate.any { it == '\r' || it == '\n' }) {
                 return null
             }
             return candidate.takeIf {
