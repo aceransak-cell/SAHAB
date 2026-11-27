@@ -572,3 +572,20 @@ Research supplement: references 234–248 in docs/EXTERNAL_MOBILE_AGENT_RESEARCH
 - [ ] Add deterministic tests for transport redirects, cross-origin headers, interrupted chunks, CAS conflicts, 200/206/416 responses, short/overlong bodies and validator changes.
 - [ ] Only after the above gates, connect transfer execution to a lifecycle owner and model-asset activation flow.
 - [x] Keep builds, tests, lint, GitHub Actions and device validation manual; none were run for this checkpoint.
+
+
+## SQLite-CAS bounded model-transfer checkpoint writer — 2026-11-28
+
+- [x] Add a sequential checkpoint coordinator between the response stream, app-private partial-file store and SQLite transfer metadata.
+- [x] Re-read and compare the caller's versioned transfer snapshot before touching the partial file; stale snapshots fail closed.
+- [x] Serialize transfer writes with bounded per-transfer process-local locks and reconcile any uncommitted tail to the authoritative SQLite offset before appending.
+- [x] Limit each append to a bounded slice (default 8 MiB, configurable within 64 KiB–32 MiB), sync the file, then CAS the next SQLite progress revision before reading the next slice.
+- [x] If CAS loses to pause/cancel/recovery, stop and reconcile the partial file to the winning database checkpoint; distinguish safe rollback from manual review.
+- [x] Add deterministic JVM test source for three committed slices and for pause winning the CAS race, including rollback of the uncommitted file tail.
+- [ ] Connect this writer to the future HTTPS response stream and enforce exact response-body byte counts from ModelAssetTransferPolicy.
+- [ ] Add Android instrumentation coverage for simultaneous lifecycle actors, process interruption between fsync and CAS, and multi-instance/multi-process limitations.
+- [ ] Implement and test HTTPS-only redirects, cross-origin credential stripping, Range/If-Range, retry/backoff, cancellation and stable failure codes.
+- [ ] Select the Android 16 user-visible transfer execution owner and connect it to model activation only after transport integration tests pass.
+- [ ] Run compile/unit/instrumentation/device validation only when explicitly requested.
+
+Research supplement: references 264–278 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` (15 additional independent repositories). These are comparison references, not adopted dependencies.
