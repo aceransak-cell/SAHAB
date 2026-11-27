@@ -33,6 +33,47 @@ class ModelAssetFileStoreTest {
     }
 
     @Test
+    fun boundedAppendsCreateIndependentDurableCheckpoints() {
+        val firstRecord = downloadingRecord()
+        val first = store.append(
+            firstRecord,
+            ByteArrayInputStream(PAYLOAD),
+            nowEpochMillis = 3,
+            maxBytes = 2L
+        )
+
+        assertEquals(2L, first.downloadedBytes)
+        assertEquals(2L, first.bytesWritten)
+        assertEquals(2L, store.partialFile(firstRecord).length())
+
+        val secondRecord = firstRecord.recordProgress(first.downloadedBytes, 3)
+        val second = store.append(
+            secondRecord,
+            ByteArrayInputStream(PAYLOAD.copyOfRange(2, PAYLOAD.size)),
+            nowEpochMillis = 4,
+            maxBytes = 3L
+        )
+
+        assertEquals(5L, second.downloadedBytes)
+        assertEquals(3L, second.bytesWritten)
+        assertEquals(5L, store.partialFile(secondRecord).length())
+        assertEquals(
+            ModelAssetFileStore.Reconciliation.MATCHED,
+            store.reconcile(secondRecord.recordProgress(second.downloadedBytes, 5))
+        )
+    }
+
+    @Test
+    fun boundedAppendDoesNotConsumeBytesBeyondItsCheckpoint() {
+        val record = downloadingRecord()
+        val input = ByteArrayInputStream(byteArrayOf(1, 2, 3, 4, 5))
+        val result = store.append(record, input, nowEpochMillis = 3, maxBytes = 2L)
+
+        assertEquals(2L, result.bytesWritten)
+        assertEquals(3, input.available())
+    }
+
+    @Test
     fun reconcileTruncatesBytesWrittenAfterLastDatabaseCheckpoint() {
         val record = downloadingRecord()
         store.partialFile(record).writeBytes(PAYLOAD)
