@@ -674,3 +674,16 @@ Research supplement: `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md`, references 309–
 - [ ] Build, tests, lint, GitHub Actions and device validation remain manual; none were run in this increment.
 
 Research supplement: references 329–343 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md` (15 additional projects). No dependency was added.
+
+
+## OEM-aware Android interaction research — 2026-11-28
+
+- [x] Add an evidence-labeled review of OnePlus/OxygenOS community projects and independent Android automation repositories.
+- [x] Document the portable patterns from Oxygen Customizer and OnePlusPlusLauncher: independent feature switches, exact OEM-version gating, additive fuzzy search, keyboard-focus handling, and safe fallback.
+- [x] Record the privilege boundary: root/LSPosed/Xposed/SystemUI hooks are not SAHAB dependencies.
+- [ ] Inspect the full current app-resolution and interaction call paths before adding an OEM fingerprint or search-ranking implementation.
+- [ ] If no equivalent abstraction exists, implement a read-only OEM fingerprint through public Android APIs (manufacturer, model, API level, resolved HOME component and installed version); never infer hidden API availability from build properties alone.
+- [ ] Add package/version-gated capability resolution with a generic Android fallback and tests for missing/updated launchers, multi-user labels, RTL labels, and unknown OEM versions.
+- [ ] Compare the live OnePlus 13 behavior only after the user explicitly requests device testing; no device validation is claimed by this research pass.
+
+Research index now includes references 85–101 in `docs/EXTERNAL_MOBILE_AGENT_RESEARCH.md`. Detailed analysis: `docs/ONEPLUS_OEM_INTEGRATION_REVIEW.md`.
