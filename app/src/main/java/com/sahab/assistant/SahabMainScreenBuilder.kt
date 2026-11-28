@@ -87,9 +87,10 @@ internal class SahabMainScreenBuilder(
             setPadding(dp(9), 0, dp(9), 0)
             setOnClickListener {
                 SahabInterfaceTheme.cycle(activity)
-                SahabInterfaceTheme.apply(root, hologramView.currentDesignKey().let {
-                    SahabHologramView.Design.fromKey(it)
-                })
+                val selectedDesign = activity.getSharedPreferences(
+                    SahabVoiceService.PREFS, Activity.MODE_PRIVATE
+                ).getString(SahabHologramView.PREFS_KEY, "nebula")
+                SahabInterfaceTheme.apply(root, SahabHologramView.Design.fromKey(selectedDesign))
             }
         }
         topLine.addView(appearanceButton, LinearLayout.LayoutParams(
