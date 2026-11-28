@@ -133,8 +133,9 @@ class NavigationKnowledgeSummaryTest {
         assertTrue(MessageComposerDiscoveryPolicy.isEligible(learnedOnly))
         assertFalse(MessageComposerDiscoveryPolicy.isEligible(unrecognized))
         assertTrue(MessageComposerDiscoveryPolicy.isEligible(labelAndLearning))
-        // Two equally ranked live candidates remain ambiguous at the caller.
-        assertEquals(learnedOnly, MessageComposerDiscoveryPolicy.score(0, 0, true))
+        assertTrue(MessageComposerDiscoveryPolicy.hasUniqueBest(listOf(learnedOnly, unrecognized)))
+        assertFalse(MessageComposerDiscoveryPolicy.hasUniqueBest(listOf(learnedOnly, learnedOnly)))
+        assertFalse(MessageComposerDiscoveryPolicy.hasUniqueBest(emptyList()))
     }
 
     @Test
