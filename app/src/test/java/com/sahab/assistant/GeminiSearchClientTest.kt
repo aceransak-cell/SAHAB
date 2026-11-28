@@ -143,6 +143,38 @@ class GeminiSearchClientTest {
 
 
     @Test
+    fun responseWithoutUsableModelTextIsRejected() {
+        assertNull(GeminiSearchClient.parseResponse("""{"steps":[]}"""))
+        assertNull(GeminiSearchClient.parseResponse(
+            """{"steps":[{"type":"url_context_result","result":[]}]}"""
+        ))
+        assertNull(GeminiSearchClient.parseResponse(
+            """{"steps":[{"type":"model_output","content":"not-an-array"}]}"""
+        ))
+        assertNull(GeminiSearchClient.parseResponse(
+            """{"steps":[{"type":"model_output","content":[{"type":"text","text":"  "}]}]}"""
+        ))
+    }
+
+    @Test
+    fun ignoresMalformedStepsWhenAValidModelTextStepExists() {
+        val response = """
+            {
+              "steps": [
+                null,
+                {"type": "model_output", "content": "invalid"},
+                {
+                  "type": "model_output",
+                  "content": [{"type": "text", "text": "نتيجة صالحة"}]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        assertEquals("نتيجة صالحة", GeminiSearchClient.parseResponse(response)?.text)
+    }
+
+    @Test
     fun onlyPublicHttpsArticleUrlsAreAccepted() {
         assertTrue(GeminiSearchClient.isSafeHttpsUrl("https://example.com/article"))
         assertFalse(GeminiSearchClient.isSafeHttpsUrl("http://example.com/article"))
