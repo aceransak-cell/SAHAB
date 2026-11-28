@@ -5,8 +5,8 @@ import android.graphics.Bitmap
 
 /**
  * Parallel screen OCR: ML Kit contributes Latin-script text while Tesseract
- * remains responsible for Arabic and English. Results are fused
- * without allowing OCR evidence to authorize a screen action.
+ * recognizes Arabic, English, and Russian. Results are fused without allowing
+ * OCR evidence to authorize a screen action.
  */
 object ScreenOcrEngine {
     fun recognize(
