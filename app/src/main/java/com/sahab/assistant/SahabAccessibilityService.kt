@@ -348,6 +348,7 @@ class SahabAccessibilityService : AccessibilityService() {
         handler = scrollHandler,
         screenFingerprint = ::screenFingerprint,
         currentPackage = { currentApplicationRoot()?.packageName?.toString() },
+        currentGeneration = { currentInteractionGeneration() },
         isCurrentService = { instance === this }
     )
 
