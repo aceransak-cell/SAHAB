@@ -560,18 +560,77 @@ class SahabAccessibilityService : AccessibilityService() {
         performNavigationVerifiedResult(action) { callback(it.actionAccepted, it.isVerifiedSuccess) }
     }
 
+    private fun captureLongPressTargetState(
+        target: String
+    ): AccessibilityLongPressTargetState? {
+        val root = currentApplicationRoot() ?: return null
+        val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val resolved = AccessibilityTargetResolver.resolveUnique(
+            root,
+            AccessibilityTargetResolver.normalizeLabel(target),
+            resources.displayMetrics.density
+        ) ?: return null
+        val node = resolved.node
+        val bounds = resolved.bounds
+        if (node.packageName?.toString() != packageName ||
+            node.windowId != root.windowId ||
+            !node.isVisibleToUser || !node.isEnabled || node.isPassword ||
+            bounds.width() <= 0 || bounds.height() <= 0
+        ) return null
+        return AccessibilityLongPressTargetState(
+            packageName = packageName,
+            windowId = root.windowId,
+            viewIdResourceName = node.viewIdResourceName,
+            className = node.className?.toString().orEmpty(),
+            left = bounds.left,
+            top = bounds.top,
+            right = bounds.right,
+            bottom = bounds.bottom,
+            selected = node.isSelected,
+            checked = node.isChecked,
+            focused = node.isFocused,
+            accessibilityFocused = node.isAccessibilityFocused,
+            expanded = node.isExpanded,
+            contextClickable = node.isContextClickable
+        )
+    }
+
     fun longPressVerifiedResult(
         target: String,
         callback: (ActionVerificationResult) -> Unit
     ) {
+        val before = captureLongPressTargetState(target)
+        if (before == null) {
+            callback(
+                VoiceTaskActionVerifier.classify(
+                    actionAccepted = false,
+                    postconditionVerified = null,
+                    evidenceFresh = false,
+                    evidenceSource = ActionEvidenceSource.NONE,
+                    reasonCode = "LONG_PRESS_TARGET_STATE_UNAVAILABLE",
+                    action = UniversalInteractionAction.LONG_PRESS
+                )
+            )
+            return
+        }
         actionVerifier().verifyAsyncResult(
             actionKind = UniversalInteractionAction.LONG_PRESS,
-            delayMillis = 850L,
+            delayMillis = 1_500L,
             dispatch = { expectedPackage, expectedSignature, completed ->
                 interactionController.longPressByLabelAsync(target, expectedPackage, expectedSignature, completed)
             },
             callback = callback,
-            requireSamePackage = true
+            requireSamePackage = true,
+            observePostcondition = { _, observedPackage ->
+                if (observedPackage != before.packageName) {
+                    null
+                } else {
+                    val after = captureLongPressTargetState(target)
+                    AccessibilityLongPressTargetStatePolicy.hasChanged(before, after)
+                }
+            },
+            successEvidenceSource = ActionEvidenceSource.TARGET_STATE,
+            successReasonCode = "LONG_PRESS_TARGET_STATE_CHANGED"
         )
     }
 
