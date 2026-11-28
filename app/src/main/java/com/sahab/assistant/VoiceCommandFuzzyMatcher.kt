@@ -43,22 +43,32 @@ internal object VoiceCommandFuzzyMatcher {
         var bestCommand: SahabCommand? = null
         var bestDistance = Int.MAX_VALUE
         var bestLimit = 0
+        var ambiguousBest = false
 
         for (candidate in candidates) {
             for (phrase in candidate.phrases) {
                 val expected = normalize(phrase)
                 val limit = allowedDistance(expected)
                 val distance = levenshtein(text, expected)
-                if (distance <= limit && distance < bestDistance) {
-                    bestDistance = distance
-                    bestLimit = limit
-                    bestCommand = candidate.command
+                if (distance > limit) continue
+
+                when {
+                    distance < bestDistance -> {
+                        bestDistance = distance
+                        bestLimit = limit
+                        bestCommand = candidate.command
+                        ambiguousBest = false
+                    }
+                    distance == bestDistance && candidate.command != bestCommand -> {
+                        // Do not let declaration order decide between different actions.
+                        ambiguousBest = true
+                    }
                 }
             }
         }
 
         // Reject ambiguous/weak matches rather than executing a guess.
-        return bestCommand?.takeIf { bestDistance <= bestLimit }
+        return bestCommand?.takeIf { bestDistance <= bestLimit && !ambiguousBest }
     }
 
     private fun normalize(value: String): String =
