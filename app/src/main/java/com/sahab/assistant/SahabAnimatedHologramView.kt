@@ -52,7 +52,7 @@ internal abstract class SahabAnimatedHologramView(context: Context) : View(conte
     }
 
     fun updateInputLevel(value: Float) {
-        inputLevel = value.coerceIn(0f, 1f)
+        rawInputLevel = value.coerceIn(0f, 1f)
         if (mode == SahabHologramView.Mode.LISTENING) scheduleFrame()
     }
 
@@ -94,6 +94,15 @@ internal abstract class SahabAnimatedHologramView(context: Context) : View(conte
         val cx = width * 0.5f
         val cy = height * 0.48f
         val radius = minOf(width, height) * 0.245f
+        // Fast attack and slower release make the visualizer feel connected to speech
+        // without jittering at the recognizer's comparatively low callback rate.
+        val attack = 0.42f
+        val release = 0.16f
+        inputLevel += (rawInputLevel - inputLevel) *
+            if (rawInputLevel > inputLevel) attack else release
+        peakLevel = if (inputLevel >= peakLevel) inputLevel
+            else (peakLevel - 0.018f).coerceAtLeast(inputLevel)
+
         val targetEnergy = when (mode) {
             SahabHologramView.Mode.IDLE -> 0.13f
             SahabHologramView.Mode.LISTENING -> 0.20f + inputLevel * 0.66f
@@ -244,13 +253,36 @@ internal abstract class SahabAnimatedHologramView(context: Context) : View(conte
         bars: Int = 31
     ) {
         val totalWidth = radius * 1.72f
+        val signal = when (mode) {
+            SahabHologramView.Mode.LISTENING -> inputLevel
+            SahabHologramView.Mode.SPEAKING -> 0.76f
+            SahabHologramView.Mode.THINKING -> 0.24f
+            SahabHologramView.Mode.ERROR -> 0.035f
+            SahabHologramView.Mode.IDLE -> 0.055f
+        }
+        val response = (signal * 0.78f + energy * 0.22f).coerceIn(0f, 1f)
         for (index in 0 until bars) {
             val t = index / (bars - 1f)
-            val envelope = 0.18f + 0.82f * sin(t * PI).toFloat()
-            val wave = 0.22f + 0.78f * kotlin.math.abs(sin(phase * 2f + index * 0.46f))
-            val height = dp(2f) + radius * 0.12f * envelope * wave * energy
+            val envelope = 0.16f + 0.84f * sin(t * PI).toFloat()
+            // Layered harmonics create a spectrum-like visual response. These are
+            // visual harmonics driven by RMS amplitude, not measured frequency bins.
+            val low = kotlin.math.abs(sin(phase * 1.25f + index * 0.19f))
+            val mid = kotlin.math.abs(sin(phase * 1.9f + index * 0.47f + 0.8f))
+            val high = kotlin.math.abs(sin(phase * 2.8f + index * 0.83f + 1.7f))
+            val harmonic = low * 0.48f + mid * 0.34f + high * 0.18f
+            val height = dp(1.5f) + radius * 0.19f * envelope *
+                (0.10f + response * 0.90f) * (0.22f + harmonic * 0.78f)
             val x = cx - totalWidth / 2f + totalWidth * t
-            drawLine(canvas, x, cy - height, x, cy + height, color, 1.25f, 105 + (energy * 90).toInt())
+            val alpha = (58f + response * 172f).toInt().coerceIn(0, 230)
+            drawLine(canvas, x, cy - height, x, cy + height, color, 1.25f, alpha)
+        }
+
+        if (mode == SahabHologramView.Mode.LISTENING && peakLevel > 0.08f) {
+            val peakHeight = radius * 0.19f * peakLevel
+            drawLine(
+                canvas, cx - dp(5f), cy - peakHeight, cx + dp(5f), cy - peakHeight,
+                color, 1.6f, (90f + peakLevel * 150f).toInt()
+            )
         }
     }
 
