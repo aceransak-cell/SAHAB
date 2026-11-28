@@ -729,7 +729,7 @@ internal class AccessibilityTextEditingController(
 
         val best = ranked.firstOrNull()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "COMPOSER_NOT_FOCUSED")
-        if (ranked.count { it.second == best.second } != 1) {
+        if (!MessageComposerDiscoveryPolicy.hasUniqueBest(ranked.map { it.second })) {
             return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "COMPOSER_TARGET_AMBIGUOUS")
         }
 
