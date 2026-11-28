@@ -113,6 +113,31 @@ class NavigationKnowledgeSummaryTest {
     }
 
     @Test
+    fun repeatedMessageRoleCanHelpIdentifyOnlyAnAlreadyFocusedComposerCandidate() {
+        val learnedOnly = MessageComposerDiscoveryPolicy.score(
+            phraseScore = 0,
+            geometryScore = 0,
+            hasRepeatedMessageRole = true
+        )
+        val unrecognized = MessageComposerDiscoveryPolicy.score(
+            phraseScore = 0,
+            geometryScore = 0,
+            hasRepeatedMessageRole = false
+        )
+        val labelAndLearning = MessageComposerDiscoveryPolicy.score(
+            phraseScore = 8,
+            geometryScore = 0,
+            hasRepeatedMessageRole = true
+        )
+
+        assertTrue(MessageComposerDiscoveryPolicy.isEligible(learnedOnly))
+        assertFalse(MessageComposerDiscoveryPolicy.isEligible(unrecognized))
+        assertTrue(MessageComposerDiscoveryPolicy.isEligible(labelAndLearning))
+        // Two equally ranked live candidates remain ambiguous at the caller.
+        assertEquals(learnedOnly, MessageComposerDiscoveryPolicy.score(0, 0, true))
+    }
+
+    @Test
     fun fieldObservationPolicyExcludesPasswordAndOtpAndClassifiesTransientHints() {
         val search = field(hint = "Search messages")
         val otp = field(hint = "رمز التحقق")
