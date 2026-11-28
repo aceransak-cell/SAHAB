@@ -122,3 +122,57 @@ These independent projects and practitioner resources are references for design 
 - Documentation added on `main`.
 - No build or test suite was run.
 - No claim is made that runtime long-press verification is fixed.
+
+
+## Implementation update — target-scoped long-press verification
+
+Date: 2026-11-28
+
+### Changes committed to main
+
+- Added `AccessibilityLongPressTargetStatePolicy` and an immutable, privacy-preserving target snapshot.
+- The snapshot retains package/window scope, target identity (view ID/class/bounds), and state flags only: selected, checked, focused, accessibility-focused, expanded, and context-clickable. It does not retain node text, descriptions, or entered content.
+- Extended `AccessibilityActionVerifier.verifyAsyncResult` to accept a caller-supplied postcondition observer and explicit success evidence type/reason.
+- Reworked `SahabAccessibilityService.longPressVerifiedResult` to capture a unique target before dispatch, wait for Android gesture completion, reacquire the target, and require a stable target-local state transition.
+- A missing target, changed identity, package/window mismatch, or unchanged target state remains unverified/ambiguous. Generic screen change is not relabelled as target-state evidence.
+- Added policy tests for each tracked state flag, identity mismatch, missing snapshots, and rejection of generic screen-change evidence for long press.
+
+### Relevant external, non-official references reviewed
+
+These independent projects informed design comparisons around live tree identity, generation-scoped references, state-aware recovery, and separating action execution from task completion. They are references, not dependencies copied into SAHAB.
+
+1. ARTEMIS — https://github.com/google/artemis
+2. Mobilerun — https://github.com/droidrun/mobilerun
+3. MobileUse — https://github.com/MadeAgents/mobile-use
+4. agent-android — https://github.com/squaduplabs/agent-android
+5. DroidPilot — https://github.com/youichi-uda/droidpilot
+6. Android Agent MCP — https://github.com/baiamansama/android-agent-mcp
+7. Android UI Analyser — https://github.com/The-Wordlab/Android-UI-Analyser
+8. Svate — https://github.com/JIEAO-re/Svate
+9. MobileAgent — https://github.com/Bilal140202/MobileAgent
+10. Android Use — https://github.com/j0taaa/android-use
+11. OpenGUI — https://github.com/Core-Mate/OpenGUI
+12. Agent-SAMA — https://github.com/pockyitachi/Agent-SAMA
+13. ADB Agent Bridge — https://github.com/kelvincushman/adb-agent-bridge
+14. Android Agent Bridge — https://github.com/pluginslab/android-agent-bridge
+15. Awesome CUA Accessibility — https://github.com/AwesomeCUA/Awesome-CUA-Accessibility
+16. OpenAdapt — https://github.com/OpenAdaptAI/OpenAdapt
+17. Maestro — https://github.com/mobile-dev-inc/maestro
+18. Appium UiAutomator2 — https://github.com/appium/appium-uiautomator2-driver
+19. Android Testing Skills — https://github.com/skydoves/android-testing-skills
+20. Infinum Android Handbook — https://infinum.com/handbook/android
+
+Additional practitioner resources:
+- ProAndroidDev — https://proandroiddev.com/
+- Droidcon — https://www.droidcon.com/
+- CommonsWare — https://commonsware.com/blog/
+- Styling Android — https://stylingandroid.com/
+- TechYourChance — https://techyourchance.com/
+- Android Weekly — https://androidweekly.net/
+- Kotlin Weekly — https://kotlinweekly.net/
+
+### Validation
+
+- Source changes and test additions committed to `main`.
+- Repository file contents and commit records still require final read-back in this session.
+- Build and tests were not run; compilation/runtime behavior is not claimed as verified.
