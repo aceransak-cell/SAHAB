@@ -544,3 +544,22 @@ class VoiceTextFormattingIntentParserTest {
         assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("عريض"))
     }
 }
+
+class VoiceCommandFuzzyAmbiguityRegressionTest {
+    @Test
+    fun rejectsUtteranceEquidistantFromBackAndResumeCommands() {
+        assertEquals(SahabCommand.Unknown, VoiceCommandParser.parse("retune"))
+    }
+
+    @Test
+    fun stillAcceptsUnambiguousExactEnglishFallbackCommands() {
+        assertEquals(
+            SahabCommand.Navigate(SahabCommand.Navigation.BACK),
+            VoiceCommandParser.parse("return")
+        )
+        assertEquals(
+            SahabCommand.MediaControl(SahabCommand.MediaAction.PLAY),
+            VoiceCommandParser.parse("resume")
+        )
+    }
+}
