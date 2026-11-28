@@ -49,6 +49,7 @@ internal class AccessibilityActionVerifier(
     private val handler: Handler,
     private val screenFingerprint: () -> String,
     private val currentPackage: () -> String? = { null },
+    private val currentGeneration: () -> Long? = { null },
     private val isCurrentService: () -> Boolean = { true }
 ) {
 
@@ -81,6 +82,7 @@ internal class AccessibilityActionVerifier(
             pollIntervalMillis = 120L,
             requiredStableSamples = 2,
             expectedPackage = if (requireSamePackage) beforePackage else null,
+            currentGeneration = currentGeneration,
             allowPackageChange = !requireSamePackage,
             observeCondition = { signature, packageName ->
                 AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
@@ -188,6 +190,7 @@ internal class AccessibilityActionVerifier(
                     pollIntervalMillis = 120L,
                     requiredStableSamples = 2,
                     allowPackageChange = true,
+                    currentGeneration = currentGeneration,
                     observeCondition = observePostcondition ?: { signature, packageName ->
                         AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
                             beforeSignature = before,
@@ -221,9 +224,10 @@ internal class AccessibilityActionVerifier(
 
     /**
      * Waits for a caller-defined UI postcondition, requiring repeated samples
-     * from the same screen before reporting success. Package, generation, and
-     * service lifecycle changes terminate the wait as ambiguous; no action is
-     * retried and no UI text is retained by this verifier.
+     * from the same screen and interaction generation before reporting success.
+     * Package/service changes terminate the wait; an explicitly expected
+     * generation is a hard lease, while unpinned generation changes restart
+     * the stability window. No action is retried and no UI text is retained.
      */
     fun verifyUntil(
         actionKind: UniversalInteractionAction,
@@ -279,7 +283,6 @@ internal class AccessibilityActionVerifier(
                 val observedGeneration = currentGeneration()
                 if ((!allowPackageChange && !initialPackage.isNullOrBlank() && observedPackage != initialPackage) ||
                     (!expectedPackage.isNullOrBlank() && observedPackage != expectedPackage) ||
-                    (initialGeneration != null && observedGeneration != initialGeneration) ||
                     (expectedGeneration != null && observedGeneration != expectedGeneration)
                 ) {
                     finish?.invoke(VoiceTaskActionVerifier.classify(
