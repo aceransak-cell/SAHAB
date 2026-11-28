@@ -32,8 +32,12 @@ internal class VoiceUiStateController(
         hologramView.setInputLevel(level)
         hologramView.setMode(when {
             !listening -> SahabHologramView.Mode.IDLE
-            listOf("تعذر","خطأ","منع","لم أجد").any(status::contains) -> SahabHologramView.Mode.ERROR
-            listOf("أحلل","أحلله","أتحقق","أنفذ","فهمت","أفهم","أبحث","أستخرج").any(status::contains) -> SahabHologramView.Mode.THINKING
+            listOf("تعذر", "خطأ", "منع", "لم أجد").any(status::contains) ->
+                SahabHologramView.Mode.ERROR
+            listOf("يتحدث", "أتحدث", "أنطق", "النطق الصوتي", "الرد الصوتي", "يقرأ بصوت")
+                .any(status::contains) -> SahabHologramView.Mode.SPEAKING
+            listOf("أحلل", "أحلله", "أتحقق", "أنفذ", "فهمت", "أفهم", "أبحث", "أستخرج")
+                .any(status::contains) -> SahabHologramView.Mode.THINKING
             else -> SahabHologramView.Mode.LISTENING
         })
         val groups=toolsPanel.tag as? List<*> ?: emptyList<Any>()
