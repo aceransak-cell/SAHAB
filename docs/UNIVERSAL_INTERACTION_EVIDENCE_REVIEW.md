@@ -174,5 +174,5 @@ Additional practitioner resources:
 ### Validation
 
 - Source changes and test additions committed to `main`.
-- Repository file contents and commit records still require final read-back in this session.
+- Repository file contents were fetched again after the commits and the expected implementation/test/documentation markers were confirmed.
 - Build and tests were not run; compilation/runtime behavior is not claimed as verified.
