@@ -26,14 +26,13 @@ internal class VoiceUiStateController(
         val level=prefs.getFloat(SahabVoiceService.KEY_VOICE_LEVEL,0f)
         val style=prefs.getString(SahabHologramView.PREFS_KEY,"nebula") ?: "nebula"
         val appearance = "${SahabInterfaceTheme.currentMode(activity).key}:${SahabInterfaceTheme.isLight(activity)}"
-        if(style!=lastStyle) {
+        val styleChanged = style != lastStyle
+        if(styleChanged) {
             hologramView.setDesign(SahabHologramView.Design.fromKey(style))
             lastStyle=style
         }
-        if(style!=lastStyle || appearance!=lastAppearance) {
-            SahabInterfaceTheme.apply(root, hologramView.currentDesignKey().let {
-                SahabHologramView.Design.fromKey(it)
-            })
+        if(styleChanged || appearance!=lastAppearance) {
+            SahabInterfaceTheme.apply(root, SahabHologramView.Design.fromKey(style))
             lastAppearance=appearance
         }
         if(status!=lastStatus) { statusText.text=status; lastStatus=status }
