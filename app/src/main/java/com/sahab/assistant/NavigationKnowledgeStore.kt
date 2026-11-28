@@ -134,6 +134,26 @@ internal object FieldObservationHintPolicy {
             nowMillis - lastSeenAt <= MAX_AGE_MILLIS
 }
 
+/**
+ * A repeated, app-version-and-screen-scoped "message" observation may help
+ * rank an already focused live composer. It is weaker than target identity
+ * and never bypasses ambiguity or authorizes a mutation.
+ */
+internal object MessageComposerDiscoveryPolicy {
+    const val MIN_SCORE = 18
+
+    fun score(
+        phraseScore: Int,
+        geometryScore: Int,
+        hasRepeatedMessageRole: Boolean
+    ): Int = phraseScore.coerceAtLeast(0) +
+        geometryScore.coerceAtLeast(0) +
+        12 +
+        if (hasRepeatedMessageRole) 8 else 0
+
+    fun isEligible(score: Int): Boolean = score >= MIN_SCORE
+}
+
 /** Conservative semantic gate for search-editor discovery. */
 internal object SearchFieldDiscoveryPolicy {
     private val SEARCH_TERMS = listOf("search", "بحث", "ابحث", "query", "find")
