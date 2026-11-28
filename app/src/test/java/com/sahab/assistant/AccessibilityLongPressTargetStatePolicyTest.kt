@@ -51,3 +51,33 @@ class AccessibilityLongPressTargetStatePolicyTest {
         assertEquals(null, AccessibilityLongPressTargetStatePolicy.hasChanged(state(), null))
     }
 }
+
+class LongPressEvidenceContractTest {
+    @Test
+    fun genericScreenChangeCannotVerifyLongPress() {
+        assertEquals(
+            true,
+            ActionPostconditionContractPolicy.accepts(
+                UniversalInteractionAction.LONG_PRESS,
+                ActionEvidenceSource.TARGET_STATE
+            )
+        )
+        assertEquals(
+            false,
+            ActionPostconditionContractPolicy.accepts(
+                UniversalInteractionAction.LONG_PRESS,
+                ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE
+            )
+        )
+        val result = VoiceTaskActionVerifier.classify(
+            actionAccepted = true,
+            postconditionVerified = true,
+            evidenceFresh = true,
+            evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
+            reasonCode = "SCREEN_CHANGED",
+            action = UniversalInteractionAction.LONG_PRESS
+        )
+        assertEquals(ActionOutcome.AMBIGUOUS, result.outcome)
+        assertEquals(ActionEvidenceSource.NONE, result.evidenceSource)
+    }
+}
