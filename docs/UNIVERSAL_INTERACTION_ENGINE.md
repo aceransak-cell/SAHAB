@@ -704,3 +704,11 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - A multi-step task now retains the last verified foreground package after OpenChatGPT/OpenInstalledApp/OpenUrl. Later `ClickScreenElement` steps must match that package and the screen signature captured at dispatch entry; they stop rather than following an unexpected user/app switch.
 
 - `TaskExecutionState` now owns a content-free, in-memory expected foreground package for the active plan. Verified app-open/URL-open steps update it; text entry, current-app search and screen clicks must remain in that package. It resets on completion/cancellation and is not stored as task content or a learning observation. The separate interruption checkpoint may retain a package name only as progress metadata.
+
+### Verification evidence generation — 2026-11-28
+
+- The shared `AccessibilityActionVerifier` now samples the service's monotonic interaction generation alongside each screen-signature/package sample. Consecutive postcondition evidence must belong to the same generation; a focus/window/scroll invalidation restarts the stability window instead of allowing evidence from two UI generations to be combined.
+- An explicitly supplied `expectedGeneration` remains a strict lease and still terminates verification when it changes. Unpinned verification can observe a legitimate post-action transition and then require fresh stable samples in the new generation.
+- `SahabAccessibilityService.actionVerifier()` supplies the existing `InteractionGenerationTracker`; no second tracker, verifier, service, or persistence layer was introduced.
+- Added a regression test proving that a generation change resets the sample count and that two subsequent samples in the new generation can satisfy the stability requirement.
+- This change narrows the evidence window; it does not prove all click/navigation flows are correctly wired or device-qualified. Unit tests, build, lint, and OnePlus 13 validation were not run in this source-only update.
