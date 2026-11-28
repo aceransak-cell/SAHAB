@@ -17,6 +17,7 @@
 - Version code: 58
 - آخر تحديث مصدري: توسيع إبطال أهداف Accessibility عند التمرير، وتحديث سجل هندسة محرك التفاعل ليتوافق مع IME والرؤية والمعاملات الموجودة فعلياً. لم يثبت البناء أو اختبار الجهاز بعد.
 - تقدم المحرك وحدوده: [UNIVERSAL_INTERACTION_ENGINE.md](docs/UNIVERSAL_INTERACTION_ENGINE.md) و[DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).
+- مراجع هندسية خارجية مستقلة (15 موقعاً) وقواعد الاستفادة منها: [EXTERNAL_ENGINEERING_REFERENCE_INDEX.md](docs/EXTERNAL_ENGINEERING_REFERENCE_INDEX.md).
 
 ## إضافات الإصدار 0.16.0
 - اختيار لغة قراءة النص تلقائياً من محتواه: العربية والإنجليزية والروسية، مع الرجوع إلى صوت متاح على الجهاز عند غياب اللغة المطلوبة.
