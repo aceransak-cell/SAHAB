@@ -676,6 +676,28 @@ internal class AccessibilityTextEditingController(
             return AccessibilityTargetResolver.normalizeLabel(parts.joinToString(" "))
         }
 
+        // Learned roles are consulted only against the exact live node in the
+        // same package/version/screen. The stored role contains no field text.
+        val screenSnapshot = AccessibilityScreenSnapshotReader.capture(service)
+        val knownMessageFieldCache = mutableMapOf<String, Boolean>()
+        fun hasObservedMessageRole(node: AccessibilityNodeInfo): Boolean {
+            if (screenSnapshot.packageName != expectedPackage) return false
+            val bounds = Rect().also(node::getBoundsInScreen)
+            val matchingElements = screenSnapshot.elements.filter { element ->
+                element.editable && !element.password && element.visible && element.enabled &&
+                    element.className == node.className?.toString().orEmpty() &&
+                    element.resourceId == node.viewIdResourceName.orEmpty() &&
+                    element.windowId == node.windowId &&
+                    element.bounds.left == bounds.left && element.bounds.top == bounds.top &&
+                    element.bounds.right == bounds.right && element.bounds.bottom == bounds.bottom
+            }
+            val element = matchingElements.singleOrNull() ?: return false
+            val signature = FieldObservationPolicy.fieldSignature(element)
+            return knownMessageFieldCache.getOrPut(signature) {
+                NavigationKnowledgeStore.observedFieldRole(service, screenSnapshot, element) == "message"
+            }
+        }
+
         val metrics = service.resources.displayMetrics
         val ranked = candidates.filter { node ->
             node.packageName?.toString() == expectedPackage &&
@@ -696,12 +718,18 @@ internal class AccessibilityTextEditingController(
                 bounds.height() >= (28f * metrics.density).toInt() &&
                 bounds.height() <= (240f * metrics.density).toInt()
             ) 6 else 0
-            node to (phraseScore + geometryScore + 12)
-        }.sortedByDescending { it.second }
+            val score = MessageComposerDiscoveryPolicy.score(
+                phraseScore = phraseScore,
+                geometryScore = geometryScore,
+                hasRepeatedMessageRole = hasObservedMessageRole(node)
+            )
+            node to score
+        }.filter { MessageComposerDiscoveryPolicy.isEligible(it.second) }
+            .sortedByDescending { it.second }
 
         val best = ranked.firstOrNull()
             ?: return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "COMPOSER_NOT_FOCUSED")
-        if (best.second < 18 || ranked.count { it.second == best.second } != 1) {
+        if (ranked.count { it.second == best.second } != 1) {
             return result(ActionOutcome.VERIFIED_FAILURE, null, ActionEvidenceSource.NONE, "COMPOSER_TARGET_AMBIGUOUS")
         }
 
