@@ -712,3 +712,11 @@ A fresh recursive main tree and source reads supersede several stale statements 
 - `SahabAccessibilityService.actionVerifier()` supplies the existing `InteractionGenerationTracker`; no second tracker, verifier, service, or persistence layer was introduced.
 - Added a regression test proving that a generation change resets the sample count and that two subsequent samples in the new generation can satisfy the stability requirement.
 - This change narrows the evidence window; it does not prove all click/navigation flows are correctly wired or device-qualified. Unit tests, build, lint, and OnePlus 13 validation were not run in this source-only update.
+### Learned message-composer discovery — 2026-11-28
+
+- Connected the existing privacy-minimized `field_observations` learning store to ChatGPT composer resolution in `AccessibilityTextEditingController.typeIntoMessageFieldTransaction`.
+- The runtime now consults a learned `message` role only when a freshly captured screen snapshot maps to exactly one live editable node with the same package, window, class, resource ID and bounds. `NavigationKnowledgeStore.observedFieldRole` additionally enforces installed app version, structural screen signature, at least two explicit observations and the 90-day freshness window.
+- A learned role contributes a bounded ranking hint; it does not bypass the existing requirements that the target be focused, visible, enabled, editable and non-password. Equal top scores remain ambiguous and stop the operation.
+- Added a pure ranking/unique-best policy and regression cases for learned-only ranking, no-role rejection, unique winner, tied candidates and empty candidate lists.
+- This is a real source call-path integration, but it is not yet device-qualified. It currently benefits the existing ChatGPT-specific composer path; it does not generalize composer discovery to every messaging app. The learning signal is available only after an explicit screen read has recorded safe field metadata. No message content, labels, screenshots or transcripts are persisted.
+- Build, JVM tests, lint and OnePlus 13 validation were not run in this increment.
