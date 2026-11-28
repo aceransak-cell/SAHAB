@@ -88,6 +88,12 @@ internal data class ScreenWindowDescriptor(
     val truncated: Boolean
 )
 
+private data class ScreenContextHint(
+    val label: String,
+    val evidence: List<String>,
+    val sensitive: Boolean = false
+)
+
 internal data class ScreenSemanticSnapshot(
     val packageName: String,
     val windowClass: String,
@@ -115,6 +121,18 @@ internal data class ScreenSemanticSnapshot(
         )
         if (windows.isNotEmpty()) {
             output.add("النوافذ المرصودة: ${windows.size}")
+        }
+
+        // Context is an explanatory hint only. It never authorizes an action.
+        inferScreenContext()?.let { context ->
+            output.add("سياق الشاشة (استدلال أولي غير تنفيذي): ${context.label}")
+            output.add("مؤشرات التصنيف: ${context.evidence.joinToString("، ")}")
+            if (context.sensitive) {
+                output.add(
+                    "تنبيه أمان: قد تتضمن الشاشة بيانات أو إجراءً حساساً؛ " +
+                        "لا تنفّذ كتابة أو إرسالاً أو دفعاً اعتماداً على هذا التصنيف وحده."
+                )
+            }
         }
 
         val interactive = actionableElements
@@ -193,6 +211,129 @@ internal data class ScreenSemanticSnapshot(
 
         if (truncated) output.add("تنبيه: تم بلوغ حد أمان جمع العناصر؛ قد توجد عناصر إضافية.")
         return output.joinToString("\n")
+    }
+
+    /**
+     * Provides a conservative, explainable screen-context hint for reading.
+     * App text is untrusted evidence: this classification is descriptive only
+     * and must never authorize clicks, typing, sending, purchases, or deletion.
+     */
+    private fun inferScreenContext(): ScreenContextHint? {
+        val visible = elements.filter { it.visible }
+        val publicText = visible.asSequence()
+            .filterNot { it.password }
+            .flatMap {
+                sequenceOf(it.label, it.hint, it.stateDescription, it.resourceId, it.className)
+            }
+            .plus(sequenceOf(windowClass))
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+            .lowercase()
+
+        fun hasAny(vararg terms: String): Boolean =
+            terms.any { publicText.contains(it.lowercase()) }
+
+        val dialogLike = windowClass.contains("dialog", ignoreCase = true) ||
+            visible.any {
+                it.role.contains("حوار") || it.className.contains("dialog", ignoreCase = true)
+            }
+
+        if (dialogLike && hasAny(
+                "permission", "allow", "deny", "السماح", "رفض الإذن",
+                "أثناء استخدام التطبيق", "разрешить", "запретить"
+            )
+        ) {
+            return ScreenContextHint(
+                label = "حوار إذن أو صلاحية محتمل",
+                evidence = listOf("بنية حوار", "نصوص سماح/رفض أو إذن")
+            )
+        }
+
+        if (hasAny(
+                "confirm payment", "payment method", "checkout", "pay now",
+                "تأكيد الدفع", "إتمام الشراء", "طريقة الدفع", "بطاقة بنكية", "رقم البطاقة"
+            )
+        ) {
+            return ScreenContextHint(
+                label = "شاشة دفع أو شراء محتملة",
+                evidence = listOf("مصطلحات دفع أو بيانات بطاقة"),
+                sensitive = true
+            )
+        }
+
+        val hasPasswordField = visible.any { it.password }
+        if (hasPasswordField && hasAny(
+                "sign in", "log in", "login", "تسجيل الدخول",
+                "رمز التحقق", "verification code", "one-time code"
+            )
+        ) {
+            return ScreenContextHint(
+                label = "شاشة تسجيل دخول أو تحقق محتملة",
+                evidence = listOf("وجود حقل محمي", "مصطلحات دخول أو تحقق"),
+                sensitive = true
+            )
+        }
+
+        val messageComposer = visible.filter { isPossibleMessageComposer(it) }
+        val hasSendControl = visible.any {
+            it.clickable && inferFunction(it).contains("إرسال")
+        }
+        if (messageComposer.isNotEmpty() &&
+            (hasSendControl || hasAny("محادثة", "conversation", "chat", "رسالة", "message", "сообщение"))
+        ) {
+            return ScreenContextHint(
+                label = "شاشة محادثة أو كتابة رسالة محتملة",
+                evidence = buildList {
+                    add("حقل كتابة مرشح")
+                    if (hasSendControl) add("عنصر إرسال معلن")
+                    if (hasAny("محادثة", "conversation", "chat", "رسالة", "message", "сообщение")) {
+                        add("مصطلحات محادثة")
+                    }
+                }
+            )
+        }
+
+        val hasSearchField = visible.any {
+            it.editable && !it.password && inferFunction(it) == "حقل بحث"
+        }
+        if (hasSearchField || hasAny("نتائج البحث", "search results")) {
+            return ScreenContextHint(
+                label = "شاشة بحث أو نتائج بحث محتملة",
+                evidence = listOf(if (hasSearchField) "حقل بحث" else "عنوان نتائج بحث")
+            )
+        }
+
+        if (hasAny("الإعدادات", "settings") &&
+            hasAny(
+                "wifi", "wi-fi", "bluetooth", "الشبكة", "الشاشة",
+                "display", "الصوت", "sound", "الخصوصية", "privacy"
+            )
+        ) {
+            return ScreenContextHint(
+                label = "شاشة إعدادات محتملة",
+                evidence = listOf("عنوان إعدادات", "خيار نظام أو تفضيل")
+            )
+        }
+
+        if (visible.any {
+                it.role.contains("مؤشر تقدم") ||
+                    it.className.contains("ProgressBar", ignoreCase = true)
+            } || hasAny("جار التحميل", "جاري التحميل", "loading", "загрузка")
+        ) {
+            return ScreenContextHint(
+                label = "شاشة تحميل أو انتظار محتملة",
+                evidence = listOf("مؤشر تقدم أو عبارة تحميل")
+            )
+        }
+
+        if (hasAny("حدث خطأ", "تعذر إكمال", "فشل", "something went wrong", "error occurred")) {
+            return ScreenContextHint(
+                label = "شاشة خطأ محتملة",
+                evidence = listOf("عبارة خطأ أو فشل")
+            )
+        }
+
+        return null
     }
 
     /**
