@@ -1,0 +1,77 @@
+# SAHAB — External Engineering Reference Index
+
+This index records independent, non-primary-source material consulted during SAHAB engineering reviews. These sources supplement—not replace—Android/Kotlin API contracts, repository evidence, reproducible tests, and device validation. Community posts are treated as hypotheses or implementation experience, not authoritative platform guarantees.
+
+## References
+
+1. **Stack Overflow — Accessibility test automation on Android**  
+   https://stackoverflow.com/questions/22385953/accessibility-test-automation-on-android  
+   Practical discussion of accessibility checks, TalkBack, visual/audio validation, and converting recurring findings into regression tests. Treat answers as community experience.
+
+2. **GitHub — Google Accessibility Test Framework for Android**  
+   https://github.com/google/Accessibility-Test-Framework-for-Android  
+   Open-source checks over Android View and AccessibilityNodeInfo hierarchies. Useful as a candidate for later test integration; dependency compatibility must be checked before adoption.
+
+3. **Kodeco — Android Accessibility by Tutorials, Testing & Tools**  
+   https://assets.koenig.kodeco.com/books/android-accessibility-by-tutorials/v2.0/chapters/3-testing-tools  
+   Combines Espresso accessibility checks, Accessibility Scanner, and manual TalkBack review; supports layered validation rather than relying on one scanner.
+
+4. **Microsoft Mobile Engineering on Medium — Android Accessibility: Where to start?**  
+   https://medium.com/microsoft-mobile-engineering/android-accessibility-where-to-start-b7875045d9  
+   Practical checklist for labels, focus order, scalable text, contrast, and touch target size.
+
+5. **Reddit r/androiddev — Runtime WCAG accessibility scanner discussion**  
+   https://www.reddit.com/r/androiddev/comments/1uwaue9/i_built_a_runtime_wcag_accessibility_scanner_for/  
+   Community feedback on runtime accessibility scanning and the distinction between semantic-tree checks and black-box screen audits. Anecdotal; verify project claims independently.
+
+6. **Baeldung — Parsing JSON in Kotlin without a data class**  
+   https://www.baeldung.com/kotlin/parse-json-without-data-class  
+   Explains trade-offs between typed models and dynamic JSON trees. Relevant to defensive parsing of provider-controlled response shapes.
+
+7. **Martin Fowler — Tests as data**  
+   https://martinfowler.com/articles/tests-as-data.html  
+   Emphasizes human-readable contracts, explicit input/expected-output pairs, and reviewable diffs—useful for SAHAB's action and parser regression fixtures.
+
+8. **DEV Community — Maestro mobile UI testing**  
+   https://dev.to/arshtechpro/maestro-mobile-ui-testing-without-the-pain-introduction-1fg8  
+   Describes black-box UI journeys, automatic waiting, and retry/re-check behavior. Candidate inspiration for future device-level workflow tests, not a dependency decision.
+
+9. **InfoQ — Mobile engineering coverage**  
+   https://www.infoq.com/mobile/news/7/  
+   Industry reporting on mobile architecture, on-device ML, and Android development trends. Use as a discovery source; verify technical claims against primary project/API evidence.
+
+10. **Meta Engineering — Android accessibility debugging with Stetho**  
+    https://engineering.fb.com/2016/10/17/android/android-accessibility-debugging-with-stetho/  
+    Discusses focus navigation and debugging accessibility properties, reinforcing the need to inspect actual focus and spoken order.
+
+11. **ProAndroidDev — Kotlin architecture tests**  
+    https://proandroiddev.com/kotlin-architecture-tests-what-they-are-and-why-they-matter-389ce9a1204c  
+    Shows how executable architecture rules can detect dependency and boundary regressions that compilation and unit tests alone miss.
+
+12. **Android Weekly — Issue 751**  
+    https://digitalocean.androidweekly.net/issues/issue-751  
+    Curated independent Android/Kotlin engineering links, including coroutine debugging, Flow pitfalls, and modular architecture.
+
+13. **Square Open Source — Android/Kotlin libraries**  
+    https://square.github.io/  
+    Maintainer references for OkHttp, Moshi, Retrofit, LeakCanary, and related tools. Consult before considering networking, serialization, or leak-detection changes.
+
+14. **JetBrains Kotlin Blog — Evaluating Kotlin in real projects**  
+    https://blog.jetbrains.com/kotlin/2025/10/evaluating-kotlin-in-real-projects/  
+    Practical discussion of Kotlin nullability and immutability. Supports explicit nullable boundaries and immutable domain data where compatible with current architecture.
+
+15. **Droidcon Academy — Kotlin testing with Kotest**  
+    https://academy.droidcon.com/course/mastering-unit-and-integration-testing-in-kmp-and-cmp-with-kotest  
+    Covers unit/integration testing, lifecycle hooks, concurrency, timeouts, and coroutine testing. Use as a technique reference; SAHAB currently retains its existing JUnit setup.
+
+## Engineering rules derived for SAHAB
+
+- Parse external JSON as an untrusted boundary: validate required container types, reject responses with no usable model text, tolerate isolated malformed optional entries only when a valid answer remains, and never turn an empty provider response into a successful user-facing answer.
+- Keep provider/network parsing separate from UI and action execution. Provider output may propose information; it must not directly authorize Android actions.
+- For Accessibility work, validate labels, focus order, touch targets, contrast, and actual user-visible outcomes. Automated hierarchy checks complement but do not replace TalkBack/device review.
+- Keep tests behavior-oriented: cover valid, malformed, empty, ambiguous, canceled, and stale-state cases. Test helpers and fixtures must be strong enough to fail when the contract is violated.
+- Treat third-party advice as leads. No dependency, permission, platform behavior, or feature is adopted solely because a blog or forum recommends it.
+
+## Evidence boundary
+
+The references above informed review heuristics. They do not prove SAHAB compiles, passes tests, works on a OnePlus device, or has completed any roadmap requirement. Those claims require repository-specific verification and, where applicable, device evidence.
