@@ -64,6 +64,18 @@ This index records independent, non-primary-source material consulted during SAH
     https://academy.droidcon.com/course/mastering-unit-and-integration-testing-in-kmp-and-cmp-with-kotest  
     Covers unit/integration testing, lifecycle hooks, concurrency, timeouts, and coroutine testing. Use as a technique reference; SAHAB currently retains its existing JUnit setup.
 
+16. **UCI SEAL — Too Much Accessibility is Harmful! (ASE 2022)**  
+    https://seal.ics.uci.edu/publications/2022_ASE_Oversight.pdf  
+    Researches runtime reachability and actionability verification of Accessibility nodes. Useful as a reminder that a node being present in a hierarchy does not prove an assistive technology can reach or activate it.
+
+17. **UCI SEAL — Latte: Use-Case and Assistive-Service Driven Automated Accessibility Testing (CHI 2021)**  
+    https://seal.ics.uci.edu/publications/2021_CHI_Latte.pdf  
+    Describes bounded assistive-service-driven execution, interaction limits, and explicit handling of inaccessible steps. Relevant to avoiding unbounded retries and distinguishing attempted actions from completed user-visible steps.
+
+18. **UCI SEAL — Groundhog: An Automated Accessibility Crawler for Mobile Apps (ASE 2022)**  
+    https://ics.uci.edu/~seal/publications/2022_ASE_Groundhog.pdf  
+    Frames runtime accessibility around locatability and actionability. Useful for keeping target resolution and post-action verification as separate evidence requirements.
+
 ## Engineering rules derived for SAHAB
 
 - Parse external JSON as an untrusted boundary: validate required container types, reject responses with no usable model text, tolerate isolated malformed optional entries only when a valid answer remains, and never turn an empty provider response into a successful user-facing answer.
