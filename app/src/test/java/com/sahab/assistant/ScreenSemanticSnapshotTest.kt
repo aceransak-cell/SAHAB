@@ -79,6 +79,71 @@ class ScreenSemanticSnapshotTest {
         assertFalse(secure.hasLabel)
     }
 
+    @Test
+    fun labelsPermissionDialogAsContextWithoutGrantingActionAuthority() {
+        val permissionText = element(
+            id = "n0.1",
+            role = "نص",
+            label = "السماح أثناء استخدام التطبيق"
+        )
+        val snapshot = snapshot(listOf(permissionText)).copy(
+            windowClass = "android.app.Dialog"
+        )
+
+        val readable = snapshot.toReadableText()
+
+        assertTrue(readable.contains("حوار إذن أو صلاحية محتمل"))
+        assertTrue(readable.contains("غير تنفيذي"))
+    }
+
+    @Test
+    fun identifiesPotentialConversationFromComposerAndSendControl() {
+        val composer = element(
+            id = "n0.1",
+            role = "حقل إدخال",
+            label = "",
+            hint = "اكتب رسالة",
+            editable = true
+        )
+        val send = element(
+            id = "n0.2",
+            role = "زر",
+            label = "إرسال",
+            clickable = true,
+            actions = listOf("نقر")
+        )
+
+        assertTrue(snapshot(listOf(composer, send)).toReadableText()
+            .contains("شاشة محادثة أو كتابة رسالة محتملة"))
+    }
+
+    @Test
+    fun marksPotentialPaymentScreensAsSensitive() {
+        val paymentText = element(
+            id = "n0.1",
+            role = "نص",
+            label = "تأكيد الدفع باستخدام بطاقة بنكية"
+        )
+
+        val readable = snapshot(listOf(paymentText)).toReadableText()
+
+        assertTrue(readable.contains("شاشة دفع أو شراء محتملة"))
+        assertTrue(readable.contains("تنبيه أمان"))
+    }
+
+    @Test
+    fun doesNotClassifyPermissionWordsAsDialogOutsideDialogWindow() {
+        val permissionText = element(
+            id = "n0.1",
+            role = "نص",
+            label = "السماح بالإشعارات"
+        )
+
+        val readable = snapshot(listOf(permissionText)).toReadableText()
+
+        assertFalse(readable.contains("حوار إذن أو صلاحية محتمل"))
+    }
+
     private fun snapshot(elements: List<ScreenElementSnapshot>) =
         ScreenSemanticSnapshot(
             packageName = "example.app",
