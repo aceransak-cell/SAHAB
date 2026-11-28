@@ -111,7 +111,10 @@ internal class AccessibilityActionVerifier(
         requireSamePackage: Boolean = false,
         completionTimeoutMillis: Long = 3_000L,
         expectedPackage: String? = null,
-        expectedScreenSignature: String? = null
+        expectedScreenSignature: String? = null,
+        observePostcondition: ((screenSignature: String?, packageName: String?) -> Boolean?)? = null,
+        successEvidenceSource: ActionEvidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
+        successReasonCode: String = "ACCESSIBILITY_POSTCONDITION_STABLE"
     ) {
         if (!isCurrentService()) {
             callback(
@@ -185,7 +188,7 @@ internal class AccessibilityActionVerifier(
                     pollIntervalMillis = 120L,
                     requiredStableSamples = 2,
                     allowPackageChange = true,
-                    observeCondition = { signature, packageName ->
+                    observeCondition = observePostcondition ?: { signature, packageName ->
                         AccessibilityActionEvidencePolicy.isVerifiedScreenChange(
                             beforeSignature = before,
                             afterSignature = signature,
@@ -194,6 +197,8 @@ internal class AccessibilityActionVerifier(
                             requireSamePackage = requireSamePackage
                         )
                     },
+                    successEvidenceSource = successEvidenceSource,
+                    successReasonCode = successReasonCode,
                     callback = callback
                 )
             }
@@ -230,6 +235,8 @@ internal class AccessibilityActionVerifier(
         expectedGeneration: Long? = null,
         currentGeneration: () -> Long? = { null },
         observeCondition: (screenSignature: String?, packageName: String?) -> Boolean?,
+        successEvidenceSource: ActionEvidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
+        successReasonCode: String = "ACCESSIBILITY_POSTCONDITION_STABLE",
         callback: (ActionVerificationResult) -> Unit
     ) {
         if (!isCurrentService()) {
@@ -301,8 +308,8 @@ internal class AccessibilityActionVerifier(
                     AccessibilityPostconditionWaitPolicy.isReady(progress, stableRequired)
                 ) {
                     finish?.invoke(VoiceTaskActionVerifier.classify(
-                        true, true, true, ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
-                        "ACCESSIBILITY_POSTCONDITION_STABLE", actionKind
+                        true, true, true, successEvidenceSource,
+                        successReasonCode, actionKind
                     ))
                     return
                 }
