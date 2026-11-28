@@ -77,7 +77,24 @@ internal class SahabMainScreenBuilder(
         topLine.addView(brand, LinearLayout.LayoutParams(0, dp(54), 1f))
         topLine.addView(edition, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, dp(30)
-        ))
+        ).apply { marginStart = dp(7) })
+        val appearanceButton = Button(activity).apply {
+            text = "المظهر: تلقائي"
+            textSize = 10f
+            isAllCaps = false
+            minHeight = dp(34)
+            minWidth = 0
+            setPadding(dp(9), 0, dp(9), 0)
+            setOnClickListener {
+                SahabInterfaceTheme.cycle(activity)
+                SahabInterfaceTheme.apply(root, hologramView.currentDesignKey().let {
+                    SahabHologramView.Design.fromKey(it)
+                })
+            }
+        }
+        topLine.addView(appearanceButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)
+        ).apply { marginStart = dp(7) })
         val subtitle = TextView(activity).apply {
             text = "ذكاء يتفاعل مع عالمك"
             textSize = 13f
