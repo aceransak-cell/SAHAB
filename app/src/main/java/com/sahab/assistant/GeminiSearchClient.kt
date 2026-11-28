@@ -601,6 +601,7 @@ internal object GeminiSearchClient {
                 }
             }
         }
+        if (textParts.isEmpty()) return@runCatching null
         Answer(
             textParts.joinToString("\n\n").trim(),
             sources.values.toList(),
