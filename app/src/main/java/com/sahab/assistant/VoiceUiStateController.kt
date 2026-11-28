@@ -17,6 +17,7 @@ internal class VoiceUiStateController(
     private var lastStatus:String?=null
     private var lastPanel:String?=null
     private var lastStyle:String?=null
+    private var lastAppearance:String?=null
     fun refresh() {
         val prefs=activity.getSharedPreferences(SahabVoiceService.PREFS,Activity.MODE_PRIVATE)
         val listening=prefs.getBoolean(SahabVoiceService.KEY_LISTENING,false)
@@ -24,9 +25,16 @@ internal class VoiceUiStateController(
         val panel=prefs.getString(SahabVoiceService.KEY_UI_PANEL,"hidden") ?: "hidden"
         val level=prefs.getFloat(SahabVoiceService.KEY_VOICE_LEVEL,0f)
         val style=prefs.getString(SahabHologramView.PREFS_KEY,"nebula") ?: "nebula"
+        val appearance = "${SahabInterfaceTheme.currentMode(activity).key}:${SahabInterfaceTheme.isLight(activity)}"
         if(style!=lastStyle) {
-            val design=SahabHologramView.Design.fromKey(style)
-            hologramView.setDesign(design); SahabInterfaceTheme.apply(root,design); lastStyle=style
+            hologramView.setDesign(SahabHologramView.Design.fromKey(style))
+            lastStyle=style
+        }
+        if(style!=lastStyle || appearance!=lastAppearance) {
+            SahabInterfaceTheme.apply(root, hologramView.currentDesignKey().let {
+                SahabHologramView.Design.fromKey(it)
+            })
+            lastAppearance=appearance
         }
         if(status!=lastStatus) { statusText.text=status; lastStatus=status }
         hologramView.setInputLevel(level)
