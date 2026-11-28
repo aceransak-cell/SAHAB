@@ -76,6 +76,54 @@ This index records independent, non-primary-source material consulted during SAH
     https://ics.uci.edu/~seal/publications/2022_ASE_Groundhog.pdf  
     Frames runtime accessibility around locatability and actionability. Useful for keeping target resolution and post-action verification as separate evidence requirements.
 
+## Additional open-source Android agent and test-code repositories
+
+The following 15 repositories/projects are code-discovery references for implementation patterns. They are not dependencies and are not copied into SAHAB. Before reusing any code, inspect the exact source revision, license, dependency tree, security posture and compatibility with SAHAB's Android/API constraints.
+
+19. **Droidrun Mobilerun** — https://github.com/droidrun/mobilerun  
+    Native mobile agent framework with accessibility/UI-tree inspection, screenshots, gestures, app launching, reasoning mode and trace output. Compare the observation/action loop and traceability.
+
+20. **MobileUse** — https://github.com/MadeAgents/mobile-use  
+    Android GUI agent using ADB, multimodal models, hierarchical reflection and proactive exploration. Compare long-horizon recovery ideas; do not adopt its external runtime as a production dependency.
+
+21. **AndroidWorld** — https://github.com/google-research/android_world  
+    Reproducible live-Android benchmark with 116 tasks across 20 apps. Use its task structure and durable reward signals as inspiration for a future SAHAB device acceptance suite.
+
+22. **ARTEMIS** — https://github.com/google/artemis  
+    Natural-language Android automation and test workflow repository. Compare deterministic test orchestration and evidence capture; verify benchmark claims independently.
+
+23. **Appium UiAutomator2 Driver** — https://github.com/appium/appium-uiautomator2-driver  
+    Black-box Android automation through UI Automator. Useful for future external device tests and selector behavior comparisons.
+
+24. **Google Accessibility Test Framework for Android** — https://github.com/google/Accessibility-Test-Framework-for-Android  
+    Checks Android View and AccessibilityNodeInfo hierarchies. Candidate for test-only integration after dependency/API compatibility review.
+
+25. **Droidrun Mobile Harness** — https://github.com/droidrun/mobile-harness  
+    Portable operating instructions and mobile-agent evaluation harness. Compare explicit tool contracts, benchmark methodology and human-review boundaries.
+
+26. **Omni Android Agent** — https://github.com/stevancarlon/omni  
+    Experimental native Android Accessibility agent with a self-hostable backend. Compare Kotlin-side screen observation and action ownership; audit network/data flow before any reuse.
+
+27. **OMG-Agent** — https://github.com/Safphere/OMG-Agent  
+    Mobile GUI agent client using ADB screenshots and model-driven execution. Treat as a desktop/control-plane comparison, not a native SAHAB implementation.
+
+28. **Android Use** — https://github.com/j0taaa/android-use  
+    On-device Android agent with Accessibility tools, structured observations, action journaling and pause/stop states. Compare local execution and recovery contracts.
+
+29. **Coati Agent** — https://github.com/coati-os/coati-agent  
+    On-device Android agent with task verification and per-app manuals. Compare verified manual learning and explicit unverified outcomes; inspect licensing and source before reuse.
+
+30. **OpenGUI** — https://github.com/Core-Mate/OpenGUI  
+    Android GUI agent framework for phone-use and app testing. Compare visible execution, pause/stop controls and multi-step reporting.
+
+31. **MobileClaw / metten.ai** — https://github.com/kevinmetten/metten.ai  
+    Android phone operator with skill routing and local/cloud model options. Compare skill boundaries and device-aware execution, not its unrelated provider choices.
+
+32. **OCR UI Automation** — https://github.com/seansong2k/ocr-ui-automation  
+    Small Android Accessibility/OCR experiment. Use only as a narrow comparison for OCR-to-node mapping; it is not production evidence.
+
+33. **Awesome Mobile GUI Agents** — https://github.com/dqtz5vpvj9-create/awesome-mobile-gui-agents  
+    Curated discovery catalog of mobile GUI agents, runnable implementations and benchmark metadata. Use it to find candidate projects, then verify each repository independently.
 ## Engineering rules derived for SAHAB
 
 - Parse external JSON as an untrusted boundary: validate required container types, reject responses with no usable model text, tolerate isolated malformed optional entries only when a valid answer remains, and never turn an empty provider response into a successful user-facing answer.
