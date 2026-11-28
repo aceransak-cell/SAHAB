@@ -28,6 +28,7 @@ internal object SahabInterfaceTheme {
         val subtitle = content.getChildAt(1) as? TextView
         val status = content.getChildAt(2) as? TextView
         val card = content.getChildAt(3) as? LinearLayout
+        val hologramHint = card?.getChildAt(1) as? TextView
         val tools = content.getChildAt(4) as? LinearLayout
         val transcript = frame.getChildAt(1) as? TextView
 
@@ -36,15 +37,29 @@ internal object SahabInterfaceTheme {
             intArrayOf(p.background, 0xFF12171D.toInt(), 0xFF080A0D.toInt())
         )
         content.background = glass(content, p.top, p.bottom, 28f, p.border)
-        brand?.setTextColor(p.text)
-        edition?.setTextColor(p.accent)
+        brand?.apply {
+            setTextColor(p.text)
+            setShadowLayer(10f, 0f, 2f, (p.accent and 0x00FFFFFF) or 0x44000000)
+        }
+        edition?.apply {
+            setTextColor(p.accent)
+            background = glass(this, p.top, p.bottom, 18f, p.border)
+        }
         subtitle?.setTextColor(p.muted)
         status?.apply {
             setTextColor(p.accent)
             background = glass(this, p.top, p.bottom, 30f, p.border)
+            setShadowLayer(8f, 0f, 0f, p.border)
         }
-        card?.background = glass(card, p.top, p.bottom, 30f, p.border)
-        tools?.let { it.background = glass(it, p.top, p.bottom, 25f, p.border); tint(it, p) }
+        card?.apply {
+            background = glass(this, p.top, p.bottom, 30f, p.border)
+            elevation = 10f * resources.displayMetrics.density
+        }
+        hologramHint?.setTextColor(p.muted)
+        tools?.let {
+            it.background = glass(it, p.top, p.bottom, 25f, p.border)
+            tint(it, p)
+        }
         transcript?.apply {
             setTextColor(p.text)
             background = glass(this, p.top, p.bottom, 22f, p.border)
