@@ -152,6 +152,11 @@ internal object MessageComposerDiscoveryPolicy {
         if (hasRepeatedMessageRole) 8 else 0
 
     fun isEligible(score: Int): Boolean = score >= MIN_SCORE
+
+    fun hasUniqueBest(scores: List<Int>): Boolean {
+        val best = scores.maxOrNull() ?: return false
+        return scores.count { it == best } == 1
+    }
 }
 
 /** Conservative semantic gate for search-editor discovery. */
