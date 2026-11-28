@@ -11,7 +11,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 object ArabicOcrEngine {
-    private val LANGUAGES = listOf("ara", "eng")
+    private val LANGUAGES = listOf("ara", "eng", "rus")
     private const val MAX_MODEL_BYTES = 30L * 1024L * 1024L
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
