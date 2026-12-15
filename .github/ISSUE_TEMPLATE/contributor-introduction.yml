@@ -1,0 +1,64 @@
+name: Contributor introduction
+description: Introduce yourself and tell the maintainer how you can help SAHAB.
+title: "Contributor introduction: "
+labels:
+  - contributor
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for your interest in SAHAB. Please do not include passwords, tokens, private user data, or unredacted logs.
+  - type: input
+    id: github_handle
+    attributes:
+      label: GitHub username
+      description: Your public GitHub handle.
+      placeholder: "@your-handle"
+    validations:
+      required: true
+  - type: textarea
+    id: skills
+    attributes:
+      label: Technical experience
+      description: Android, Kotlin, Accessibility, OCR, computer vision, testing, documentation, or other relevant skills.
+      placeholder: Describe your experience.
+    validations:
+      required: true
+  - type: textarea
+    id: contribution
+    attributes:
+      label: How would you like to help?
+      description: Mention bugs you can reproduce, areas you can investigate, or tests you can add.
+    validations:
+      required: true
+  - type: dropdown
+    id: ai_tools
+    attributes:
+      label: AI coding assistants you use
+      multiple: true
+      options:
+        - ChatGPT
+        - Claude
+        - GitHub Copilot
+        - Gemini
+        - Other
+        - I do not use AI coding assistants
+  - type: input
+    id: languages
+    attributes:
+      label: Languages you can work in
+      placeholder: "Arabic, English, German..."
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices and Android versions available for testing
+      placeholder: "Optional, but helpful for reproducing device-specific bugs."
+  - type: checkboxes
+    id: maintainer_rules
+    attributes:
+      label: Project workflow
+      options:
+        - label: I understand that the maintainer alone reviews and integrates changes into the upstream main branch.
+          required: true
+        - label: I will submit findings and reviewable patches; I will not push directly to the upstream repository or merge changes.
+          required: true
