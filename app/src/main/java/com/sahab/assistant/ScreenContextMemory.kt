@@ -1,13 +1,17 @@
 package com.sahab.assistant
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.security.MessageDigest
 
 /**
- * Stores structural screen context only. Text, screenshots, contact names and message contents
- * are deliberately excluded from this memory.
+ * Stores privacy-minimized structural screen context only.
+ *
+ * Text, content descriptions, screenshots, contact names and message contents
+ * are deliberately excluded from this persistent memory. Geometry and control
+ * state help detect layout changes; they are observations, not click scripts.
  */
 object ScreenContextMemory {
     private const val PREFS = "sahab_screen_context"
@@ -65,16 +69,42 @@ object ScreenContextMemory {
             .joinToString("") { "%02x".format(it) }
     }
 
-    private fun collectStructure(node: AccessibilityNodeInfo, output: MutableList<String>, depth: Int) {
+    /**
+     * Records the semantic shape of actionable controls without persisting
+     * their labels or values. Bounds are included so a layout relocation can
+     * invalidate an old visual/navigation observation.
+     */
+    private fun collectStructure(
+        node: AccessibilityNodeInfo,
+        output: MutableList<String>,
+        depth: Int
+    ) {
         if (depth > 30 || output.size >= 500 || !node.isVisibleToUser || node.isPassword) return
-        if (node.isClickable || node.isFocusable || node.isEditable) {
+
+        val relevant = node.isClickable || node.isFocusable || node.isEditable ||
+            node.isScrollable || node.isCheckable || node.isLongClickable
+        if (relevant) {
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
             output.add(
                 listOf(
+                    depth.toString(),
                     node.className?.toString().orEmpty(),
                     node.viewIdResourceName.orEmpty(),
+                    bounds.left.toString(),
+                    bounds.top.toString(),
+                    bounds.right.toString(),
+                    bounds.bottom.toString(),
                     node.isClickable.toString(),
+                    node.isLongClickable.toString(),
                     node.isFocusable.toString(),
-                    node.isEditable.toString()
+                    node.isFocused.toString(),
+                    node.isEditable.toString(),
+                    node.isScrollable.toString(),
+                    node.isCheckable.toString(),
+                    node.isChecked.toString(),
+                    node.isSelected.toString(),
+                    node.isEnabled.toString()
                 ).joinToString(":")
             )
         }
