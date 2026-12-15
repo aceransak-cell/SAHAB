@@ -80,6 +80,9 @@ object ScreenContextMemory {
         depth: Int
     ) {
         if (depth > 30 || output.size >= 500 || !node.isVisibleToUser || node.isPassword) return
+        if (node.isEditable &&
+            AccessibilityNodeQueries.editableFieldSensitivity(node) != InteractionFieldSensitivity.NORMAL
+        ) return
 
         val relevant = node.isClickable || node.isFocusable || node.isEditable ||
             node.isScrollable || node.isCheckable || node.isLongClickable
