@@ -11,7 +11,7 @@ internal object SahabAgentCatalog {
             listOf("Accessibility", "VoiceTaskPlanExecutor", "AccessibilityActionVerifier")),
         SahabAgentCapability(SahabAgentId.RESEARCH, "وكيل البحث",
             "البحث الموثق وRSS وقراءة صفحات الويب.", SahabAgentCapability.State.PARTIAL,
-            listOf("GeminiSearchClient", "DeepSeekSearchClient", "ArticleReader", "RSS")),
+            listOf("GeminiSearchClient", "DeepSeekSearchClient", "ArticleReader", "RSS", "Wikimedia Commons + license gate")),
         SahabAgentCapability(SahabAgentId.VISION, "وكيل الرؤية",
             "فهم الشاشة والصور مع فصل الرؤية عن صلاحية اللمس.", SahabAgentCapability.State.PARTIAL,
             listOf("ONNX Runtime", "ScreenVision", "Tesseract", "ML Kit")),
