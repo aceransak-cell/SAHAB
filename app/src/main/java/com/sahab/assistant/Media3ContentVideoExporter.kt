@@ -131,7 +131,10 @@ internal class Media3ContentVideoExporter(context: Context) {
             val captionOverlay = TimedCaptionCanvasOverlay(sceneCues)
             val effects = Effects(
                 emptyList(),
-                listOf(Presentation.createForHeight(720), OverlayEffect(listOf(captionOverlay)))
+                listOf(
+                    Presentation.createForWidthAndHeight(1280, 720, Presentation.LAYOUT_SCALE_TO_FIT),
+                    OverlayEffect(listOf(captionOverlay))
+                )
             )
             EditedMediaItem.Builder(image).setFrameRate(30).setEffects(effects).build()
         }
