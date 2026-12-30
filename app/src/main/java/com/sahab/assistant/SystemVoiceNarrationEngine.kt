@@ -36,6 +36,7 @@ internal class SystemVoiceNarrationEngine(
     private var sceneIndex = 0
     private val audioFiles = mutableListOf<File>()
     private val durations = linkedMapOf<Int, Long>()
+    private var expectedWavFormat: String? = null
     private var completion: ((Result<GeneratedPackage>) -> Unit)? = null
 
     fun generate(
@@ -68,6 +69,7 @@ internal class SystemVoiceNarrationEngine(
             sceneIndex = 0
             audioFiles.clear()
             durations.clear()
+            expectedWavFormat = null
             cancelled = false
             initializeEngine()
         }
@@ -119,14 +121,18 @@ internal class SystemVoiceNarrationEngine(
                                     return@post
                                 }
                                 val file = audioFiles.getOrNull(index)
-                                val duration = file?.let(WavDuration::readMillis)
+                                val wavInfo = file?.let(WavDuration::readInfo)
                                 if (file == null || !file.exists() || file.length() !in 44L..30_000_000L ||
                                     audioFiles.sumOf { it.length() } > 120_000_000L ||
-                                    duration == null || duration <= 0L) {
-                                    finish(Result.failure(IllegalStateException("ملف WAV للمشهد ${index + 1} غير صالح أو بلا مدة قابلة للقراءة.")))
+                                    wavInfo == null || wavInfo.durationMillis <= 0L ||
+                                    (expectedWavFormat != null && expectedWavFormat != wavInfo.formatSignature)) {
+                                    finish(Result.failure(IllegalStateException(
+                                        "ملف WAV للمشهد ${index + 1} غير صالح؛ يتطلب PCM 16-bit موحد القنوات ومعدل العينة."
+                                    )))
                                     return@post
                                 }
-                                durations[index + 1] = duration
+                                expectedWavFormat = wavInfo.formatSignature
+                                durations[index + 1] = wavInfo.durationMillis
                                 sceneIndex++
                                 startNextScene()
                             }
@@ -262,14 +268,20 @@ internal class SystemVoiceNarrationEngine(
     }
 
     private object WavDuration {
-        fun readMillis(file: File): Long? = runCatching {
+        data class Info(val durationMillis: Long, val formatSignature: String)
+
+        fun readInfo(file: File): Info? = runCatching {
             RandomAccessFile(file, "r").use { raf ->
                 if (raf.length() < 44L) return null
                 val header = ByteArray(12)
                 raf.readFully(header)
                 if (String(header, 0, 4, Charsets.US_ASCII) != "RIFF" ||
                     String(header, 8, 4, Charsets.US_ASCII) != "WAVE") return null
+                var audioFormat = -1
+                var channels = -1
+                var sampleRate = 0L
                 var byteRate = 0L
+                var bitsPerSample = -1
                 var dataSize = -1L
                 while (raf.filePointer + 8L <= raf.length()) {
                     val chunkHeader = ByteArray(8)
@@ -281,16 +293,27 @@ internal class SystemVoiceNarrationEngine(
                     if (chunkId == "fmt " && chunkSize >= 16L) {
                         val fmt = ByteArray(16)
                         raf.readFully(fmt)
+                        audioFormat = uint16(fmt, 0)
+                        channels = uint16(fmt, 2)
+                        sampleRate = uint32(fmt, 4)
                         byteRate = uint32(fmt, 8)
+                        bitsPerSample = uint16(fmt, 14)
                     } else if (chunkId == "data") {
                         dataSize = chunkSize
                     }
                     raf.seek(dataStart + chunkSize + (chunkSize and 1L))
-                    if (byteRate > 0L && dataSize >= 0L) break
+                    if (audioFormat >= 0 && dataSize >= 0L) break
                 }
-                if (byteRate <= 0L || dataSize < 0L) null else dataSize * 1000L / byteRate
+                val expectedByteRate = sampleRate * channels.coerceAtLeast(0) * bitsPerSample.coerceAtLeast(0) / 8L
+                if (audioFormat != 1 || channels !in 1..2 || sampleRate !in 8_000L..48_000L ||
+                    bitsPerSample != 16 || byteRate != expectedByteRate ||
+                    dataSize <= 0L || dataSize % (channels * 2L) != 0L) return null
+                Info(dataSize * 1000L / byteRate, "$audioFormat:$channels:$sampleRate:$bitsPerSample")
             }
         }.getOrNull()
+
+        private fun uint16(bytes: ByteArray, offset: Int): Int =
+            (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
 
         private fun uint32(bytes: ByteArray, offset: Int): Long =
             (bytes[offset].toLong() and 0xffL) or
