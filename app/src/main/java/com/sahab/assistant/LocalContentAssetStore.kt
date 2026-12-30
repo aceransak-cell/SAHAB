@@ -20,11 +20,11 @@ internal object LocalContentAssetStore {
 
     fun downloadAndRegister(context: Context, selections: List<Selection>): DownloadResult {
         require(selections.isNotEmpty() && selections.size <= 12) { "Select between 1 and 12 images" }
-        require(selections.map { it.sceneNumber }.distinct().size == selections.size) { "Each selected image must target a different scene" }
-        require(selections.all { it.sceneNumber in 1..120 }) { "Invalid scene number" }
+        require(validSceneMapping(selections.map { it.sceneNumber })) { "Each selected image must target a different valid scene" }
         val root = File(context.applicationContext.filesDir, "content-assets").canonicalFile
         if (!root.exists() && !root.mkdirs()) error("Cannot create private content asset directory")
         require(root.isDirectory) { "Content asset path is not a directory" }
+        root.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".part") }.forEach { it.delete() }
         val existingBytes = root.listFiles().orEmpty().filter { it.isFile && !it.name.endsWith(".part") }.sumOf { it.length() }
         require(existingBytes <= MAX_TOTAL_BYTES) { "Local asset storage limit already reached" }
         val created = mutableListOf<File>()
@@ -58,9 +58,8 @@ internal object LocalContentAssetStore {
     }
 
     private fun downloadOne(record: ContentAssetRegistry.AssetRecord, root: File, alreadyUsedBytes: Long): Downloaded {
+        require(isAllowedMediaUrl(record.assetUrl)) { "Image URL is outside the approved Wikimedia upload host" }
         val uri = URI(record.assetUrl)
-        require(uri.scheme.equals("https", true) && uri.host.equals("upload.wikimedia.org", true) &&
-            uri.userInfo == null && uri.port in listOf(-1, 443)) { "Image URL is outside the approved Wikimedia upload host" }
         val connection = URL(record.assetUrl).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 8_000
@@ -106,6 +105,16 @@ internal object LocalContentAssetStore {
             if (temporary.exists()) temporary.delete()
         }
     }
+
+    internal fun validSceneMapping(sceneNumbers: List<Int>): Boolean =
+        sceneNumbers.isNotEmpty() && sceneNumbers.size <= 12 &&
+            sceneNumbers.all { it in 1..120 } && sceneNumbers.distinct().size == sceneNumbers.size
+
+    internal fun isAllowedMediaUrl(value: String): Boolean = runCatching {
+        val uri = URI(value)
+        uri.scheme.equals("https", true) && uri.host.equals("upload.wikimedia.org", true) &&
+            uri.userInfo == null && uri.port in listOf(-1, 443)
+    }.getOrDefault(false)
 
     private fun validImage(file: File): Boolean {
         if (!file.isFile || file.length() !in 128L..MAX_IMAGE_BYTES) return false
