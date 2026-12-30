@@ -35,8 +35,8 @@ internal object ContentStoryboardBuilder {
             Scene(
                 number = scene.number,
                 narration = scene.narration.trim(),
-                sourceIds = scene.sourceIds.distinct(),
-                sourceUrls = scene.sourceUrls.distinct(),
+                sourceIds = scene.sourceIds,
+                sourceUrls = scene.sourceUrls,
                 assets = validAssets.filter { it.sceneNumber == scene.number }
             )
         }
@@ -44,7 +44,9 @@ internal object ContentStoryboardBuilder {
             append(draft.title.trim()).append('\n').append(draft.languageTag)
             scenes.forEach { scene ->
                 append('\n').append(scene.number).append('\n').append(scene.narration)
-                scene.sourceIds.forEach(::append)
+                scene.sourceIds.forEachIndexed { index, sourceId ->
+                    append(sourceId).append(scene.sourceUrls[index])
+                }
                 scene.assets.forEach { append(it.id) }
             }
         }
