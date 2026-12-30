@@ -39,19 +39,21 @@ internal object ContentProductionManifestWriter {
                             }
                         })
                         .put("assets", JSONArray().apply {
-                            scene.assets.filter(ContentAssetRegistry::validate).forEach { asset ->
-                                put(JSONObject()
-                                    .put("id", asset.id)
-                                    .put("title", asset.title)
-                                    .put("assetUrl", asset.assetUrl)
-                                    .put("sourcePageUrl", asset.sourcePageUrl)
-                                    .put("creator", asset.creator ?: JSONObject.NULL)
-                                    .put("licenseId", asset.licenseId)
-                                    .put("licenseUrl", asset.licenseUrl ?: JSONObject.NULL)
-                                    .put("attributionRequired", asset.attributionRequired)
-                                    .put("attributionText", asset.attributionText)
-                                    .put("localFileName", asset.localFileName ?: JSONObject.NULL))
-                            }
+                            scene.assets.filter { it.localFileName != null && ContentAssetRegistry.validate(it) }
+                                .maxByOrNull { it.capturedAtMillis }?.let { asset ->
+                                    put(JSONObject()
+                                        .put("id", asset.id)
+                                        .put("title", asset.title)
+                                        .put("assetUrl", asset.assetUrl)
+                                        .put("sourcePageUrl", asset.sourcePageUrl)
+                                        .put("creator", asset.creator ?: JSONObject.NULL)
+                                        .put("licenseId", asset.licenseId)
+                                        .put("licenseUrl", asset.licenseUrl ?: JSONObject.NULL)
+                                        .put("attributionRequired", asset.attributionRequired)
+                                        .put("attributionText", asset.attributionText)
+                                        .put("localFileName", asset.localFileName)
+                                        .put("usedInVideo", true))
+                                }
                         }))
                 }
             })
