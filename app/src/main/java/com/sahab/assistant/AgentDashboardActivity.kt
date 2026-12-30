@@ -77,6 +77,37 @@ internal class AgentDashboardActivity : Activity() {
             }
         })
 
+        content.addView(label("إعداد بحث موثق وكتابة سيناريو", 18f))
+        content.addView(label("يجمع عناوين ومقتطفات RSS وروابطها في سجل أدلة، ثم ينشئ مسودة مشاهد لا تضيف حقائق من خارج تلك المصادر."))
+        val researchTopic = EditText(this).apply {
+            hint = "موضوع البحث / عنوان الفيديو"; setSingleLine(true); textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(researchTopic)
+        content.addView(Button(this).apply {
+            text = "إنشاء سيناريو موثق من RSS"
+            setOnClickListener {
+                val topic = researchTopic.text.toString().trim()
+                val feedUrl = feedInput.text.toString().trim()
+                output.text = "جارٍ جمع الأدلة وصياغة المسودة…"
+                worker.execute {
+                    val result = runCatching {
+                        val feed = RssResearchAgent.fetch(feedUrl)
+                        val brief = ResearchEvidenceLedger.fromRss(topic, feed)
+                        val draft = SourceGroundedScriptAgent.draft(brief)
+                            ?: error("لا توجد أدلة صالحة كافية لإنشاء المسودة.")
+                        SourceGroundedScriptAgent.render(draft)
+                    }
+                    runOnUiThread {
+                        output.text = result.fold(
+                            { it },
+                            { "تعذر إنشاء السيناريو: " + (it.message ?: "خطأ غير معروف") }
+                        )
+                    }
+                }
+            }
+        })
+
         content.addView(label("البحث عن صور مرخصة", 18f))
         content.addView(label("يبحث في Wikimedia Commons ويعرض فقط الصور التي اجتازت فحص الرخصة."))
         val imageQuery = EditText(this).apply {
