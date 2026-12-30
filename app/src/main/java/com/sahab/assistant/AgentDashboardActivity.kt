@@ -10,7 +10,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.util.concurrent.Executors
 
-/** Reviewable console for the agent catalog, RSS migration and content workflow. */
+/** Reviewable console for agent capabilities, RSS research, licensed images and content planning. */
 internal class AgentDashboardActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var output: TextView
@@ -71,6 +71,42 @@ internal class AgentDashboardActivity : Activity() {
                                 }
                             } },
                             { "تعذر قراءة الخلاصة: " + (it.message ?: "خطأ غير معروف") }
+                        )
+                    }
+                }
+            }
+        })
+
+        content.addView(label("البحث عن صور مرخصة", 18f))
+        content.addView(label("يبحث في Wikimedia Commons ويعرض فقط الصور التي اجتازت فحص الرخصة."))
+        val imageQuery = EditText(this).apply {
+            hint = "مثال: solar system"; setSingleLine(true); textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(imageQuery)
+        content.addView(Button(this).apply {
+            text = "البحث عن صور مرخصة"
+            setOnClickListener {
+                val query = imageQuery.text.toString()
+                output.text = "جارٍ البحث عن صور مرخصة…"
+                worker.execute {
+                    val result = runCatching { CommonsImageSearchAgent.search(query) }
+                    runOnUiThread {
+                        output.text = result.fold(
+                            { found -> buildString {
+                                appendLine("الصور المقبولة: " + found.images.size)
+                                appendLine("مرفوضة أو تحتاج مراجعة: " + found.reviewedOrRejectedCount)
+                                found.images.forEachIndexed { index, image ->
+                                    appendLine(); appendLine((index + 1).toString() + ". " + image.title)
+                                    appendLine("الرخصة: " + image.licenseId)
+                                    appendLine("المؤلف: " + (image.creator ?: "غير محدد"))
+                                    appendLine("الصورة: " + image.imageUrl)
+                                    appendLine("المصدر: " + image.sourcePageUrl)
+                                    appendLine("الإسناد مطلوب: " + image.assessment.requiresAttribution)
+                                }
+                                if (found.images.isEmpty()) appendLine("لم يتم العثور على صور اجتازت شروط الرخصة.")
+                            } },
+                            { "تعذر البحث: " + (it.message ?: "خطأ غير معروف") }
                         )
                     }
                 }
