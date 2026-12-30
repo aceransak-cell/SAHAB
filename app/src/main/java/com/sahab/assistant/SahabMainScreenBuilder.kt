@@ -36,6 +36,7 @@ internal class SahabMainScreenBuilder(
     private val onShowApps: () -> Unit,
     private val onShowLearning: () -> Unit,
     private val onShowDiagnostics: () -> Unit,
+    private val onShowAgents: () -> Unit,
     private val onVoiceLab: () -> Unit,
     private val onHidePanel: () -> Unit,
     private val onStopListening: () -> Unit
@@ -213,6 +214,7 @@ internal class SahabMainScreenBuilder(
         toolsGroup.addView(toolButton("دفاتر المعرفة المحلية") {
             activity.startActivity(Intent(activity, KnowledgeNotebookActivity::class.java))
         })
+        toolsGroup.addView(toolButton("وكلاء سحاب الذكيون", onShowAgents))
         toolsGroup.addView(toolButton("ذاكرة التعلم التكيفي", onShowLearning))
         toolsGroup.addView(toolButton("سجل التشخيص المحلي", onShowDiagnostics))
         toolsGroup.addView(toolButton("إيقاف الاستماع", onStopListening))

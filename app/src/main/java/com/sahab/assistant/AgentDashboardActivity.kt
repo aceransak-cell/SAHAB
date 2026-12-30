@@ -1,0 +1,102 @@
+package com.sahab.assistant
+
+import android.app.Activity
+import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.util.concurrent.Executors
+
+/** Reviewable console for the agent catalog, RSS migration and content workflow. */
+internal class AgentDashboardActivity : Activity() {
+    private val worker = Executors.newSingleThreadExecutor()
+    private lateinit var output: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        fun label(value: String, size: Float = 14f) = TextView(this).apply {
+            text = value; textSize = size; setTextColor(0xFFE7EDF2.toInt())
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(16), dp(22), dp(16), dp(30)); setBackgroundColor(0xFF0B0E12.toInt())
+        }
+        content.addView(label("وكلاء سحاب الذكيون", 24f))
+        content.addView(label("المنسق يوجه المهام إلى وكلاء متخصصين. الحالة أدناه تميز الموجود عن المخطط."))
+        SahabAgentCatalog.capabilities.forEach { capability ->
+            val state = when (capability.state) {
+                SahabAgentCapability.State.AVAILABLE -> "متاح"
+                SahabAgentCapability.State.PARTIAL -> "متاح جزئياً"
+                SahabAgentCapability.State.PLANNED -> "قيد التنفيذ"
+            }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8))
+                setBackgroundColor(0xFF171E25.toInt())
+            }
+            card.addView(label(capability.title + " — " + state))
+            card.addView(label(capability.responsibility, 12f))
+            card.addView(label("الأنظمة: " + capability.backingSystems.joinToString("، "), 10f))
+            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+
+        content.addView(label("اختبار مصدر RSS", 18f))
+        content.addView(label("أدخل رابط HTTPS لخلاصة RSS أو Atom. الجلب محدود بالحجم والوقت وعدد النتائج."))
+        val feedInput = EditText(this).apply {
+            hint = "https://example.com/feed.xml"; setSingleLine(true); textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(feedInput)
+        output = label("النتائج ستظهر هنا.")
+        content.addView(output)
+        content.addView(Button(this).apply {
+            text = "قراءة الخلاصة"
+            setOnClickListener {
+                val feedUrl = feedInput.text.toString().trim()
+                output.text = "جارٍ جلب الخلاصة…"
+                worker.execute {
+                    val result = runCatching { RssResearchAgent.fetch(feedUrl) }
+                    runOnUiThread {
+                        output.text = result.fold(
+                            { feed -> buildString {
+                                appendLine(feed.title); appendLine("المقالات: " + feed.entries.size)
+                                feed.entries.forEachIndexed { index, entry ->
+                                    appendLine(); appendLine((index + 1).toString() + ". " + entry.title)
+                                    appendLine(entry.url); if (entry.summary.isNotBlank()) appendLine(entry.summary.take(240))
+                                }
+                            } },
+                            { "تعذر قراءة الخلاصة: " + (it.message ?: "خطأ غير معروف") }
+                        )
+                    }
+                }
+            }
+        })
+
+        content.addView(label("تخطيط إنتاج فيديو", 18f))
+        val titleInput = EditText(this).apply {
+            hint = "عنوان الفيديو أو الموضوع"; textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(titleInput)
+        content.addView(Button(this).apply {
+            text = "إنشاء خطة الإنتاج"
+            setOnClickListener {
+                val plan = ContentProductionPlanner.create(titleInput.text.toString())
+                output.text = if (plan == null) "أدخل عنواناً صالحاً." else buildString {
+                    appendLine(plan.title)
+                    plan.steps.forEach { appendLine(it.stage.toString() + ": " + it.state + " — " + it.description) }
+                    appendLine(); append(plan.note)
+                }
+            }
+        })
+        content.addView(Button(this).apply { text = "إغلاق"; setOnClickListener { finish() } })
+        setContentView(ScrollView(this).apply { addView(content) })
+    }
+
+    override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
+}

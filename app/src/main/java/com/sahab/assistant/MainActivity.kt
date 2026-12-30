@@ -109,6 +109,7 @@ class MainActivity : Activity() {
             onShowApps = ::showInstalledApps,
             onShowLearning = ::showLearningMemory,
             onShowDiagnostics = ::showDiagnostics,
+            onShowAgents = { startActivity(Intent(this, AgentDashboardActivity::class.java)) },
             onVoiceLab = {
                 startActivity(Intent(this, SpeechSynthesisLabActivity::class.java))
             },

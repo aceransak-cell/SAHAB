@@ -1,0 +1,29 @@
+package com.sahab.assistant
+
+/** States distinguish current integrations from work not yet implemented. */
+internal object SahabAgentCatalog {
+    val capabilities = listOf(
+        SahabAgentCapability(SahabAgentId.COORDINATOR, "المنسق المركزي",
+            "تصنيف الهدف وتوجيه المهمة إلى الوكيل المختص.", SahabAgentCapability.State.AVAILABLE,
+            listOf("SahabBrain", "SahabTaskPlanner")),
+        SahabAgentCapability(SahabAgentId.DEVICE, "وكيل الهاتف",
+            "التنقل والتفاعل مع تطبيقات Android مع التحقق.", SahabAgentCapability.State.PARTIAL,
+            listOf("Accessibility", "VoiceTaskPlanExecutor", "AccessibilityActionVerifier")),
+        SahabAgentCapability(SahabAgentId.RESEARCH, "وكيل البحث",
+            "البحث الموثق وRSS وقراءة صفحات الويب.", SahabAgentCapability.State.PARTIAL,
+            listOf("GeminiSearchClient", "DeepSeekSearchClient", "ArticleReader", "RSS")),
+        SahabAgentCapability(SahabAgentId.VISION, "وكيل الرؤية",
+            "فهم الشاشة والصور مع فصل الرؤية عن صلاحية اللمس.", SahabAgentCapability.State.PARTIAL,
+            listOf("ONNX Runtime", "ScreenVision", "Tesseract", "ML Kit")),
+        SahabAgentCapability(SahabAgentId.KNOWLEDGE, "وكيل المعرفة والتعلم",
+            "استرجاع المعرفة وإدارة المهارات من نتائج مؤكدة.", SahabAgentCapability.State.PARTIAL,
+            listOf("KnowledgeNotebookStore", "SkillLearningPolicy")),
+        SahabAgentCapability(SahabAgentId.DOCUMENTS, "وكيل المستندات",
+            "قراءة PDF واستخراج النصوص والملخصات.", SahabAgentCapability.State.PARTIAL,
+            listOf("PdfRenderer", "KnowledgeNotebookPdfOcr", "ArticleSummaryGenerator")),
+        SahabAgentCapability(SahabAgentId.CONTENT, "وكيل إنتاج المحتوى",
+            "تخطيط البحث والسيناريو والصوت والترجمة والفيديو والنشر.", SahabAgentCapability.State.PLANNED,
+            listOf("Android TextToSpeech", "Media3 pending", "YouTube Data API pending"))
+    )
+    fun capability(id: SahabAgentId): SahabAgentCapability? = capabilities.firstOrNull { it.id == id }
+}

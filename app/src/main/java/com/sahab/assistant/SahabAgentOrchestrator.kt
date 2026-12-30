@@ -1,0 +1,43 @@
+package com.sahab.assistant
+
+/** Deterministic routing only; no network or Accessibility side effects are performed here. */
+internal object SahabAgentOrchestrator {
+    data class Route(
+        val specialist: SahabAgentId,
+        val taskKind: SahabAgentTaskKind,
+        val requiresFreshContext: Boolean,
+        val requiresUserApproval: Boolean
+    )
+
+    fun route(task: SahabAgentTask): Route? {
+        val specialist = when (task.kind) {
+            SahabAgentTaskKind.DEVICE_TASK -> SahabAgentId.DEVICE
+            SahabAgentTaskKind.WEB_RESEARCH -> SahabAgentId.RESEARCH
+            SahabAgentTaskKind.IMAGE_UNDERSTANDING -> SahabAgentId.VISION
+            SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL -> SahabAgentId.KNOWLEDGE
+            SahabAgentTaskKind.DOCUMENT_READING -> SahabAgentId.DOCUMENTS
+            SahabAgentTaskKind.CONTENT_PRODUCTION -> SahabAgentId.CONTENT
+            SahabAgentTaskKind.UNKNOWN -> return null
+        }
+        return Route(specialist, task.kind,
+            task.kind == SahabAgentTaskKind.DEVICE_TASK || task.kind == SahabAgentTaskKind.IMAGE_UNDERSTANDING,
+            task.kind == SahabAgentTaskKind.DEVICE_TASK || task.kind == SahabAgentTaskKind.CONTENT_PRODUCTION)
+    }
+
+    fun classify(request: String): SahabAgentTaskKind {
+        val text = ArabicTextNormalizer.forMatching(request)
+        if (text.isBlank()) return SahabAgentTaskKind.UNKNOWN
+        return when {
+            listOf("فيديو", "يوتيوب", "سيناريو", "اصنع محتوى", "انشئ محتوى").any(text::contains) -> SahabAgentTaskKind.CONTENT_PRODUCTION
+            listOf("صورة", "صور", "حلل الصورة", "ماذا في الصورة").any(text::contains) -> SahabAgentTaskKind.IMAGE_UNDERSTANDING
+            listOf("pdf", "ملف", "مستند", "اقرا الملف", "اقرأ الملف").any(text::contains) -> SahabAgentTaskKind.DOCUMENT_READING
+            listOf("دفتر المعرفة", "معلومة محفوظة", "ذاكرتك", "المعرفة المحلية").any(text::contains) -> SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL
+            listOf("ابحث", "بحث", "مصادر", "مواقع", "على الانترنت", "على الإنترنت").any(text::contains) -> SahabAgentTaskKind.WEB_RESEARCH
+            listOf("افتح", "اضغط", "انتقل", "اكتب", "شغل التطبيق").any(text::contains) -> SahabAgentTaskKind.DEVICE_TASK
+            else -> SahabAgentTaskKind.UNKNOWN
+        }
+    }
+
+    fun createTask(request: String): SahabAgentTask =
+        SahabAgentTask(classify(request), request.trim().take(2_000))
+}
