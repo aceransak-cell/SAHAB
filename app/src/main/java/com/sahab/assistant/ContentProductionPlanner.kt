@@ -16,9 +16,9 @@ internal object ContentProductionPlanner {
             Step(Stage.SCRIPT, State.READY, "إعداد نص موثق وفصل الحقائق عن الاستنتاجات.", setOf(Stage.SOURCE_REVIEW)),
             Step(Stage.STORYBOARD, State.READY, "تقسيم السيناريو إلى مشاهد.", setOf(Stage.SCRIPT)),
             Step(Stage.IMAGE_RIGHTS_REVIEW, State.REQUIRES_USER_REVIEW, "التحقق من رخص الصور والمؤلف والمصدر.", setOf(Stage.STORYBOARD)),
-            Step(Stage.SYSTEM_VOICE, State.READY, "استخدام Android TextToSpeech فقط.", setOf(Stage.SCRIPT)),
-            Step(Stage.CAPTIONS, State.READY, "إعداد الترجمة النصية ومزامنتها.", setOf(Stage.SYSTEM_VOICE)),
-            Step(Stage.VIDEO_COMPOSITION, State.NOT_IMPLEMENTED, "محرك تركيب Media3 لم ينفذ بعد.", setOf(Stage.STORYBOARD, Stage.CAPTIONS, Stage.IMAGE_RIGHTS_REVIEW)),
+            Step(Stage.SYSTEM_VOICE, State.READY, "توليد WAV لكل مشهد عبر Android TextToSpeech المحلي عند توفر صوت اللغة.", setOf(Stage.SCRIPT)),
+            Step(Stage.CAPTIONS, State.READY, "توليد SRT بتوقيت مقاس من ملفات WAV لكل مشهد.", setOf(Stage.SYSTEM_VOICE)),
+            Step(Stage.VIDEO_COMPOSITION, State.NOT_IMPLEMENTED, "تم تقييم Media3 Transformer 1.11.2؛ التنفيذ ينتظر اعتماد صور محلية ومراجعة توافق البناء.", setOf(Stage.STORYBOARD, Stage.CAPTIONS, Stage.IMAGE_RIGHTS_REVIEW)),
             Step(Stage.HUMAN_REVIEW, State.REQUIRES_USER_REVIEW, "مراجعة المحتوى قبل التصدير.", setOf(Stage.VIDEO_COMPOSITION)),
             Step(Stage.EXPORT, State.NOT_IMPLEMENTED, "تصدير الفيديو يحتاج محرك Media3.", setOf(Stage.HUMAN_REVIEW)),
             Step(Stage.PUBLISH, State.BLOCKED, "يتطلب YouTube Data API/OAuth وموافقة صريحة.", setOf(Stage.EXPORT))
