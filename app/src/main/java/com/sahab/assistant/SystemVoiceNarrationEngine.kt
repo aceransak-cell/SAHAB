@@ -9,6 +9,8 @@ import android.speech.tts.UtteranceProgressListener
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Creates per-scene WAV narration and duration-aligned SRT using Android's local system TTS only. */
 internal class SystemVoiceNarrationEngine(
@@ -19,6 +21,7 @@ internal class SystemVoiceNarrationEngine(
         val directory: File,
         val audioFiles: List<File>,
         val captionsFile: File,
+        val manifestFile: File,
         val totalDurationMillis: Long
     )
 
@@ -96,8 +99,8 @@ internal class SystemVoiceNarrationEngine(
                         return@post
                     }
                     val languageStatus = tts.setLanguage(locale)
-                    if (languageStatus < TextToSpeech.LANG_AVAILABLE) {
-                        finish(Result.failure(IllegalStateException("بيانات النطق غير متاحة للغة $languageTag.")))
+                    if (languageStatus < TextToSpeech.LANG_AVAILABLE || tts.setVoice(localVoice) != TextToSpeech.SUCCESS) {
+                        finish(Result.failure(IllegalStateException("بيانات أو صوت النطق المحلي غير متاح للغة $languageTag.")))
                         return@post
                     }
                     initialized = true
@@ -156,8 +159,12 @@ internal class SystemVoiceNarrationEngine(
             }
             runCatching { captions.writeText(srt, Charsets.UTF_8) }
                 .onFailure { finish(Result.failure(it)); return }
+            val manifest = buildManifest(project)
+            val manifestFile = File(directory, "project-manifest.json")
+            runCatching { manifestFile.writeText(manifest.toString(2), Charsets.UTF_8) }
+                .onFailure { finish(Result.failure(it)); return }
             val total = durations.values.sum()
-            finish(Result.success(GeneratedPackage(directory, audioFiles.toList(), captions, total)))
+            finish(Result.success(GeneratedPackage(directory, audioFiles.toList(), captions, manifestFile, total)))
             return
         }
         val scene = project.scenes[sceneIndex]
@@ -172,6 +179,43 @@ internal class SystemVoiceNarrationEngine(
             finish(Result.failure(IllegalStateException("تعذر بدء توليد صوت المشهد ${scene.number}.")))
         }
     }
+
+    private fun buildManifest(project: ContentStoryboardBuilder.Project): JSONObject =
+        JSONObject().put("schema", "sahab.content-production-manifest.v1")
+            .put("projectId", project.id)
+            .put("title", project.title)
+            .put("languageTag", project.languageTag)
+            .put("totalDurationMillis", durations.values.sum())
+            .put("scenes", JSONArray().apply {
+                project.scenes.forEach { scene ->
+                    put(JSONObject()
+                        .put("number", scene.number)
+                        .put("narration", scene.narration)
+                        .put("audioFile", audioFiles.getOrNull(scene.number - 1)?.name ?: JSONObject.NULL)
+                        .put("durationMillis", durations[scene.number] ?: 0L)
+                        .put("sources", JSONArray().apply {
+                            scene.sourceUrls.forEachIndexed { index, url ->
+                                put(JSONObject()
+                                    .put("id", scene.sourceIds.getOrNull(index) ?: JSONObject.NULL)
+                                    .put("url", url))
+                            }
+                        })
+                        .put("assets", JSONArray().apply {
+                            scene.assets.forEach { asset ->
+                                put(JSONObject()
+                                    .put("id", asset.id)
+                                    .put("title", asset.title)
+                                    .put("assetUrl", asset.assetUrl)
+                                    .put("sourcePageUrl", asset.sourcePageUrl)
+                                    .put("creator", asset.creator ?: JSONObject.NULL)
+                                    .put("licenseId", asset.licenseId)
+                                    .put("licenseUrl", asset.licenseUrl ?: JSONObject.NULL)
+                                    .put("attributionRequired", asset.attributionRequired)
+                                    .put("attributionText", asset.attributionText))
+                            }
+                        }))
+                }
+            })
 
     fun cancel() {
         handler.post {
