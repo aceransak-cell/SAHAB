@@ -42,6 +42,10 @@ internal class Media3ContentVideoExporter(context: Context) {
         require(narration.totalDurationMillis in 1L..900_000L)
         require(narration.sceneDurationsMillis.values.sum() == narration.totalDurationMillis)
         require(narration.captionsFile.isFile && narration.manifestFile.isFile)
+        ContentProductionManifestWriter.write(
+            project, narration.directory, narration.audioFiles,
+            narration.sceneDurationsMillis, narration.captionsFile, narration.manifestFile
+        )
 
         val globalCues = SrtCaptionWriter.cues(project, narration.sceneDurationsMillis)
         require(globalCues.isNotEmpty()) { "No valid caption cues are available" }
