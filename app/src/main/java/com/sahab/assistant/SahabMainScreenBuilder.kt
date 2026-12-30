@@ -36,6 +36,7 @@ internal class SahabMainScreenBuilder(
     private val onShowApps: () -> Unit,
     private val onShowLearning: () -> Unit,
     private val onShowDiagnostics: () -> Unit,
+    private val onVoiceLab: () -> Unit,
     private val onHidePanel: () -> Unit,
     private val onStopListening: () -> Unit
 ) {
@@ -208,6 +209,7 @@ internal class SahabMainScreenBuilder(
             addView(sectionTitle("مساحات العمل"))
         }
         toolsGroup.addView(toolButton("التطبيقات المثبتة", onShowApps))
+        toolsGroup.addView(toolButton("مختبر توليد الصوت العربي والإنجليزي", onVoiceLab))
         toolsGroup.addView(toolButton("دفاتر المعرفة المحلية") {
             activity.startActivity(Intent(activity, KnowledgeNotebookActivity::class.java))
         })
