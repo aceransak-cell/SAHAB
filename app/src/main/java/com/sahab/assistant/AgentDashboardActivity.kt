@@ -14,6 +14,7 @@ import java.util.concurrent.Executors
 internal class AgentDashboardActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var output: TextView
+    private var latestImageCandidates: List<CommonsImageSearchAgent.LicensedImage> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,6 +116,12 @@ internal class AgentDashboardActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
         }
         content.addView(imageQuery)
+        val sceneNumberInput = EditText(this).apply {
+            hint = "رقم المشهد لربط الصور به (1–120)"; setSingleLine(true); textSize = 13f
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(sceneNumberInput)
         content.addView(Button(this).apply {
             text = "البحث عن صور مرخصة"
             setOnClickListener {
@@ -124,7 +131,9 @@ internal class AgentDashboardActivity : Activity() {
                     val result = runCatching { CommonsImageSearchAgent.search(query) }
                     runOnUiThread {
                         output.text = result.fold(
-                            { found -> buildString {
+                            { found ->
+                                latestImageCandidates = found.images
+                                buildString {
                                 appendLine("الصور المقبولة: " + found.images.size)
                                 appendLine("مرفوضة أو تحتاج مراجعة: " + found.reviewedOrRejectedCount)
                                 found.images.forEachIndexed { index, image ->
@@ -143,6 +152,35 @@ internal class AgentDashboardActivity : Activity() {
                 }
             }
         })
+
+        content.addView(Button(this).apply {
+            text = "حفظ بيانات الصور وربطها بالمشهد"
+            setOnClickListener {
+                val sceneNumber = sceneNumberInput.text.toString().toIntOrNull()
+                val candidates = latestImageCandidates
+                if (sceneNumber == null || sceneNumber !in 1..120) {
+                    output.text = "أدخل رقم مشهد صحيحاً من 1 إلى 120."
+                } else if (candidates.isEmpty()) {
+                    output.text = "ابحث عن صور مرخصة أولاً؛ لا توجد نتائج محفوظة حالياً."
+                } else {
+                    val records = candidates.mapNotNull { ContentAssetRegistry.fromLicensedImage(it, sceneNumber) }
+                    val result = runCatching { ContentAssetRegistry.save(this@AgentDashboardActivity, records) }
+                    output.text = result.fold(
+                        { saved ->
+                            if (!saved.saved) "تعذر حفظ سجل الأصول محلياً."
+                            else "تم حفظ ${records.size} أصل/مرشح للمشهد $sceneNumber. إجمالي السجل: ${saved.totalRecords}.\n\n" +
+                                ContentAssetRegistry.renderAttribution(records)
+                        },
+                        { "تعذر حفظ سجل الأصول: " + (it.message ?: "خطأ غير معروف") }
+                    )
+                }
+            }
+        })
+        content.addView(label(
+            "الأصول المحفوظة محلياً: " + ContentAssetRegistry.load(this).size +
+                " — تحفظ الروابط والبيانات الوصفية والإسناد فقط؛ لا يتم تنزيل ملفات الصور.",
+            11f
+        ))
 
         content.addView(label("تخطيط إنتاج فيديو", 18f))
         val titleInput = EditText(this).apply {
