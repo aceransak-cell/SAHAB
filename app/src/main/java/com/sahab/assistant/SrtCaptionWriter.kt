@@ -1,5 +1,7 @@
 package com.sahab.assistant
 
+import java.util.Locale
+
 /** Produces SubRip captions aligned to measured per-scene WAV durations. */
 internal object SrtCaptionWriter {
     fun render(
@@ -55,6 +57,6 @@ internal object SrtCaptionWriter {
         val minutes = (safe % 3_600_000L) / 60_000L
         val seconds = (safe % 60_000L) / 1_000L
         val millis = safe % 1_000L
-        return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
+        return String.format(Locale.ROOT, "%02d:%02d:%02d,%03d", hours, minutes, seconds, millis)
     }
 }
