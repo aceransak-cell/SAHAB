@@ -10,7 +10,7 @@ This batch implements the next two content-production gates: explicit per-scene 
 - The download action is explicit; search results are never downloaded automatically.
 - A batch accepts 1–12 images, each mapped to a distinct scene number in 1–120.
 - Downloads are HTTPS-only and restricted to the exact `upload.wikimedia.org` host on the default HTTPS port. Redirect following is disabled.
-- Accepted media are JPEG, PNG and WebP only. Each file is capped at 8,000,000 bytes; the private asset store is capped at 40,000,000 bytes; decoded image dimensions are capped at 20,000 × 20,000 and 40 million pixels.
+- Accepted media are JPEG, PNG and WebP only. Each file is capped at 8,000,000 bytes; the private asset store is capped at 40,000,000 bytes; decoded image dimensions are capped at 20,000 × 20,000 and 8 million pixels.
 - Downloads use bounded connect/read timeouts, streaming byte limits, temporary files, image-header decoding checks and app-private storage.
 - The registry revalidates the license metadata and stores the local filename together with the original URL, source page, creator, license and attribution.
 - Existing downloaded files are reused without deleting them on a later batch failure.
