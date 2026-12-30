@@ -1,0 +1,115 @@
+package com.sahab.assistant
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+
+/** Explicitly invoked, bounded downloader for user-selected Wikimedia Commons images. */
+internal object LocalContentAssetStore {
+    private const val MAX_IMAGE_BYTES = 8_000_000L
+    private const val MAX_TOTAL_BYTES = 40_000_000L
+    private const val MAX_PIXELS = 40_000_000L
+
+    data class Selection(val image: CommonsImageSearchAgent.LicensedImage, val sceneNumber: Int)
+    data class DownloadResult(val records: List<ContentAssetRegistry.AssetRecord>, val files: List<File>, val totalBytes: Long)
+
+    fun downloadAndRegister(context: Context, selections: List<Selection>): DownloadResult {
+        require(selections.isNotEmpty() && selections.size <= 12) { "Select between 1 and 12 images" }
+        require(selections.map { it.sceneNumber }.distinct().size == selections.size) { "Each selected image must target a different scene" }
+        require(selections.all { it.sceneNumber in 1..120 }) { "Invalid scene number" }
+        val root = File(context.applicationContext.filesDir, "content-assets").canonicalFile
+        if (!root.exists() && !root.mkdirs()) error("Cannot create private content asset directory")
+        require(root.isDirectory) { "Content asset path is not a directory" }
+        val existingBytes = root.listFiles().orEmpty().filter { it.isFile && !it.name.endsWith(".part") }.sumOf { it.length() }
+        require(existingBytes <= MAX_TOTAL_BYTES) { "Local asset storage limit already reached" }
+        val created = mutableListOf<File>()
+        val records = mutableListOf<ContentAssetRegistry.AssetRecord>()
+        try {
+            selections.forEach { selection ->
+                val record = ContentAssetRegistry.fromLicensedImage(selection.image, selection.sceneNumber)
+                    ?: error("License validation failed for " + selection.image.title)
+                val (file, extension) = downloadOne(record, root, existingBytes + created.sumOf { it.length() })
+                if (file !in created) created += file
+                val registered = record.copy(localFileName = record.id + extension)
+                require(ContentAssetRegistry.validate(registered)) { "Downloaded asset metadata failed validation" }
+                records += registered
+            }
+            val saved = ContentAssetRegistry.save(context, records)
+            require(saved.saved) { "Could not persist downloaded asset metadata" }
+            return DownloadResult(records, created.toList(), created.sumOf { it.length() })
+        } catch (error: Exception) {
+            created.forEach { it.delete() }
+            throw error
+        }
+    }
+
+    fun localFile(context: Context, record: ContentAssetRegistry.AssetRecord): File? {
+        if (!ContentAssetRegistry.validate(record)) return null
+        val name = record.localFileName ?: return null
+        val root = File(context.applicationContext.filesDir, "content-assets").canonicalFile
+        val file = File(root, name).canonicalFile
+        if (file.parentFile != root || !file.isFile || file.length() !in 1L..MAX_IMAGE_BYTES) return null
+        return file.takeIf(::validImage)
+    }
+
+    private fun downloadOne(record: ContentAssetRegistry.AssetRecord, root: File, alreadyUsedBytes: Long): Pair<File, String> {
+        require(alreadyUsedBytes < MAX_TOTAL_BYTES) { "Local image storage limit reached" }
+        val uri = URI(record.assetUrl)
+        require(uri.scheme.equals("https", true) && uri.host.equals("upload.wikimedia.org", true) &&
+            uri.userInfo == null && uri.port in listOf(-1, 443)) { "Image URL is outside the approved Wikimedia upload host" }
+        val connection = URL(record.assetUrl).openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 8_000
+        connection.readTimeout = 15_000
+        connection.setRequestProperty("Accept", "image/jpeg,image/png,image/webp")
+        connection.setRequestProperty("User-Agent", "SAHAB-Android/1.0 (licensed asset acquisition)")
+        val temporary = File(root, record.id + ".part")
+        try {
+            require(connection.responseCode in 200..299) { "Image server returned HTTP " + connection.responseCode }
+            val extension = when (connection.contentType?.substringBefore(';')?.trim()?.lowercase()) {
+                "image/jpeg", "image/jpg" -> ".jpg"
+                "image/png" -> ".png"
+                "image/webp" -> ".webp"
+                else -> error("Unsupported or missing image MIME type")
+            }
+            require(connection.contentLengthLong <= MAX_IMAGE_BYTES) { "Image exceeds per-file size limit" }
+            var written = 0L
+            connection.inputStream.use { input ->
+                FileOutputStream(temporary).use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        written += count
+                        require(written <= MAX_IMAGE_BYTES && alreadyUsedBytes + written <= MAX_TOTAL_BYTES) { "Image storage budget exceeded" }
+                        output.write(buffer, 0, count)
+                    }
+                    output.fd.sync()
+                }
+            }
+            require(written >= 128L && validImage(temporary)) { "Downloaded content is not a supported decodable image" }
+            val destination = File(root, record.id + extension).canonicalFile
+            require(destination.parentFile == root)
+            if (destination.exists()) require(destination.delete()) { "Cannot replace previous image" }
+            require(temporary.renameTo(destination)) { "Cannot finalize downloaded image" }
+            return destination to extension
+        } finally {
+            connection.disconnect()
+            if (temporary.exists()) temporary.delete()
+        }
+    }
+
+    private fun validImage(file: File): Boolean {
+        if (!file.isFile || file.length() !in 128L..MAX_IMAGE_BYTES) return false
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, options)
+        val width = options.outWidth.toLong()
+        val height = options.outHeight.toLong()
+        return width in 1..20_000 && height in 1..20_000 && width * height <= MAX_PIXELS &&
+            options.outMimeType in setOf("image/jpeg", "image/png", "image/webp")
+    }
+}
