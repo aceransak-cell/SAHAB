@@ -104,11 +104,6 @@ internal class Media3ContentVideoExporter(context: Context) {
         require(narration.captionsFile.isFile && narration.manifestFile.isFile)
         require(narration.audioFiles.all { it.isFile && it.length() in 44L..30_000_000L })
 
-        ContentProductionManifestWriter.write(
-            project, narration.directory, narration.audioFiles,
-            narration.sceneDurationsMillis, narration.captionsFile, narration.manifestFile
-        )
-
         val globalCues = SrtCaptionWriter.cues(project, narration.sceneDurationsMillis)
         require(globalCues.isNotEmpty()) { "No valid caption cues are available" }
         var sceneStartMillis = 0L
@@ -140,6 +135,11 @@ internal class Media3ContentVideoExporter(context: Context) {
             )
             EditedMediaItem.Builder(image).setFrameRate(30).setEffects(effects).build()
         }
+        ContentProductionManifestWriter.write(
+            project, narration.directory, narration.audioFiles,
+            narration.sceneDurationsMillis, narration.captionsFile, narration.manifestFile
+        )
+
         val audioItems = narration.audioFiles.map { file ->
             EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(file))).build()
         }
