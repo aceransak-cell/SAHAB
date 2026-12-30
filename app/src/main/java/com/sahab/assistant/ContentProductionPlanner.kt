@@ -18,9 +18,9 @@ internal object ContentProductionPlanner {
             Step(Stage.IMAGE_RIGHTS_REVIEW, State.REQUIRES_USER_REVIEW, "التحقق من رخص الصور والمؤلف والمصدر.", setOf(Stage.STORYBOARD)),
             Step(Stage.SYSTEM_VOICE, State.READY, "توليد WAV لكل مشهد عبر Android TextToSpeech المحلي عند توفر صوت اللغة.", setOf(Stage.SCRIPT)),
             Step(Stage.CAPTIONS, State.READY, "توليد SRT بتوقيت مقاس من ملفات WAV لكل مشهد.", setOf(Stage.SYSTEM_VOICE)),
-            Step(Stage.VIDEO_COMPOSITION, State.NOT_IMPLEMENTED, "تم تقييم Media3 Transformer 1.11.2؛ التنفيذ ينتظر اعتماد صور محلية ومراجعة توافق البناء.", setOf(Stage.STORYBOARD, Stage.CAPTIONS, Stage.IMAGE_RIGHTS_REVIEW)),
+            Step(Stage.VIDEO_COMPOSITION, State.READY, "تركيب صور المشاهد والصوت مع ترجمة عربية محروقة داخل MP4 عبر Media3؛ يحتاج صورة محلية معتمدة لكل مشهد.", setOf(Stage.STORYBOARD, Stage.CAPTIONS, Stage.IMAGE_RIGHTS_REVIEW)),
             Step(Stage.HUMAN_REVIEW, State.REQUIRES_USER_REVIEW, "مراجعة المحتوى قبل التصدير.", setOf(Stage.VIDEO_COMPOSITION)),
-            Step(Stage.EXPORT, State.NOT_IMPLEMENTED, "تصدير الفيديو يحتاج محرك Media3.", setOf(Stage.HUMAN_REVIEW)),
+            Step(Stage.EXPORT, State.READY, "تصدير MP4 محلياً ومشاركة الملف مع SRT وبيانات المصادر والرخص.", setOf(Stage.HUMAN_REVIEW)),
             Step(Stage.PUBLISH, State.BLOCKED, "يتطلب YouTube Data API/OAuth وموافقة صريحة.", setOf(Stage.EXPORT))
         )
         return Plan(clean, languageTag.take(20), steps, "لا ينفذ المخطط النشر أو التصدير تلقائياً.")
