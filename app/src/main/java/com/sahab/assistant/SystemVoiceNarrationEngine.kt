@@ -213,7 +213,8 @@ internal class SystemVoiceNarrationEngine(
                                     .put("licenseId", asset.licenseId)
                                     .put("licenseUrl", asset.licenseUrl ?: JSONObject.NULL)
                                     .put("attributionRequired", asset.attributionRequired)
-                                    .put("attributionText", asset.attributionText))
+                                    .put("attributionText", asset.attributionText)
+                                    .put("localFileName", asset.localFileName ?: JSONObject.NULL))
                             }
                         }))
                 }
@@ -221,6 +222,7 @@ internal class SystemVoiceNarrationEngine(
 
     fun cancel() {
         handler.post {
+            if (activeProject == null) return@post
             cancelled = true
             engine?.stop()
             engine?.shutdown()
