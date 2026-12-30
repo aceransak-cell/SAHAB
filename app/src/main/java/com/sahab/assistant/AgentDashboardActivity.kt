@@ -298,18 +298,22 @@ internal class AgentDashboardActivity : Activity() {
 
         content.addView(label("تركيب الفيديو وتصدير MP4", 18f))
         content.addView(label(
-            "يتطلب توليد WAV أولاً، ثم تنزيل صورة معتمدة واحدة على الأقل لكل مشهد. يركب Media3 الصور بالتتابع والصوت المتزامن، ويحتفظ بملف SRT كترجمة جانبية مستقلة.",
+            "يتطلب توليد WAV أولاً، ثم تنزيل صورة معتمدة واحدة على الأقل لكل مشهد. يركب Media3 الصور والصوت، ويحرق الترجمة العربية داخل MP4 ويحتفظ أيضاً بملف SRT جانبي.",
             12f
         ))
         content.addView(Button(this).apply {
             text = "تركيب وتصدير MP4"
             setOnClickListener {
-                val storyboard = latestStoryboard
+                val baseStoryboard = latestStoryboard
                 val narration = latestNarrationPackage
-                if (storyboard == null || narration == null) {
+                if (baseStoryboard == null || narration == null) {
                     output.text = "أنشئ الصوت والترجمة أولاً قبل تصدير الفيديو."
                     return@setOnClickListener
                 }
+                val storyboard = ContentStoryboardBuilder.attachAssets(
+                    baseStoryboard, ContentAssetRegistry.load(this@AgentDashboardActivity)
+                )
+                latestStoryboard = storyboard
                 output.text = "جارٍ تجهيز Media3…"
                 val exporter = Media3ContentVideoExporter(this@AgentDashboardActivity)
                 videoExporter?.cancel()
