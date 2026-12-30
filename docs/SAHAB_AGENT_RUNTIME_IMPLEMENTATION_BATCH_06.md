@@ -20,7 +20,7 @@ This batch implements the next two content-production gates: explicit per-scene 
 
 - Added `media3-transformer`, `media3-effect` and `media3-common`, all pinned to version `1.10.1`.
 - Version choice: the app currently uses Kotlin Android plugin 2.0.21. AndroidX Media3 release notes state that 1.11.0 upgraded its Kotlin toolchain from 2.0.20 to 2.2.0; 1.10.1 predates that upgrade. This avoids silently forcing a Kotlin/AGP toolchain migration as part of this feature. The app uses compileSdk 35 and AGP 8.7.3; Android's compatibility table lists AGP 8.6.0 as the minimum for API 35.
-- Each approved local still image becomes a 720-pixel-high, 30 fps image segment whose duration matches that scene's measured WAV duration.
+- Each approved local still image becomes a 1280×720 (16:9), 30 fps image segment; each image is fit inside the fixed canvas with letterboxing rather than changing output dimensions between scenes whose duration matches that scene's measured WAV duration.
 - The WAV segments are composed as the audio sequence and the still images as the video sequence. Output is H.264 video + AAC audio in MP4.
 - Arabic captions are rendered into the video as timed lower-third overlays. The same timing data is also exported as an SRT sidecar.
 - Export preflight requires one valid local image per scene, consistent scene-duration keys, and a total duration no longer than 15 minutes. Completed MP4 files above 512 MB are rejected and deleted.
@@ -33,6 +33,8 @@ This batch implements the next two content-production gates: explicit per-scene 
 - WAV parsing now requires RIFF/WAVE PCM 16-bit, 1–2 channels and a consistent sample rate/channel format across all scenes before composition. The duration is measured from the WAV data chunk.
 - Completed narration files are preserved when the Activity closes; cancellation cleanup only applies while narration is still running.
 - Export preflight failures are returned through the dashboard rather than thrown from the click handler.
+- A fixed 1280×720 presentation canvas keeps mixed portrait/landscape source images on a consistent output frame size.
+- Cancelling an active export removes its incomplete MP4 output; Activity destruction requests cancellation.
 - The workflow does not use external TTS services, third-party speech engines, automatic image downloads, browser automation or YouTube publishing.
 - Media3 composition is sequential; this batch does not add crossfades or transition effects.
 - Image-license screening is not a legal guarantee. The user must review source terms and attribution requirements before publishing.
