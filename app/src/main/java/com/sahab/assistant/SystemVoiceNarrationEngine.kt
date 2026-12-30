@@ -268,7 +268,7 @@ internal class SystemVoiceNarrationEngine(
                 if (audioFormat != 1 || channels !in 1..2 || sampleRate !in 8_000L..48_000L ||
                     bitsPerSample != 16 || byteRate != expectedByteRate ||
                     dataSize <= 0L || dataSize % (channels * 2L) != 0L) return null
-                Info(dataSize * 1000L / byteRate, "$audioFormat:$channels:$sampleRate:$bitsPerSample")
+                Info((dataSize * 1000L + byteRate - 1L) / byteRate, "$audioFormat:$channels:$sampleRate:$bitsPerSample")
             }
         }.getOrNull()
 
