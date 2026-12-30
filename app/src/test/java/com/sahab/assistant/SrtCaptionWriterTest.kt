@@ -20,6 +20,14 @@ internal class SrtCaptionWriterTest {
         assertTrue(output.contains("2\n00:00:02,500 --> 00:00:05,500"))
     }
 
+    @Test fun exposesCuesOnOneContinuousTimelineForVideoOverlay() {
+        val cues = SrtCaptionWriter.cues(project(), mapOf(1 to 2_500L, 2 to 3_000L))
+        assertTrue(cues.isNotEmpty())
+        assertTrue(cues.first().startMillis == 0L)
+        assertTrue(cues.last().endMillis == 5_500L)
+        assertTrue(cues.any { it.startMillis >= 2_500L })
+    }
+
     @Test fun refusesMissingOrInvalidSceneDuration() {
         assertTrue(SrtCaptionWriter.render(project(), mapOf(1 to 2_000L)).isEmpty())
         assertTrue(SrtCaptionWriter.render(project(), mapOf(1 to 2_000L, 2 to 0L)).isEmpty())
