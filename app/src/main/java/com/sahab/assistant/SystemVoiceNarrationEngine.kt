@@ -120,6 +120,7 @@ internal class SystemVoiceNarrationEngine(
                                 val file = audioFiles.getOrNull(index)
                                 val duration = file?.let(WavDuration::readMillis)
                                 if (file == null || !file.exists() || file.length() !in 44L..30_000_000L ||
+                                    audioFiles.sumOf { it.length() } > 120_000_000L ||
                                     duration == null || duration <= 0L) {
                                     finish(Result.failure(IllegalStateException("ملف WAV للمشهد ${index + 1} غير صالح أو بلا مدة قابلة للقراءة.")))
                                     return@post
@@ -241,6 +242,13 @@ internal class SystemVoiceNarrationEngine(
         engine?.shutdown()
         engine = null
         initialized = false
+        if (!cancelled && result.isFailure) {
+            audioFiles.forEach { file -> if (file.exists()) file.delete() }
+            activeDirectory?.let { directory ->
+                File(directory, "captions.srt").delete()
+                File(directory, "project-manifest.json").delete()
+            }
+        }
         if (!cancelled) callback?.invoke(result)
     }
 
