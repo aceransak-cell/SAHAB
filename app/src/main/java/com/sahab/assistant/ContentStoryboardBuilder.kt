@@ -56,6 +56,16 @@ internal object ContentStoryboardBuilder {
         return Project(id, draft.title.trim().take(240), draft.languageTag.take(20), scenes)
     }
 
+    fun attachAssets(
+        project: Project,
+        assets: List<ContentAssetRegistry.AssetRecord>
+    ): Project {
+        val validAssets = assets.filter(ContentAssetRegistry::validate)
+        return project.copy(scenes = project.scenes.map { scene ->
+            scene.copy(assets = validAssets.filter { it.sceneNumber == scene.number })
+        })
+    }
+
     private fun isHttps(value: String): Boolean = runCatching {
         val uri = URI(value)
         uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && uri.userInfo == null
