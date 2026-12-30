@@ -211,7 +211,7 @@ internal class AgentDashboardActivity : Activity() {
             }
         })
         content.addView(label(
-            "التنزيل لا يبدأ إلا بعد اختيار أرقام الصور وأرقام المشاهد والضغط على زر الموافقة. النطاق: Wikimedia upload فقط؛ 8 MB للصورة و40 MB إجمالاً، JPEG/PNG/WebP.",
+            "التنزيل لا يبدأ إلا بعد اختيار أرقام الصور وأرقام المشاهد والضغط على زر الموافقة. النطاق: Wikimedia upload فقط؛ 8 MB للصورة و40 MB إجمالاً و8 ميغابكسل للصورة، JPEG/PNG/WebP.",
             11f
         ))
 
