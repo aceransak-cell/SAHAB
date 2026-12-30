@@ -26,6 +26,8 @@ internal class Media3ContentVideoExporter(context: Context) {
         val fileSizeBytes: Long
     )
 
+    private data class PreparedExport(val composition: Composition, val output: File)
+
     private val appContext = context.applicationContext
     private var transformer: Transformer? = null
     private var exporting = false
@@ -35,13 +37,73 @@ internal class Media3ContentVideoExporter(context: Context) {
         narration: SystemVoiceNarrationEngine.GeneratedPackage,
         callback: (Result<ExportedVideo>) -> Unit
     ) {
-        check(!exporting) { "A video export is already running" }
+        if (exporting) {
+            callback(Result.failure(IllegalStateException("A video export is already running")))
+            return
+        }
+        val prepared = runCatching { prepare(project, narration) }.getOrElse {
+            callback(Result.failure(it))
+            return
+        }
+
+        exporting = true
+        try {
+            transformer = Transformer.Builder(appContext)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        exporting = false
+                        transformer = null
+                        val output = prepared.output
+                        val valid = output.isFile && output.length() in 1_024L..512_000_000L &&
+                            narration.captionsFile.isFile && narration.manifestFile.isFile
+                        if (!valid) {
+                            output.delete()
+                            callback(Result.failure(IllegalStateException(
+                                "Media3 completed without a valid MP4 output or the export exceeded the 512 MB limit"
+                            )))
+                        } else {
+                            callback(Result.success(ExportedVideo(
+                                output, narration.captionsFile, narration.manifestFile,
+                                narration.totalDurationMillis, output.length()
+                            )))
+                        }
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: androidx.media3.transformer.ExportException
+                    ) {
+                        exporting = false
+                        transformer = null
+                        prepared.output.delete()
+                        callback(Result.failure(exportException))
+                    }
+                })
+                .build()
+            transformer?.start(prepared.composition, prepared.output.absolutePath)
+        } catch (error: Exception) {
+            exporting = false
+            transformer = null
+            prepared.output.delete()
+            callback(Result.failure(error))
+        }
+    }
+
+    private fun prepare(
+        project: ContentStoryboardBuilder.Project,
+        narration: SystemVoiceNarrationEngine.GeneratedPackage
+    ): PreparedExport {
         require(project.scenes.isNotEmpty() && project.scenes.size <= 12)
         require(narration.audioFiles.size == project.scenes.size)
         require(narration.sceneDurationsMillis.keys == project.scenes.map { it.number }.toSet())
         require(narration.totalDurationMillis in 1L..900_000L)
         require(narration.sceneDurationsMillis.values.sum() == narration.totalDurationMillis)
         require(narration.captionsFile.isFile && narration.manifestFile.isFile)
+        require(narration.audioFiles.all { it.isFile && it.length() in 44L..30_000_000L })
+
         ContentProductionManifestWriter.write(
             project, narration.directory, narration.audioFiles,
             narration.sceneDurationsMillis, narration.captionsFile, narration.manifestFile
@@ -78,8 +140,7 @@ internal class Media3ContentVideoExporter(context: Context) {
             )
             EditedMediaItem.Builder(image).setFrameRate(30).setEffects(effects).build()
         }
-        val audioItems = narration.audioFiles.mapIndexed { index, file ->
-            require(file.isFile && file.length() in 44L..30_000_000L) { "Narration WAV ${index + 1} is missing or invalid" }
+        val audioItems = narration.audioFiles.map { file ->
             EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(file))).build()
         }
         val videoSequence = EditedMediaItemSequence.withVideoFrom(imageItems)
@@ -89,48 +150,7 @@ internal class Media3ContentVideoExporter(context: Context) {
         val output = File(narration.directory, "final-video.mp4").canonicalFile
         require(output.parentFile == narration.directory.canonicalFile)
         if (output.exists()) require(output.delete()) { "Cannot replace previous MP4 output" }
-
-        exporting = true
-        try {
-            transformer = Transformer.Builder(appContext)
-                .setVideoMimeType(MimeTypes.VIDEO_H264)
-                .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                        exporting = false
-                        transformer = null
-                        val valid = output.isFile && output.length() in 1_024L..512_000_000L &&
-                            narration.captionsFile.isFile && narration.manifestFile.isFile
-                        if (!valid) {
-                            output.delete()
-                            callback(Result.failure(IllegalStateException("Media3 completed without a valid MP4 output or the export exceeded the 512 MB limit")))
-                        } else {
-                            callback(Result.success(ExportedVideo(
-                                output, narration.captionsFile, narration.manifestFile,
-                                narration.totalDurationMillis, output.length()
-                            )))
-                        }
-                    }
-
-                    override fun onError(
-                        composition: Composition,
-                        exportResult: ExportResult,
-                        exportException: androidx.media3.transformer.ExportException
-                    ) {
-                        exporting = false
-                        transformer = null
-                        output.delete()
-                        callback(Result.failure(exportException))
-                    }
-                })
-                .build()
-            transformer?.start(composition, output.absolutePath)
-        } catch (error: Exception) {
-            exporting = false
-            transformer = null
-            output.delete()
-            callback(Result.failure(error))
-        }
+        return PreparedExport(composition, output)
     }
 
     fun cancel() {
