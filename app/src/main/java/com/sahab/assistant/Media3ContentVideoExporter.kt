@@ -30,6 +30,7 @@ internal class Media3ContentVideoExporter(context: Context) {
 
     private val appContext = context.applicationContext
     private var transformer: Transformer? = null
+    private var activeOutput: File? = null
     private var exporting = false
 
     fun export(
@@ -47,6 +48,7 @@ internal class Media3ContentVideoExporter(context: Context) {
         }
 
         exporting = true
+        activeOutput = prepared.output
         try {
             transformer = Transformer.Builder(appContext)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
@@ -55,6 +57,7 @@ internal class Media3ContentVideoExporter(context: Context) {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         exporting = false
                         transformer = null
+                        activeOutput = null
                         val output = prepared.output
                         val valid = output.isFile && output.length() in 1_024L..512_000_000L &&
                             narration.captionsFile.isFile && narration.manifestFile.isFile
@@ -78,6 +81,7 @@ internal class Media3ContentVideoExporter(context: Context) {
                     ) {
                         exporting = false
                         transformer = null
+                        activeOutput = null
                         prepared.output.delete()
                         callback(Result.failure(exportException))
                     }
@@ -87,6 +91,7 @@ internal class Media3ContentVideoExporter(context: Context) {
         } catch (error: Exception) {
             exporting = false
             transformer = null
+            activeOutput = null
             prepared.output.delete()
             callback(Result.failure(error))
         }
@@ -160,6 +165,8 @@ internal class Media3ContentVideoExporter(context: Context) {
         if (!exporting) return
         transformer?.cancel()
         transformer = null
+        activeOutput?.delete()
+        activeOutput = null
         exporting = false
     }
 }
