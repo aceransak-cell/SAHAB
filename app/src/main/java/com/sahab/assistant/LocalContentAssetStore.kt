@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
@@ -53,8 +54,8 @@ internal object LocalContentAssetStore {
         val name = record.localFileName ?: return null
         val root = File(context.applicationContext.filesDir, "content-assets").canonicalFile
         val file = File(root, name).canonicalFile
-        if (file.parentFile != root || !file.isFile || file.length() !in 1L..MAX_IMAGE_BYTES) return null
-        return file.takeIf(::validImage)
+        if (file.parentFile != root || !file.isFile || file.length() !in 128L..MAX_IMAGE_BYTES) return null
+        return file.takeIf { validHeader(it, name.substringAfterLast('.')) }
     }
 
     private fun downloadOne(record: ContentAssetRegistry.AssetRecord, root: File, alreadyUsedBytes: Long): Downloaded {
@@ -113,6 +114,24 @@ internal object LocalContentAssetStore {
         val uri = URI(value)
         uri.scheme.equals("https", true) && uri.host.equals("upload.wikimedia.org", true) &&
             uri.userInfo == null && uri.port in listOf(-1, 443)
+    }.getOrDefault(false)
+
+    private fun validHeader(file: File, extension: String): Boolean = runCatching {
+        FileInputStream(file).use { input ->
+            val header = ByteArray(12)
+            if (input.read(header) < 12) return false
+            when (extension) {
+                "jpg" -> (header[0].toInt() and 0xff) == 0xff &&
+                    (header[1].toInt() and 0xff) == 0xd8 && (header[2].toInt() and 0xff) == 0xff
+                "png" -> header.contentEquals(byteArrayOf(
+                    0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0
+                )) || (header[0].toInt() and 0xff) == 0x89 &&
+                    header[1] == 0x50.toByte() && header[2] == 0x4e.toByte() && header[3] == 0x47.toByte()
+                "webp" -> String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+                    String(header, 8, 4, Charsets.US_ASCII) == "WEBP"
+                else -> false
+            }
+        }
     }.getOrDefault(false)
 
     private fun validImage(file: File): Boolean {
