@@ -225,6 +225,11 @@ internal class SystemVoiceNarrationEngine(
             engine?.shutdown()
             engine = null
             initialized = false
+            audioFiles.forEach { file -> if (file.exists()) file.delete() }
+            activeDirectory?.let { directory ->
+                File(directory, "captions.srt").delete()
+                File(directory, "project-manifest.json").delete()
+            }
             activeProject = null
             activeDirectory = null
             completion = null
