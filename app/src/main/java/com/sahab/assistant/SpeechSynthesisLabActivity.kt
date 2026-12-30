@@ -45,6 +45,7 @@ class SpeechSynthesisLabActivity : Activity() {
     private var tts: TextToSpeech? = null
     private var initialized = false
     private var localVoices: List<android.speech.tts.Voice> = emptyList()
+    private var selectedVoice: android.speech.tts.Voice? = null
     private var selectedLanguage = LanguageChoice("ar-SA", "العربية")
     private var rate = 1.0f
     private var pitch = 1.0f
@@ -105,6 +106,7 @@ class SpeechSynthesisLabActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val voice = localVoices.getOrNull(position) ?: return
+                selectedVoice = voice
                 val result = tts?.setVoice(voice) ?: TextToSpeech.ERROR
                 voiceStatus.text = if (result == TextToSpeech.SUCCESS) {
                     "الصوت المحدد: ${voice.locale.toLanguageTag()} — محلي"
@@ -247,6 +249,7 @@ class SpeechSynthesisLabActivity : Activity() {
         if (localVoices.isNotEmpty()) {
             val languageResult = engine.setLanguage(locale)
             val chosen = localVoices.first()
+            selectedVoice = chosen
             engine.setVoice(chosen)
             voiceStatus.text = "الصوت المحلي المتاح: ${chosen.locale.toLanguageTag()}"
             if (languageResult < TextToSpeech.LANG_AVAILABLE) {
@@ -279,6 +282,7 @@ class SpeechSynthesisLabActivity : Activity() {
             voiceStatus.text = "لا يتوفر صوت محلي متوافق مع اللغة المحددة."
             return
         }
+        selectedVoice?.let { engine.setVoice(it) }
         engine.setSpeechRate(rate)
         engine.setPitch(pitch)
         val speakResult = engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "lab-preview")
@@ -300,6 +304,7 @@ class SpeechSynthesisLabActivity : Activity() {
             voiceStatus.text = "لا يتوفر صوت محلي للغة المحددة."
             return
         }
+        selectedVoice?.let { engine.setVoice(it) }
         val directory = File(cacheDir, "speech-lab").apply { mkdirs() }
         val output = File(directory, "sahab-voice-${System.currentTimeMillis()}.wav")
         pendingShareFile = output
