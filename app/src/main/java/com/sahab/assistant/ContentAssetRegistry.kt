@@ -56,7 +56,7 @@ internal object ContentAssetRegistry {
             image.licenseUrl?.takeIf(::https)?.let { append(" (").append(it).append(")") }
             append(" — المصدر: ").append(image.sourcePageUrl)
         }
-        val identity = "$sceneNumber\nundefined\nundefined\n$license"
+        val identity = "$sceneNumber\n${image.imageUrl}\n${image.sourcePageUrl}\n$license"
         return AssetRecord(
             id = digest(identity),
             sceneNumber = sceneNumber,
@@ -76,6 +76,8 @@ internal object ContentAssetRegistry {
         if (record.sceneNumber !in 1..120 || record.title.isBlank() ||
             !https(record.assetUrl) || !https(record.sourcePageUrl) ||
             record.licenseId.isBlank() || record.attributionText.isBlank()) return false
+        val identity = "${record.sceneNumber}\n${record.assetUrl}\n${record.sourcePageUrl}\n${record.licenseId}"
+        if (record.id != digest(identity)) return false
         val assessment = ImageLicensePolicy.assess(
             ImageLicensePolicy.ImageAttribution(
                 record.sourcePageUrl, record.creator, record.licenseId, record.licenseUrl, record.title
