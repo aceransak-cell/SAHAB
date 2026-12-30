@@ -5,14 +5,17 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.Transformer
 import java.io.File
 
-/** Sequential still-image + measured narration composition. Captions remain a synchronized SRT sidecar. */
+/** Sequential still-image + measured narration composition with burned-in Arabic captions and an SRT sidecar. */
 @OptIn(UnstableApi::class)
 internal class Media3ContentVideoExporter(context: Context) {
     data class ExportedVideo(
@@ -38,6 +41,9 @@ internal class Media3ContentVideoExporter(context: Context) {
         require(narration.sceneDurationsMillis.keys == project.scenes.map { it.number }.toSet())
         require(narration.captionsFile.isFile && narration.manifestFile.isFile)
 
+        val globalCues = SrtCaptionWriter.cues(project, narration.sceneDurationsMillis)
+        require(globalCues.isNotEmpty()) { "No valid caption cues are available" }
+        var sceneStartMillis = 0L
         val imageItems = project.scenes.map { scene ->
             val selected = scene.assets.filter { it.localFileName != null }
                 .maxByOrNull { it.capturedAtMillis }
@@ -47,11 +53,24 @@ internal class Media3ContentVideoExporter(context: Context) {
             val duration = narration.sceneDurationsMillis[scene.number]
                 ?: error("Measured audio duration is missing for scene ${scene.number}")
             require(duration in 1L..600_000L)
+            val sceneEndMillis = sceneStartMillis + duration
+            val sceneCues = globalCues.filter {
+                it.startMillis >= sceneStartMillis && it.startMillis < sceneEndMillis
+            }.map { it.copy(
+                startMillis = it.startMillis - sceneStartMillis,
+                endMillis = (it.endMillis - sceneStartMillis).coerceAtMost(duration)
+            ) }
+            sceneStartMillis = sceneEndMillis
             val image = MediaItem.Builder()
                 .setUri(Uri.fromFile(imageFile))
                 .setImageDurationMs(duration)
                 .build()
-            EditedMediaItem.Builder(image).setFrameRate(30).build()
+            val captionOverlay = TimedCaptionCanvasOverlay(sceneCues)
+            val effects = Effects(
+                emptyList(),
+                listOf(Presentation.createForHeight(720), OverlayEffect(listOf(captionOverlay)))
+            )
+            EditedMediaItem.Builder(image).setFrameRate(30).setEffects(effects).build()
         }
         val audioItems = narration.audioFiles.mapIndexed { index, file ->
             require(file.isFile && file.length() in 44L..30_000_000L) { "Narration WAV ${index + 1} is missing or invalid" }
