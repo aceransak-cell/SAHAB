@@ -11,7 +11,7 @@ internal object SahabAgentCatalog {
             listOf("Accessibility", "VoiceTaskPlanExecutor", "AccessibilityActionVerifier")),
         SahabAgentCapability(SahabAgentId.RESEARCH, "وكيل البحث",
             "البحث الموثق وRSS وقراءة صفحات الويب.", SahabAgentCapability.State.PARTIAL,
-            listOf("GeminiSearchClient", "DeepSeekSearchClient", "ArticleReader", "RSS", "Wikimedia Commons + license gate")),
+            listOf("GeminiSearchClient", "DeepSeekSearchClient", "ArticleReader", "RSS", "ResearchEvidenceLedger", "Wikimedia Commons + license gate")),
         SahabAgentCapability(SahabAgentId.VISION, "وكيل الرؤية",
             "فهم الشاشة والصور مع فصل الرؤية عن صلاحية اللمس.", SahabAgentCapability.State.PARTIAL,
             listOf("ONNX Runtime", "ScreenVision", "Tesseract", "ML Kit")),
@@ -22,8 +22,8 @@ internal object SahabAgentCatalog {
             "قراءة PDF واستخراج النصوص والملخصات.", SahabAgentCapability.State.PARTIAL,
             listOf("PdfRenderer", "KnowledgeNotebookPdfOcr", "ArticleSummaryGenerator")),
         SahabAgentCapability(SahabAgentId.CONTENT, "وكيل إنتاج المحتوى",
-            "تخطيط البحث والسيناريو والصوت والترجمة والفيديو والنشر.", SahabAgentCapability.State.PLANNED,
-            listOf("Android TextToSpeech", "Media3 pending", "YouTube Data API pending"))
+            "بحث موثق ومسودة سيناريو مع بقاء الصوت والفيديو والنشر قيد التنفيذ.", SahabAgentCapability.State.PARTIAL,
+            listOf("ResearchEvidenceLedger", "SourceGroundedScriptAgent", "Android TextToSpeech", "Media3 pending", "YouTube Data API pending"))
     )
     fun capability(id: SahabAgentId): SahabAgentCapability? = capabilities.firstOrNull { it.id == id }
 }
