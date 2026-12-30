@@ -109,6 +109,9 @@ class MainActivity : Activity() {
             onShowApps = ::showInstalledApps,
             onShowLearning = ::showLearningMemory,
             onShowDiagnostics = ::showDiagnostics,
+            onVoiceLab = {
+                startActivity(Intent(this, SpeechSynthesisLabActivity::class.java))
+            },
             onStopListening = ::stopListeningFromUi,
             onHidePanel = {
                 getSharedPreferences(SahabVoiceService.PREFS, MODE_PRIVATE).edit()
