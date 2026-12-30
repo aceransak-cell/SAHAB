@@ -39,6 +39,8 @@ internal class Media3ContentVideoExporter(context: Context) {
         require(project.scenes.isNotEmpty() && project.scenes.size <= 12)
         require(narration.audioFiles.size == project.scenes.size)
         require(narration.sceneDurationsMillis.keys == project.scenes.map { it.number }.toSet())
+        require(narration.totalDurationMillis in 1L..900_000L)
+        require(narration.sceneDurationsMillis.values.sum() == narration.totalDurationMillis)
         require(narration.captionsFile.isFile && narration.manifestFile.isFile)
 
         val globalCues = SrtCaptionWriter.cues(project, narration.sceneDurationsMillis)
@@ -93,11 +95,11 @@ internal class Media3ContentVideoExporter(context: Context) {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         exporting = false
                         transformer = null
-                        val valid = output.isFile && output.length() > 1_024L &&
+                        val valid = output.isFile && output.length() in 1_024L..512_000_000L &&
                             narration.captionsFile.isFile && narration.manifestFile.isFile
                         if (!valid) {
                             output.delete()
-                            callback(Result.failure(IllegalStateException("Media3 completed without a valid MP4 output")))
+                            callback(Result.failure(IllegalStateException("Media3 completed without a valid MP4 output or the export exceeded the 512 MB limit")))
                         } else {
                             callback(Result.success(ExportedVideo(
                                 output, narration.captionsFile, narration.manifestFile,
