@@ -59,7 +59,6 @@ internal object LocalContentAssetStore {
 
     private fun downloadOne(record: ContentAssetRegistry.AssetRecord, root: File, alreadyUsedBytes: Long): Downloaded {
         require(isAllowedMediaUrl(record.assetUrl)) { "Image URL is outside the approved Wikimedia upload host" }
-        val uri = URI(record.assetUrl)
         val connection = URL(record.assetUrl).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 8_000
