@@ -49,6 +49,6 @@ This batch implements the next two content-production gates: explicit per-scene 
 
 - Media3 release notes: https://developer.android.com/jetpack/androidx/releases/media3
 - Media3 Transformer getting started: https://developer.android.com/media/media3/transformer/getting-started
-- Media3 multi-asset composition: https://developer.android.com/media/media3/transformer/multi-asset
+- Media3 multi-asset composition: https://developer.android.com/media/media3/transformer/composition
 - Media3 transformations and image input: https://developer.android.com/media/media3/transformer/transformations
 - Android Gradle Plugin / API-level compatibility: https://developer.android.com/build/releases/about-agp
