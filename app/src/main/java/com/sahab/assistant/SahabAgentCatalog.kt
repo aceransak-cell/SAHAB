@@ -23,7 +23,7 @@ internal object SahabAgentCatalog {
             listOf("PdfRenderer", "KnowledgeNotebookPdfOcr", "ArticleSummaryGenerator")),
         SahabAgentCapability(SahabAgentId.CONTENT, "وكيل إنتاج المحتوى",
             "بحث موثق ومسودة سيناريو مع بقاء الصوت والفيديو والنشر قيد التنفيذ.", SahabAgentCapability.State.PARTIAL,
-            listOf("ResearchEvidenceLedger", "SourceGroundedScriptAgent", "Android TextToSpeech", "Media3 pending", "YouTube Data API pending"))
+            listOf("ResearchEvidenceLedger", "SourceGroundedScriptAgent", "ContentAssetRegistry (persistent provenance + scene links)", "Android TextToSpeech", "Media3 pending", "YouTube Data API pending"))
     )
     fun capability(id: SahabAgentId): SahabAgentCapability? = capabilities.firstOrNull { it.id == id }
 }
