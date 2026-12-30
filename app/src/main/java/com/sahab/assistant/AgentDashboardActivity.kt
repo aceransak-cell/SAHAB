@@ -338,27 +338,15 @@ internal class AgentDashboardActivity : Activity() {
         })
         content.addView(Button(this).apply {
             text = "مشاركة ملف MP4"
-            setOnClickListener {
-                val video = latestExportedVideo?.videoFile
-                if (video == null || !video.isFile) {
-                    output.text = "لا يوجد فيديو مكتمل للمشاركة."
-                } else {
-                    runCatching {
-                        val uri = FileProvider.getUriForFile(
-                            this@AgentDashboardActivity,
-                            "${packageName}.fileprovider",
-                            video
-                        )
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "video/mp4"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            clipData = ClipData.newUri(contentResolver, "SAHAB MP4", uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        startActivity(Intent.createChooser(intent, "مشاركة فيديو SAHAB"))
-                    }.onFailure { output.text = "تعذرت مشاركة الفيديو: " + (it.message ?: "خطأ غير معروف") }
-                }
-            }
+            setOnClickListener { shareOutputFile(latestExportedVideo?.videoFile, "video/mp4", "فيديو SAHAB") }
+        })
+        content.addView(Button(this).apply {
+            text = "مشاركة الترجمة SRT"
+            setOnClickListener { shareOutputFile(latestExportedVideo?.captionsFile, "application/x-subrip", "ترجمة SAHAB") }
+        })
+        content.addView(Button(this).apply {
+            text = "مشاركة ملف المصادر والرخص"
+            setOnClickListener { shareOutputFile(latestExportedVideo?.manifestFile, "application/json", "مصادر ورخص SAHAB") }
         })
         content.addView(Button(this).apply {
             text = "إلغاء تصدير الفيديو"
@@ -387,6 +375,23 @@ internal class AgentDashboardActivity : Activity() {
         })
         content.addView(Button(this).apply { text = "إغلاق"; setOnClickListener { finish() } })
         setContentView(ScrollView(this).apply { addView(content) })
+    }
+
+    private fun shareOutputFile(file: java.io.File?, mimeType: String, title: String) {
+        if (file == null || !file.isFile) {
+            output.text = "لا يوجد ملف مكتمل للمشاركة."
+            return
+        }
+        runCatching {
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newUri(contentResolver, title, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, title))
+        }.onFailure { output.text = "تعذرت مشاركة الملف: " + (it.message ?: "خطأ غير معروف") }
     }
 
     override fun onDestroy() { videoExporter?.cancel(); videoExporter = null; narrationEngine?.cancel(); narrationEngine = null; worker.shutdownNow(); super.onDestroy() }
