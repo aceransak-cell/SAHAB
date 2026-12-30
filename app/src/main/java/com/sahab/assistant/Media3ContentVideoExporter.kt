@@ -1,0 +1,117 @@
+package com.sahab.assistant
+
+import android.content.Context
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import java.io.File
+
+/** Sequential still-image + measured narration composition. Captions remain a synchronized SRT sidecar. */
+@OptIn(UnstableApi::class)
+internal class Media3ContentVideoExporter(context: Context) {
+    data class ExportedVideo(
+        val videoFile: File,
+        val captionsFile: File,
+        val manifestFile: File,
+        val durationMillis: Long,
+        val fileSizeBytes: Long
+    )
+
+    private val appContext = context.applicationContext
+    private var transformer: Transformer? = null
+    private var exporting = false
+
+    fun export(
+        project: ContentStoryboardBuilder.Project,
+        narration: SystemVoiceNarrationEngine.GeneratedPackage,
+        callback: (Result<ExportedVideo>) -> Unit
+    ) {
+        check(!exporting) { "A video export is already running" }
+        require(project.scenes.isNotEmpty() && project.scenes.size <= 12)
+        require(narration.audioFiles.size == project.scenes.size)
+        require(narration.sceneDurationsMillis.keys == project.scenes.map { it.number }.toSet())
+        require(narration.captionsFile.isFile && narration.manifestFile.isFile)
+
+        val imageItems = project.scenes.map { scene ->
+            val selected = scene.assets.filter { it.localFileName != null }
+                .maxByOrNull { it.capturedAtMillis }
+                ?: error("No user-approved local image is assigned to scene ${scene.number}")
+            val imageFile = LocalContentAssetStore.localFile(appContext, selected)
+                ?: error("Local image for scene ${scene.number} is missing or invalid")
+            val duration = narration.sceneDurationsMillis[scene.number]
+                ?: error("Measured audio duration is missing for scene ${scene.number}")
+            require(duration in 1L..600_000L)
+            val image = MediaItem.Builder()
+                .setUri(Uri.fromFile(imageFile))
+                .setImageDurationMs(duration)
+                .build()
+            EditedMediaItem.Builder(image).setFrameRate(30).build()
+        }
+        val audioItems = narration.audioFiles.mapIndexed { index, file ->
+            require(file.isFile && file.length() in 44L..30_000_000L) { "Narration WAV ${index + 1} is missing or invalid" }
+            EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(file))).build()
+        }
+        val videoSequence = EditedMediaItemSequence.withVideoFrom(imageItems)
+        val audioSequence = EditedMediaItemSequence.withAudioFrom(audioItems)
+        val composition = Composition.Builder(videoSequence, audioSequence).build()
+
+        val output = File(narration.directory, "final-video.mp4").canonicalFile
+        require(output.parentFile == narration.directory.canonicalFile)
+        if (output.exists()) require(output.delete()) { "Cannot replace previous MP4 output" }
+
+        exporting = true
+        try {
+            transformer = Transformer.Builder(appContext)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        exporting = false
+                        transformer = null
+                        val valid = output.isFile && output.length() > 1_024L &&
+                            narration.captionsFile.isFile && narration.manifestFile.isFile
+                        if (!valid) {
+                            output.delete()
+                            callback(Result.failure(IllegalStateException("Media3 completed without a valid MP4 output")))
+                        } else {
+                            callback(Result.success(ExportedVideo(
+                                output, narration.captionsFile, narration.manifestFile,
+                                narration.totalDurationMillis, output.length()
+                            )))
+                        }
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: androidx.media3.transformer.ExportException
+                    ) {
+                        exporting = false
+                        transformer = null
+                        output.delete()
+                        callback(Result.failure(exportException))
+                    }
+                })
+                .build()
+            transformer?.start(composition, output.absolutePath)
+        } catch (error: Exception) {
+            exporting = false
+            transformer = null
+            output.delete()
+            callback(Result.failure(error))
+        }
+    }
+
+    fun cancel() {
+        if (!exporting) return
+        transformer?.cancel()
+        transformer = null
+        exporting = false
+    }
+}
