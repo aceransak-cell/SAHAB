@@ -30,6 +30,7 @@ dependencies {
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    implementation("androidx.media3:media3-transformer:1.11.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
