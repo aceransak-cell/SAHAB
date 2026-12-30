@@ -179,7 +179,9 @@ internal class AgentDashboardActivity : Activity() {
                 fun parseNumbers(value: String): List<Int>? {
                     val tokens = value.split(',').map(String::trim)
                     if (tokens.isEmpty() || tokens.any(String::isBlank)) return null
-                    return tokens.map { it.toIntOrNull() ?: return null }
+                    val parsed = mutableListOf<Int>()
+                    for (token in tokens) parsed += token.toIntOrNull() ?: return null
+                    return parsed
                 }
                 val indices = parseNumbers(selectedImageIndices.text.toString())
                 val scenes = parseNumbers(selectedSceneNumbers.text.toString())
