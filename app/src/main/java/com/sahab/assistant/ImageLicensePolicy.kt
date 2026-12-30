@@ -14,7 +14,7 @@ internal object ImageLicensePolicy {
 
     fun assess(image: ImageAttribution): Assessment {
         if (!https(image.sourceUrl)) return Assessment(Decision.REJECT, false, "Source must be HTTPS")
-        val id = image.licenseId.trim().lowercase(Locale.ROOT).replace(" ", "").replace("_", "-")
+        val id = normalizeLicense(image.licenseId)
         val hasLicenseUrl = image.licenseUrl?.let(::https) == true
         return when {
             id in setOf("cc0", "cc0-1.0", "public-domain", "pdm", "publicdomain") ->
@@ -28,6 +28,9 @@ internal object ImageLicensePolicy {
             else -> Assessment(Decision.REVIEW_REQUIRED, false, "Unknown or incomplete license metadata")
         }
     }
+
+    internal fun normalizeLicense(value: String): String = value.trim().lowercase(Locale.ROOT)
+        .replace(Regex("[\\s_]+"), "-").replace(Regex("-+"), "-")
 
     private fun https(value: String): Boolean = runCatching {
         val uri = URI(value)
