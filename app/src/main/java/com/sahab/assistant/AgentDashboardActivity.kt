@@ -316,6 +316,7 @@ internal class AgentDashboardActivity : Activity() {
                     baseStoryboard, ContentAssetRegistry.load(this@AgentDashboardActivity)
                 )
                 latestStoryboard = storyboard
+                latestExportedVideo = null
                 output.text = "جارٍ تجهيز Media3…"
                 val exporter = Media3ContentVideoExporter(this@AgentDashboardActivity)
                 videoExporter?.cancel()
