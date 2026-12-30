@@ -235,6 +235,7 @@ internal class SystemVoiceNarrationEngine(
 
     private fun finish(result: Result<GeneratedPackage>) {
         val callback = completion
+        val outputDirectory = activeDirectory
         completion = null
         activeProject = null
         activeDirectory = null
@@ -244,7 +245,7 @@ internal class SystemVoiceNarrationEngine(
         initialized = false
         if (!cancelled && result.isFailure) {
             audioFiles.forEach { file -> if (file.exists()) file.delete() }
-            activeDirectory?.let { directory ->
+            outputDirectory?.let { directory ->
                 File(directory, "captions.srt").delete()
                 File(directory, "project-manifest.json").delete()
             }
