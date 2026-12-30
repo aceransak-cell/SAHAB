@@ -22,7 +22,8 @@ internal class SystemVoiceNarrationEngine(
         val audioFiles: List<File>,
         val captionsFile: File,
         val manifestFile: File,
-        val totalDurationMillis: Long
+        val totalDurationMillis: Long,
+        val sceneDurationsMillis: Map<Int, Long>
     )
 
     private val appContext = context.applicationContext
@@ -165,7 +166,7 @@ internal class SystemVoiceNarrationEngine(
             runCatching { manifestFile.writeText(manifest.toString(2), Charsets.UTF_8) }
                 .onFailure { finish(Result.failure(it)); return }
             val total = durations.values.sum()
-            finish(Result.success(GeneratedPackage(directory, audioFiles.toList(), captions, manifestFile, total)))
+            finish(Result.success(GeneratedPackage(directory, audioFiles.toList(), captions, manifestFile, total, durations.toMap())))
             return
         }
         val scene = project.scenes[sceneIndex]
