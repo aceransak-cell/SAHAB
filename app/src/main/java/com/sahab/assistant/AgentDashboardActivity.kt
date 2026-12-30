@@ -126,6 +126,7 @@ internal class AgentDashboardActivity : Activity() {
             text = "البحث عن صور مرخصة"
             setOnClickListener {
                 val query = imageQuery.text.toString()
+                latestImageCandidates = emptyList()
                 output.text = "جارٍ البحث عن صور مرخصة…"
                 worker.execute {
                     val result = runCatching { CommonsImageSearchAgent.search(query) }
