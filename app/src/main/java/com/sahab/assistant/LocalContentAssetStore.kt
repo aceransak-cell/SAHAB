@@ -16,6 +16,7 @@ internal object LocalContentAssetStore {
 
     data class Selection(val image: CommonsImageSearchAgent.LicensedImage, val sceneNumber: Int)
     data class DownloadResult(val records: List<ContentAssetRegistry.AssetRecord>, val files: List<File>, val totalBytes: Long)
+    private data class Downloaded(val file: File, val extension: String, val created: Boolean)
 
     fun downloadAndRegister(context: Context, selections: List<Selection>): DownloadResult {
         require(selections.isNotEmpty() && selections.size <= 12) { "Select between 1 and 12 images" }
@@ -32,9 +33,9 @@ internal object LocalContentAssetStore {
             selections.forEach { selection ->
                 val record = ContentAssetRegistry.fromLicensedImage(selection.image, selection.sceneNumber)
                     ?: error("License validation failed for " + selection.image.title)
-                val (file, extension) = downloadOne(record, root, existingBytes + created.sumOf { it.length() })
-                if (file !in created) created += file
-                val registered = record.copy(localFileName = record.id + extension)
+                val downloaded = downloadOne(record, root, existingBytes + created.sumOf { it.length() })
+                if (downloaded.created) created += downloaded.file
+                val registered = record.copy(localFileName = record.id + downloaded.extension)
                 require(ContentAssetRegistry.validate(registered)) { "Downloaded asset metadata failed validation" }
                 records += registered
             }
@@ -56,8 +57,7 @@ internal object LocalContentAssetStore {
         return file.takeIf(::validImage)
     }
 
-    private fun downloadOne(record: ContentAssetRegistry.AssetRecord, root: File, alreadyUsedBytes: Long): Pair<File, String> {
-        require(alreadyUsedBytes < MAX_TOTAL_BYTES) { "Local image storage limit reached" }
+    private fun downloadOne(record: ContentAssetRegistry.AssetRecord, root: File, alreadyUsedBytes: Long): Downloaded {
         val uri = URI(record.assetUrl)
         require(uri.scheme.equals("https", true) && uri.host.equals("upload.wikimedia.org", true) &&
             uri.userInfo == null && uri.port in listOf(-1, 443)) { "Image URL is outside the approved Wikimedia upload host" }
@@ -76,6 +76,13 @@ internal object LocalContentAssetStore {
                 "image/webp" -> ".webp"
                 else -> error("Unsupported or missing image MIME type")
             }
+            val destination = File(root, record.id + extension).canonicalFile
+            require(destination.parentFile == root)
+            if (destination.exists()) {
+                require(validImage(destination)) { "Existing local asset is corrupt" }
+                return Downloaded(destination, extension, false)
+            }
+            require(alreadyUsedBytes < MAX_TOTAL_BYTES) { "Local image storage limit reached" }
             require(connection.contentLengthLong <= MAX_IMAGE_BYTES) { "Image exceeds per-file size limit" }
             var written = 0L
             connection.inputStream.use { input ->
@@ -92,11 +99,8 @@ internal object LocalContentAssetStore {
                 }
             }
             require(written >= 128L && validImage(temporary)) { "Downloaded content is not a supported decodable image" }
-            val destination = File(root, record.id + extension).canonicalFile
-            require(destination.parentFile == root)
-            if (destination.exists()) require(destination.delete()) { "Cannot replace previous image" }
             require(temporary.renameTo(destination)) { "Cannot finalize downloaded image" }
-            return destination to extension
+            return Downloaded(destination, extension, true)
         } finally {
             connection.disconnect()
             if (temporary.exists()) temporary.delete()
