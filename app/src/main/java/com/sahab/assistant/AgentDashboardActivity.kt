@@ -15,6 +15,7 @@ internal class AgentDashboardActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var output: TextView
     private var latestImageCandidates: List<CommonsImageSearchAgent.LicensedImage> = emptyList()
+    private var narrationEngine: SystemVoiceNarrationEngine? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -182,6 +183,56 @@ internal class AgentDashboardActivity : Activity() {
                 " — تحفظ الروابط والبيانات الوصفية والإسناد فقط؛ لا يتم تنزيل ملفات الصور.",
             11f
         ))
+        content.addView(label("توليد التعليق الصوتي والترجمة", 18f))
+        content.addView(label(
+            "ينشئ ملف WAV مستقلاً لكل مشهد باستخدام صوت Android المحلي فقط، ثم يقيس مدة WAV الفعلية وينشئ ملف SRT متزامناً وملف manifest للمصادر والرخص. يتطلب صوتاً عربياً محلياً مثبتاً.",
+            12f
+        ))
+        content.addView(Button(this).apply {
+            text = "إنشاء صوت المشاهد + SRT"
+            setOnClickListener {
+                val topic = researchTopic.text.toString().trim()
+                val feedUrl = feedInput.text.toString().trim()
+                if (topic.isBlank() || feedUrl.isBlank()) {
+                    output.text = "أدخل موضوع الفيديو ورابط RSS أولاً."
+                    return@setOnClickListener
+                }
+                output.text = "جارٍ بناء المشاهد وتجهيز الصوت المحلي…"
+                worker.execute {
+                    val result = runCatching {
+                        val feed = RssResearchAgent.fetch(feedUrl)
+                        val brief = ResearchEvidenceLedger.fromRss(topic, feed)
+                        val draft = SourceGroundedScriptAgent.draft(brief)
+                            ?: error("لا توجد أدلة صالحة لإنشاء مشاهد.")
+                        ContentStoryboardBuilder.build(draft, ContentAssetRegistry.load(this))
+                            ?: error("تعذر بناء مخطط مشاهد صالح.")
+                    }
+                    runOnUiThread {
+                        result.fold(
+                            { storyboard ->
+                                narrationEngine?.cancel()
+                                val engine = SystemVoiceNarrationEngine(this@AgentDashboardActivity, storyboard.languageTag)
+                                narrationEngine = engine
+                                engine.generate(storyboard) { generated ->
+                                    if (isFinishing || isDestroyed) return@generate
+                                    output.text = generated.fold(
+                                        { packageInfo ->
+                                            "اكتمل توليد " + packageInfo.audioFiles.size + " مقاطع WAV محلية.\n" +
+                                                "المدة المقاسة: " + (packageInfo.totalDurationMillis / 1000.0) + " ثانية.\n" +
+                                                "الترجمة: " + packageInfo.captionsFile.name + "\n" +
+                                                "المجلد: " + packageInfo.directory.absolutePath + "\n" +
+                                                "تم إنشاء manifest يتضمن المصادر والأصول وإسناد الرخص."
+                                        },
+                                        { error -> "فشل توليد الصوت أو الترجمة: " + (error.message ?: "خطأ غير معروف") }
+                                    )
+                                }
+                            },
+                            { error -> output.text = "تعذر إعداد مشروع الصوت: " + (error.message ?: "خطأ غير معروف") }
+                        )
+                    }
+                }
+            }
+        })
 
         content.addView(label("تخطيط إنتاج فيديو", 18f))
         val titleInput = EditText(this).apply {
@@ -204,5 +255,5 @@ internal class AgentDashboardActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(content) })
     }
 
-    override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { narrationEngine?.cancel(); narrationEngine = null; worker.shutdownNow(); super.onDestroy() }
 }
