@@ -25,7 +25,8 @@ internal object ContentAssetRegistry {
         val licenseUrl: String?,
         val attributionRequired: Boolean,
         val attributionText: String,
-        val capturedAtMillis: Long
+        val capturedAtMillis: Long,
+        val localFileName: String? = null
     )
 
     data class SaveResult(val saved: Boolean, val totalRecords: Int, val addedRecords: Int)
@@ -74,6 +75,7 @@ internal object ContentAssetRegistry {
 
     fun validate(record: AssetRecord): Boolean {
         if (record.sceneNumber !in 1..120 || record.title.isBlank() ||
+            (record.localFileName != null && !record.localFileName.matches(Regex("[a-f0-9]{32}\\.(jpg|png|webp)"))) ||
             !https(record.assetUrl) || !https(record.sourcePageUrl) ||
             record.licenseId.isBlank() || record.attributionText.isBlank()) return false
         val identity = "${record.sceneNumber}\n${record.assetUrl}\n${record.sourcePageUrl}\n${record.licenseId}"
@@ -130,6 +132,7 @@ internal object ContentAssetRegistry {
         put("creator", creator ?: JSONObject.NULL); put("licenseId", licenseId)
         put("licenseUrl", licenseUrl ?: JSONObject.NULL); put("attributionRequired", attributionRequired)
         put("attributionText", attributionText); put("capturedAtMillis", capturedAtMillis)
+        put("localFileName", localFileName ?: JSONObject.NULL)
     }
 
     private fun JSONObject.toRecord() = AssetRecord(
@@ -140,7 +143,8 @@ internal object ContentAssetRegistry {
         licenseId = optString("licenseId"),
         licenseUrl = optString("licenseUrl").takeUnless { it.isBlank() || it == "null" },
         attributionRequired = optBoolean("attributionRequired"),
-        attributionText = optString("attributionText"), capturedAtMillis = optLong("capturedAtMillis")
+        attributionText = optString("attributionText"), capturedAtMillis = optLong("capturedAtMillis"),
+        localFileName = optString("localFileName").takeUnless { it.isBlank() || it == "null" }
     )
 
     private fun https(value: String): Boolean = runCatching {
