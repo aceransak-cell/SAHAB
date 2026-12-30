@@ -2,6 +2,9 @@ package com.sahab.assistant
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.ClipData
+import android.content.Intent
+import androidx.core.content.FileProvider
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -16,6 +19,10 @@ internal class AgentDashboardActivity : Activity() {
     private lateinit var output: TextView
     private var latestImageCandidates: List<CommonsImageSearchAgent.LicensedImage> = emptyList()
     private var narrationEngine: SystemVoiceNarrationEngine? = null
+    private var videoExporter: Media3ContentVideoExporter? = null
+    private var latestStoryboard: ContentStoryboardBuilder.Project? = null
+    private var latestNarrationPackage: SystemVoiceNarrationEngine.GeneratedPackage? = null
+    private var latestExportedVideo: Media3ContentVideoExporter.ExportedVideo? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -155,6 +162,57 @@ internal class AgentDashboardActivity : Activity() {
             }
         })
 
+        val selectedImageIndices = EditText(this).apply {
+            hint = "أرقام الصور المختارة (مثال: 1,3,4)"; setSingleLine(true); textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(selectedImageIndices)
+        val selectedSceneNumbers = EditText(this).apply {
+            hint = "أرقام المشاهد المقابلة (مثال: 1,2,3)"; setSingleLine(true); textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(selectedSceneNumbers)
+        content.addView(Button(this).apply {
+            text = "موافقة وتنزيل الصور المختارة محلياً"
+            setOnClickListener {
+                val candidates = latestImageCandidates
+                fun parseNumbers(value: String): List<Int>? {
+                    val tokens = value.split(',').map(String::trim)
+                    if (tokens.isEmpty() || tokens.any(String::isBlank)) return null
+                    return tokens.map { it.toIntOrNull() ?: return null }
+                }
+                val indices = parseNumbers(selectedImageIndices.text.toString())
+                val scenes = parseNumbers(selectedSceneNumbers.text.toString())
+                if (indices == null || scenes == null || indices.size != scenes.size ||
+                    indices.size !in 1..12 || indices.distinct().size != indices.size ||
+                    scenes.distinct().size != scenes.size || indices.any { it !in 1..candidates.size } ||
+                    scenes.any { it !in 1..120 }) {
+                    output.text = "أدخل أرقام صور ومشاهد صحيحة ومتساوية العدد؛ كل مشهد يحتاج صورة واحدة."
+                } else {
+                    val selections = indices.indices.map { index ->
+                        LocalContentAssetStore.Selection(candidates[indices[index] - 1], scenes[index])
+                    }
+                    output.text = "تمت الموافقة. جارٍ تنزيل الصور وفحص الملفات…"
+                    worker.execute {
+                        val result = runCatching { LocalContentAssetStore.downloadAndRegister(this@AgentDashboardActivity, selections) }
+                        runOnUiThread {
+                            output.text = result.fold(
+                                { downloaded ->
+                                    "تم تنزيل وتسجيل ${downloaded.files.size} صور محلياً. الحجم: ${downloaded.totalBytes / 1024} KB.\n" +
+                                        ContentAssetRegistry.renderAttribution(downloaded.records)
+                                },
+                                { "فشل تنزيل الصور: " + (it.message ?: "خطأ غير معروف") }
+                            )
+                        }
+                    }
+                }
+            }
+        })
+        content.addView(label(
+            "التنزيل لا يبدأ إلا بعد اختيار أرقام الصور وأرقام المشاهد والضغط على زر الموافقة. النطاق: Wikimedia upload فقط؛ 8 MB للصورة و40 MB إجمالاً، JPEG/PNG/WebP.",
+            11f
+        ))
+
         content.addView(Button(this).apply {
             text = "حفظ بيانات الصور وربطها بالمشهد"
             setOnClickListener {
@@ -211,12 +269,16 @@ internal class AgentDashboardActivity : Activity() {
                         result.fold(
                             { storyboard ->
                                 narrationEngine?.cancel()
+                                latestStoryboard = storyboard
+                                latestNarrationPackage = null
+                                latestExportedVideo = null
                                 val engine = SystemVoiceNarrationEngine(this@AgentDashboardActivity, storyboard.languageTag)
                                 narrationEngine = engine
                                 engine.generate(storyboard) { generated ->
                                     if (isFinishing || isDestroyed) return@generate
                                     output.text = generated.fold(
                                         { packageInfo ->
+                                            latestNarrationPackage = packageInfo
                                             "اكتمل توليد " + packageInfo.audioFiles.size + " مقاطع WAV محلية.\n" +
                                                 "المدة المقاسة: " + (packageInfo.totalDurationMillis / 1000.0) + " ثانية.\n" +
                                                 "الترجمة: " + packageInfo.captionsFile.name + "\n" +
@@ -231,6 +293,72 @@ internal class AgentDashboardActivity : Activity() {
                         )
                     }
                 }
+            }
+        })
+
+        content.addView(label("تركيب الفيديو وتصدير MP4", 18f))
+        content.addView(label(
+            "يتطلب توليد WAV أولاً، ثم تنزيل صورة معتمدة واحدة على الأقل لكل مشهد. يركب Media3 الصور بالتتابع والصوت المتزامن، ويحتفظ بملف SRT كترجمة جانبية مستقلة.",
+            12f
+        ))
+        content.addView(Button(this).apply {
+            text = "تركيب وتصدير MP4"
+            setOnClickListener {
+                val storyboard = latestStoryboard
+                val narration = latestNarrationPackage
+                if (storyboard == null || narration == null) {
+                    output.text = "أنشئ الصوت والترجمة أولاً قبل تصدير الفيديو."
+                    return@setOnClickListener
+                }
+                output.text = "جارٍ تجهيز Media3…"
+                val exporter = Media3ContentVideoExporter(this@AgentDashboardActivity)
+                videoExporter?.cancel()
+                videoExporter = exporter
+                exporter.export(storyboard, narration) { result ->
+                    if (isFinishing || isDestroyed) return@export
+                    output.text = result.fold(
+                        { video ->
+                            latestExportedVideo = video
+                            "اكتمل تصدير MP4.\nالحجم: ${video.fileSizeBytes / 1024 / 1024} MB.\n" +
+                                "المدة: ${video.durationMillis / 1000.0} ثانية.\n" +
+                                "الفيديو: ${video.videoFile.absolutePath}\n" +
+                                "الترجمة الجانبية: ${video.captionsFile.absolutePath}\n" +
+                                "ملف المصادر والرخص: ${video.manifestFile.absolutePath}"
+                        },
+                        { "فشل تصدير MP4: " + (it.message ?: "خطأ غير معروف") }
+                    )
+                }
+            }
+        })
+        content.addView(Button(this).apply {
+            text = "مشاركة ملف MP4"
+            setOnClickListener {
+                val video = latestExportedVideo?.videoFile
+                if (video == null || !video.isFile) {
+                    output.text = "لا يوجد فيديو مكتمل للمشاركة."
+                } else {
+                    runCatching {
+                        val uri = FileProvider.getUriForFile(
+                            this@AgentDashboardActivity,
+                            "${packageName}.fileprovider",
+                            video
+                        )
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "video/mp4"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            clipData = ClipData.newUri(contentResolver, "SAHAB MP4", uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(intent, "مشاركة فيديو SAHAB"))
+                    }.onFailure { output.text = "تعذرت مشاركة الفيديو: " + (it.message ?: "خطأ غير معروف") }
+                }
+            }
+        })
+        content.addView(Button(this).apply {
+            text = "إلغاء تصدير الفيديو"
+            setOnClickListener {
+                videoExporter?.cancel()
+                output.text = "تم طلب إلغاء التصدير."
             }
         })
 
@@ -255,5 +383,5 @@ internal class AgentDashboardActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(content) })
     }
 
-    override fun onDestroy() { narrationEngine?.cancel(); narrationEngine = null; worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { videoExporter?.cancel(); videoExporter = null; narrationEngine?.cancel(); narrationEngine = null; worker.shutdownNow(); super.onDestroy() }
 }
