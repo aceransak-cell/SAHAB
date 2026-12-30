@@ -22,8 +22,8 @@ internal object SahabAgentCatalog {
             "قراءة PDF واستخراج النصوص والملخصات.", SahabAgentCapability.State.PARTIAL,
             listOf("PdfRenderer", "KnowledgeNotebookPdfOcr", "ArticleSummaryGenerator")),
         SahabAgentCapability(SahabAgentId.CONTENT, "وكيل إنتاج المحتوى",
-            "بحث موثق ومسودة سيناريو مع بقاء الصوت والفيديو والنشر قيد التنفيذ.", SahabAgentCapability.State.PARTIAL,
-            listOf("ResearchEvidenceLedger", "SourceGroundedScriptAgent", "ContentAssetRegistry (persistent provenance + scene links)", "Android TextToSpeech", "Media3 pending", "YouTube Data API pending"))
+            "بحث موثق وسيناريو ومخطط مشاهد وصوت Android محلي وترجمة SRT؛ تركيب الفيديو والنشر لم ينفذا.", SahabAgentCapability.State.PARTIAL,
+            listOf("ResearchEvidenceLedger", "SourceGroundedScriptAgent", "ContentAssetRegistry", "ContentStoryboardBuilder", "SystemVoiceNarrationEngine", "SrtCaptionWriter", "Android TextToSpeech", "Media3 Transformer 1.11.2 pending", "YouTube Data API pending"))
     )
     fun capability(id: SahabAgentId): SahabAgentCapability? = capabilities.firstOrNull { it.id == id }
 }
