@@ -123,10 +123,11 @@ internal object LocalContentAssetStore {
             when (extension) {
                 "jpg" -> (header[0].toInt() and 0xff) == 0xff &&
                     (header[1].toInt() and 0xff) == 0xd8 && (header[2].toInt() and 0xff) == 0xff
-                "png" -> header.contentEquals(byteArrayOf(
-                    0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0
-                )) || (header[0].toInt() and 0xff) == 0x89 &&
-                    header[1] == 0x50.toByte() && header[2] == 0x4e.toByte() && header[3] == 0x47.toByte()
+                "png" -> (header[0].toInt() and 0xff) == 0x89 &&
+                    header[1] == 0x50.toByte() && header[2] == 0x4e.toByte() &&
+                    header[3] == 0x47.toByte() && header[4] == 0x0d.toByte() &&
+                    header[5] == 0x0a.toByte() && header[6] == 0x1a.toByte() &&
+                    header[7] == 0x0a.toByte()
                 "webp" -> String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
                     String(header, 8, 4, Charsets.US_ASCII) == "WEBP"
                 else -> false
