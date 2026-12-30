@@ -13,7 +13,7 @@ import java.net.URL
 internal object LocalContentAssetStore {
     private const val MAX_IMAGE_BYTES = 8_000_000L
     private const val MAX_TOTAL_BYTES = 40_000_000L
-    private const val MAX_PIXELS = 40_000_000L
+    private const val MAX_PIXELS = 8_000_000L
 
     data class Selection(val image: CommonsImageSearchAgent.LicensedImage, val sceneNumber: Int)
     data class DownloadResult(val records: List<ContentAssetRegistry.AssetRecord>, val files: List<File>, val totalBytes: Long)
@@ -141,7 +141,7 @@ internal object LocalContentAssetStore {
         BitmapFactory.decodeFile(file.absolutePath, options)
         val width = options.outWidth.toLong()
         val height = options.outHeight.toLong()
-        return width in 1..20_000 && height in 1..20_000 && width * height <= MAX_PIXELS &&
+        return width in 1..6_000 && height in 1..6_000 && width * height <= MAX_PIXELS &&
             options.outMimeType in setOf("image/jpeg", "image/png", "image/webp")
     }
 }
