@@ -69,9 +69,9 @@ internal object CommonsImageSearchAgent {
                 val title = page.optString("title").removePrefix("File:").take(240)
                 val imageUrl = safeHttps(info.optString("thumburl").ifBlank { info.optString("url") })
                 val sourceUrl = safeHttps(info.optString("descriptionurl"))
-                val licenseId = metadata.optString("LicenseShortName").cleanMetadata()
-                val licenseUrl = safeHttps(metadata.optString("LicenseUrl").cleanMetadata())
-                val creator = metadata.optString("Artist").cleanMetadata().take(500).ifBlank { null }
+                val licenseId = metadata.metadataValue("LicenseShortName")
+                val licenseUrl = safeHttps(metadata.metadataValue("LicenseUrl"))
+                val creator = metadata.metadataValue("Artist").take(500).ifBlank { null }
                 if (imageUrl == null || sourceUrl == null || licenseId.isBlank()) {
                     rejected++
                     continue
@@ -93,7 +93,7 @@ internal object CommonsImageSearchAgent {
         if (uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && uri.userInfo == null) uri.toString() else null
     }.getOrNull()
 
-    private fun String.cleanMetadata(): String = replace(Regex("<[^>]{0,1000}>"), " ")
+    private fun JSONObject.metadataValue(key: String): String = optJSONObject(key)?.optString("value").orEmpty().replace(Regex("<[^>]{0,1000}>"), " ")
         .replace("&nbsp;", " ", true).replace("&amp;", "&", true)
         .replace("&quot;", "\"", true).replace("&#39;", "'", true)
         .replace(Regex("\\s+"), " ").trim()
