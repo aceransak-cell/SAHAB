@@ -2,36 +2,41 @@ package com.sahab.assistant
 
 import java.util.Locale
 
-/** Produces SubRip captions aligned to measured per-scene WAV durations. */
+/** Generates SRT cues from measured WAV durations and exposes the same cues for burned-in video captions. */
 internal object SrtCaptionWriter {
-    fun render(
-        project: ContentStoryboardBuilder.Project,
-        durationByScene: Map<Int, Long>
-    ): String {
-        if (project.scenes.isEmpty() || project.scenes.any { (durationByScene[it.number] ?: 0L) <= 0L }) return ""
-        val output = StringBuilder()
-        var cueNumber = 1
+    data class Cue(val startMillis: Long, val endMillis: Long, val text: String)
+
+    fun cues(project: ContentStoryboardBuilder.Project, durationByScene: Map<Int, Long>): List<Cue> {
+        if (project.scenes.isEmpty() || project.scenes.any { (durationByScene[it.number] ?: 0L) <= 0L }) return emptyList()
+        val output = mutableListOf<Cue>()
         var timeline = 0L
         project.scenes.forEach { scene ->
             val duration = durationByScene.getValue(scene.number)
             val chunks = captionChunks(scene.narration)
-            if (chunks.isEmpty()) return ""
+            if (chunks.isEmpty()) return emptyList()
             val totalWeight = chunks.sumOf { it.length.coerceAtLeast(1) }.toLong()
             var localStart = 0L
             chunks.forEachIndexed { index, chunk ->
                 val allocated = if (index == chunks.lastIndex) duration - localStart
                     else (duration * chunk.length.coerceAtLeast(1) / totalWeight).coerceAtLeast(1L)
                 val localEnd = (localStart + allocated).coerceAtMost(duration)
-                if (localEnd <= localStart) return ""
-                output.append(cueNumber++).append('\n')
-                output.append(timestamp(timeline + localStart)).append(" --> ")
-                    .append(timestamp(timeline + localEnd)).append('\n')
-                output.append(chunk).append("\n\n")
+                if (localEnd <= localStart) return emptyList()
+                output += Cue(timeline + localStart, timeline + localEnd, chunk)
                 localStart = localEnd
             }
             timeline += duration
         }
-        return output.toString()
+        return output
+    }
+
+    fun render(project: ContentStoryboardBuilder.Project, durationByScene: Map<Int, Long>): String {
+        val cues = cues(project, durationByScene)
+        if (cues.isEmpty()) return ""
+        return cues.mapIndexed { index, cue ->
+            (index + 1).toString() + "\n" +
+                timestamp(cue.startMillis) + " --> " + timestamp(cue.endMillis) + "\n" +
+                cue.text + "\n"
+        }.joinToString("\n")
     }
 
     private fun captionChunks(value: String): List<String> {
