@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <cache-path name="camera_images" path="camera/" />\n    <cache-path name="speech_lab_audio" path="speech-lab/" />
+    <cache-path name="camera_images" path="camera/" />
+    <cache-path name="speech_lab_audio" path="speech-lab/" />
     <files-path name="content_output" path="content-output/" />
 </paths>
