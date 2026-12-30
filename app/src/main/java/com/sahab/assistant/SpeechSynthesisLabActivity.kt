@@ -247,13 +247,14 @@ class SpeechSynthesisLabActivity : Activity() {
         }
         voiceSpinner.adapter = adapter(labels.ifEmpty { listOf("لا يوجد صوت محلي مثبت لهذه اللغة") })
         if (localVoices.isNotEmpty()) {
-            val languageResult = engine.setLanguage(locale)
+            engine.setLanguage(locale)
             val chosen = localVoices.first()
             selectedVoice = chosen
-            engine.setVoice(chosen)
-            voiceStatus.text = "الصوت المحلي المتاح: ${chosen.locale.toLanguageTag()}"
-            if (languageResult < TextToSpeech.LANG_AVAILABLE) {
-                voiceStatus.text = "الصوت موجود، لكن المحرك لم يقبل إعداد اللغة المطلوبة بالكامل."
+            val voiceResult = engine.setVoice(chosen)
+            voiceStatus.text = if (voiceResult == TextToSpeech.SUCCESS) {
+                "الصوت المحلي المتاح: ${chosen.locale.toLanguageTag()}"
+            } else {
+                "تعذر تفعيل الصوت المحلي المحدد على هذا المحرك."
             }
         } else {
             voiceStatus.text = "لا يوجد صوت محلي لهذه اللغة. افتح إعدادات Android وثبّت بيانات النطق أولاً."
@@ -277,12 +278,14 @@ class SpeechSynthesisLabActivity : Activity() {
             return
         }
         val engine = tts ?: return
-        val result = engine.setLanguage(selectedLanguage.locale)
-        if (result < TextToSpeech.LANG_AVAILABLE || localVoices.isEmpty()) {
+        val languageResult = engine.setLanguage(selectedLanguage.locale)
+        val voiceResult = selectedVoice?.let { engine.setVoice(it) } ?: TextToSpeech.ERROR
+        if (localVoices.isEmpty() ||
+            (voiceResult != TextToSpeech.SUCCESS && languageResult < TextToSpeech.LANG_AVAILABLE)
+        ) {
             voiceStatus.text = "لا يتوفر صوت محلي متوافق مع اللغة المحددة."
             return
         }
-        selectedVoice?.let { engine.setVoice(it) }
         engine.setSpeechRate(rate)
         engine.setPitch(pitch)
         val speakResult = engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "lab-preview")
@@ -300,11 +303,14 @@ class SpeechSynthesisLabActivity : Activity() {
             return
         }
         val engine = tts ?: return
-        if (localVoices.isEmpty() || engine.setLanguage(selectedLanguage.locale) < TextToSpeech.LANG_AVAILABLE) {
+        val languageResult = engine.setLanguage(selectedLanguage.locale)
+        val voiceResult = selectedVoice?.let { engine.setVoice(it) } ?: TextToSpeech.ERROR
+        if (localVoices.isEmpty() ||
+            (voiceResult != TextToSpeech.SUCCESS && languageResult < TextToSpeech.LANG_AVAILABLE)
+        ) {
             voiceStatus.text = "لا يتوفر صوت محلي للغة المحددة."
             return
         }
-        selectedVoice?.let { engine.setVoice(it) }
         val directory = File(cacheDir, "speech-lab").apply { mkdirs() }
         val output = File(directory, "sahab-voice-${System.currentTimeMillis()}.wav")
         pendingShareFile = output
