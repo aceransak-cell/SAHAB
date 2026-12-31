@@ -2,10 +2,6 @@ name: Import MobileAgent Source into SAHAB
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/trigger-mobile-agent-import.once"
-
 concurrency:
   group: sahab-mobile-agent-import
   cancel-in-progress: false
