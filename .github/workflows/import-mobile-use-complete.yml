@@ -102,8 +102,8 @@ jobs:
           test -f third_party/mobile-use/third_party/android_lab/LICENSE
           test -f third_party/mobile-use/third_party/android_world/LICENSE
 
-          source_file_count="$(find "$source_dir" -type f ! -name .git | wc -l | tr -d ' ')"
-          imported_file_count="$(find third_party/mobile-use -type f ! -name .git | wc -l | tr -d ' ')"
+          source_file_count="$(find "$source_dir" -type d -name .git -prune -o -type f ! -name .git -print | wc -l | tr -d ' ')"
+          imported_file_count="$(find third_party/mobile-use -type d -name .git -prune -o -type f ! -name .git -print | wc -l | tr -d ' ')"
           echo "Source regular files: $source_file_count"
           echo "Imported regular files: $imported_file_count"
           test "$source_file_count" = "$imported_file_count"
