@@ -23,9 +23,10 @@ internal object SahabDeviceSequenceRunner {
         isCancelled: () -> Boolean = { false }
     ): Result<R> {
         val receipts = mutableListOf<R>()
+        fun cancellationRequested(): Boolean = runCatching { isCancelled() }.getOrDefault(true)
         steps.forEachIndexed { index, step ->
             val stepNumber = index + 1
-            if (isCancelled()) return Result(receipts, stepNumber, "SEQUENCE_CANCELLED")
+            if (cancellationRequested()) return Result(receipts, stepNumber, "SEQUENCE_CANCELLED")
             if (requiresApproval(step) && !runCatching {
                     approve(stepNumber, steps.size, step)
                 }.getOrDefault(false)
@@ -33,7 +34,7 @@ internal object SahabDeviceSequenceRunner {
                 return Result(receipts, stepNumber, "STEP_APPROVAL_DECLINED")
             }
 
-            if (isCancelled()) return Result(receipts, stepNumber, "SEQUENCE_CANCELLED")
+            if (cancellationRequested()) return Result(receipts, stepNumber, "SEQUENCE_CANCELLED")
             val fresh = runCatching {
                 verifyFreshContext(stepNumber, steps.size, step)
             }.getOrDefault(false)
@@ -41,14 +42,14 @@ internal object SahabDeviceSequenceRunner {
                 return Result(receipts, stepNumber, "STEP_FRESH_CONTEXT_NOT_VERIFIED")
             }
 
-            if (isCancelled()) return Result(receipts, stepNumber, "SEQUENCE_CANCELLED_BEFORE_DISPATCH")
+            if (cancellationRequested()) return Result(receipts, stepNumber, "SEQUENCE_CANCELLED_BEFORE_DISPATCH")
             val receipt = try {
                 execute(step, fresh)
             } catch (_: Exception) {
                 return Result(receipts, stepNumber, "STEP_EXECUTION_EXCEPTION_OUTCOME_UNKNOWN")
             }
             receipts += receipt
-            if (isCancelled()) {
+            if (cancellationRequested()) {
                 return Result(receipts, stepNumber, "SEQUENCE_CANCELLED_AFTER_STEP_DISPATCH_OUTCOME_RECORDED")
             }
             if (!isSuccessful(receipt)) {
