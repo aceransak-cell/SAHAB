@@ -290,14 +290,21 @@ internal class SahabAgentRuntimeCore(
                 )
             }
         } catch (error: ExecutionException) {
+            val dispatched = context.hasSideEffectBeenDispatched()
+            if (!dispatched) context.cancel()
+            val cancelledBeforeDispatch = !dispatched && error.cause?.message in setOf(
+                "AGENT_EXECUTION_CANCELLED",
+                "AGENT_EXECUTION_INTERRUPTED"
+            )
             val code = when {
-                context.hasSideEffectBeenDispatched() -> "DEVICE_ACTION_OUTCOME_UNKNOWN_AGENT_FAILURE"
-                error.cause?.message == "AGENT_EXECUTION_CANCELLED" -> "AGENT_CANCELLED"
+                dispatched -> "DEVICE_ACTION_OUTCOME_UNKNOWN_AGENT_FAILURE"
+                cancelledBeforeDispatch -> "AGENT_CANCELLED_BEFORE_DISPATCH"
                 error.cause?.message == "AGENT_EXECUTION_DEADLINE_EXCEEDED" -> "EXECUTION_DEADLINE_EXCEEDED"
                 else -> "AGENT_EXECUTION_FAILED"
             }
             ExecutionReceipt(
-                envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
+                envelope.taskId, envelope.correlationId, agentId,
+                if (cancelledBeforeDispatch) SahabAgentTaskState.CANCELLED else SahabAgentTaskState.FAILED,
                 errorCode = code, startedAtMillis = startedAt,
                 finishedAtMillis = System.currentTimeMillis()
             )
