@@ -1,1 +1,1 @@
-one-shot retry after fixing metadata heredoc quoting
+one-shot retry after shell-safe metadata formatting
