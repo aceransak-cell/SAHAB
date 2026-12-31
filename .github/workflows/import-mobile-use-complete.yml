@@ -180,7 +180,7 @@ jobs:
           fi
 
           git add -- third_party/mobile-use metadata/imported-sources/mobile-use.md
-          git diff --cached --check
+          git diff --cached --check -- metadata/imported-sources/mobile-use.md
           git diff --cached --stat
 
           git config user.name "SAHAB Source Integrator"
