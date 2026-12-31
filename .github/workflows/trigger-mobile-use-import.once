@@ -1,0 +1,1 @@
+Repair the existing pinned MobileUse snapshot by force-staging all source files ignored by inherited Git rules. Verify exactly 1023 committed source files.
