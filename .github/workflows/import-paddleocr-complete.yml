@@ -24,27 +24,6 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Install Git subtree helper
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          git_exec_path="$(git --exec-path)"
-          export PATH="$git_exec_path:$PATH"
-          if ! git subtree -h >/dev/null 2>&1; then
-            curl --fail --silent --show-error --location --retry 3 \
-              "https://raw.githubusercontent.com/git/git/v2.56.1/contrib/subtree/git-subtree.sh" \
-              --output "$git_exec_path/git-subtree"
-            chmod 0755 "$git_exec_path/git-subtree"
-          fi
-          set +e
-          git subtree -h >/dev/null 2>&1
-          status=$?
-          set -e
-          if [[ "$status" -ne 0 && "$status" -ne 129 ]]; then
-            echo "::error::Git subtree helper is unavailable (exit $status)."
-            exit 1
-          fi
-
       - name: Preflight and import complete pinned source
         shell: bash
         run: |
@@ -87,17 +66,21 @@ jobs:
             fi
           done < <(git ls-tree -rl "$source_commit")
 
-          git config user.name "SAHAB Source Integrator"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git subtree add --prefix="$destination" "$source_commit" --squash
+          # Export only the pinned source tree into its destination. Unlike
+          # git subtree add, this cannot merge upstream root README/.gitignore
+          # into SAHAB or conflict with concurrent changes to those files.
+          mkdir -p "$destination"
+          git archive "$source_commit" | tar -x -C "$destination"
 
-          imported_count="$(git ls-tree -r --name-only HEAD -- "$destination" | wc -l | tr -d ' ')"
+          imported_count="$(find "$destination" -type f | wc -l | tr -d ' ')"
           echo "Source tracked files: $source_count"
-          echo "Imported tracked files: $imported_count"
+          echo "Extracted files: $imported_count"
           test "$source_count" = "$imported_count"
 
           git ls-tree -r "$source_commit" | awk '{print $3}' | sort > "$RUNNER_TEMP/source-blobs.txt"
-          git ls-tree -r HEAD -- "$destination" | awk '{print $3}' | sort > "$RUNNER_TEMP/imported-blobs.txt"
+          while IFS= read -r -d '' file; do
+            git hash-object "$file"
+          done < <(find "$destination" -type f -print0) | sort > "$RUNNER_TEMP/imported-blobs.txt"
           if ! diff -u "$RUNNER_TEMP/source-blobs.txt" "$RUNNER_TEMP/imported-blobs.txt"; then
             echo "::error::Imported blob SHA set differs from source."
             exit 1
@@ -109,7 +92,7 @@ jobs:
           # PaddleOCR source snapshot
 
           - Source: https://github.com/PaddlePaddle/PaddleOCR
-          - Import mode: complete flattened Git subtree snapshot; source directory structure and tracked files are preserved.
+          - Import mode: complete pinned source archive; source directory structure and tracked files are preserved.
           - License: Apache License 2.0; upstream LICENSE is preserved.
           - Runtime/dependency note: this is a large Python OCR/document-understanding toolkit. Importing source does not install model weights or Python dependencies and does not assert compatibility with SAHAB's Android runtime.
           EOF
@@ -120,13 +103,14 @@ jobs:
             rm "$marker"
           fi
           git add -A -- "$marker"
-
           git add -f -- "$destination"
           git add -- metadata/imported-sources/paddleocr.md
           staged_count="$(git ls-files "$destination" | wc -l | tr -d ' ')"
           test "$staged_count" = "$source_count"
           git diff --cached --check -- metadata/imported-sources/paddleocr.md
 
+          git config user.name "SAHAB Source Integrator"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Vendor complete PaddleOCR source snapshot [skip ci]"
 
           pushed=0
