@@ -53,12 +53,6 @@ internal object AccessibilityOcrTargetMapper {
             ocr.imageWidth <= 0 || ocr.imageHeight <= 0
         ) return null
 
-        val scaleX = metrics.widthPixels.toFloat() / ocr.imageWidth.toFloat()
-        val scaleY = metrics.heightPixels.toFloat() / ocr.imageHeight.toFloat()
-        if (!scaleX.isFinite() || !scaleY.isFinite() || scaleX <= 0f || scaleY <= 0f) {
-            return null
-        }
-
         val minTouch = ceil(24.0 * metrics.density.toDouble()).toLong()
         val clickables = mutableListOf<ClickableNode>()
         var visitedNodes = 0
