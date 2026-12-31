@@ -102,6 +102,28 @@ internal object ArticlePageExtractorScript {
             const text = cleanedText(fallback);
             chosen = {node: fallback, text: text};
           }
+
+          // Mozilla Readability mutates its input document. Always parse a deep
+          // clone so the page shown to the user and its lazy-loading controls stay intact.
+          let readabilityResult = null;
+          try {
+            if (typeof Readability === 'function') {
+              readabilityResult = new Readability(document.cloneNode(true), {
+                charThreshold: 240,
+                maxElemsToParse: 12000
+              }).parse();
+            }
+          } catch (_) {}
+
+          const readabilityText = readabilityResult &&
+            typeof readabilityResult.textContent === 'string'
+              ? readabilityResult.textContent.replace(/\u00a0/g, ' ').trim()
+              : '';
+          const fallbackText = String(chosen.text || '').trim();
+          const readabilityIsPreferred = readabilityText.length >= 240 &&
+            (!fallbackText ||
+              readabilityText.length * 10 >= fallbackText.length * 6);
+
           let loadMoreClicked = false;
           if (chosen.node && chosen.node.querySelectorAll) {
             const moreLabels = [
@@ -126,11 +148,13 @@ internal object ArticlePageExtractorScript {
           }
           const titleNode = chosen.node && chosen.node.querySelector
             ? chosen.node.querySelector('h1') : null;
-          const title = (titleNode && titleNode.innerText) ||
+          const fallbackTitle = (titleNode && titleNode.innerText) ||
             (structuredArticle && structuredArticle.title) ||
             (document.querySelector('meta[property="og:title"]') || {}).content ||
             document.title || 'مقالة بدون عنوان';
-          const text = chosen.text || '';
+          const title = readabilityIsPreferred && readabilityResult.title
+            ? readabilityResult.title
+            : fallbackTitle;
           const paywallSelectors = [
             '[class*="paywall"]','[id*="paywall"]',
             '[data-testid*="paywall"]','[class*="subscription-wall"]'
@@ -151,7 +175,8 @@ internal object ArticlePageExtractorScript {
           );
           return {
             title: String(title).trim(),
-            text: text,
+            readabilityText: readabilityText,
+            fallbackText: fallbackText,
             blocked: Boolean(paywallNode || structuredAccessRestricted),
             loadMoreClicked: loadMoreClicked,
             url: location.href,
