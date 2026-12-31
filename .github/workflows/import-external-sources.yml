@@ -1,0 +1,219 @@
+name: Import External Sources into SAHAB
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: sahab-external-source-import
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout latest SAHAB main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Prepare source list and verify all remotes
+        id: sources
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          git config user.name "SAHAB Source Integrator"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          declare -A SOURCES=(
+            [mobile-use]="MadeAgents/mobile-use"
+            [mobile-agent]="X-PLUG/MobileAgent"
+            [mobi-agent]="IPADS-SAI/MobiAgent"
+            [android-ui-analyser]="The-Wordlab/Android-UI-Analyser"
+            [droidbot]="honeynet/DroidBot"
+            [droidline]="KnifeLemon/Droidline"
+            [paddleocr]="PaddlePaddle/PaddleOCR"
+            [light-ocr]="Magnificent-steiner0/light-ocr"
+            [aperture]="agentsmith-lab/aperture"
+            [opencv]="opencv/opencv"
+            [sherpa-onnx]="k2-fsa/sherpa-onnx"
+            [jarvis]="judejulius/jarvis"
+            [local-assistant]="smoluu/LocalAssistant"
+            [takeout-assistant]="takeoutfm/takeout_assistant"
+            [smartscan-android]="smartscanapp/smartscan-android-lib"
+            [langindex]="vishalcs106/langindex"
+            [semantic-search]="joker4002/SemanticSearchAPP"
+            [offline-rag]="nicolas-raoul/offline-rag-android"
+            [conductor]="conductor-oss/conductor"
+            [suspendo]="suspendo-dev/suspendo"
+            [openwop]="openwop/openwop"
+            [orion]="GtechGovind/orion"
+            [dapr-agents]="dapr/dapr-agents"
+            [llama-cpp]="ggml-org/llama.cpp"
+            [mlc-llm]="mlc-ai/mlc-llm"
+            [android-llm]="Antonius74/android-llm-standalone"
+            [android-world]="google-research/android_world"
+            [appium-uiautomator2]="appium/appium-uiautomator2-driver"
+            [droidagent]="coinse/droidagent"
+          )
+
+          SOURCE_NAMES=(
+            mobile-use mobile-agent mobi-agent android-ui-analyser droidbot
+            droidline paddleocr light-ocr aperture opencv sherpa-onnx jarvis
+            local-assistant takeout-assistant smartscan-android langindex
+            semantic-search offline-rag conductor suspendo openwop orion
+            dapr-agents llama-cpp mlc-llm android-llm android-world
+            appium-uiautomator2 droidagent
+          )
+
+          mkdir -p metadata third_party
+          printf '%s\n' "${SOURCE_NAMES[@]}" > metadata/source-import-order.txt
+
+          : > metadata/source-refs.env
+
+          for name in "${SOURCE_NAMES[@]}"; do
+            repo="${SOURCES[$name]}"
+            url="https://github.com/${repo}.git"
+
+            echo "Verifying ${repo}"
+            refs="$(git ls-remote --symref "$url" HEAD)" || {
+              echo "::error::Unable to access source repository: ${repo}"
+              exit 1
+            }
+
+            branch="$(awk '$1 == "ref:" && $3 == "HEAD" {
+              sub("refs/heads/", "", $2); print $2
+            }' <<< "$refs")"
+            commit="$(awk '$2 == "HEAD" && $1 != "ref:" { print $1 }' <<< "$refs")"
+
+            if [[ -z "$branch" || -z "$commit" ]]; then
+              echo "::error::Could not resolve the default branch and HEAD commit for ${repo}"
+              exit 1
+            fi
+
+            printf '%s\t%s\t%s\n' "$name" "$branch" "$commit" \
+              >> metadata/source-refs.env
+          done
+
+          echo "Verified all ${#SOURCE_NAMES[@]} source repositories before importing."
+
+      - name: Import repositories as pinned Git subtrees
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          IMPORT_BRANCH="integration/external-sources-${GITHUB_RUN_NUMBER}"
+          git switch -c "$IMPORT_BRANCH"
+
+          if [[ ! -f metadata/imported-sources.csv ]]; then
+            printf 'name,repository,default_branch,source_commit,import_method\n' \
+              > metadata/imported-sources.csv
+          fi
+
+          while IFS=$'\t' read -r name branch commit; do
+            [[ -n "$name" ]] || continue
+
+            repo="$(awk -F'=' -v key="$name" '$1 == key { print $2 }' <<'EOF'
+          mobile-use=MadeAgents/mobile-use
+          mobile-agent=X-PLUG/MobileAgent
+          mobi-agent=IPADS-SAI/MobiAgent
+          android-ui-analyser=The-Wordlab/Android-UI-Analyser
+          droidbot=honeynet/DroidBot
+          droidline=KnifeLemon/Droidline
+          paddleocr=PaddlePaddle/PaddleOCR
+          light-ocr=Magnificent-steiner0/light-ocr
+          aperture=agentsmith-lab/aperture
+          opencv=opencv/opencv
+          sherpa-onnx=k2-fsa/sherpa-onnx
+          jarvis=judejulius/jarvis
+          local-assistant=smoluu/LocalAssistant
+          takeout-assistant=takeoutfm/takeout_assistant
+          smartscan-android=smartscanapp/smartscan-android-lib
+          langindex=vishalcs106/langindex
+          semantic-search=joker4002/SemanticSearchAPP
+          offline-rag=nicolas-raoul/offline-rag-android
+          conductor=conductor-oss/conductor
+          suspendo=suspendo-dev/suspendo
+          openwop=openwop/openwop
+          orion=GtechGovind/orion
+          dapr-agents=dapr/dapr-agents
+          llama-cpp=ggml-org/llama.cpp
+          mlc-llm=mlc-ai/mlc-llm
+          android-llm=Antonius74/android-llm-standalone
+          android-world=google-research/android_world
+          appium-uiautomator2=appium/appium-uiautomator2-driver
+          droidagent=coinse/droidagent
+          EOF
+          )"
+
+            if [[ -z "$repo" ]]; then
+              echo "::error::Missing repository mapping for ${name}"
+              exit 1
+            fi
+
+            prefix="third_party/${name}"
+            url="https://github.com/${repo}.git"
+
+            if [[ -e "$prefix" ]]; then
+              if ! grep -Fq "${name},${repo}," metadata/imported-sources.csv; then
+                echo "::error::Path ${prefix} already exists without a matching provenance record; refusing to guess its source revision."
+                exit 1
+              fi
+              echo "Already imported: ${repo}"
+              continue
+            fi
+
+            echo "Importing ${repo} at ${commit}"
+            git subtree add --prefix="$prefix" "$url" "$commit" --squash
+
+            printf '%s,%s,%s,%s,git-subtree-squash\n' \
+              "$name" "$repo" "$branch" "$commit" \
+              >> metadata/imported-sources.csv
+          done < metadata/source-refs.env
+
+          git add metadata
+
+          if git diff --cached --quiet && [[ -z "$(git status --porcelain)" ]]; then
+            echo "No new source repositories were imported."
+            exit 0
+          fi
+
+          git add third_party metadata
+
+          if git diff --cached --quiet && [[ "$(git rev-list --count origin/main..HEAD)" -eq 0 ]]; then
+            echo "No changes to publish."
+            exit 0
+          fi
+
+          git push origin "$IMPORT_BRANCH"
+
+          echo "IMPORT_BRANCH=$IMPORT_BRANCH" >> "$GITHUB_ENV"
+
+      - name: Open reviewable pull request
+        if: env.IMPORT_BRANCH != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base main \
+            --head "$IMPORT_BRANCH" \
+            --title "Import external engineering sources into SAHAB" \
+            --body "## Summary
+          - Imports the configured external repositories under `third_party/` as pinned Git subtrees.
+          - Records source repository, default branch, and exact source commit in `metadata/imported-sources.csv`.
+          - Keeps this change on a dedicated integration branch for review; it does not push directly to `main`.
+
+          ## Important
+          This vendors source trees; it does not automatically integrate their capabilities into SAHAB runtime modules. Review repository size, licenses, Git LFS pointers, build compatibility, and each source before merging.
+
+          No build, test, or validation workflow is triggered by this workflow."
