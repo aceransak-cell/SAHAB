@@ -9,8 +9,6 @@ class SahabVisionAgentTest {
             SahabAgentTaskKind.SCREEN_UNDERSTANDING,
             SahabAgentOrchestrator.classify("حلل الشاشة الحالية")
         )
-        assertEquals(
-        )
     }
 
     @Test fun externalImageRequestsRemainDistinctFromLiveScreenRequests() {
@@ -39,7 +37,7 @@ class SahabVisionAgentTest {
         assertFalse(SahabVisionAgentPolicy.sameGeneration(12L, -1L))
     }
 
-    @Test fun imageUnderstandingRouteRequiresFreshContext() {
+    @Test fun screenUnderstandingRouteRequiresFreshContext() {
         val route = SahabAgentOrchestrator.route(
             SahabAgentTask(SahabAgentTaskKind.SCREEN_UNDERSTANDING, "حلل الشاشة")
         )
