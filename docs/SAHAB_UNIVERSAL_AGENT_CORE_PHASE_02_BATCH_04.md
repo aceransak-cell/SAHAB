@@ -87,7 +87,7 @@ The matcher:
 - Rejects near-tied candidates across different windows (score margin < 0.12).
 - Rejects near-identical same-window candidates when score margin < 0.025 and area ratio >= 0.85.
 - Checks the best alternative from another window independently of same-window ranking, so a same-window second-place candidate cannot hide a close alternative in a third window.
-- Returns both element ID and window ID. Fused Accessibility identities are namespaced as `<windowId>/<elementId>`, because each separately captured window may reuse local IDs such as `n0.1`.
+- Returns both element ID and window ID. Fused Accessibility identities are namespaced as `<windowId>/<elementId>`, because each separately captured window may reuse local IDs such as `n0.1`. Visual-to-Accessibility grounding uses IoU >= 0.35, not smaller-box coverage, so a broad detector region cannot arbitrarily select one of several contained controls.
 - Bounds examined Accessibility elements to 2,500 and edit-distance text comparisons to 128 characters.
 
 Fusion:
@@ -106,7 +106,7 @@ Fusion:
 - Matcher TDD RED: the new tests first failed with unresolved matcher symbols. A later regression test for a near-tied third-window candidate failed against the earlier matcher.
 - Matcher TDD GREEN: standalone Kotlin/JDK harness mirrored **8 focused cases: 8 passed, 0 failed**.
 - Fusion TDD RED: **4 focused integration cases failed** against the prior fusion behavior. The additional-lines-in-one-container regression also failed before its fix.
-- Fusion TDD GREEN: standalone Kotlin/JDK harness mirrored **10 focused cases: 10 passed, 0 failed**.
+- Fusion TDD GREEN: standalone Kotlin/JDK harness mirrored **11 focused cases: 11 passed, 0 failed**.
 - Harnesses use lightweight local domain/JUnit stubs; they are not the repository's Gradle/JUnit test suite.
 - Gradle is unavailable and `ANDROID_HOME` / `ANDROID_SDK_ROOT` are unset, so official Gradle unit tests could not run.
 - No build, lint, APK, GitHub Actions, installation, or device check was run.
