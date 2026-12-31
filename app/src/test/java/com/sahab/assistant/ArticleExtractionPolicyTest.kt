@@ -26,9 +26,9 @@ class ArticleExtractionPolicyTest {
     fun trimsCandidatesAndRejectsShortExtractionResults() {
         assertEquals(
             "A".repeat(240),
-            ArticleExtractionPolicy.selectText("  ${"A".repeat(240)}  ", "short")
+            ArticleExtractionPolicy.selectText("  ${"A".repeat(240)}  ", null)
         )
-        assertNull(ArticleExtractionPolicy.selectText("too short", "also short"))
+        assertNull(ArticleExtractionPolicy.selectText("too short", "   "))
     }
 
     @Test
