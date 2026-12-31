@@ -1,0 +1,40 @@
+{
+  "name": "android-ui-analyser",
+  "version": "0.74.0",
+  "description": "Use AuA to inspect, operate and test Android, iOS, Mac and web interfaces.",
+  "author": {
+    "name": "Eiliya",
+    "url": "https://github.com/eiliyaabedini"
+  },
+  "homepage": "https://github.com/The-Wordlab/Android-UI-Analyser#readme",
+  "repository": "https://github.com/The-Wordlab/Android-UI-Analyser",
+  "license": "MIT AND LicenseRef-Gemma-Terms-of-Use",
+  "keywords": [
+    "android",
+    "ui-testing",
+    "accessibility",
+    "mcp",
+    "automation"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "AuA",
+    "shortDescription": "Test Android, iOS, Mac and web interfaces with AuA",
+    "longDescription": "AuA gives Codex labeled controls and fresh results after each action. Verify a change, reuse a saved flow or collect test evidence.",
+    "developerName": "Eiliya",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/The-Wordlab/Android-UI-Analyser",
+    "defaultPrompt": [
+      "Use AuA to inspect the current screen.",
+      "Use AuA to verify this browser flow.",
+      "Use AuA to test this app and show what changed."
+    ],
+    "brandColor": "#65A30D"
+  }
+}
