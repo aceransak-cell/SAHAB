@@ -28,6 +28,20 @@ class SahabAgentOrchestratorTest {
         ))
     }
 
+    @Test fun spokenResearchPhrasesRouteToResearchSpecialist() {
+        listOf("ابحث عن أحدث تطورات الذكاء الاصطناعي", "أريد مصادر عن بطاريات الحالة الصلبة")
+            .forEach { request ->
+                assertEquals(SahabAgentTaskKind.WEB_RESEARCH, SahabAgentOrchestrator.classify(request))
+            }
+    }
+
+    @Test fun spokenContentRequestsRouteToContentSpecialist() {
+        assertEquals(
+            SahabAgentTaskKind.CONTENT_PRODUCTION,
+            SahabAgentOrchestrator.classify("أنشئ محتوى فيديو عن الطاقة الشمسية")
+        )
+    }
+
     @Test fun modelResultNeverAuthorizesAndroidAction() {
         val result = SahabAgentResult(SahabAgentId.DEVICE, SahabAgentOutcome.COMPLETED, "done")
         assertFalse(SahabAgentSafetyBoundary.mayExecuteAndroidAction(result))
