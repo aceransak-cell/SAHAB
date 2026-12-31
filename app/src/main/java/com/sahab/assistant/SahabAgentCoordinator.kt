@@ -154,28 +154,31 @@ internal class SahabAgentCoordinator(context: Context) {
             )
         }
 
-        val plans = mutableListOf<Plan>()
-        validation.requests.forEachIndexed { index, request ->
+        val planning = SahabDeviceSequencePlanner.prepareAll(
+            inputs = validation.requests,
+            isCancelled = isCancelled
+        ) { request, _, _ ->
             when (val result = plan(request, target, nowMillis)) {
-                is PlanningResult.Rejected -> return SequenceReceipt(
-                    totalSteps = validation.requests.size,
-                    receipts = emptyList(),
-                    stoppedAtStep = index + 1,
-                    stopReason = "STEP_${index + 1}_PLAN_REJECTED: ${result.reason}"
-                )
+                is PlanningResult.Rejected ->
+                    SahabDeviceSequencePlanner.StepPlan.Rejected(result.reason)
                 is PlanningResult.Ready -> {
                     if (result.plan.envelope.task.kind != SahabAgentTaskKind.DEVICE_TASK) {
-                        return SequenceReceipt(
-                            totalSteps = validation.requests.size,
-                            receipts = emptyList(),
-                            stoppedAtStep = index + 1,
-                            stopReason = "NON_DEVICE_STEP_REJECTED"
-                        )
+                        SahabDeviceSequencePlanner.StepPlan.Rejected("NON_DEVICE_STEP_REJECTED")
+                    } else {
+                        SahabDeviceSequencePlanner.StepPlan.Ready(result.plan)
                     }
-                    plans += result.plan
                 }
             }
         }
+        if (!planning.ready) {
+            return SequenceReceipt(
+                totalSteps = validation.requests.size,
+                receipts = emptyList(),
+                stoppedAtStep = planning.stoppedAtStep,
+                stopReason = planning.stopReason
+            )
+        }
+        val plans = planning.plans
 
         val sequence = SahabDeviceSequenceRunner.run(
             steps = plans,
