@@ -10,7 +10,8 @@ internal data class SahabAgentTask(
     val kind: SahabAgentTaskKind,
     val objective: String,
     val target: String? = null,
-    val requestedAtMillis: Long = System.currentTimeMillis()
+    val requestedAtMillis: Long = System.currentTimeMillis(),
+    val upstreamEvidence: List<SahabAgentEvidence> = emptyList()
 )
 internal data class SahabAgentEvidence(
     val sourceId: String,
