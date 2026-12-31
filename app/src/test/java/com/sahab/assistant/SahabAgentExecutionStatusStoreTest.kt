@@ -91,6 +91,31 @@ class SahabAgentExecutionStatusStoreTest {
         assertEquals(listOf(0, 1), observedSizes)
     }
 
+
+    @Test fun queueRecoveryDoesNotOverwriteAnAlreadyPersistedFinalReceipt() {
+        SahabAgentExecutionStatusStore.clearForTests()
+        val taskId = "9f5f4b52-2f4d-4c0a-a4a1-84e6e3d8d1c4"
+        SahabAgentExecutionStatusStore.record(
+            SahabAgentRuntimeCore.ExecutionReceipt(
+                taskId = taskId,
+                correlationId = "corr-final",
+                agentId = SahabAgentId.RESEARCH,
+                state = SahabAgentTaskState.SUCCEEDED,
+                startedAtMillis = 100L,
+                finishedAtMillis = 200L
+            )
+        )
+
+        SahabAgentExecutionStatusStore.recordRecoveredQueueTask(
+            taskId = taskId,
+            state = "FAILED",
+            startedAtMillis = 50L,
+            finishedAtMillis = 300L
+        )
+
+        assertEquals("SUCCEEDED", SahabAgentExecutionStatusStore.snapshot().single().state)
+    }
+
     @Test fun sequenceStatusRetainsStepOutcomesWithoutPayloads() {
         SahabAgentExecutionStatusStore.clearForTests()
         val first = SahabAgentRuntimeCore.ExecutionReceipt(
