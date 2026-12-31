@@ -254,7 +254,11 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
                     )
                 )
             }
-            Thread.sleep(APP_LAUNCH_POLL_MS)
+            try {
+                Thread.sleep(APP_LAUNCH_POLL_MS)
+            } catch (_: InterruptedException) {
+                // The app launch was already sent; keep the bounded foreground check alive.
+            }
         }
         return SahabAgentResult(
             id, SahabAgentOutcome.NEEDS_USER_INPUT,
@@ -424,8 +428,13 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
         val deadline = System.currentTimeMillis() + PREFLIGHT_TIMEOUT_MS
         while (System.currentTimeMillis() < deadline) {
             context.ensureActive()
-            if (latch.await(POLL_INTERVAL_MS, TimeUnit.MILLISECONDS)) {
-                return result.get()?.getOrNull()
+            try {
+                if (latch.await(POLL_INTERVAL_MS, TimeUnit.MILLISECONDS)) {
+                    return result.get()?.getOrNull()
+                }
+            } catch (_: InterruptedException) {
+                if (!context.hasSideEffectBeenDispatched()) throw
+                // A main-thread launch may already have happened; collect its result.
             }
         }
         context.ensureActive()
