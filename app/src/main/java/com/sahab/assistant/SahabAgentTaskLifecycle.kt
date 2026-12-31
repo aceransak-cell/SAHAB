@@ -1,6 +1,6 @@
 package com.sahab.assistant
 
-/** Runtime-neutral lifecycle states; persistence is supplied by a later queue layer. */
+/** Shared lifecycle rules for in-memory execution and the encrypted durable task queue. */
 internal enum class SahabAgentTaskState {
     CREATED, QUEUED, PLANNED, WAITING_FOR_APPROVAL, RUNNING, NEEDS_USER_INPUT,
     SUCCEEDED, FAILED, BLOCKED, CANCELLED, EXPIRED, REJECTED
