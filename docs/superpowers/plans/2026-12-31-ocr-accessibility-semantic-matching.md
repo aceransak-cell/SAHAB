@@ -26,6 +26,7 @@
 - A near-tied alternative in a third window must be detected even when a same-window candidate ranks second.
 - Multiple OCR lines inside one large container must not silently disappear after one line is matched.
 - Missing window descriptors must fail closed for OCR-to-Accessibility association without removing existing non-OCR Accessibility evidence.
+- Reused local element IDs across windows must be namespaced; broad visual regions containing several controls must not ground to the first element.
 
 ---
 
@@ -57,7 +58,7 @@
 - [x] Write integration tests for matching text, mismatched text, foreign/inactive windows, indistinguishable active windows, and preserving additional OCR lines in one container.
 - [x] Verify RED against the prior fusion implementation: 4/4 failed; the additional-line regression failed before its fix.
 - [x] Integrate strict window filtering and exact element-ID association.
-- [x] Verify GREEN with standalone Kotlin/JDK harness: 5/5 mirrored cases.
+- [x] Verify GREEN with standalone Kotlin/JDK harness: 10/10 mirrored cases.
 
 ### Task 3: Document and review
 
