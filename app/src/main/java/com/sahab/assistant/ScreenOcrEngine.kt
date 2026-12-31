@@ -18,6 +18,8 @@ object ScreenOcrEngine {
             callback(OcrResult("", emptyList(), 0, "صورة OCR غير صالحة"))
             return
         }
+        val sourceWidth = bitmap.width
+        val sourceHeight = bitmap.height
         val latinCopy = runCatching {
             bitmap.copy(Bitmap.Config.ARGB_8888, false)
         }.getOrNull()
@@ -36,7 +38,7 @@ object ScreenOcrEngine {
             val merged = synchronized(lock) {
                 if (completed || latinResult == null || multilingualResult == null) return
                 completed = true
-                combine(multilingualResult!!, latinResult!!)
+                combine(multilingualResult!!, latinResult!!, sourceWidth, sourceHeight)
             }
             callback(merged)
         }
@@ -52,11 +54,21 @@ object ScreenOcrEngine {
         }
     }
 
-    private fun combine(multilingual: OcrResult, latin: OcrResult): OcrResult {
+    private fun combine(
+        multilingual: OcrResult,
+        latin: OcrResult,
+        sourceWidth: Int,
+        sourceHeight: Int
+    ): OcrResult {
         val successful = listOf(multilingual, latin).filter { it.failureMessage == null }
         val words = successful.flatMap { it.words }
             .asSequence()
-            .filter { it.hasUsableGeometry }
+            .filter { word ->
+                val bounds = word.bounds
+                word.hasUsableGeometry && bounds.left >= 0 && bounds.top >= 0 &&
+                    bounds.right <= sourceWidth && bounds.bottom <= sourceHeight &&
+                    word.confidence.isFinite() && word.confidence in 0f..100f
+            }
             .distinctBy { word ->
                 listOf(
                     word.text.trim().lowercase(),
@@ -82,8 +94,8 @@ object ScreenOcrEngine {
             failureMessage = if (successful.isEmpty() && failures.isNotEmpty()) {
                 failures.joinToString("; ")
             } else null,
-            imageWidth = maxOf(multilingual.imageWidth, latin.imageWidth),
-            imageHeight = maxOf(multilingual.imageHeight, latin.imageHeight)
+            imageWidth = sourceWidth,
+            imageHeight = sourceHeight
         )
     }
 }
