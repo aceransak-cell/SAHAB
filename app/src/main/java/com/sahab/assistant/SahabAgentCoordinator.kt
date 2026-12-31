@@ -209,7 +209,7 @@ internal class SahabAgentCoordinator(context: Context) {
                 executionId = sequenceId,
                 kind = "DEVICE_SEQUENCE",
                 startedAtMillis = nowMillis.coerceAtLeast(0L),
-                sideEffectRisk = true
+                sideEffectRisk = false
             )
         ) {
             return SequenceReceipt(
@@ -229,12 +229,24 @@ internal class SahabAgentCoordinator(context: Context) {
                 approve = approveStep,
                 verifyFreshContext = verifyFreshContext,
                 execute = { stepPlan, fresh ->
-                    execute(
-                        plan = stepPlan,
-                        executor = executor,
-                        approvalGranted = stepPlan.requiresApproval,
-                        freshContextVerified = fresh
-                    )
+                    if (!SahabAgentExecutionStatusStore.markSideEffectRisk(sequenceId)) {
+                        SahabAgentRuntimeCore.ExecutionReceipt(
+                            stepPlan.envelope.taskId,
+                            stepPlan.envelope.correlationId,
+                            stepPlan.specialist,
+                            SahabAgentTaskState.REJECTED,
+                            errorCode = "EXECUTION_STATUS_PERSIST_FAILED",
+                            startedAtMillis = nowMillis,
+                            finishedAtMillis = System.currentTimeMillis()
+                        )
+                    } else {
+                        execute(
+                            plan = stepPlan,
+                            executor = executor,
+                            approvalGranted = stepPlan.requiresApproval,
+                            freshContextVerified = fresh
+                        )
+                    }
                 },
                 isSuccessful = { it.state == SahabAgentTaskState.SUCCEEDED },
                 failureReason = { it.errorCode },
