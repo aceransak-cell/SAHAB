@@ -31,10 +31,41 @@ internal data class SahabAgentCapability(
     val backingSystems: List<String>
 ) { internal enum class State { AVAILABLE, PARTIAL, PLANNED } }
 
+/**
+ * Cooperative cancellation and deadline context passed to every executable agent.
+ * Agents must call ensureActive before and after blocking or expensive operations.
+ */
+internal class SahabAgentExecutionContext(
+    val taskId: String,
+    val correlationId: String,
+    val deadlineAtMillis: Long,
+    private val clock: () -> Long = System::currentTimeMillis
+) {
+    private val cancelled = AtomicBoolean(false)
+
+    fun cancel() { cancelled.set(true) }
+
+    fun isCancelled(): Boolean = cancelled.get()
+
+    fun ensureActive() {
+        check(!cancelled.get()) { "AGENT_EXECUTION_CANCELLED" }
+        check(!Thread.currentThread().isInterrupted) { "AGENT_EXECUTION_INTERRUPTED" }
+        check(clock() < deadlineAtMillis) { "AGENT_EXECUTION_DEADLINE_EXCEEDED" }
+    }
+}
+
 internal interface SahabAgent {
     val id: SahabAgentId
     fun supports(kind: SahabAgentTaskKind): Boolean
     fun describe(task: SahabAgentTask): SahabAgentResult
+
+    /** Existing descriptive agents remain source-compatible but cannot execute until adapted. */
+    fun execute(task: SahabAgentTask, context: SahabAgentExecutionContext): SahabAgentResult =
+        SahabAgentResult(
+            agentId = id,
+            outcome = SahabAgentOutcome.UNSUPPORTED,
+            summary = "No executable adapter is registered for this agent."
+        )
 }
 
 /** Model output is never an authorization token for Android side effects. */
