@@ -80,7 +80,7 @@ The upstream test harness and package metadata were inspected. The upstream test
 - Adapted: SAHAB consumes only the parser's plain-text result. The returned HTML is never rendered.
 - Preserved: SAHAB's legacy semantic-container and JSON-LD extraction, lazy-load/read-more handling, page-stability checks, and subscription/access restriction checks.
 - Added: a deterministic Kotlin selection policy. Readability is preferred when it yields at least 240 characters and retains at least 60% of the legacy semantic candidate; otherwise the legacy extraction is used.
-- Bounded: Readability is configured with `maxElemsToParse: 12000`; parser exceptions fall back to the existing extractor.
+- Bounded: Readability is configured with `maxElemsToParse: 12000`; parser exceptions or bootstrap failures fall back to the existing extractor.
 - Excluded: the upstream Node.js/jsdom test runtime and npm dependencies; they are not added to the Android application.
 
 ## Tests added
@@ -90,7 +90,7 @@ The upstream test harness and package metadata were inspected. The upstream test
 
 ## Verification status
 
-- A standalone Kotlin smoke harness was run with the available Kotlin compiler and passed 9 assertions covering the geometry and extraction-selection policies.
+- A standalone Kotlin harness compiled the two pure production policies and ran all 9 newly added test methods with lightweight JUnit-compatible assertion stubs; all 9 passed. This is not a Gradle/Android test run.
 - The repository's Gradle unit tests were **not run**: this execution environment has no Gradle installation or Android SDK, and cannot resolve GitHub to clone the working tree. The user authorized targeted unit tests, but the required project test runner is unavailable here.
 - The new JUnit test files were added before their production helpers, but a true Gradle RED→GREEN cycle could not be observed in this environment.
 - No Android build, lint, APK build, GitHub Actions run, installation, or device test was run.
