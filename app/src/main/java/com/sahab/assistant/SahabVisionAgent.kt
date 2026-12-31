@@ -60,7 +60,7 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
         }
 
         context.ensureActive()
-        val bitmap = captureScreenshot(context)
+        val bitmap = captureScreenshot(context, snapshot)
         val capturedImageWidth = bitmap?.width ?: snapshot.screenWidth
         val capturedImageHeight = bitmap?.height ?: snapshot.screenHeight
         var bitmapOwnershipTransferred = false
@@ -149,13 +149,16 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
         }
     }
 
-    private fun captureScreenshot(context: SahabAgentExecutionContext): Bitmap? {
+    private fun captureScreenshot(
+        context: SahabAgentExecutionContext,
+        snapshot: ScreenSemanticSnapshot
+    ): Bitmap? {
         val latch = CountDownLatch(1)
         val result = AtomicReference<Bitmap?>()
         val lock = Any()
         var waitExpired = false
         val accepted = SahabAccessibilityService.captureCurrentScreenBitmap(
-            windowId = SahabAccessibilityService.captureCurrentSemanticSnapshot()?.windows?.firstOrNull()?.id
+            windowId = snapshot.windows.firstOrNull()?.id
         ) { bitmap ->
             synchronized(lock) {
                 if (waitExpired) bitmap?.recycle() else result.set(bitmap)
