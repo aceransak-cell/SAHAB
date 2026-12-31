@@ -172,6 +172,119 @@ internal class AgentDashboardActivity : Activity() {
                 }
             }
         })
+        content.addView(label("تنفيذ سلسلة مهام الجهاز", 18f))
+        content.addView(label(
+            "اكتب من خطوتين إلى خمس خطوات صريحة، كل خطوة في سطر مستقل. ستظهر موافقة منفصلة لكل خطوة، ويُعاد فحص سياق الشاشة قبل تنفيذها. تتوقف السلسلة عند أول خطوة غير ناجحة.",
+            12f
+        ))
+        val deviceSequenceInput = EditText(this).apply {
+            hint = "مثال:\nافتح تطبيق الإعدادات\nارجع للخلف"
+            minLines = 3
+            maxLines = 5
+            textSize = 13f
+            setSingleLine(false)
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(deviceSequenceInput)
+        content.addView(Button(this).apply {
+            text = "مراجعة وتنفيذ سلسلة الخطوات"
+            setOnClickListener {
+                val requests = deviceSequenceInput.text.toString()
+                    .lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+                val validation = SahabAgentSequencePolicy.validate(requests)
+                if (validation.errorCode != null) {
+                    output.text = "السلسلة غير صالحة: " + validation.errorCode +
+                        "\nاستخدم من خطوتين إلى خمس خطوات جهاز واضحة، كل خطوة في سطر."
+                    return@setOnClickListener
+                }
+
+                isEnabled = false
+                output.text = "جارٍ تخطيط جميع الخطوات قبل تنفيذ أي إجراء…"
+                worker.execute {
+                    val receipt = runCatching {
+                        agentCoordinator.executeDeviceSequence(
+                            requests = validation.requests,
+                            executor = agentExecutor,
+                            approveStep = { stepIndex, totalSteps, plan ->
+                                val decision = java.util.concurrent.atomic.AtomicBoolean(false)
+                                val latch = java.util.concurrent.CountDownLatch(1)
+                                runOnUiThread {
+                                    if (isFinishing || isDestroyed) {
+                                        latch.countDown()
+                                    } else {
+                                        AlertDialog.Builder(this@AgentDashboardActivity)
+                                            .setTitle("موافقة الخطوة $stepIndex من $totalSteps")
+                                            .setMessage(
+                                                plan.description.summary +
+                                                    "\n\nالطلب الصريح:\n" + plan.envelope.task.objective +
+                                                    "\n\nلن تُنفذ الخطوات التالية إلا بعد نجاح هذه الخطوة."
+                                            )
+                                            .setNegativeButton("إلغاء السلسلة") { _, _ ->
+                                                decision.set(false)
+                                                latch.countDown()
+                                            }
+                                            .setPositiveButton("موافقة على هذه الخطوة") { _, _ ->
+                                                decision.set(true)
+                                                latch.countDown()
+                                            }
+                                            .setOnCancelListener { latch.countDown() }
+                                            .show()
+                                    }
+                                }
+                                latch.await(45, java.util.concurrent.TimeUnit.SECONDS) &&
+                                    decision.get()
+                            },
+                            verifyFreshContext = { _, _, _ ->
+                                val fresh = java.util.concurrent.atomic.AtomicBoolean(false)
+                                val latch = java.util.concurrent.CountDownLatch(1)
+                                runOnUiThread {
+                                    fresh.set(
+                                        !isFinishing && !isDestroyed &&
+                                            SahabAccessibilityService.isEnabled() &&
+                                            !SahabAccessibilityService.currentPackage().isNullOrBlank() &&
+                                            SahabAccessibilityService.currentInteractionGeneration() >= 0L
+                                    )
+                                    latch.countDown()
+                                }
+                                latch.await(10, java.util.concurrent.TimeUnit.SECONDS) && fresh.get()
+                            }
+                        )
+                    }
+                    runOnUiThread {
+                        isEnabled = true
+                        output.text = receipt.fold(
+                            { result ->
+                                buildString {
+                                    append("نتيجة سلسلة المهام").appendLine()
+                                    append("الخطوات: ").append(result.receipts.size)
+                                        .append("/").append(result.totalSteps).appendLine()
+                                    append("الحالة: ").append(
+                                        if (result.completed) "اكتملت جميع الخطوات" else "توقفت السلسلة"
+                                    ).appendLine()
+                                    result.stoppedAtStep?.let {
+                                        append("توقفت عند الخطوة: ").append(it).appendLine()
+                                    }
+                                    result.stopReason?.let {
+                                        append("السبب: ").append(it).appendLine()
+                                    }
+                                    result.receipts.forEachIndexed { index, step ->
+                                        appendLine()
+                                        append("الخطوة ").append(index + 1).append(": ")
+                                            .append(step.state)
+                                        step.errorCode?.let { append(" — ").append(it) }
+                                    }
+                                }
+                            },
+                            { error ->
+                                "تعذر تنفيذ سلسلة المهام: " + (error.message ?: "خطأ غير معروف")
+                            }
+                        )
+                    }
+                }
+            }
+        })
+
         content.addView(Button(this).apply {
             text = "حفظ الخطة في الطابور المشفر"
             setOnClickListener {
