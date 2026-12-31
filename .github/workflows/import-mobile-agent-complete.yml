@@ -87,6 +87,9 @@ jobs:
             fi
           done < <(git ls-tree -rl "$source_commit")
 
+          git config user.name "SAHAB Source Integrator"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git subtree add --prefix="$destination" "$source_commit" --squash
 
           imported_count="$(git ls-tree -r --name-only HEAD -- "$destination" | wc -l | tr -d ' ')"
