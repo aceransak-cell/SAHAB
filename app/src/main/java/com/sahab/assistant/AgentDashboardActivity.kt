@@ -130,8 +130,12 @@ internal class AgentDashboardActivity : Activity() {
                                 plan = plan,
                                 executor = agentExecutor,
                                 approvalGranted = approved,
-                                freshContextVerified = plan.envelope.task.kind == SahabAgentTaskKind.SCREEN_UNDERSTANDING &&
-                                    SahabAccessibilityService.isEnabled()
+                                freshContextVerified = plan.envelope.task.kind in setOf(
+                                    SahabAgentTaskKind.SCREEN_UNDERSTANDING,
+                                    SahabAgentTaskKind.DEVICE_TASK
+                                ) && SahabAccessibilityService.isEnabled() &&
+                                    !SahabAccessibilityService.currentPackage().isNullOrBlank() &&
+                                    SahabAccessibilityService.currentInteractionGeneration() >= 0L
                             )
                             runOnUiThread {
                                 output.text = buildString {
