@@ -74,7 +74,10 @@ class SahabDeviceSequenceRunnerTest {
         requiresFreshContext = { it.freshRequired },
         approve = { index, _, _ -> approve(index) },
         verifyFreshContext = { index, _, _ -> fresh(index) },
-        execute = { _, _ -> execute(executed.size + 1) },
+        execute = { _, _ ->
+            executed += executed.size + 1
+            execute(executed.size)
+        },
         isSuccessful = { it.successful },
         failureReason = { it.error }
     )
@@ -126,6 +129,24 @@ class SahabDeviceSequenceRunnerTest {
         assertTrue(executed.isEmpty())
         assertEquals(1, result.stoppedAtStep)
         assertEquals("STEP_APPROVAL_DECLINED", result.stopReason)
+    }
+
+    @Test fun freshContextCallbackExceptionFailsClosed() {
+        executed.clear()
+        val result = SahabDeviceSequenceRunner.run(
+            steps = steps,
+            requiresApproval = { it.approvalRequired },
+            requiresFreshContext = { it.freshRequired },
+            approve = { _, _, _ -> true },
+            verifyFreshContext = { _, _, _ -> throw IllegalStateException("context unavailable") },
+            execute = { _, _ -> executed += 1; Receipt(true) },
+            isSuccessful = { it.successful },
+            failureReason = { it.error }
+        )
+        assertTrue(result.receipts.isEmpty())
+        assertTrue(executed.isEmpty())
+        assertEquals(1, result.stoppedAtStep)
+        assertEquals("STEP_FRESH_CONTEXT_NOT_VERIFIED", result.stopReason)
     }
 
     @Test fun successfulSequenceExecutesEveryStepInOrder() {
