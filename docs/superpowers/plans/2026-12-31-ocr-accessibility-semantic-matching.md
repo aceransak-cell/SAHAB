@@ -44,7 +44,7 @@
 - [x] Write tests for Arabic normalization, text mismatch, distant geometry, foreign/inactive windows, cross-window ambiguity, password/invisible/unknown-window nodes, confidence/invalid geometry, and a near-tied third-window candidate.
 - [x] Verify RED before implementation (unresolved matcher; later ambiguity regression failed against the earlier matcher).
 - [x] Implement bounded candidate filtering, normalized text similarity, geometry coverage, and ambiguity rejection.
-- [x] Verify GREEN with the standalone Kotlin/JDK harness: 8/8 mirrored cases.
+- [x] Verify GREEN with the standalone Kotlin/JDK harness: 9/9 mirrored cases.
 
 ### Task 2: Integrate matching into perception fusion
 
@@ -59,7 +59,7 @@
 - [x] Write integration tests for matching text, mismatched text, foreign/inactive windows, indistinguishable active windows, same-window ambiguity, broad visual regions, window-qualified IDs, malformed OCR geometry, missing window descriptors, and preserving additional OCR lines in one container.
 - [x] Verify RED against the prior fusion implementation: the initial 4/4 integration cases failed; subsequent regressions for additional lines, window identity, broad regions, and malformed OCR also failed before their respective fixes.
 - [x] Integrate strict window filtering and exact element-ID association.
-- [x] Verify GREEN with standalone Kotlin/JDK harness: 10/10 mirrored cases.
+- [x] Verify GREEN with standalone Kotlin/JDK harness: 11/11 mirrored cases.
 
 ### Task 3: Document and review
 
@@ -75,7 +75,7 @@
 
 - Local compiler: Kotlin 1.9.0, JRE 21.
 - Gradle and Android SDK are unavailable in this environment.
-- Standalone matcher harness: 8 passed, 0 failed.
+- Standalone matcher harness: 9 passed, 0 failed.
 - Standalone fusion harness: 11 passed, 0 failed.
 - These harnesses use lightweight local domain/JUnit stubs and mirror the focused test cases; they are not the repository's Gradle/JUnit suite.
 - No Android build, lint, APK, GitHub Actions, installation, or device validation.
