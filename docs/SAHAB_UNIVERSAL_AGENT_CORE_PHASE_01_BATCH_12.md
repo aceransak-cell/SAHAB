@@ -46,7 +46,8 @@ payloads or replaying a possibly dispatched device action.
   without dispatch.
 - On process initialization, abandoned RUNNING markers with side-effect-risk
   become `OUTCOME_UNKNOWN`; other abandoned work becomes `INTERRUPTED`.
-- Device sequence exceptions after the side-effect boundary are reported as
+- Device sequence exceptions before the side-effect boundary are reported as
+  `INTERRUPTED`; exceptions after the boundary are reported as
   `OUTCOME_UNKNOWN`, not as a confirmed failure.
 - Existing encrypted queue RUNNING records are recovered on dashboard startup
   from the existing worker thread. Recovery remains terminal and never retries.
