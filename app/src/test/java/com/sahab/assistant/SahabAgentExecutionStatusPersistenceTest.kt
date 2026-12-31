@@ -74,6 +74,21 @@ class SahabAgentExecutionStatusPersistenceTest {
         assertFalse(store.save(listOf(entry().copy(state = "UNKNOWN_STATE"))))
     }
 
+
+    @Test fun recoveredOutcomeSurvivesASecondProcessLoad() = withPersistence { store, _ ->
+        assertTrue(store.save(listOf(entry())))
+        val recovered = SahabAgentExecutionStatusPersistence.recoverAbandonedEntries(
+            store.load(),
+            nowMillis = 900L
+        )
+        assertEquals("OUTCOME_UNKNOWN", recovered.single().state)
+        assertTrue(store.save(recovered))
+
+        val afterRestart = store.load()
+        assertEquals("OUTCOME_UNKNOWN", afterRestart.single().state)
+        assertEquals("PROCESS_DIED_DURING_EXECUTION", afterRestart.single().errorCode)
+    }
+
     @Test fun abandonedDeviceWorkBecomesUnknownAndNonDeviceWorkInterrupted() {
         val device = entry()
         val nonDevice = entry(
