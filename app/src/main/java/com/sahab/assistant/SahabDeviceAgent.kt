@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicReference
  * This adapter composes SAHAB's verified Accessibility entry points; it never
  * interprets model-generated action payloads or retries ambiguous dispatches.
  */
-internal class SahabDeviceAgent(private val appContext: android.content.Context) : SahabAgent {
+internal class SahabDeviceAgent(private val appContext: android.content.Context? = null) : SahabAgent {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private data class AppLaunchAttempt(
@@ -38,7 +38,8 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context)
 
     override fun describe(task: SahabAgentTask): SahabAgentResult {
         val parsed = VoiceCommandParser.parseWithResult(task.objective)
-        if (!SahabDeviceAgentPolicy.isSupported(parsed)) {
+        val installedAppName = explicitInstalledAppName(task.objective)
+        if (!SahabDeviceAgentPolicy.isSupported(parsed) && installedAppName == null) {
             return SahabAgentResult(
                 id, SahabAgentOutcome.UNSUPPORTED,
                 "الأوامر المتاحة حالياً: الضغط على عنصر مسمى غير حساس، الضغط المطول عليه، السحب بين عنصرين مسميين، التمرير، والتنقل النظامي. لا تُقبل الأهداف المرقمة أو المرجعية أو العمليات الحساسة."
@@ -71,15 +72,16 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context)
         if (!SahabAccessibilityService.isEnabled()) return needsService()
 
         val parsed = VoiceCommandParser.parseWithResult(task.objective)
-        if (!SahabDeviceAgentPolicy.isSupported(parsed)) {
+        val installedAppName = explicitInstalledAppName(task.objective)
+        if (!SahabDeviceAgentPolicy.isSupported(parsed) && installedAppName == null) {
             return SahabAgentResult(
                 id, SahabAgentOutcome.UNSUPPORTED,
                 "الأمر غير مدعوم في نطاق وكيل الجهاز الحالي؛ لم يُرسل أي إجراء."
             )
         }
 
-        if (parsed.command is SahabCommand.OpenInstalledApp) {
-            return launchInstalledApp(parsed.command, context)
+        if (installedAppName != null) {
+            return launchInstalledApp(installedAppName, context)
         }
 
         val preflight = runOnMain(context) {
@@ -189,14 +191,18 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context)
      * postcondition. A missing/ambiguous result never falls back to a browser.
      */
     private fun launchInstalledApp(
-        command: SahabCommand.OpenInstalledApp,
+        spokenName: String,
         context: SahabAgentExecutionContext
     ): SahabAgentResult {
+        val appContext = appContext ?: return SahabAgentResult(
+            id, SahabAgentOutcome.NEEDS_USER_INPUT,
+            "سياق التطبيق غير متاح لفتح تطبيق مثبت؛ لم أرسل طلب تشغيل."
+        )
         val attempt = runOnMain(context) {
             if (SahabAccessibilityService.currentModalState().blocksAutomation) {
                 AppLaunchAttempt(null, blocked = true)
             } else {
-                val matches = AppCatalog.findMatches(appContext, command.spokenName)
+                val matches = AppCatalog.findMatches(appContext, spokenName)
                 when {
                     matches.size > 1 -> AppLaunchAttempt(
                         null, ambiguousLabels = matches.take(5).map { it.label }
@@ -245,6 +251,12 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context)
             id, SahabAgentOutcome.NEEDS_USER_INPUT,
             "أرسلت طلب فتح \${app.label} لكن لم أتحقق من ظهوره في المقدمة. لم أكرر طلب التشغيل."
         )
+    }
+
+    private fun explicitInstalledAppName(raw: String): String? {
+        val match = Regex("^(?:افتح|فتح|شغل|شغّل|open|launch)\\s+(?:تطبيق|التطبيق|برنامج|البرنامج|app|application)\\s+(.+)$", RegexOption.IGNORE_CASE)
+            .find(raw.trim()) ?: return null
+        return match.groupValues[1].trim().takeIf { it.isNotBlank() && it.length <= 120 }
     }
 
     private fun dispatchAndAwait(
@@ -406,7 +418,6 @@ internal object SahabDeviceAgentPolicy {
                 is SahabCommand.LongPress -> isSafeNamedTarget(command.target)
                 is SahabCommand.Drag ->
                     isSafeNamedTarget(command.source) && isSafeNamedTarget(command.destination)
-                is SahabCommand.OpenInstalledApp -> command.spokenName.isNotBlank() && command.spokenName.length <= 120
                 is SahabCommand.Scroll, is SahabCommand.Navigate -> true
                 else -> false
             }
@@ -454,7 +465,6 @@ internal object SahabDeviceAgentPolicy {
         is SahabCommand.TapOrdinal -> "ضغط على عنصر مرقم"
         is SahabCommand.LongPress -> "ضغط مطول على: ${command.target.take(120)}"
         is SahabCommand.Drag -> "سحب ${command.source.take(80)} إلى ${command.destination.take(80)}"
-        is SahabCommand.OpenInstalledApp -> "فتح التطبيق: ${command.spokenName.take(120)}"
         is SahabCommand.Scroll -> "تمرير ${command.direction} — ${command.steps} خطوة"
         is SahabCommand.Navigate -> "تنقل نظامي ${command.action}"
         else -> "أمر غير مدعوم"
@@ -465,7 +475,6 @@ internal object SahabDeviceAgentPolicy {
             UniversalInteractionAction.CLICK
         is SahabCommand.LongPress -> UniversalInteractionAction.LONG_PRESS
         is SahabCommand.Drag -> UniversalInteractionAction.DRAG
-        is SahabCommand.OpenInstalledApp -> UniversalInteractionAction.OPEN_APP
         is SahabCommand.Scroll -> UniversalInteractionAction.SCROLL
         is SahabCommand.Navigate -> UniversalInteractionAction.NAVIGATE
         else -> UniversalInteractionAction.CUSTOM_ACTION
