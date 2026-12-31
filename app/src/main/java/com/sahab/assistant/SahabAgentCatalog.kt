@@ -5,7 +5,7 @@ internal object SahabAgentCatalog {
     val capabilities = listOf(
         SahabAgentCapability(SahabAgentId.COORDINATOR, "المنسق المركزي",
             "تصنيف الهدف وتوجيه المهمة إلى الوكيل المختص.", SahabAgentCapability.State.AVAILABLE,
-            listOf("SahabBrain", "SahabTaskPlanner", "SahabAgentCoordinator", "SahabAgentRuntimeCore", "VoiceInputRouter")),
+            listOf("SahabBrain", "SahabTaskPlanner", "SahabAgentCoordinator", "SahabAgentRuntimeCore", "SahabAgentWorkflowEngine", "SahabAgentTaskQueueStore", "VoiceInputRouter")),
         SahabAgentCapability(SahabAgentId.DEVICE, "وكيل الهاتف",
             "التنقل والتفاعل مع تطبيقات Android مع التحقق.", SahabAgentCapability.State.PARTIAL,
             listOf("Accessibility", "VoiceTaskPlanExecutor", "AccessibilityActionVerifier")),
@@ -17,13 +17,13 @@ internal object SahabAgentCatalog {
             listOf("ONNX Runtime", "ScreenVision", "Tesseract", "ML Kit")),
         SahabAgentCapability(SahabAgentId.KNOWLEDGE, "وكيل المعرفة والتعلم",
             "استرجاع المعرفة وإدارة المهارات من نتائج مؤكدة.", SahabAgentCapability.State.PARTIAL,
-            listOf("KnowledgeNotebookStore", "SahabKnowledgeAgent local retrieval adapter", "SkillLearningPolicy")),
+            listOf("KnowledgeNotebookStore", "SahabKnowledgeAgent local retrieval + approval-gated evidence ingestion", "SahabAgentWorkflowEngine", "SkillLearningPolicy")),
         SahabAgentCapability(SahabAgentId.DOCUMENTS, "وكيل المستندات",
             "قراءة PDF واستخراج النصوص والملخصات.", SahabAgentCapability.State.PARTIAL,
             listOf("PdfRenderer", "KnowledgeNotebookPdfOcr", "ArticleSummaryGenerator")),
         SahabAgentCapability(SahabAgentId.CONTENT, "وكيل إنتاج المحتوى",
             "بحث موثق وسيناريو ومخطط مشاهد وصوت Android محلي وترجمة SRT وصور معتمدة وتصدير MP4؛ النشر ما زال قيد التنفيذ.", SahabAgentCapability.State.PARTIAL,
-            listOf("ResearchEvidenceLedger", "SourceGroundedScriptAgent", "SahabContentDraftAgent", "ContentAssetRegistry", "ContentStoryboardBuilder", "SystemVoiceNarrationEngine", "SrtCaptionWriter", "Android TextToSpeech", "LocalContentAssetStore", "Media3 Transformer 1.10.1", "TimedCaptionCanvasOverlay", "MP4 export + FileProvider share", "YouTube Data API pending"))
+            listOf("ResearchEvidenceLedger", "typed upstream evidence handoff", "SahabAgentWorkflowEngine", "SourceGroundedScriptAgent", "SahabContentDraftAgent", "ContentAssetRegistry", "ContentStoryboardBuilder", "SystemVoiceNarrationEngine", "SrtCaptionWriter", "Android TextToSpeech", "LocalContentAssetStore", "Media3 Transformer 1.10.1", "TimedCaptionCanvasOverlay", "MP4 export + FileProvider share", "YouTube Data API pending"))
     )
     fun capability(id: SahabAgentId): SahabAgentCapability? = capabilities.firstOrNull { it.id == id }
 }
