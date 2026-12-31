@@ -16,7 +16,7 @@ internal object ArticleExtractionPolicy {
             ?.takeIf { it.length >= MIN_ARTICLE_CHARACTERS }
         val fallback = fallbackText
             ?.trim()
-            ?.takeIf { it.length >= MIN_ARTICLE_CHARACTERS }
+            ?.takeIf { it.isNotEmpty() }
 
         return when {
             readability == null -> fallback
