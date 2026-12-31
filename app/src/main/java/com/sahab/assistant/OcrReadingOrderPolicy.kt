@@ -210,38 +210,32 @@ internal object OcrReadingOrderPolicy {
     }
 
     private fun isRightToLeft(text: String): Boolean {
-        var arabicLetters = 0
-        var otherLetters = 0
+        var rightToLeftLetters = 0
+        var leftToRightLetters = 0
         var firstStrongDirection = 0
         var index = 0
         while (index < text.length) {
             val codePoint = text.codePointAt(index)
             if (Character.isLetter(codePoint)) {
-                if (isArabicCodePoint(codePoint)) {
-                    arabicLetters++
-                    if (firstStrongDirection == 0) firstStrongDirection = 1
-                } else {
-                    otherLetters++
-                    if (firstStrongDirection == 0) firstStrongDirection = -1
+                when (Character.getDirectionality(codePoint)) {
+                    Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+                    Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> {
+                        rightToLeftLetters++
+                        if (firstStrongDirection == 0) firstStrongDirection = 1
+                    }
+                    Character.DIRECTIONALITY_LEFT_TO_RIGHT -> {
+                        leftToRightLetters++
+                        if (firstStrongDirection == 0) firstStrongDirection = -1
+                    }
                 }
             }
             index += Character.charCount(codePoint)
         }
         return when {
-            arabicLetters > otherLetters -> true
-            otherLetters > arabicLetters -> false
+            rightToLeftLetters > leftToRightLetters -> true
+            leftToRightLetters > rightToLeftLetters -> false
             else -> firstStrongDirection > 0
         }
-    }
-
-    private fun isArabicCodePoint(codePoint: Int): Boolean {
-        val block = Character.UnicodeBlock.of(codePoint)
-        return block == Character.UnicodeBlock.ARABIC ||
-            block == Character.UnicodeBlock.ARABIC_SUPPLEMENT ||
-            block == Character.UnicodeBlock.ARABIC_EXTENDED_A ||
-            block == Character.UnicodeBlock.ARABIC_EXTENDED_B ||
-            block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_A ||
-            block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_B
     }
 
     private fun median(values: List<Float>): Float {
