@@ -40,36 +40,12 @@ data class OcrLine(
 )
 
 /**
- * Groups Tesseract words by vertical overlap while preserving iterator order,
- * which is important for right-to-left Arabic text.
+ * Groups OCR words into deterministic lines using geometry and Unicode directionality.
+ * Backend iterator order is ignored; Arabic lines are emitted right-to-left.
  */
 object OcrLineGrouper {
-    fun group(words: List<OcrWord>): List<OcrLine> {
-        val grouped = mutableListOf<MutableList<OcrWord>>()
-        for (word in words) {
-            if (!word.hasUsableGeometry) continue
-            val line = grouped.firstOrNull { existing ->
-                val top = existing.minOf { it.bounds.top }
-                val bottom = existing.maxOf { it.bounds.bottom }
-                val overlap = minOf(bottom, word.bounds.bottom) - maxOf(top, word.bounds.top)
-                val minHeight = minOf(bottom - top, word.bounds.height).coerceAtLeast(1)
-                overlap.toFloat() / minHeight >= 0.45f
-            }
-            if (line == null) grouped.add(mutableListOf(word)) else line.add(word)
-        }
-        return grouped.map { lineWords ->
-            OcrLine(
-                text = lineWords.joinToString(" ") { it.text }.trim(),
-                bounds = OcrBounds(
-                    left = lineWords.minOf { it.bounds.left },
-                    top = lineWords.minOf { it.bounds.top },
-                    right = lineWords.maxOf { it.bounds.right },
-                    bottom = lineWords.maxOf { it.bounds.bottom }
-                ),
-                confidence = lineWords.map { it.confidence }.average().toFloat().coerceIn(0f, 100f)
-            )
-        }.filter { it.text.isNotBlank() && it.bounds.isValid }.sortedBy { it.bounds.top }
-    }
+    fun group(words: List<OcrWord>): List<OcrLine> =
+        OcrReadingOrderPolicy.group(words)
 }
 
 /**
