@@ -41,7 +41,7 @@ class SahabVisionAgentTest {
 
     @Test fun imageUnderstandingRouteRequiresFreshContext() {
         val route = SahabAgentOrchestrator.route(
-            SahabAgentTask(SahabAgentTaskKind.IMAGE_UNDERSTANDING, "حلل الشاشة")
+            SahabAgentTask(SahabAgentTaskKind.SCREEN_UNDERSTANDING, "حلل الشاشة")
         )
         assertNotNull(route)
         assertTrue(route!!.requiresFreshContext)
