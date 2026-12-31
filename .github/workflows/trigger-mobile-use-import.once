@@ -1,1 +1,2 @@
 Execute the pinned MobileUse snapshot import exactly once; remove this marker after completion.
+Retry after correcting the checked-out submodule revision validation.
