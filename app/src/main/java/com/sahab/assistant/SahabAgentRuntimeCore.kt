@@ -7,6 +7,7 @@ package com.sahab.assistant
  */
 internal data class SahabAgentTaskEnvelope(
     val task: SahabAgentTask,
+    val schemaVersion: Int = SCHEMA_VERSION,
     val taskId: String,
     val correlationId: String,
     val idempotencyKey: String? = null,
@@ -21,6 +22,7 @@ internal data class SahabAgentTaskEnvelope(
 
     fun validate(nowMillis: Long): Set<ValidationIssue> {
         val issues = linkedSetOf<ValidationIssue>()
+        if (schemaVersion != SCHEMA_VERSION) issues += ValidationIssue.UNSUPPORTED_SCHEMA_VERSION
         if (taskId.isBlank() || taskId.length > MAX_ID_LENGTH) issues += ValidationIssue.INVALID_TASK_ID
         if (correlationId.isBlank() || correlationId.length > MAX_ID_LENGTH) {
             issues += ValidationIssue.INVALID_CORRELATION_ID
@@ -43,6 +45,7 @@ internal data class SahabAgentTaskEnvelope(
     }
 
     enum class ValidationIssue {
+        UNSUPPORTED_SCHEMA_VERSION,
         INVALID_TASK_ID,
         INVALID_CORRELATION_ID,
         INVALID_IDEMPOTENCY_KEY,
