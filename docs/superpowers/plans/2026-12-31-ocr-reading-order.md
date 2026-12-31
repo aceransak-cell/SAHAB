@@ -38,10 +38,10 @@
 
 - [x] Step 1: Add focused failing tests for Arabic RTL, Latin LTR, row order, duplicate handling, disjoint repeated words, column separation, tall-box isolation, invalid confidence, and deterministic bounded input.
 - [x] Step 2: Run the tests and confirm unresolved OcrReadingOrderPolicy references.
-- [ ] Step 3: Implement the pure policy and delegate OcrLineGrouper.group to it.
-- [ ] Step 4: Run the focused Kotlin harness and inspect all results.
-- [ ] Step 5: Review complete diff and document external-source adaptation and verification limits.
-- [ ] Step 6: Commit and open a PR against main.
+- [x] Step 3: Implement the pure policy and delegate OcrLineGrouper.group to it.
+- [x] Step 4: Run the focused Kotlin harness and inspect all results.
+- [x] Step 5: Review complete diff and document external-source adaptation and verification limits.
+- [x] Step 6: Commit and open a PR against main.
 
 ## Expected verification
 - Targeted standalone Kotlin/JDK harness passes all 9 behavior tests.
