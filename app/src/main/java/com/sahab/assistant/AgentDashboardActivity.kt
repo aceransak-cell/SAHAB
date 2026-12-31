@@ -84,6 +84,12 @@ internal class AgentDashboardActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
         }
         content.addView(agentTarget)
+        val knowledgeNotebookId = EditText(this).apply {
+            hint = "اختياري: معرف دفتر المعرفة لحفظ أدلة البحث بعد الموافقة"
+            setSingleLine(true); textSize = 12f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(knowledgeNotebookId)
         content.addView(Button(this).apply {
             text = "حلل الطلب وشغّل الوكيل المناسب"
             setOnClickListener {
@@ -177,15 +183,13 @@ internal class AgentDashboardActivity : Activity() {
                             } else {
                                 val draftPlan = stage.draftPlan
                                 AlertDialog.Builder(this@AgentDashboardActivity)
-                                    .setTitle("مراجعة الأدلة والموافقة على إعداد المسودة")
+                                    .setTitle("مراجعة الأدلة والعمليات التالية")
                                     .setMessage(
                                         "اكتمل البحث وأعيدت " + (research.result?.evidence?.size ?: 0) +
-                                            " أدلة مرتبطة بمصادر HTTPS.\n\n" +
-                                            "سيحوّلها وكيل المحتوى إلى مسودة أولية دون إضافة حقائق غير موجودة في الأدلة.\n\n" +
-                                            "هل توافق على إنشاء المسودة؟"
+                                            " أدلة مرتبطة بمصادر HTTPS. يمكنك إعداد مسودة محتوى أو حفظ الأدلة في دفتر معرفة بعد موافقة مستقلة."
                                     )
-                                    .setNegativeButton("إلغاء", null)
-                                    .setPositiveButton("موافقة وإنشاء") { _, _ ->
+                                    .setNegativeButton("إغلاق", null)
+                                    .setPositiveButton("موافقة وإنشاء مسودة") { _, _ ->
                                         output.text = "وكيل المحتوى يبني المسودة من أدلة البحث…"
                                         worker.execute {
                                             val result = engine.executeApprovedDraft(
@@ -199,6 +203,34 @@ internal class AgentDashboardActivity : Activity() {
                                                     result.draft?.errorCode?.let { appendLine().append(it) }
                                                 }
                                             }
+                                        }
+                                    }
+                                    .setNeutralButton("حفظ الأدلة في دفتر المعرفة") { _, _ ->
+                                        val notebookId = knowledgeNotebookId.text.toString().trim()
+                                        val planned = engine.prepareKnowledgeHandoff(stage, notebookId)
+                                        if (planned is SahabAgentCoordinator.PlanningResult.Rejected) {
+                                            output.text = planned.reason
+                                        } else if (planned is SahabAgentCoordinator.PlanningResult.Ready) {
+                                            val knowledgePlan = planned.plan
+                                            AlertDialog.Builder(this@AgentDashboardActivity)
+                                                .setTitle("موافقة على حفظ أدلة البحث")
+                                                .setMessage(
+                                                    "سيتم حفظ الأدلة وروابطها داخل دفتر المعرفة المحدد. لن تُرسل محتويات الدفتر إلى أي مزود خارجي. هل توافق؟"
+                                                )
+                                                .setNegativeButton("إلغاء", null)
+                                                .setPositiveButton("موافقة وحفظ") { _, _ ->
+                                                    output.text = "جارٍ حفظ أدلة البحث محلياً…"
+                                                    worker.execute {
+                                                        val receipt = agentCoordinator.execute(
+                                                            knowledgePlan, agentExecutor, approvalGranted = true
+                                                        )
+                                                        runOnUiThread {
+                                                            output.text = "حفظ المعرفة: " + receipt.state + "\n" +
+                                                                (receipt.result?.summary ?: receipt.errorCode.orEmpty())
+                                                        }
+                                                    }
+                                                }
+                                                .show()
                                         }
                                     }
                                     .show()
