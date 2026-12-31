@@ -108,11 +108,13 @@ class SahabAgentExecutionStatusStoreTest {
                 totalSteps = 2,
                 receipts = listOf(first, second),
                 stoppedAtStep = 2,
-                stopReason = "POSTCONDITION_AMBIGUOUS"
+                stopReason = "POSTCONDITION_AMBIGUOUS",
+                executionId = "9f5f4b52-2f4d-4c0a-a4a1-84e6e3d8d1c3"
             )
         )
 
         val saved = SahabAgentExecutionStatusStore.snapshot().single()
+        assertEquals("9f5f4b52-2f4d-4c0a-a4a1-84e6e3d8d1c3", saved.executionId)
         assertEquals("DEVICE_SEQUENCE", saved.kind)
         assertEquals("STOPPED", saved.state)
         assertEquals(listOf("SUCCEEDED", "FAILED:POSTCONDITION_AMBIGUOUS"), saved.stepStates)
