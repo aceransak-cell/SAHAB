@@ -29,6 +29,7 @@ internal class SahabAgentCoordinator(context: Context) {
     }
 
     private val runtime = SahabAgentRuntimeFactory.create(context.applicationContext)
+    private val queue = SahabAgentTaskQueueStore(context.applicationContext)
     private val inFlight = ConcurrentHashMap<String, AtomicBoolean>()
 
     fun plan(
@@ -113,6 +114,87 @@ internal class SahabAgentCoordinator(context: Context) {
         } finally {
             inFlight.remove(plan.envelope.taskId, gate)
         }
+    }
+
+    /** Persists only an encrypted task record; execution remains an explicit caller action. */
+    fun enqueue(plan: Plan): Boolean {
+        val envelope = plan.envelope
+        return queue.enqueue(
+            SahabAgentTaskQueueStore.Record(
+                taskId = envelope.taskId,
+                correlationId = envelope.correlationId,
+                idempotencyKey = envelope.idempotencyKey ?: envelope.taskId,
+                task = envelope.task.copy(upstreamEvidence = emptyList()),
+                state = SahabAgentTaskState.QUEUED,
+                createdAtMillis = envelope.createdAtMillis,
+                expiresAtMillis = envelope.expiresAtMillis ?: return false,
+                attempts = 0
+            )
+        )
+    }
+
+    /** Claims and executes the next non-approval task from the encrypted queue. */
+    fun executeNextQueued(executor: ExecutorService): SahabAgentRuntimeCore.ExecutionReceipt? {
+        val record = queue.claimNext() ?: return null
+        return executeQueuedRecord(record, executor, approvalGranted = false)
+    }
+
+    /** Explicitly approved queue execution; approval-required routes cannot use the unattended claim path. */
+    fun approveAndExecuteQueued(
+        taskId: String,
+        executor: ExecutorService,
+        approvalGranted: Boolean
+    ): SahabAgentRuntimeCore.ExecutionReceipt? {
+        if (!approvalGranted) return null
+        val record = queue.get(taskId) ?: return null
+        if (record.state != SahabAgentTaskState.QUEUED ||
+            SahabAgentOrchestrator.route(record.task)?.requiresUserApproval != true
+        ) return null
+        val running = record.copy(state = SahabAgentTaskState.RUNNING, attempts = record.attempts + 1)
+        if (!queue.update(running)) return null
+        return executeQueuedRecord(running, executor, approvalGranted = true)
+    }
+
+    fun recoverInterruptedQueueTasks(): Int = queue.recoverInterrupted()
+
+    private fun executeQueuedRecord(
+        record: SahabAgentTaskQueueStore.Record,
+        executor: ExecutorService,
+        approvalGranted: Boolean
+    ): SahabAgentRuntimeCore.ExecutionReceipt {
+        val envelope = SahabAgentTaskEnvelope(
+            task = record.task,
+            taskId = record.taskId,
+            correlationId = record.correlationId,
+            idempotencyKey = record.idempotencyKey,
+            createdAtMillis = record.createdAtMillis,
+            expiresAtMillis = record.expiresAtMillis,
+            source = "encrypted_durable_queue"
+        )
+        val prepared = when (val result = runtime.prepare(envelope, System.currentTimeMillis())) {
+            is SahabAgentRuntimeCore.Preparation.Ready -> result.prepared
+            is SahabAgentRuntimeCore.Preparation.Rejected -> {
+                val state = if (SahabAgentTaskEnvelope.ValidationIssue.EXPIRED in envelope.validate(System.currentTimeMillis())) {
+                    SahabAgentTaskState.EXPIRED
+                } else SahabAgentTaskState.REJECTED
+                queue.update(record.copy(state = state))
+                return SahabAgentRuntimeCore.ExecutionReceipt(
+                    record.taskId, record.correlationId,
+                    SahabAgentOrchestrator.route(record.task)?.specialist ?: SahabAgentId.COORDINATOR,
+                    state, errorCode = result.issues.joinToString(),
+                    startedAtMillis = record.createdAtMillis, finishedAtMillis = System.currentTimeMillis()
+                )
+            }
+        }
+        val receipt = runtime.execute(
+            prepared = prepared,
+            executor = executor,
+            nowMillis = System.currentTimeMillis(),
+            timeoutMillis = EXECUTION_TIMEOUT_MS,
+            approvalGranted = approvalGranted
+        )
+        queue.update(record.copy(state = receipt.state, attempts = record.attempts.coerceAtLeast(1)))
+        return receipt
     }
 
     private fun classify(request: String): SahabAgentTaskKind {
