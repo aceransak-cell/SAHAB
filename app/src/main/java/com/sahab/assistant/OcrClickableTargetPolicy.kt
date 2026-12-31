@@ -14,8 +14,45 @@ internal data class OcrClickableTargetCandidate(
     val password: Boolean
 )
 
+internal data class OcrScreenPoint(val x: Int, val y: Int)
+
 internal object OcrClickableTargetPolicy {
     private const val MAX_CANDIDATES = 400
+
+    fun isValidDisplay(widthPixels: Int, heightPixels: Int, density: Float): Boolean =
+        widthPixels > 0 && heightPixels > 0 &&
+            density.isFinite() && density in 0.5f..10f
+
+    fun mapCenter(
+        bounds: OcrBounds,
+        imageWidth: Int,
+        imageHeight: Int,
+        displayWidth: Int,
+        displayHeight: Int
+    ): OcrScreenPoint? {
+        if (imageWidth <= 0 || imageHeight <= 0 ||
+            displayWidth <= 0 || displayHeight <= 0
+        ) return null
+
+        val left = bounds.left.toLong()
+        val top = bounds.top.toLong()
+        val right = bounds.right.toLong()
+        val bottom = bounds.bottom.toLong()
+        if (left < 0L || top < 0L ||
+            right > imageWidth.toLong() || bottom > imageHeight.toLong() ||
+            right <= left || bottom <= top
+        ) return null
+
+        val scaleX = displayWidth.toDouble() / imageWidth.toDouble()
+        val scaleY = displayHeight.toDouble() / imageHeight.toDouble()
+        val mappedX = ((left + right).toDouble() / 2.0) * scaleX
+        val mappedY = ((top + bottom).toDouble() / 2.0) * scaleY
+        if (!mappedX.isFinite() || !mappedY.isFinite() ||
+            mappedX < 0.0 || mappedY < 0.0 ||
+            mappedX >= displayWidth.toDouble() || mappedY >= displayHeight.toDouble()
+        ) return null
+        return OcrScreenPoint(mappedX.toInt(), mappedY.toInt())
+    }
 
     fun selectContainingCenter(
         candidates: List<OcrClickableTargetCandidate>,
