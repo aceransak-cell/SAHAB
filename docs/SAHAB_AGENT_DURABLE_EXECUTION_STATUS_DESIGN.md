@@ -30,7 +30,8 @@ is never presented as a confirmed failure or success.
   side-effect-risk marker to `OUTCOME_UNKNOWN`; convert other abandoned work to
   `INTERRUPTED`. A device sequence starts with risk=false while awaiting its
   per-step approval/fresh-context gates, then durably flips risk=true immediately
-  before the first step can enter its execution boundary.
+  before the first step can enter its execution boundary. An exception before
+  that boundary is INTERRUPTED; an exception after it is OUTCOME_UNKNOWN.
 - Never automatically retry any recovered execution.
 - Keep the persisted status payload limited to opaque ID, kind, state, allowlisted
   error code, timestamps, side-effect-risk bit, and at most five bounded step labels.
