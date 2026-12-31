@@ -2,9 +2,6 @@ name: Import Droidline into SAHAB
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/trigger-droidline-import.once'
 
 concurrency:
   group: sahab-droidline-import
@@ -114,19 +111,19 @@ jobs:
           - Runtime/dependency note: this is a multi-component Android agent and remote-control project with Go, Android, MCP, and SDK components. Importing source does not install dependencies or assert compatibility with SAHAB's Android runtime.
           EOF
             printf '%s\n' "- Source branch: $source_branch" "- Source commit: $source_commit" "- Destination: $destination/" "- Source tracked files: $source_count" "- Imported tracked files: $imported_count" "- Blob SHA comparison: exact match"
-          } > metadata/imported-sources/droidbot.md
+          } > metadata/imported-sources/droidline.md
 
           if [[ -f "$marker" ]]; then
             rm "$marker"
           fi
 
           git add -f -- "$destination"
-          git add -- metadata/imported-sources/droidbot.md
+          git add -- metadata/imported-sources/droidline.md
           staged_count="$(git ls-files "$destination" | wc -l | tr -d ' ')"
           test "$staged_count" = "$source_count"
-          git diff --cached --check -- metadata/imported-sources/droidbot.md
+          git diff --cached --check -- metadata/imported-sources/droidline.md
 
-          git commit -m "Vendor complete DroidBot source snapshot [skip ci]"
+          git commit -m "Vendor complete droidline source snapshot [skip ci]"
           git push origin HEAD:main
 
       - name: Verify pushed snapshot
@@ -135,10 +132,10 @@ jobs:
           set -Eeuo pipefail
           git fetch origin main
           test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-          test -d third_party/droidbot
-          test -f metadata/imported-sources/droidbot.md
+          test -d third_party/droidline
+          test -f metadata/imported-sources/droidline.md
           test ! -e .github/workflows/trigger-droidline-import.once
-          count="$(git ls-tree -r --name-only origin/main -- third_party/droidbot | wc -l | tr -d ' ')"
+          count="$(git ls-tree -r --name-only origin/main -- third_party/droidline | wc -l | tr -d ' ')"
           test "$count" -gt 0
           echo "Verified source snapshot files: $count"
           echo "Verified pushed commit: $(git rev-parse origin/main)"
