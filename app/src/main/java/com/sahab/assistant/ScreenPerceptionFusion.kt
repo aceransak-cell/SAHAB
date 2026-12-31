@@ -135,7 +135,7 @@ internal object ScreenPerceptionFusion {
                         caption = caption.take(512),
                         confidence = candidate.confidence,
                         evidence = evidence,
-                        accessibilityElementId = accessibleElement?.id,
+                        accessibilityElementId = accessibleElement?.let(::accessibilityIdentity),
                         accessibilityActionable = accessibleElement?.actionable == true
                     )
                 )
