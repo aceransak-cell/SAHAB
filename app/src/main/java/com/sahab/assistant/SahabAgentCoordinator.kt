@@ -240,7 +240,8 @@ internal class SahabAgentCoordinator(context: Context) {
                 failureReason = { it.errorCode },
                 isCancelled = isCancelled
             )
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (error is InterruptedException) Thread.currentThread().interrupt()
             return SequenceReceipt(
                 totalSteps = plans.size,
                 receipts = emptyList(),
@@ -330,7 +331,9 @@ internal class SahabAgentCoordinator(context: Context) {
                 taskId = record.taskId,
                 state = if (finishedAt >= record.expiresAtMillis) "EXPIRED" else "FAILED",
                 startedAtMillis = record.createdAtMillis,
-                finishedAtMillis = finishedAt
+                finishedAtMillis = finishedAt,
+                sideEffectRisk = record.task.kind == SahabAgentTaskKind.DEVICE_TASK ||
+                    SahabAgentOrchestrator.route(record.task)?.specialist == SahabAgentId.DEVICE
             )
         }
         return recovered
