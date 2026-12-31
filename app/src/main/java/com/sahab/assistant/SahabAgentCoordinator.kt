@@ -116,6 +116,100 @@ internal class SahabAgentCoordinator(context: Context) {
         }
     }
 
+
+    data class SequenceReceipt(
+        val totalSteps: Int,
+        val receipts: List<SahabAgentRuntimeCore.ExecutionReceipt>,
+        val stoppedAtStep: Int? = null,
+        val stopReason: String? = null
+    ) {
+        val completed: Boolean
+            get() = receipts.size == totalSteps && receipts.all { it.state == SahabAgentTaskState.SUCCEEDED }
+    }
+
+    /**
+     * Executes a bounded sequence of separately classified DEVICE tasks.
+     * Every step is planned before the first side effect, then receives its
+     * own approval and fresh-context decision. A non-success receipt stops
+     * the sequence; no later step is dispatched automatically.
+     */
+    fun executeDeviceSequence(
+        requests: List<String>,
+        target: String? = null,
+        executor: ExecutorService,
+        approveStep: (stepIndex: Int, totalSteps: Int, plan: Plan) -> Boolean,
+        verifyFreshContext: (stepIndex: Int, totalSteps: Int, plan: Plan) -> Boolean,
+        nowMillis: Long = System.currentTimeMillis()
+    ): SequenceReceipt {
+        val validation = SahabAgentSequencePolicy.validate(requests)
+        if (validation.errorCode != null) {
+            return SequenceReceipt(
+                totalSteps = requests.size,
+                receipts = emptyList(),
+                stoppedAtStep = 1,
+                stopReason = validation.errorCode
+            )
+        }
+
+        val plans = mutableListOf<Plan>()
+        validation.requests.forEachIndexed { index, request ->
+            when (val result = plan(request, target, nowMillis)) {
+                is PlanningResult.Rejected -> return SequenceReceipt(
+                    totalSteps = validation.requests.size,
+                    receipts = emptyList(),
+                    stoppedAtStep = index + 1,
+                    stopReason = "STEP_\${index + 1}_PLAN_REJECTED: \${result.reason}"
+                )
+                is PlanningResult.Ready -> {
+                    if (result.plan.envelope.task.kind != SahabAgentTaskKind.DEVICE_TASK) {
+                        return SequenceReceipt(
+                            totalSteps = validation.requests.size,
+                            receipts = emptyList(),
+                            stoppedAtStep = index + 1,
+                            stopReason = "NON_DEVICE_STEP_REJECTED"
+                        )
+                    }
+                    plans += result.plan
+                }
+            }
+        }
+
+        val receipts = mutableListOf<SahabAgentRuntimeCore.ExecutionReceipt>()
+        plans.forEachIndexed { index, stepPlan ->
+            val stepNumber = index + 1
+            if (stepPlan.requiresApproval && !runCatching {
+                    approveStep(stepNumber, plans.size, stepPlan)
+                }.getOrDefault(false)
+            ) {
+                return SequenceReceipt(
+                    plans.size, receipts, stepNumber, "STEP_APPROVAL_DECLINED"
+                )
+            }
+            val fresh = runCatching {
+                verifyFreshContext(stepNumber, plans.size, stepPlan)
+            }.getOrDefault(false)
+            if (stepPlan.prepared.requiresFreshContext && !fresh) {
+                return SequenceReceipt(
+                    plans.size, receipts, stepNumber, "STEP_FRESH_CONTEXT_NOT_VERIFIED"
+                )
+            }
+            val receipt = execute(
+                plan = stepPlan,
+                executor = executor,
+                approvalGranted = stepPlan.requiresApproval,
+                freshContextVerified = fresh
+            )
+            receipts += receipt
+            if (receipt.state != SahabAgentTaskState.SUCCEEDED) {
+                return SequenceReceipt(
+                    plans.size, receipts, stepNumber,
+                    receipt.errorCode ?: "STEP_DID_NOT_REACH_SUCCEEDED"
+                )
+            }
+        }
+        return SequenceReceipt(plans.size, receipts)
+    }
+
     /** Persists only an encrypted task record; execution remains an explicit caller action. */
     fun enqueue(plan: Plan): Boolean {
         val envelope = plan.envelope
