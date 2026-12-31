@@ -97,8 +97,9 @@ internal object OcrEngineResultFusion {
             text = text,
             words = words,
             meanConfidence = meanConfidence,
-            failureMessage = if (successful.isEmpty() && failures.isNotEmpty()) {
-                failures.joinToString("; ")
+            failureMessage = if (successful.isEmpty()) {
+                failures.takeIf { it.isNotEmpty() }?.joinToString("; ")
+                    ?: "OCR recognition failed"
             } else null,
             imageWidth = imageWidth,
             imageHeight = imageHeight
