@@ -22,6 +22,8 @@ This batch adds a bounded sequential-execution API for explicit device actions. 
 - The dashboard cancels pending approval/freshness waits when its Activity stops or is destroyed. This prevents subsequent steps from starting; it cannot roll back an Accessibility action already dispatched to Android.
 - Existing device-agent policy remains authoritative for supported gestures, app launches, sensitive targets, and postcondition evidence.
 - The sequence API does not convert an agent result or model output into Android authorization.
+- The step-by-step approval/freshness/dispatch loop is isolated in `SahabDeviceSequenceRunner`; the coordinator still constructs and validates every plan before calling the runner, so a planning rejection cannot dispatch a partial sequence.
+- Deterministic unit-test source covers approval decline, freshness rejection, callback exceptions, a non-success execution receipt, and full ordered completion. These tests are added but have not been executed.
 
 ## Validation status
 
