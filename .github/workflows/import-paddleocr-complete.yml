@@ -119,6 +119,7 @@ jobs:
           if [[ -f "$marker" ]]; then
             rm "$marker"
           fi
+          git add -A -- "$marker"
 
           git add -f -- "$destination"
           git add -- metadata/imported-sources/paddleocr.md
