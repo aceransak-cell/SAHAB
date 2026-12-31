@@ -54,7 +54,7 @@
 - [x] Step 2: Integrate metrics validation, finite confidence checks, overflow-safe center mapping, path identity, and fail-closed traversal truncation.
 - [x] Step 3: Run focused Kotlin/JDK harness and compile mapper with Android stubs.
 - [x] Step 4: Review full diff and document external-source migration.
-- [ ] Step 5: Open PR against main.
+- [x] Step 5: Open PR against main (PR #14).
 
 ## Verification
 - Standalone Kotlin/JDK harness covers all policy cases.
