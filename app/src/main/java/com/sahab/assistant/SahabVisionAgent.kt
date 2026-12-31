@@ -74,7 +74,7 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
                 )
             }
 
-            var ocr: OcrResult? = null
+            var ocrFrame: ScreenOcrFrame? = null
             var modelCandidates: List<ScreenVisualCandidate> = emptyList()
             var modelStatus = "مصنف NAV_001 غير مثبت؛ لم تُجرَ مطابقة بصرية للنموذج."
             if (bitmap != null) {
@@ -90,7 +90,15 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
                 }
                 context.ensureActive()
                 bitmapOwnershipTransferred = true
-                ocr = recognizeWithBoundedWait(bitmap, context)
+                val ocrIdentity = ScreenOcrFrameIdentity(
+                    packageName = snapshot.packageName,
+                    capturedAtMillis = snapshot.capturedAtMillis,
+                    interactionGeneration = beforeGeneration,
+                    windowIds = snapshot.windows.map { it.id }.distinct().sorted(),
+                    imageWidth = capturedImageWidth,
+                    imageHeight = capturedImageHeight
+                )
+                ocrFrame = recognizeWithBoundedWait(bitmap, context, ocrIdentity)
             }
 
             context.ensureActive()
@@ -109,12 +117,19 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
             )
             val regions = ScreenPerceptionFusion.fuse(
                 snapshot = snapshot,
-                ocr = ocr,
+                ocrFrame = ocrFrame,
+                interactionGeneration = beforeGeneration,
                 visualCandidates = modelCandidates,
                 geometry = geometry
             )
             val readable = snapshot.toReadableText(maxElements = 100).take(MAX_SNAPSHOT_CHARS)
-            val ocrText = ocr?.text?.trim()?.take(MAX_OCR_CHARS).orEmpty()
+            val acceptedOcr = ScreenOcrFramePolicy.validatedResult(
+                frame = ocrFrame,
+                snapshot = snapshot,
+                expectedInteractionGeneration = beforeGeneration,
+                geometry = geometry
+            )
+            val ocrText = acceptedOcr?.text?.trim()?.take(MAX_OCR_CHARS).orEmpty()
             val summary = buildString {
                 append("تحليل الشاشة المحلية\n")
                 append("التطبيق: ").append(snapshot.packageName).append('\n')
@@ -126,9 +141,8 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
                 append("OCR: ").append(
                     when {
                         bitmap == null -> "غير متاح على هذا الجهاز أو تعذر التقاط الشاشة."
-                        ocr == null -> "لم تكتمل عملية OCR ضمن المهلة."
-                        ocr.failureMessage != null -> "تعذر: ${ocr.failureMessage.take(240)}"
-                        else -> "ثقة متوسطة ${ocr.meanConfidence}%."
+                        acceptedOcr == null -> "لم تكتمل عملية OCR ضمن المهلة أو لم تتطابق هوية اللقطة."
+                        else -> "ثقة متوسطة ${acceptedOcr.meanConfidence}%."
                     }
                 ).append("\n\n")
                 if (ocrText.isNotBlank()) {
@@ -189,8 +203,9 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
 
     private fun recognizeWithBoundedWait(
         bitmap: Bitmap,
-        context: SahabAgentExecutionContext
-    ): OcrResult? {
+        context: SahabAgentExecutionContext,
+        identity: ScreenOcrFrameIdentity
+    ): ScreenOcrFrame? {
         val latch = CountDownLatch(1)
         val result = AtomicReference<OcrResult?>()
         val lock = Any()
@@ -222,7 +237,7 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
             releaseRequested = true
             if (callbackCompleted && !bitmap.isRecycled) bitmap.recycle()
         }
-        return if (completed) result.get() else null
+        return if (completed) result.get()?.let { ScreenOcrFrame(identity, it) } else null
     }
 
     private fun await(
