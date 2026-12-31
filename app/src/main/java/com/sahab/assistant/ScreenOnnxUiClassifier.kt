@@ -44,7 +44,6 @@ internal object ScreenOnnxUiClassifier {
     private const val MAX_MODEL_BYTES = 5_000_000L
     private const val MAX_METADATA_BYTES = 64 * 1024
     private const val INPUT_SIZE = 224
-    private const val MAX_CANDIDATES = 8
 
     private val inferenceExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
