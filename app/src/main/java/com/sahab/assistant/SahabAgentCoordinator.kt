@@ -34,7 +34,8 @@ internal class SahabAgentCoordinator(context: Context) {
     fun plan(
         request: String,
         target: String? = null,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        upstreamEvidence: List<SahabAgentEvidence> = emptyList()
     ): PlanningResult {
         val cleanRequest = request.trim().take(MAX_REQUEST_CHARS)
         if (cleanRequest.isBlank()) return PlanningResult.Rejected("أدخل وصف المهمة أولاً.")
@@ -50,7 +51,12 @@ internal class SahabAgentCoordinator(context: Context) {
             )
         }
         val cleanTarget = target?.trim()?.takeIf { it.isNotBlank() }?.take(MAX_TARGET_CHARS)
-        val task = SahabAgentTask(kind, cleanRequest, cleanTarget, nowMillis)
+        val safeEvidence = upstreamEvidence.asSequence()
+            .filter { it.sourceUri?.startsWith("https://", ignoreCase = true) == true }
+            .take(30)
+            .map { it.copy(description = it.description.take(1_200)) }
+            .toList()
+        val task = SahabAgentTask(kind, cleanRequest, cleanTarget, nowMillis, safeEvidence)
         val envelope = SahabAgentTaskEnvelope(
             task = task,
             taskId = UUID.randomUUID().toString(),
