@@ -37,7 +37,7 @@ internal object SahabAgentTaskLifecycle {
         SahabAgentTaskState.RUNNING to setOf(
             SahabAgentTaskState.SUCCEEDED, SahabAgentTaskState.NEEDS_USER_INPUT,
             SahabAgentTaskState.FAILED, SahabAgentTaskState.BLOCKED,
-            SahabAgentTaskState.CANCELLED
+            SahabAgentTaskState.CANCELLED, SahabAgentTaskState.EXPIRED
         ),
         SahabAgentTaskState.NEEDS_USER_INPUT to setOf(
             SahabAgentTaskState.QUEUED, SahabAgentTaskState.EXPIRED,
