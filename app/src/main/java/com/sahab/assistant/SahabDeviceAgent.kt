@@ -52,7 +52,7 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
             )
         }
         val foregroundPackage = SahabAccessibilityService.currentPackage().orEmpty()
-        if (!SahabDeviceAgentPolicy.targetMatches(task.target, foregroundPackage)) {
+        if (installedAppName == null && !SahabDeviceAgentPolicy.targetMatches(task.target, foregroundPackage)) {
             return SahabAgentResult(
                 id, SahabAgentOutcome.BLOCKED,
                 "التطبيق الأمامي لا يطابق الحزمة المطلوبة؛ لم يتم تجهيز إجراء للتنفيذ."
