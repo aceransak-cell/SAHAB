@@ -56,9 +56,9 @@ The research adapter requires a feed URL in `task.target`. General web search pr
 - No Koog runtime dependency was added because of the Kotlin toolchain mismatch.
 - No KMPWorker dependency was added; durable persistence/background execution remains a separate integration decision.
 - The execution engine does not create its own thread pool. The caller owns and must shut down the supplied `ExecutorService`.
-- A timeout interrupts the worker and signals cooperative cancellation. Blocking network calls may still take until their own connect/read timeout or interruption handling completes; timeout is not a guarantee that every underlying socket operation stops instantly.
+- A timeout interrupts the worker and signals cooperative cancellation. Existing Gemini/DeepSeek clients own their HTTP requests and expose global cancellation rather than a per-request cancellation token; this adapter deliberately does not cancel other concurrent searches. A timed-out provider request may therefore continue until its own connect/read timeout. Timeout bounds the runtime caller's wait, not necessarily immediate socket teardown.
 - No automatic device action, publishing, file deletion, purchase, or other privileged side effect is authorized by an agent result.
-- The runtime factory registers RSS research and content-draft adapters by default. It registers local knowledge retrieval only when supplied an Android Context. It does not claim that every catalog agent is executable.
+- The runtime factory registers the research specialist and content-draft adapter by default. The research specialist uses automatic Gemini/DeepSeek web search when Context is available, or RSS when a feed URL is supplied. The factory registers local knowledge retrieval only when supplied an Android Context. It does not claim that every catalog agent is executable.
 
 ## Verification
 
