@@ -79,7 +79,7 @@ internal class AgentDashboardActivity : Activity() {
         }
         content.addView(agentRequest)
         val agentTarget = EditText(this).apply {
-            hint = "اختياري: رابط RSS أو معرف دفتر المعرفة"
+            hint = "اختياري: رابط RSS أو معرف دفتر المعرفة أو اسم حزمة التطبيق"
             setSingleLine(true); textSize = 13f
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
         }
@@ -130,7 +130,8 @@ internal class AgentDashboardActivity : Activity() {
                                 plan = plan,
                                 executor = agentExecutor,
                                 approvalGranted = approved,
-                                freshContextVerified = false
+                                freshContextVerified = plan.specialist == SahabAgentId.VISION &&
+                                    SahabAccessibilityService.isEnabled()
                             )
                             runOnUiThread {
                                 output.text = buildString {
