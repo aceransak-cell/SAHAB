@@ -810,13 +810,13 @@ internal class AgentDashboardActivity : Activity() {
     private fun restoreRecentAgentStatuses() {
         val recent = SahabAgentExecutionStatusStore.snapshot().take(5)
         if (recent.isEmpty()) return
-        output.append("\\n\\nنتائج تنفيذ سابقة (بيانات الحالة فقط):")
+        output.append("\n\nنتائج تنفيذ سابقة (بيانات الحالة فقط):")
         recent.forEach { entry ->
             output.append(
-                "\\n• " + entry.kind + ": " + entry.state +
+                "\n• " + entry.kind + ": " + entry.state +
                     (entry.errorCode?.let { " — " + it } ?: "") +
                     (entry.stepStates.takeIf { it.isNotEmpty() }?.joinToString(
-                        prefix = "\\n  الخطوات: ", separator = "، "
+                        prefix = "\n  الخطوات: ", separator = "، "
                     ) ?: "")
             )
         }
