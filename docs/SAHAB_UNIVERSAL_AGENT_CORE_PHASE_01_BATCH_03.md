@@ -31,9 +31,9 @@
 - Connected ordinary spoken web-research requests in `VoiceInputRouter` to the shared research specialist runtime. Arabic and English research phrases are classified and routed to the configured Gemini or DeepSeek provider. Existing dictation and explicit device-action flows are not intercepted.
 - Added separate dispatch and agent-worker executors in `SahabVoiceService` so the coordinator can wait for runtime execution without deadlocking a single-thread executor.
 - Voice research reports a bounded summary and source links through the existing status surface. A second simultaneous voice research request is rejected with a clear busy message.
-- Voice service stop/destroy cancels the dispatch future, interrupts the runtime worker and shuts down both owned executors. The underlying Gemini/DeepSeek providers still own their HTTP request lifecycles; a provider operation may continue until its own timeout because their current cancellation API is global rather than per-request.
+- Voice service stop/destroy cancels the dispatch future, interrupts the runtime worker and shuts down both owned executors. The existing voice Cancel Task command also cancels the active agent dispatch; the busy gate remains closed until the interrupted worker exits. The underlying Gemini/DeepSeek providers still own their HTTP request lifecycles; a provider operation may continue until its own timeout because their current cancellation API is global rather than per-request.
 - Extended deterministic routing with common English search, content and device-intent phrases.
-- Added routing test source for Arabic research, English research and content-production phrases.
+- Added routing test source for Arabic research, English research and content-production phrases. Incomplete search phrases are rejected for clarification rather than submitted as literal web queries.
 - Updated the agent capability catalog to reflect the connected coordinator and voice route.
 
 ## Execution coverage after this batch
