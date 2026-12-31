@@ -22,12 +22,26 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Install Git subtree
+      - name: Install Git subtree without distro package dependency
         shell: bash
         run: |
           set -Eeuo pipefail
-          sudo apt-get update
-          sudo apt-get install --yes git-subtree
+
+          git_exec_path="$(git --exec-path)"
+          export PATH="$git_exec_path:$PATH"
+
+          if ! git subtree -h >/dev/null 2>&1; then
+            subtree_script="$git_exec_path/git-subtree"
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://raw.githubusercontent.com/git/git/v2.56.1/contrib/subtree/git-subtree.sh" \
+              --output "$subtree_script"
+            chmod 0755 "$subtree_script"
+          fi
+
+          git subtree -h >/dev/null 2>&1 || {
+            echo "::error::Could not install or execute the pinned Git subtree helper."
+            exit 1
+          }
 
       - name: Preflight all source repositories
         shell: bash
