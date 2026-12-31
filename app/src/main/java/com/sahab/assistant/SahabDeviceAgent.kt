@@ -338,11 +338,13 @@ internal object SahabDeviceAgentPolicy {
         if (normalized.isBlank()) return false
         val sensitive = listOf(
             "ارسال", "ابعث", "send", "submit", "delete", "remove", "حذف", "مسح", "الغاء الحساب",
-            "شراء", "اشتري", "دفع", "ادفع", "payment", "pay", "purchase", "checkout",
+            "شراء", "اشتري", "دفع", "ادفع", "payment", "pay", "buy", "purchase", "checkout",
             "تحويل", "transfer", "bank", "بطاقة", "card", "call", "اتصال", "اتصل",
-            "permission", "اذن", "صلاحية", "password", "كلمة المرور", "otp", "verification",
-            "تسجيل الخروج", "logout", "uninstall", "الغاء الاشتراك", "reset", "factory reset",
-            "اعادة ضبط", "اعادة تعيين", "clear data", "مسح البيانات", "حذف الرسائل"
+            "permission", "اذن", "صلاحية", "allow", "accept", "grant", "confirm", "تأكيد", "موافق", "موافقة",
+            "password", "كلمة المرور", "otp", "verification", "تسجيل الخروج", "logout",
+            "uninstall", "install", "subscribe", "unsubscribe", "اشتراك", "اشترك",
+            "share", "publish", "post", "الغاء الاشتراك", "reset", "factory reset",
+            "اعادة ضبط", "اعادة تعيين", "clear data", "مسح البيانات", "حذف الرسائل", "متابعة"
         )
         return sensitive.none(normalized::contains)
     }
