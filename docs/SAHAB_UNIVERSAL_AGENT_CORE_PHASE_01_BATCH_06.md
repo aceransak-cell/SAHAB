@@ -3,8 +3,8 @@
 ## Repository baseline
 
 - Repository: https://github.com/aceransak-cell/SAHAB
-- Branch: \`main\`
-- Baseline: \`aef1b64e669fd9f16e377fd8c2ea25895587d56e\`
+- Branch: `main`
+- Baseline: `aef1b64e669fd9f16e377fd8c2ea25895587d56e`
 - Scope: executable, read-only understanding of the live foreground Android application screen.
 - No new Gradle dependency or external model asset was added.
 
@@ -12,11 +12,11 @@
 
 This batch deliberately composes SAHAB's existing modules instead of adding a second vision stack:
 
-- \`AccessibilityScreenSnapshotReader\` and \`ScreenSemanticSnapshot\` provide the fresh application-window tree, labels, roles, geometry, and password-field redaction.
-- Android \`AccessibilityService.takeScreenshot\` supplies an ephemeral full-display bitmap on API 30+. The existing \`accessibility_service_config.xml\` already declares \`android:canTakeScreenshot="true"\`.
-- \`ScreenOcrEngine\` fuses existing Arabic/English/Russian Tesseract recognition and ML Kit Latin OCR.
-- \`ScreenOnnxUiClassifier\` is reused only for its actual NAV_001 top-bar candidate classifier. It is not a general object detector and is not described as one.
-- \`ScreenPerceptionFusion\` joins screenshot/OCR regions with live Accessibility elements using geometry and preserves provenance.
+- `AccessibilityScreenSnapshotReader` and `ScreenSemanticSnapshot` provide the fresh application-window tree, labels, roles, geometry, and password-field redaction.
+- Android `AccessibilityService.takeScreenshot` supplies an ephemeral full-display bitmap on API 30+. The existing `accessibility_service_config.xml` already declares `android:canTakeScreenshot="true"`.
+- `ScreenOcrEngine` fuses existing Arabic/English/Russian Tesseract recognition and ML Kit Latin OCR.
+- `ScreenOnnxUiClassifier` is reused only for its actual NAV_001 top-bar candidate classifier. It is not a general object detector and is not described as one.
+- `ScreenPerceptionFusion` joins screenshot/OCR regions with live Accessibility elements using geometry and preserves provenance.
 
 ## Ready-made upstream project references
 
@@ -38,8 +38,8 @@ MediaPipe Tasks and OpenCV were not added. The existing ONNX Runtime and OCR sta
 
 ### 1. Executable live-screen agent
 
-- Added \`SahabVisionAgent\` and registered it in \`SahabAgentRuntimeFactory\`.
-- Added a distinct \`SCREEN_UNDERSTANDING\` task kind. Generic image/photo understanding remains a separate task kind and is not falsely routed to this live-screen adapter.
+- Added `SahabVisionAgent` and registered it in `SahabAgentRuntimeFactory`.
+- Added a distinct `SCREEN_UNDERSTANDING` task kind. Generic image/photo understanding remains a separate task kind and is not falsely routed to this live-screen adapter.
 - Natural-language routing recognizes Arabic/English live-screen requests such as "حلل الشاشة", "اقرأ الشاشة", "افهم الشاشة", "read screen", and "analyze screen".
 - The optional target is interpreted strictly as a package name. A mismatch blocks the task instead of reading another foreground application.
 - The agent captures a fresh semantic Accessibility snapshot and a full-display screenshot, then verifies that the interaction generation did not change across capture.
