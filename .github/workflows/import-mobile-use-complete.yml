@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   import:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.added, '.github/workflows/trigger-mobile-use-import.once') || contains(github.event.head_commit.modified, '.github/workflows/trigger-mobile-use-import.once')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'Run complete MobileUse snapshot import')
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
