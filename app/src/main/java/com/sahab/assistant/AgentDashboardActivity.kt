@@ -90,76 +90,90 @@ internal class AgentDashboardActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
         }
         content.addView(knowledgeNotebookId)
+        var latestAgentPlan: SahabAgentCoordinator.Plan? = null
         content.addView(Button(this).apply {
-            text = "حلل الطلب وشغّل الوكيل المناسب"
+            text = "حلل الطلب وحدد الوكيل المناسب"
             setOnClickListener {
-                val request = agentRequest.text.toString()
-                val target = agentTarget.text.toString()
-                val planning = agentCoordinator.plan(request, target)
-                when (planning) {
+                when (val planning = agentCoordinator.plan(
+                    agentRequest.text.toString(),
+                    agentTarget.text.toString()
+                )) {
                     is SahabAgentCoordinator.PlanningResult.Rejected -> {
+                        latestAgentPlan = null
                         output.text = planning.reason
                     }
                     is SahabAgentCoordinator.PlanningResult.Ready -> {
+                        latestAgentPlan = planning.plan
                         val plan = planning.plan
-                        val preview = buildString {
+                        output.text = buildString {
                             append("الوكيل: ").append(plan.specialist).appendLine()
                             append("المهمة: ").append(plan.envelope.task.kind).appendLine()
                             append("الوصف: ").append(plan.description.summary).appendLine()
+                            append("معرف المهمة: ").append(plan.envelope.taskId).appendLine()
                             if (plan.requiresApproval) append("تتطلب المهمة موافقة صريحة قبل التنفيذ.")
                         }
-                        val executeApproved: (Boolean) -> Unit = { approved ->
-                            output.text = "جارٍ تنفيذ المهمة عبر المنسق…"
-                            worker.execute {
-                                val receipt = agentCoordinator.execute(
-                                    plan = plan,
-                                    executor = agentExecutor,
-                                    approvalGranted = approved,
-                                    freshContextVerified = false
-                                )
-                                runOnUiThread {
-                                    output.text = buildString {
-                                        append(preview).appendLine().appendLine()
-                                        append("الحالة: ").append(receipt.state).appendLine()
-                                        append("المدة: ").append(receipt.durationMillis).append(" ms").appendLine()
-                                        receipt.errorCode?.let { append("رمز الخطأ: ").append(it).appendLine() }
-                                        receipt.result?.let { result ->
-                                            appendLine().append(result.summary)
-                                            if (result.evidence.isNotEmpty()) {
-                                                appendLine().appendLine("المصادر والأدلة:")
-                                                result.evidence.take(12).forEachIndexed { index, evidence ->
-                                                    append(index + 1).append(". ").append(evidence.description).appendLine()
-                                                    evidence.sourceUri?.let { append(it).appendLine() }
-                                                }
+                    }
+                }
+            }
+        })
+        content.addView(Button(this).apply {
+            text = "تنفيذ الخطة المحددة"
+            setOnClickListener {
+                val plan = latestAgentPlan
+                if (plan == null) {
+                    output.text = "حلل الطلب أولاً وحدد الوكيل."
+                } else {
+                    val executeApproved: (Boolean) -> Unit = { approved ->
+                        output.text = "جارٍ تنفيذ المهمة عبر المنسق…"
+                        worker.execute {
+                            val receipt = agentCoordinator.execute(
+                                plan = plan,
+                                executor = agentExecutor,
+                                approvalGranted = approved,
+                                freshContextVerified = false
+                            )
+                            runOnUiThread {
+                                output.text = buildString {
+                                    append("الوكيل: ").append(plan.specialist).appendLine()
+                                    append("الحالة: ").append(receipt.state).appendLine()
+                                    append("المدة: ").append(receipt.durationMillis).append(" ms").appendLine()
+                                    receipt.errorCode?.let { append("رمز الخطأ: ").append(it).appendLine() }
+                                    receipt.result?.let { result ->
+                                        appendLine().append(result.summary)
+                                        if (result.evidence.isNotEmpty()) {
+                                            appendLine().appendLine("المصادر والأدلة:")
+                                            result.evidence.take(12).forEachIndexed { index, evidence ->
+                                                append(index + 1).append(". ").append(evidence.description).appendLine()
+                                                evidence.sourceUri?.let { append(it).appendLine() }
                                             }
-                                            result.nextAction?.let { appendLine().appendLine(it) }
                                         }
+                                        result.nextAction?.let { appendLine().appendLine(it) }
                                     }
                                 }
                             }
                         }
-                        if (plan.requiresApproval) {
-                            AlertDialog.Builder(this@AgentDashboardActivity)
-                                .setTitle("موافقة على تنفيذ المهمة")
-                                .setMessage(preview)
-                                .setNegativeButton("إلغاء", null)
-                                .setPositiveButton("موافقة وتنفيذ") { _, _ -> executeApproved(true) }
-                                .show()
-                        } else {
-                            executeApproved(false)
-                        }
-                        content.addView(Button(this@AgentDashboardActivity).apply {
-                            text = "حفظ المهمة في الطابور المشفر"
-                            setOnClickListener {
-                                val saved = agentCoordinator.enqueue(plan)
-                                output.text = if (saved) {
-                                    "حُفظت المهمة في الطابور المشفر. لن تبدأ تلقائياً؛ يمكن تشغيل المهام غير الحساسة من واجهة المنسق."
-                                } else {
-                                    "تعذر حفظ المهمة: تحقق من التكرار أو امتلاء الطابور أو صلاحية المهمة."
-                                }
-                            }
-                        })
                     }
+                    if (plan.requiresApproval) {
+                        AlertDialog.Builder(this@AgentDashboardActivity)
+                            .setTitle("موافقة على تنفيذ المهمة")
+                            .setMessage(plan.description.summary)
+                            .setNegativeButton("إلغاء", null)
+                            .setPositiveButton("موافقة وتنفيذ") { _, _ -> executeApproved(true) }
+                            .show()
+                    } else {
+                        executeApproved(false)
+                    }
+                }
+            }
+        })
+        content.addView(Button(this).apply {
+            text = "حفظ الخطة في الطابور المشفر"
+            setOnClickListener {
+                val plan = latestAgentPlan
+                output.text = when {
+                    plan == null -> "حلل الطلب أولاً قبل حفظه."
+                    agentCoordinator.enqueue(plan) -> "حُفظت المهمة في الطابور المشفر لمدة تصل إلى 24 ساعة. لن تبدأ تلقائياً."
+                    else -> "تعذر حفظ المهمة: تحقق من التكرار أو امتلاء الطابور أو صلاحية المهمة."
                 }
             }
         })
