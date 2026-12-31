@@ -42,7 +42,7 @@
 - [x] Step 3: Implement the pure fusion policy and wire `ScreenOcrEngine` to it.
 - [x] Step 4: Run focused Kotlin/JDK harness and compile the ScreenOcrEngine wiring with stubs.
 - [x] Step 5: Review complete diff and document external-source adaptation and verification limits.
-- [ ] Step 6: Commit and open a PR against main.
+- [x] Step 6: Commit and open a PR against main (PR #13).
 
 ## Verification
 - Focused standalone Kotlin/JDK harness: all named behaviors pass.
