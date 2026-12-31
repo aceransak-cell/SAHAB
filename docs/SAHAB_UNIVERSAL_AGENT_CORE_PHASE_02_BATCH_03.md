@@ -109,7 +109,7 @@ The existing safety boundary remains unchanged: OCR and visual evidence do not a
 ## Verification
 
 - TDD RED: compiled the new test fixture before the production policy existed. Compilation failed with the expected unresolved `ScreenOcrFrame`, `ScreenOcrFrameIdentity`, and `ScreenOcrFramePolicy` symbols.
-- TDD GREEN: standalone Kotlin/JDK harness exercised the six new policy test behaviors: **6 passed, 0 failed**.
+- TDD GREEN: standalone Kotlin/JDK harness compiled the policy against local domain/JUnit stubs and mirrored the six new policy test cases: **6 passed, 0 failed**. The repository's Gradle/JUnit test source itself was not executed.
 - The harness used local lightweight JUnit/domain stubs. It is not the Android Gradle/JUnit project test task.
 - Gradle unit tests were not run because Gradle and the Android SDK are unavailable in this execution environment.
 - No build, lint, APK, GitHub Actions, install, or device check was run.
