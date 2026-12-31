@@ -110,7 +110,7 @@ internal class SahabAgentCoordinator(context: Context) {
             executionId = plan.envelope.taskId,
             kind = "TASK",
             startedAtMillis = nowMillis.coerceAtLeast(0L),
-            sideEffectRisk = plan.envelope.task.kind == SahabAgentTaskKind.DEVICE_TASK
+            sideEffectRisk = plan.specialist == SahabAgentId.DEVICE || plan.envelope.task.kind == SahabAgentTaskKind.DEVICE_TASK
         )
         if (!markerWritten) {
             inFlight.remove(plan.envelope.taskId, gate)
@@ -360,7 +360,7 @@ internal class SahabAgentCoordinator(context: Context) {
                 executionId = record.taskId,
                 kind = "TASK",
                 startedAtMillis = startedAt,
-                sideEffectRisk = record.task.kind == SahabAgentTaskKind.DEVICE_TASK
+                sideEffectRisk = prepared.agentId == SahabAgentId.DEVICE || record.task.kind == SahabAgentTaskKind.DEVICE_TASK
             )
         ) {
             queue.update(record.copy(state = SahabAgentTaskState.FAILED))
