@@ -127,6 +127,11 @@ internal class SahabRssResearchAgent(
                         id, SahabAgentOutcome.FAILED,
                         "أعاد مزود البحث إجابة دون مصادر HTTPS قابلة للتحقق."
                     )
+                } else if (response.answer.text.isBlank()) {
+                    SahabAgentResult(
+                        id, SahabAgentOutcome.FAILED,
+                        "أعاد مزود البحث مصادر دون ملخص قابل للاستخدام."
+                    )
                 } else {
                     SahabAgentResult(
                         agentId = id,
