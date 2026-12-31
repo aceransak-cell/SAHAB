@@ -6,7 +6,6 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 
@@ -49,14 +48,18 @@ internal class SahabAgentTaskQueueStore(context: Context) {
     @Synchronized
     fun get(taskId: String): Record? {
         if (!validId(taskId)) return null
-        return readEncrypted(fileFor(taskId))?.let(::decode)
+        val bytes = readEncrypted(fileFor(taskId)) ?: return null
+        return try { decode(bytes) } finally { bytes.fill(0) }
     }
 
     @Synchronized
     fun listRecords(): List<Record> =
         directory.listFiles()?.asSequence()
             ?.filter { it.isFile && it.extension == "task" }
-            ?.mapNotNull { file -> readEncrypted(file)?.let { bytes -> runCatching { decode(bytes) }.getOrNull() } }
+            ?.mapNotNull { file ->
+                val bytes = readEncrypted(file) ?: return@mapNotNull null
+                try { runCatching { decode(bytes) }.getOrNull() } finally { bytes.fill(0) }
+            }
             ?.sortedBy { it.createdAtMillis }
             ?.take(MAX_RECORDS)
             ?.toList()
@@ -162,10 +165,7 @@ internal class SahabAgentTaskQueueStore(context: Context) {
                 output.write(encrypted)
                 output.fd.sync()
             }
-            if (!temp.renameTo(target)) {
-                target.delete()
-                check(temp.renameTo(target)) { "QUEUE_ATOMIC_RENAME_FAILED" }
-            }
+            check(temp.renameTo(target)) { "QUEUE_ATOMIC_RENAME_FAILED" }
         } finally {
             temp.delete()
             plain.fill(0)
@@ -177,7 +177,13 @@ internal class SahabAgentTaskQueueStore(context: Context) {
         require(source.isFile && source.length() in (MAGIC.size + 13L)..MAX_ENCRYPTED_BYTES)
         source.inputStream().use { input ->
             val magic = ByteArray(MAGIC.size)
-            require(input.read(magic) == magic.size && magic.contentEquals(MAGIC))
+            var magicOffset = 0
+            while (magicOffset < magic.size) {
+                val count = input.read(magic, magicOffset, magic.size - magicOffset)
+                require(count > 0)
+                magicOffset += count
+            }
+            require(magic.contentEquals(MAGIC))
             val ivLength = input.read()
             require(ivLength in 12..16)
             val iv = ByteArray(ivLength)
