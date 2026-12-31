@@ -40,6 +40,22 @@ class SahabAgentOrchestratorTest {
         }
     }
 
+
+    @Test fun explicitInstalledAppLaunchPhrasesRouteToDeviceSpecialist() {
+        listOf(
+            "افتح تطبيق واتساب",
+            "شغل التطبيق تيليجرام",
+            "Open app Spotify",
+            "Launch application Signal"
+        ).forEach { request ->
+            assertEquals(
+                request,
+                SahabAgentTaskKind.DEVICE_TASK,
+                SahabAgentOrchestrator.classify(request)
+            )
+        }
+    }
+
     @Test fun unknownTaskDoesNotReceiveAgent() {
         assertNull(SahabAgentOrchestrator.route(
             SahabAgentTask(SahabAgentTaskKind.UNKNOWN, "...")
