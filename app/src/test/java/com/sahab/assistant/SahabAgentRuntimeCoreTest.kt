@@ -210,6 +210,46 @@ class SahabAgentRuntimeCoreTest {
         assertEquals(SahabAgentOutcome.NEEDS_USER_INPUT, result.outcome)
     }
 
+    @Test fun descriptiveOnlyAgentDoesNotPretendToExecute() {
+        val agent = StubAgent(SahabAgentId.RESEARCH, setOf(SahabAgentTaskKind.WEB_RESEARCH))
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
+        val prepared = core.prepare(envelope(), System.currentTimeMillis())
+            as SahabAgentRuntimeCore.Preparation.Ready
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val receipt = core.execute(
+                prepared, executor, System.currentTimeMillis(), 1_000L,
+                approvalGranted = true, freshContextVerified = true
+            )
+            assertEquals(SahabAgentTaskState.REJECTED, receipt.state)
+            assertEquals(SahabAgentOutcome.UNSUPPORTED, receipt.result?.outcome)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test fun defaultFactoryRegistersRealResearchAndContentAdapters() {
+        val registered = SahabAgentRuntimeFactory.create().let { core ->
+            val research = core.prepare(
+                envelope(), System.currentTimeMillis()
+            )
+            assertTrue(research is SahabAgentRuntimeCore.Preparation.Ready)
+            core
+        }
+        assertNotNull(registered)
+        val content = SahabAgentRuntimeFactory.create().prepare(
+            envelope(SahabAgentTaskKind.CONTENT_PRODUCTION), System.currentTimeMillis()
+        )
+        assertTrue(content is SahabAgentRuntimeCore.Preparation.Ready)
+    }
+
+    @Test fun contentAgentRequiresFeedSourceBeforeExecution() {
+        val result = SahabContentDraftAgent().describe(
+            SahabAgentTask(SahabAgentTaskKind.CONTENT_PRODUCTION, "موضوع فيديو")
+        )
+        assertEquals(SahabAgentOutcome.NEEDS_USER_INPUT, result.outcome)
+    }
+
     @Test fun malformedEnvelopeIsRejected() {
         val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(
             StubAgent(SahabAgentId.RESEARCH, setOf(SahabAgentTaskKind.WEB_RESEARCH))
