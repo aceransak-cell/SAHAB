@@ -176,40 +176,29 @@ internal class SahabAgentCoordinator(context: Context) {
             }
         }
 
-        val receipts = mutableListOf<SahabAgentRuntimeCore.ExecutionReceipt>()
-        plans.forEachIndexed { index, stepPlan ->
-            val stepNumber = index + 1
-            if (stepPlan.requiresApproval && !runCatching {
-                    approveStep(stepNumber, plans.size, stepPlan)
-                }.getOrDefault(false)
-            ) {
-                return SequenceReceipt(
-                    plans.size, receipts, stepNumber, "STEP_APPROVAL_DECLINED"
+        val sequence = SahabDeviceSequenceRunner.run(
+            steps = plans,
+            requiresApproval = Plan::requiresApproval,
+            requiresFreshContext = { it.prepared.requiresFreshContext },
+            approve = approveStep,
+            verifyFreshContext = verifyFreshContext,
+            execute = { stepPlan, fresh ->
+                execute(
+                    plan = stepPlan,
+                    executor = executor,
+                    approvalGranted = stepPlan.requiresApproval,
+                    freshContextVerified = fresh
                 )
-            }
-            val fresh = runCatching {
-                verifyFreshContext(stepNumber, plans.size, stepPlan)
-            }.getOrDefault(false)
-            if (stepPlan.prepared.requiresFreshContext && !fresh) {
-                return SequenceReceipt(
-                    plans.size, receipts, stepNumber, "STEP_FRESH_CONTEXT_NOT_VERIFIED"
-                )
-            }
-            val receipt = execute(
-                plan = stepPlan,
-                executor = executor,
-                approvalGranted = stepPlan.requiresApproval,
-                freshContextVerified = fresh
-            )
-            receipts += receipt
-            if (receipt.state != SahabAgentTaskState.SUCCEEDED) {
-                return SequenceReceipt(
-                    plans.size, receipts, stepNumber,
-                    receipt.errorCode ?: "STEP_DID_NOT_REACH_SUCCEEDED"
-                )
-            }
-        }
-        return SequenceReceipt(plans.size, receipts)
+            },
+            isSuccessful = { it.state == SahabAgentTaskState.SUCCEEDED },
+            failureReason = { it.errorCode }
+        )
+        return SequenceReceipt(
+            totalSteps = plans.size,
+            receipts = sequence.receipts,
+            stoppedAtStep = sequence.stoppedAtStep,
+            stopReason = sequence.stopReason
+        )
     }
 
     /** Persists only an encrypted task record; execution remains an explicit caller action. */
