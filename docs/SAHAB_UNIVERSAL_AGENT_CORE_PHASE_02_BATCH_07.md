@@ -28,7 +28,7 @@ The helper documents clipping Accessibility bounds to display/window/scrollable 
 - Every clickable node gets a unique root-to-child-index path for the current tree traversal; bounds are no longer treated as node identity.
 - A pure policy selects the unique smallest clickable rectangle containing the OCR line center. Equal-area ambiguity and distinct nodes with identical bounds return null.
 - Hidden, disabled, password, invalid-bound, blank-identity, and conflicting duplicate-identity candidates are rejected.
-- Candidate sets larger than 400 fail closed.
+- Candidate sets larger than 400 fail closed; candidate selection uses one bounded pass rather than repeatedly sorting or grouping the candidates.
 - The mapper fails closed if traversal exceeds 400 clickable candidates, 2,000 visited nodes, or depth 30.
 - Display width/height must be positive and density finite within 0.5..10.
 - OCR mean confidence must be 35..100; each line confidence must be finite and 72..100.
