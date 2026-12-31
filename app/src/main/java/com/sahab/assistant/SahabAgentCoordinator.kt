@@ -32,6 +32,10 @@ internal class SahabAgentCoordinator(context: Context) {
     private val queue = SahabAgentTaskQueueStore(context.applicationContext)
     private val inFlight = ConcurrentHashMap<String, AtomicBoolean>()
 
+    init {
+        SahabAgentExecutionStatusStore.initialize(context.applicationContext)
+    }
+
     fun plan(
         request: String,
         target: String? = null,
@@ -102,6 +106,24 @@ internal class SahabAgentCoordinator(context: Context) {
                 finishedAtMillis = nowMillis
             )
         }
+        val markerWritten = SahabAgentExecutionStatusStore.recordStarted(
+            executionId = plan.envelope.taskId,
+            kind = "TASK",
+            startedAtMillis = nowMillis.coerceAtLeast(0L),
+            sideEffectRisk = plan.envelope.task.kind == SahabAgentTaskKind.DEVICE_TASK
+        )
+        if (!markerWritten) {
+            inFlight.remove(plan.envelope.taskId, gate)
+            return SahabAgentRuntimeCore.ExecutionReceipt(
+                plan.envelope.taskId,
+                plan.envelope.correlationId,
+                plan.specialist,
+                SahabAgentTaskState.REJECTED,
+                errorCode = "EXECUTION_STATUS_PERSIST_FAILED",
+                startedAtMillis = nowMillis,
+                finishedAtMillis = System.currentTimeMillis()
+            )
+        }
         return try {
             runtime.execute(
                 prepared = plan.prepared,
@@ -110,7 +132,7 @@ internal class SahabAgentCoordinator(context: Context) {
                 timeoutMillis = EXECUTION_TIMEOUT_MS,
                 approvalGranted = approvalGranted,
                 freshContextVerified = freshContextVerified
-            )
+            ).also(SahabAgentExecutionStatusStore::record)
         } finally {
             inFlight.remove(plan.envelope.taskId, gate)
         }
@@ -121,7 +143,8 @@ internal class SahabAgentCoordinator(context: Context) {
         val totalSteps: Int,
         val receipts: List<SahabAgentRuntimeCore.ExecutionReceipt>,
         val stoppedAtStep: Int? = null,
-        val stopReason: String? = null
+        val stopReason: String? = null,
+        val executionId: String = UUID.randomUUID().toString()
     ) {
         val completed: Boolean
             get() = totalSteps in SahabAgentSequencePolicy.MIN_STEPS..SahabAgentSequencePolicy.MAX_STEPS &&
@@ -144,14 +167,16 @@ internal class SahabAgentCoordinator(context: Context) {
         isCancelled: () -> Boolean = { false },
         nowMillis: Long = System.currentTimeMillis()
     ): SequenceReceipt {
+        val sequenceId = UUID.randomUUID().toString()
         val validation = SahabAgentSequencePolicy.validate(requests)
         if (validation.errorCode != null) {
             return SequenceReceipt(
                 totalSteps = requests.size,
                 receipts = emptyList(),
                 stoppedAtStep = 1,
-                stopReason = validation.errorCode
-            )
+                stopReason = validation.errorCode,
+                executionId = sequenceId
+            ).also(SahabAgentExecutionStatusStore::record)
         }
 
         val planning = SahabDeviceSequencePlanner.prepareAll(
@@ -175,10 +200,26 @@ internal class SahabAgentCoordinator(context: Context) {
                 totalSteps = validation.requests.size,
                 receipts = emptyList(),
                 stoppedAtStep = planning.stoppedAtStep,
-                stopReason = planning.stopReason
-            )
+                stopReason = planning.stopReason,
+                executionId = sequenceId
+            ).also(SahabAgentExecutionStatusStore::record)
         }
         val plans = planning.plans
+        if (!SahabAgentExecutionStatusStore.recordStarted(
+                executionId = sequenceId,
+                kind = "DEVICE_SEQUENCE",
+                startedAtMillis = nowMillis.coerceAtLeast(0L),
+                sideEffectRisk = true
+            )
+        ) {
+            return SequenceReceipt(
+                totalSteps = plans.size,
+                receipts = emptyList(),
+                stoppedAtStep = 1,
+                stopReason = "EXECUTION_STATUS_PERSIST_FAILED",
+                executionId = sequenceId
+            ).also(SahabAgentExecutionStatusStore::record)
+        }
 
         val sequence = SahabDeviceSequenceRunner.run(
             steps = plans,
@@ -202,8 +243,9 @@ internal class SahabAgentCoordinator(context: Context) {
             totalSteps = plans.size,
             receipts = sequence.receipts,
             stoppedAtStep = sequence.stoppedAtStep,
-            stopReason = sequence.stopReason
-        )
+            stopReason = sequence.stopReason,
+            executionId = sequenceId
+        ).also(SahabAgentExecutionStatusStore::record)
     }
 
     /** Persists only an encrypted task record; execution remains an explicit caller action. */
@@ -269,7 +311,20 @@ internal class SahabAgentCoordinator(context: Context) {
     ): SahabAgentRuntimeCore.ExecutionReceipt? =
         if (approvalGranted) executeQueuedTask(taskId, executor, approvalGranted = true) else null
 
-    fun recoverInterruptedQueueTasks(): Int = queue.recoverInterrupted()
+    fun recoverInterruptedQueueTasks(): Int {
+        val interrupted = queue.listRecords().filter { it.state == SahabAgentTaskState.RUNNING }
+        val recovered = queue.recoverInterrupted()
+        val finishedAt = System.currentTimeMillis()
+        interrupted.forEach { record ->
+            SahabAgentExecutionStatusStore.recordRecoveredQueueTask(
+                taskId = record.taskId,
+                state = if (finishedAt >= record.expiresAtMillis) "EXPIRED" else "FAILED",
+                startedAtMillis = record.createdAtMillis,
+                finishedAtMillis = finishedAt
+            )
+        }
+        return recovered
+    }
 
     private fun executeQueuedRecord(
         record: SahabAgentTaskQueueStore.Record,
@@ -300,13 +355,33 @@ internal class SahabAgentCoordinator(context: Context) {
                 )
             }
         }
+        val startedAt = System.currentTimeMillis()
+        if (!SahabAgentExecutionStatusStore.recordStarted(
+                executionId = record.taskId,
+                kind = "TASK",
+                startedAtMillis = startedAt,
+                sideEffectRisk = record.task.kind == SahabAgentTaskKind.DEVICE_TASK
+            )
+        ) {
+            queue.update(record.copy(state = SahabAgentTaskState.FAILED))
+            return SahabAgentRuntimeCore.ExecutionReceipt(
+                record.taskId,
+                record.correlationId,
+                prepared.agentId,
+                SahabAgentTaskState.REJECTED,
+                errorCode = "EXECUTION_STATUS_PERSIST_FAILED",
+                startedAtMillis = startedAt,
+                finishedAtMillis = System.currentTimeMillis()
+            ).also(SahabAgentExecutionStatusStore::record)
+        }
         val receipt = runtime.execute(
             prepared = prepared,
             executor = executor,
-            nowMillis = System.currentTimeMillis(),
+            nowMillis = startedAt,
             timeoutMillis = EXECUTION_TIMEOUT_MS,
             approvalGranted = approvalGranted
         )
+        SahabAgentExecutionStatusStore.record(receipt)
         queue.update(record.copy(state = receipt.state, attempts = record.attempts.coerceAtLeast(1)))
         return receipt
     }
