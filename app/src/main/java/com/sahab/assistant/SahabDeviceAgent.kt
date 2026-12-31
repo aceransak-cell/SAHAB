@@ -1,6 +1,5 @@
 package com.sahab.assistant
 
-import android.content.Context
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -10,7 +9,7 @@ import java.util.concurrent.atomic.AtomicReference
  * This adapter composes SAHAB's verified Accessibility entry points; it never
  * interprets model-generated action payloads or retries ambiguous dispatches.
  */
-internal class SahabDeviceAgent(context: Context) : SahabAgent {
+internal class SahabDeviceAgent : SahabAgent {
     override val id: SahabAgentId = SahabAgentId.DEVICE
 
     override fun supports(kind: SahabAgentTaskKind): Boolean =
