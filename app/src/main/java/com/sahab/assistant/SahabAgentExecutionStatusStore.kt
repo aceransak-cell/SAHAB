@@ -127,6 +127,11 @@ internal object SahabAgentExecutionStatusStore {
     @Synchronized
     fun record(sequence: SahabAgentCoordinator.SequenceReceipt) {
         val now = System.currentTimeMillis()
+        val previous = entries.firstOrNull { it.executionId == sequence.executionId }
+        val startedAt = previous?.startedAtMillis
+            ?: sequence.receipts.firstOrNull()?.startedAtMillis
+            ?: now
+        val finishedAt = maxOf(sequence.receipts.lastOrNull()?.finishedAtMillis ?: now, startedAt)
         append(
             Entry(
                 executionId = sequence.executionId,
@@ -137,8 +142,8 @@ internal object SahabAgentExecutionStatusStore {
                     else -> "STOPPED"
                 },
                 errorCode = safeErrorCode(sequence.stopReason),
-                startedAtMillis = sequence.receipts.firstOrNull()?.startedAtMillis ?: now,
-                finishedAtMillis = sequence.receipts.lastOrNull()?.finishedAtMillis ?: now,
+                startedAtMillis = startedAt,
+                finishedAtMillis = finishedAt,
                 stepStates = sequence.receipts.map { step ->
                     step.state.name + (safeErrorCode(step.errorCode)?.let { ":$it" } ?: "")
                 },
