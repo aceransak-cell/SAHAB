@@ -1,0 +1,144 @@
+name: Import PaddleOCR into SAHAB
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/trigger-paddleocr-import.once'
+
+concurrency:
+  group: sahab-paddleocr-import
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Install Git subtree helper
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git_exec_path="$(git --exec-path)"
+          export PATH="$git_exec_path:$PATH"
+          if ! git subtree -h >/dev/null 2>&1; then
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://raw.githubusercontent.com/git/git/v2.56.1/contrib/subtree/git-subtree.sh" \
+              --output "$git_exec_path/git-subtree"
+            chmod 0755 "$git_exec_path/git-subtree"
+          fi
+          set +e
+          git subtree -h >/dev/null 2>&1
+          status=$?
+          set -e
+          if [[ "$status" -ne 0 && "$status" -ne 129 ]]; then
+            echo "::error::Git subtree helper is unavailable (exit $status)."
+            exit 1
+          fi
+
+      - name: Preflight and import complete pinned source
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          source_url="https://github.com/PaddlePaddle/PaddleOCR.git"
+          source_branch="main"
+          destination="third_party/paddleocr"
+          marker=".github/workflows/trigger-paddleocr-import.once"
+
+          test "$(git branch --show-current)" = "main"
+          if [[ -e "$destination" ]]; then
+            echo "::error::Destination already exists: $destination"
+            exit 1
+          fi
+
+          git ls-remote --exit-code "$source_url" "refs/heads/$source_branch"
+          git fetch --no-tags "$source_url" "$source_branch"
+          source_commit="$(git rev-parse FETCH_HEAD)"
+          echo "Pinned source commit: $source_commit"
+
+          git ls-tree -r "$source_commit" > "$RUNNER_TEMP/source-tree.txt"
+          source_count="$(wc -l < "$RUNNER_TEMP/source-tree.txt" | tr -d ' ')"
+          test "$source_count" -gt 0
+
+          if awk '$2 == "commit" { found=1 } END { exit !found }' "$RUNNER_TEMP/source-tree.txt"; then
+            echo "::error::Source contains gitlinks/submodules; refusing an incomplete import."
+            exit 1
+          fi
+
+          if git grep -I -l 'version https://git-lfs.github.com/spec/v1' "$source_commit" -- >/dev/null; then
+            echo "::error::Source tree contains a Git LFS pointer; refusing an incomplete import."
+            exit 1
+          fi
+
+          while IFS= read -r entry; do
+            size="$(awk '{print $4}' <<< "$entry")"
+            if [[ "$size" =~ ^[0-9]+$ ]] && (( size > 95 * 1024 * 1024 )); then
+              echo "::error::Source file exceeds GitHub's safe per-file size threshold: $entry"
+              exit 1
+            fi
+          done < <(git ls-tree -rl "$source_commit")
+
+          git config user.name "SAHAB Source Integrator"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git subtree add --prefix="$destination" "$source_commit" --squash
+
+          imported_count="$(git ls-tree -r --name-only HEAD -- "$destination" | wc -l | tr -d ' ')"
+          echo "Source tracked files: $source_count"
+          echo "Imported tracked files: $imported_count"
+          test "$source_count" = "$imported_count"
+
+          git ls-tree -r "$source_commit" | awk '{print $3}' | sort > "$RUNNER_TEMP/source-blobs.txt"
+          git ls-tree -r HEAD -- "$destination" | awk '{print $3}' | sort > "$RUNNER_TEMP/imported-blobs.txt"
+          if ! diff -u "$RUNNER_TEMP/source-blobs.txt" "$RUNNER_TEMP/imported-blobs.txt"; then
+            echo "::error::Imported blob SHA set differs from source."
+            exit 1
+          fi
+
+          mkdir -p metadata/imported-sources
+          {
+            cat <<'EOF'
+          # PaddleOCR source snapshot
+
+          - Source: https://github.com/PaddlePaddle/PaddleOCR
+          - Import mode: complete flattened Git subtree snapshot; source directory structure and tracked files are preserved.
+          - License: Apache License 2.0; upstream LICENSE is preserved.
+          - Runtime/dependency note: this is a large Python OCR/document-understanding toolkit. Importing source does not install model weights or Python dependencies and does not assert compatibility with SAHAB's Android runtime.
+          EOF
+            printf '%s\\n' "- Source branch: $source_branch" "- Source commit: $source_commit" "- Destination: $destination/" "- Source tracked files: $source_count" "- Imported tracked files: $imported_count" "- Blob SHA comparison: exact match"
+          } > metadata/imported-sources/paddleocr.md
+
+          if [[ -f "$marker" ]]; then
+            rm "$marker"
+          fi
+
+          git add -f -- "$destination"
+          git add -- metadata/imported-sources/paddleocr.md
+          staged_count="$(git ls-files "$destination" | wc -l | tr -d ' ')"
+          test "$staged_count" = "$source_count"
+          git diff --cached --check -- metadata/imported-sources/paddleocr.md
+
+          git commit -m "Vendor complete PaddleOCR source snapshot [skip ci]"
+          git push origin HEAD:main
+
+      - name: Verify pushed snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          test -d third_party/paddleocr
+          test -f metadata/imported-sources/paddleocr.md
+          test ! -e .github/workflows/trigger-paddleocr-import.once
+          count="$(git ls-tree -r --name-only origin/main -- third_party/paddleocr | wc -l | tr -d ' ')"
+          test "$count" -gt 0
+          echo "Verified source snapshot files: $count"
+          echo "Verified pushed commit: $(git rev-parse origin/main)"
