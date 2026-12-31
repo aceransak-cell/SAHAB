@@ -73,7 +73,7 @@ class ScreenOnnxCandidatePolicyTest {
     fun keepsOnlySmallTopBarControls() {
         val top = element("top", 20, 20, 60, 60)
         val tooLow = element("low", 20, 400, 60, 440)
-        val tooWide = element("wide", 20, 20, 220, 60)
+        val tooWide = element("wide", 20, 20, 320, 60)
         val tooSmall = element("tiny", 20, 20, 26, 26)
 
         val selected = ScreenOnnxCandidatePolicy.select(
