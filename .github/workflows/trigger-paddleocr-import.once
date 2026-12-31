@@ -1,1 +1,1 @@
-one-shot trigger for complete PaddleOCR source import (retry after fast-forward race)
+one-shot trigger for PaddleOCR import retry after staging marker removal
