@@ -3,8 +3,8 @@
 ## Repository baseline and target
 
 - Repository: https://github.com/aceransak-cell/SAHAB
-- Branch: \`main\`
-- Baseline: \`471542e28764ece8dc5e7e4cceda8848dee5c560\`
+- Branch: `main`
+- Baseline: `471542e28764ece8dc5e7e4cceda8848dee5c560`
 - Scope: first executable, approval-gated Device Agent using SAHAB's existing Accessibility action and verification systems.
 - No new Gradle dependencies or external runtime services were added.
 
@@ -24,7 +24,7 @@
 
 ### 1. Executable Device Agent
 
-Added \`SahabDeviceAgent\`, registered in \`SahabAgentRuntimeFactory\`.
+Added `SahabDeviceAgent`, registered in `SahabAgentRuntimeFactory`.
 
 The agent currently accepts one explicit, high-confidence rule-based command from this bounded allowlist:
 
@@ -40,13 +40,13 @@ Text entry, message sending, app launching, media actions, clipboard operations,
 
 ### 2. Existing SAHAB execution stack reused
 
-No parallel click/gesture engine was created. The agent dispatches through the existing verified entry points in \`SahabAccessibilityService\`:
+No parallel click/gesture engine was created. The agent dispatches through the existing verified entry points in `SahabAccessibilityService`:
 
-- \`clickScreenElementVerifiedResult\`
-- \`longPressScreenElementVerifiedResult\`
-- \`dragScreenElementsVerifiedResult\`
-- \`scrollCurrentScreenVerifiedResult\`
-- \`navigateVerifiedResult\`
+- `clickScreenElementVerifiedResult`
+- `longPressScreenElementVerifiedResult`
+- `dragScreenElementsVerifiedResult`
+- `scrollCurrentScreenVerifiedResult`
+- `navigateVerifiedResult`
 
 Those entry points use the existing target resolver, interaction controller, action verifier, and action-specific postcondition evidence contracts.
 
@@ -54,7 +54,7 @@ The agent waits for the typed callback with a bounded 12-second deadline. It doe
 
 ### 3. Approval and freshness gates
 
-- \`DEVICE_TASK\` already requires both user approval and fresh context at the deterministic router/runtime layer; the dashboard now supplies the fresh-context flag only when Accessibility is enabled and a current package/generation is available.
+- `DEVICE_TASK` already requires both user approval and fresh context at the deterministic router/runtime layer; the dashboard now supplies the fresh-context flag only when Accessibility is enabled and a current package/generation is available.
 - The agent independently captures a fresh semantic screen snapshot before dispatch.
 - An optional target is treated strictly as an exact Android package name.
 - It checks package identity, active window ID, and interaction generation before dispatch.
@@ -64,7 +64,7 @@ The agent waits for the typed callback with a bounded 12-second deadline. It doe
 
 ### 4. Tests added
 
-\`SahabDeviceAgentTest\` covers:
+`SahabDeviceAgentTest` covers:
 
 - Allowlisted rule-based command types.
 - Rejection of text entry, message sending, deletion, app launching, and diagnostics mutation.
@@ -73,12 +73,12 @@ The agent waits for the typed callback with a bounded 12-second deadline. It doe
 - Exact package matching.
 - Stable generation/package/window lease checks.
 
-Existing \`SahabAgentRuntimeCoreTest\` and \`SahabAgentOrchestratorTest\` already cover the device task's mandatory approval and fresh-context gates.
+Existing `SahabAgentRuntimeCoreTest` and `SahabAgentOrchestratorTest` already cover the device task's mandatory approval and fresh-context gates.
 
 ## Known limitations and next work
 
 - This is a deliberately bounded first Device Agent, not yet a universal phone operator.
-- Open-app actions and navigation into named installed apps still need a separately verified adapter over the existing \`AppCatalog\` / \`VoiceTaskActionExecutor\` flow.
+- Open-app actions and navigation into named installed apps still need a separately verified adapter over the existing `AppCatalog` / `VoiceTaskActionExecutor` flow.
 - Typing, editing, clipboard, and message sending require dedicated action-specific approval previews and postcondition handling; they are not routed through generic taps.
 - Multi-step device plans are not yet delegated to this agent. Each current agent execution performs at most one action.
 - Target-label risk filtering is a conservative keyword guard, not a semantic safety classifier; the exact action is also shown in the approval description and the target is re-resolved by the existing Accessibility engine.
@@ -86,7 +86,7 @@ Existing \`SahabAgentRuntimeCoreTest\` and \`SahabAgentOrchestratorTest\` alread
 
 ## Verification status
 
-- Repository \`AGENTS.md\` and current main-branch implementation were reviewed before changes.
+- Repository `AGENTS.md` and current main-branch implementation were reviewed before changes.
 - Existing Android Accessibility, action verification, target freshness, and UiAutomator2/Appium reference implementations were reviewed.
 - Test source was added but not executed.
 - No Gradle build, unit tests, lint, APK build, GitHub Actions run, or device test was started.
