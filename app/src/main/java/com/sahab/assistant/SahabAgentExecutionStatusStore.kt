@@ -31,7 +31,7 @@ internal object SahabAgentExecutionStatusStore {
     fun initialize(context: Context): Boolean {
         if (initialized) return storageHealthy
         val file = File(context.applicationContext.filesDir, "agent-execution-status/status.bin")
-        val durable = SahabAgentExecutionStatusPersistence(file, KnowledgeNotebookCrypto::getBinaryKey)
+        val durable = SahabAgentExecutionStatusPersistence(file) { KnowledgeNotebookCrypto.getBinaryKey() }
         val loaded = try {
             durable.load()
         } catch (_: Exception) {
