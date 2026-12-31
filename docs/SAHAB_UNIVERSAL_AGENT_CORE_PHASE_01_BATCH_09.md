@@ -19,11 +19,13 @@ This batch adds a bounded sequential-execution API for explicit device actions. 
 - The sequence API does not parse conjunctions or infer steps from an LLM response. Callers must provide an explicit ordered list.
 - The dashboard now accepts 2–5 newline-separated device requests and invokes this coordinator API. It displays a separate approval dialog for each step and checks Accessibility availability, foreground package presence, and interaction generation on the UI thread before each step.
 - Each step's approval callback presents that exact step's description and explicit request. Approval waits are bounded to 45 seconds; a timed-out dialog is dismissed and its late positive action cannot approve the step. Fresh-context waits are bounded to 10 seconds. The dashboard re-reads Accessibility availability, foreground package, and interaction generation on the UI thread immediately before each step; the device agent still performs its own semantic preflight and dispatch-boundary checks.
-- The dashboard cancels pending approval/freshness waits when its Activity stops or is destroyed. This prevents subsequent steps from starting; it cannot roll back an Accessibility action already dispatched to Android.
+- The dashboard cancels pending approval/freshness waits when its Activity stops or is destroyed and passes a cooperative cancellation probe into the sequence runner. Cancellation is checked before approval, before fresh-context verification, before dispatch, and immediately after a dispatch returns. An already-dispatched Android action cannot be rolled back; if cancellation arrives during dispatch, its returned receipt is retained and the sequence stops before another step.
+- If a step's execute callback throws, the runner stops with `STEP_EXECUTION_EXCEPTION_OUTCOME_UNKNOWN` and does not attempt another step. This intentionally does not claim that the Android action did not happen: callers must treat the dispatch outcome as uncertain and inspect the device before retrying.
+- A cancellation-probe exception fails closed as cancellation.
 - Existing device-agent policy remains authoritative for supported gestures, app launches, sensitive targets, and postcondition evidence.
 - The sequence API does not convert an agent result or model output into Android authorization.
 - The step-by-step approval/freshness/dispatch loop is isolated in `SahabDeviceSequenceRunner`; the coordinator still constructs and validates every plan before calling the runner, so a planning rejection cannot dispatch a partial sequence.
-- Deterministic unit-test source covers approval decline, freshness rejection, callback exceptions, a non-success execution receipt, and full ordered completion. These tests are added but have not been executed.
+- Deterministic unit-test source covers approval decline, freshness rejection, callback exceptions, cancellation before execution, cancellation during a dispatch (receipt retained), execution exceptions with uncertain outcome, a non-success execution receipt, and full ordered completion. These tests are added but have not been executed.
 
 ## Validation status
 
