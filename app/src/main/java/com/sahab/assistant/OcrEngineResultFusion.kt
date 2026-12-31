@@ -50,6 +50,8 @@ internal object OcrEngineResultFusion {
                 .thenBy { it.engineOrder }
                 .thenBy { it.word.bounds.top }
                 .thenBy { it.word.bounds.left }
+                .thenBy { it.word.bounds.bottom }
+                .thenBy { it.word.bounds.right }
                 .thenBy { it.word.text }
         )
 
@@ -85,7 +87,7 @@ internal object OcrEngineResultFusion {
             words.map { it.confidence }.average().toInt().coerceIn(0, 100)
         } else {
             successful.map { it.meanConfidence }
-                .filter { it in 0..100 }
+                .filter { it in 1..100 }
                 .takeIf { it.isNotEmpty() }
                 ?.average()?.toInt()?.coerceIn(0, 100) ?: 0
         }
