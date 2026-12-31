@@ -174,6 +174,61 @@ class SahabAgentRuntimeCoreTest {
         }
     }
 
+
+    @Test fun callerInterruptionAfterDispatchStillCollectsAgentReceipt() {
+        val started = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val agent = object : SahabAgent {
+            override val id = SahabAgentId.DEVICE
+            override fun supports(kind: SahabAgentTaskKind) = kind == SahabAgentTaskKind.DEVICE_TASK
+            override fun describe(task: SahabAgentTask) =
+                SahabAgentResult(id, SahabAgentOutcome.COMPLETED, "description")
+            override fun execute(
+                task: SahabAgentTask,
+                context: SahabAgentExecutionContext
+            ): SahabAgentResult {
+                context.ensureActive()
+                check(context.markSideEffectDispatched())
+                started.countDown()
+                check(release.await(3, java.util.concurrent.TimeUnit.SECONDS))
+                context.ensureActive()
+                return SahabAgentResult(id, SahabAgentOutcome.COMPLETED, "verified after caller interruption")
+            }
+        }
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
+        val prepared = core.prepare(
+            envelope(SahabAgentTaskKind.DEVICE_TASK), System.currentTimeMillis()
+        ) as SahabAgentRuntimeCore.Preparation.Ready
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val receipt = java.util.concurrent.atomic.AtomicReference<SahabAgentRuntimeCore.ExecutionReceipt?>()
+        val interruptedAfterReturn = java.util.concurrent.atomic.AtomicBoolean(false)
+        val callerDone = java.util.concurrent.CountDownLatch(1)
+        val caller = Thread {
+            receipt.set(core.execute(
+                prepared, executor, System.currentTimeMillis(), 10_000L,
+                approvalGranted = true, freshContextVerified = true
+            ))
+            interruptedAfterReturn.set(Thread.currentThread().isInterrupted)
+            callerDone.countDown()
+        }
+        try {
+            caller.start()
+            assertTrue(started.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            Thread.sleep(100)
+            caller.interrupt()
+            Thread.sleep(200)
+            release.countDown()
+            assertTrue(callerDone.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(SahabAgentTaskState.SUCCEEDED, receipt.get()?.state)
+            assertEquals("verified after caller interruption", receipt.get()?.result?.summary)
+            assertTrue(interruptedAfterReturn.get())
+        } finally {
+            release.countDown()
+            caller.join(2_000)
+            executor.shutdownNow()
+        }
+    }
+
     @Test fun executionCannotBypassApprovalGate() {
         val agent = ExecutableAgent(SahabAgentId.DEVICE, setOf(SahabAgentTaskKind.DEVICE_TASK))
         val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
