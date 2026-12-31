@@ -74,7 +74,6 @@ jobs:
 
           mkdir -p metadata third_party
           printf '%s\n' "${SOURCE_NAMES[@]}" > metadata/source-import-order.txt
-
           : > metadata/source-refs.env
 
           for name in "${SOURCE_NAMES[@]}"; do
@@ -192,7 +191,6 @@ jobs:
           fi
 
           git push origin "$IMPORT_BRANCH"
-
           echo "IMPORT_BRANCH=$IMPORT_BRANCH" >> "$GITHUB_ENV"
 
       - name: Open reviewable pull request
@@ -203,12 +201,8 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          gh pr create \
-            --repo "$GITHUB_REPOSITORY" \
-            --base main \
-            --head "$IMPORT_BRANCH" \
-            --title "Import external engineering sources into SAHAB" \
-            --body "## Summary
+          cat > pr-body.md <<'EOF'
+          ## Summary
           - Imports the configured external repositories under `third_party/` as pinned Git subtrees.
           - Records source repository, default branch, and exact source commit in `metadata/imported-sources.csv`.
           - Keeps this change on a dedicated integration branch for review; it does not push directly to `main`.
@@ -216,4 +210,12 @@ jobs:
           ## Important
           This vendors source trees; it does not automatically integrate their capabilities into SAHAB runtime modules. Review repository size, licenses, Git LFS pointers, build compatibility, and each source before merging.
 
-          No build, test, or validation workflow is triggered by this workflow."
+          No build, test, or validation workflow is triggered by this workflow.
+          EOF
+
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base main \
+            --head "$IMPORT_BRANCH" \
+            --title "Import external engineering sources into SAHAB" \
+            --body-file pr-body.md
