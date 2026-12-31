@@ -10,7 +10,8 @@ internal class VoiceInputRouter(
     private val setDictationMode: (Boolean) -> Unit,
     private val isTaskRunning: () -> Boolean,
     private val executePlan: (SahabTaskPlan) -> Unit,
-    private val executeCommand: (SahabCommand, String) -> Unit
+    private val executeCommand: (SahabCommand, String) -> Unit,
+    private val executeAgentRequest: (String) -> Boolean
 ) {
     fun handle(
         spoken: String,
@@ -95,6 +96,9 @@ internal class VoiceInputRouter(
         val priorContext=DialogueContextMemory.current(currentPackage)
         if(!isTaskRunning() || interpretation.command==SahabCommand.StopListening || interpretation.command==SahabCommand.CancelTask) {
             when {
+                !dictationWasActive &&
+                    SahabAgentOrchestrator.classify(commandInput) == SahabAgentTaskKind.WEB_RESEARCH &&
+                    executeAgentRequest(commandInput) -> return
                 interpretation.command==SahabCommand.TapReference && priorContext==null -> saveStatus("لا يوجد مرجع حديث وواضح على الشاشة. اقرأ النتائج أو حدد عنصراً أولاً.")
                 interpretation.taskPlan!=null -> { DialogueContextMemory.record(interpretation,currentPackage,SahabAccessibilityService.currentScreenSignature()); executePlan(interpretation.taskPlan) }
                 interpretation.requiresClarification -> saveStatus("لم أفهم الهدف المقصود. اذكر اسم التطبيق أو العنصر أو النص المطلوب.")
