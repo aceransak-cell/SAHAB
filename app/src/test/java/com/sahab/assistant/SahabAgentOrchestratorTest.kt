@@ -22,6 +22,24 @@ class SahabAgentOrchestratorTest {
         assertTrue(route?.requiresUserApproval ?: false)
     }
 
+    @Test fun commonDeviceGestureRequestsRouteToDeviceSpecialist() {
+        listOf(
+            "اضغط على الإعدادات",
+            "انقر على زر المزيد",
+            "مرر الشاشة للأسفل",
+            "اسحب العنصر إلى المجلد",
+            "اضغط مطولاً على العنصر",
+            "ارجع للخلف",
+            "Go back"
+        ).forEach { request ->
+            assertEquals(
+                request,
+                SahabAgentTaskKind.DEVICE_TASK,
+                SahabAgentOrchestrator.classify(request)
+            )
+        }
+    }
+
     @Test fun unknownTaskDoesNotReceiveAgent() {
         assertNull(SahabAgentOrchestrator.route(
             SahabAgentTask(SahabAgentTaskKind.UNKNOWN, "...")
