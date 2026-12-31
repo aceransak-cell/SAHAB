@@ -258,7 +258,11 @@ internal class SahabAgentCoordinator(context: Context) {
                 totalSteps = plans.size,
                 receipts = emptyList(),
                 stoppedAtStep = 1,
-                stopReason = "DEVICE_SEQUENCE_OUTCOME_UNKNOWN",
+                stopReason = if (SahabAgentExecutionStatusStore.hasSideEffectRisk(sequenceId)) {
+                    "DEVICE_SEQUENCE_OUTCOME_UNKNOWN"
+                } else {
+                    "DEVICE_SEQUENCE_INTERRUPTED"
+                },
                 executionId = sequenceId
             ).also { SahabAgentExecutionStatusStore.record(it) }
         }
