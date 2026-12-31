@@ -1,0 +1,84 @@
+package com.sahab.assistant
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class SahabDeviceAgentTest {
+    @Test fun onlyExplicitRuleBasedAccessibilityActionsAreAccepted() {
+        val accepted = listOf(
+            SahabCommand.Tap("الإعدادات"),
+            SahabCommand.TapReference,
+            SahabCommand.TapOrdinal(0),
+            SahabCommand.LongPress("العنصر"),
+            SahabCommand.Drag("العنصر الأول", "العنصر الثاني"),
+            SahabCommand.Scroll(SahabCommand.Direction.DOWN, 1),
+            SahabCommand.Navigate(SahabCommand.Navigation.BACK)
+        )
+        accepted.forEach { command ->
+            assertTrue(
+                command.toString(),
+                SahabDeviceAgentPolicy.isSupported(
+                    ParseResult(command, 0.9f, ParseResult.Source.RULE)
+                )
+            )
+        }
+    }
+
+    @Test fun textEntryAndMessageSendingAreNotInDeviceAgentAllowlist() {
+        val rejected = listOf(
+            SahabCommand.TypeText("نص خاص"),
+            SahabCommand.SendMessage,
+            SahabCommand.DeleteAllText,
+            SahabCommand.OpenChatGPT,
+            SahabCommand.ClearDiagnostics
+        )
+        rejected.forEach { command ->
+            assertFalse(
+                command.toString(),
+                SahabDeviceAgentPolicy.isSupported(
+                    ParseResult(command, 0.99f, ParseResult.Source.RULE)
+                )
+            )
+        }
+    }
+
+    @Test fun lowConfidenceAndModelProducedCommandsAreRejected() {
+        val command = SahabCommand.Tap("الإعدادات")
+        assertFalse(
+            SahabDeviceAgentPolicy.isSupported(
+                ParseResult(command, 0.74f, ParseResult.Source.RULE)
+            )
+        )
+        assertFalse(
+            SahabDeviceAgentPolicy.isSupported(
+                ParseResult(command, 1.0f, ParseResult.Source.LLM)
+            )
+        )
+    }
+
+    @Test fun optionalPackageTargetUsesExactForegroundMatch() {
+        assertTrue(SahabDeviceAgentPolicy.targetMatches(null, "com.example.app"))
+        assertTrue(SahabDeviceAgentPolicy.targetMatches("", "com.example.app"))
+        assertTrue(SahabDeviceAgentPolicy.targetMatches("com.example.app", "com.example.app"))
+        assertFalse(SahabDeviceAgentPolicy.targetMatches("com.other.app", "com.example.app"))
+        assertFalse(SahabDeviceAgentPolicy.targetMatches("com.example.app", ""))
+    }
+
+    @Test fun contextLeaseRequiresSameGenerationPackageAndWindow() {
+        assertTrue(SahabDeviceAgentPolicy.sameContext(
+            7L, 7L, "com.example.app", "com.example.app", 3, 3
+        ))
+        assertFalse(SahabDeviceAgentPolicy.sameContext(
+            7L, 8L, "com.example.app", "com.example.app", 3, 3
+        ))
+        assertFalse(SahabDeviceAgentPolicy.sameContext(
+            7L, 7L, "com.example.app", "com.other.app", 3, 3
+        ))
+        assertFalse(SahabDeviceAgentPolicy.sameContext(
+            7L, 7L, "com.example.app", "com.example.app", 3, 4
+        ))
+        assertFalse(SahabDeviceAgentPolicy.sameContext(
+            -1L, -1L, "com.example.app", "com.example.app", 3, 3
+        ))
+    }
+}
