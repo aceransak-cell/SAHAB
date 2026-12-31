@@ -123,10 +123,10 @@ class OcrClickableTargetPolicyTest {
     }
 
     @Test
-    fun ignoresCandidatesWithInvalidScreenCoordinateRanges() {
-        assertNull(OcrClickableTargetPolicy.selectContainingCenter(
-            listOf(candidate("negative", Int.MIN_VALUE, 0, Int.MAX_VALUE, 100)),
-            x = -1,
+    fun handlesExtremeCoordinateBoundsWithoutOverflow() {
+        assertEquals("wide", OcrClickableTargetPolicy.selectContainingCenter(
+            listOf(candidate("wide", Int.MIN_VALUE, 0, Int.MAX_VALUE, 100)),
+            x = 0,
             y = 50
         ))
     }
