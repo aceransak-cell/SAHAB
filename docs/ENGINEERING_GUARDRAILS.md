@@ -4,6 +4,19 @@
 
 These rules exist to prevent duplicated files, fragmented architecture, regressions, and repeated restructuring. They apply to every contributor and every future ChatGPT session working on this repository.
 
+## 0. Mandatory skill-instructions prerequisite
+
+Before beginning a task that relates to an installed, available, or repository-provided agent skill:
+
+1. Identify every skill relevant to the task.
+2. Read the complete `skill.md` instruction file for each relevant skill using the available `skills__read` capability before using its tools or starting its specialized workflow.
+3. Read any supporting reference files or additional prerequisites required by those instructions.
+4. Do not rely on a skill name, short description, prior familiarity, or remembered instructions instead of reading the current file.
+5. When multiple skills apply, read all relevant skill instructions before proceeding.
+6. If no relevant skill is available, continue under the repository and tool instructions without inventing a skill.
+
+This is a mandatory prerequisite, not an optional recommendation, and applies to contributors and future AI-assisted sessions.
+
 ## 1. No file accumulation
 
 1. Search the repository and inspect the current implementation before creating any file.
