@@ -193,6 +193,21 @@ class OcrAccessibilityEvidenceMatcherTest {
     }
 
     @Test
+    fun rejectsOversizedOcrAndAccessibilityLabelsBeforeSimilarityMatching() {
+        val oversized = "Continue".repeat(20)
+        val current = snapshot(
+            listOf(element("n1", oversized, ScreenElementBounds(10, 10, 70, 45)))
+        )
+
+        assertNull(
+            OcrAccessibilityEvidenceMatcher.match(
+                line(oversized), NormalizedScreenRect(0.2f, 0.2f, 0.6f, 0.35f),
+                current, geometry
+            )
+        )
+    }
+
+    @Test
     fun rejectsLowConfidenceOrInvalidGeometry() {
         val current = snapshot(
             listOf(element("n1", "Continue", ScreenElementBounds(10, 10, 70, 45)))
