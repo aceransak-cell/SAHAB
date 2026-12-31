@@ -21,7 +21,9 @@ internal object SahabAgentOrchestrator {
         }
         return Route(specialist, task.kind,
             task.kind == SahabAgentTaskKind.DEVICE_TASK || task.kind == SahabAgentTaskKind.IMAGE_UNDERSTANDING,
-            task.kind == SahabAgentTaskKind.DEVICE_TASK || task.kind == SahabAgentTaskKind.CONTENT_PRODUCTION)
+            task.kind == SahabAgentTaskKind.DEVICE_TASK ||
+                task.kind == SahabAgentTaskKind.CONTENT_PRODUCTION ||
+                (task.kind == SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL && task.upstreamEvidence.isNotEmpty()))
     }
 
     fun classify(request: String): SahabAgentTaskKind {
@@ -31,7 +33,7 @@ internal object SahabAgentOrchestrator {
             listOf("فيديو", "يوتيوب", "سيناريو", "اصنع محتوى", "انشئ محتوى", "video", "youtube", "create content").any(text::contains) -> SahabAgentTaskKind.CONTENT_PRODUCTION
             listOf("صورة", "صور", "حلل الصورة", "ماذا في الصورة").any(text::contains) -> SahabAgentTaskKind.IMAGE_UNDERSTANDING
             listOf("pdf", "ملف", "مستند", "اقرا الملف", "اقرأ الملف").any(text::contains) -> SahabAgentTaskKind.DOCUMENT_READING
-            listOf("دفتر المعرفة", "معلومة محفوظة", "ذاكرتك", "المعرفة المحلية").any(text::contains) -> SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL
+            listOf("دفتر المعرفة", "معلومة محفوظة", "ذاكرتك", "المعرفة المحلية", "احفظ في دفتر", "save to knowledge", "store in notebook").any(text::contains) -> SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL
             listOf("ابحث", "بحث", "مصادر", "مواقع", "على الانترنت", "على الإنترنت", "search", "look up", "find sources", "research").any(text::contains) -> SahabAgentTaskKind.WEB_RESEARCH
             listOf("افتح", "اضغط", "انتقل", "اكتب", "شغل التطبيق", "open", "tap", "navigate", "type").any(text::contains) -> SahabAgentTaskKind.DEVICE_TASK
             else -> SahabAgentTaskKind.UNKNOWN
