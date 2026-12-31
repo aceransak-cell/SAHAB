@@ -56,6 +56,19 @@ class ScreenPerceptionFusionTest {
 
     private val geometry = ScreenImageGeometry(100, 100, 100, 100)
 
+    private fun ocrFrame(result: OcrResult, snapshot: ScreenSemanticSnapshot) =
+        ScreenOcrFrame(
+            identity = ScreenOcrFrameIdentity(
+                packageName = snapshot.packageName,
+                capturedAtMillis = snapshot.capturedAtMillis,
+                interactionGeneration = 42L,
+                windowIds = snapshot.windows.map { it.id }.distinct().sorted(),
+                imageWidth = 100,
+                imageHeight = 100
+            ),
+            result = result
+        )
+
     @Test
     fun fusesVisualRegionWithOcrAndActionableAccessibilityNode() {
         val visual = ScreenVisualCandidate(
@@ -73,9 +86,13 @@ class ScreenPerceptionFusionTest {
             imageHeight = 100
         )
 
+        val currentSnapshot = snapshot(
+            listOf(element("node-1", ScreenElementBounds(10, 10, 50, 40)))
+        )
         val regions = ScreenPerceptionFusion.fuse(
-            snapshot(listOf(element("node-1", ScreenElementBounds(10, 10, 50, 40)))),
-            ocr,
+            currentSnapshot,
+            ocrFrame(ocr, currentSnapshot),
+            42L,
             listOf(visual),
             geometry
         )
@@ -103,7 +120,7 @@ class ScreenPerceptionFusionTest {
         )
 
         val region = ScreenPerceptionFusion.fuse(
-            snapshot(emptyList()), null, listOf(visual), geometry
+            snapshot(emptyList()), null, 42L, listOf(visual), geometry
         ).single()
 
         assertEquals(null, region.accessibilityElementId)
@@ -120,8 +137,9 @@ class ScreenPerceptionFusionTest {
             imageHeight = 100
         )
 
+        val currentSnapshot = snapshot(emptyList())
         val regions = ScreenPerceptionFusion.fuse(
-            snapshot(emptyList()), ocr, emptyList(), geometry
+            currentSnapshot, ocrFrame(ocr, currentSnapshot), 42L, emptyList(), geometry
         )
 
         assertEquals(1, regions.size)
@@ -149,7 +167,7 @@ class ScreenPerceptionFusionTest {
         )
 
         val regions = ScreenPerceptionFusion.fuse(
-            snapshot(listOf(invisible, disabled)), null, listOf(visual), geometry
+            snapshot(listOf(invisible, disabled)), null, 42L, listOf(visual), geometry
         )
 
         assertEquals(1, regions.size)
