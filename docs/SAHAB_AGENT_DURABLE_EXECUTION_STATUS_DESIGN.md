@@ -26,8 +26,11 @@ is never presented as a confirmed failure or success.
   existing Android Keystore AES-GCM key.
 - Persist a RUNNING marker before invoking an executable agent or dispatching a
   device sequence step.
-- On process initialization, convert abandoned RUNNING device tasks/sequences to
-  `OUTCOME_UNKNOWN`; convert other abandoned work to `INTERRUPTED`.
+- On process initialization, convert abandoned RUNNING entries with a persisted
+  side-effect-risk marker to `OUTCOME_UNKNOWN`; convert other abandoned work to
+  `INTERRUPTED`. A device sequence starts with risk=false while awaiting its
+  per-step approval/fresh-context gates, then durably flips risk=true immediately
+  before the first step can enter its execution boundary.
 - Never automatically retry any recovered execution.
 - Keep the persisted status payload limited to opaque ID, kind, state, allowlisted
   error code, timestamps, side-effect-risk bit, and at most five bounded step labels.
@@ -83,6 +86,10 @@ is never presented as a confirmed failure or success.
 ## Security and failure rules
 
 - The durable marker must be committed before the agent can be invoked.
+- A sequence's parent marker remains INTERRUPTED if process death occurs while
+  waiting for its first approval/fresh-context gate; once the first step crosses
+  the side-effect-risk marker, recovery becomes OUTCOME_UNKNOWN. Each device step
+  also has its own durable RUNNING marker.
 - A marker write failure blocks execution rather than permitting an untracked side effect.
 - A final receipt write failure leaves the prior RUNNING marker on disk; next startup
   conservatively reports OUTCOME_UNKNOWN/INTERRUPTED.
