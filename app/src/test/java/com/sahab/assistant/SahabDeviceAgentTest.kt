@@ -7,8 +7,6 @@ class SahabDeviceAgentTest {
     @Test fun onlyExplicitRuleBasedAccessibilityActionsAreAccepted() {
         val accepted = listOf(
             SahabCommand.Tap("الإعدادات"),
-            SahabCommand.TapReference,
-            SahabCommand.TapOrdinal(0),
             SahabCommand.LongPress("العنصر"),
             SahabCommand.Drag("العنصر الأول", "العنصر الثاني"),
             SahabCommand.Scroll(SahabCommand.Direction.DOWN, 1),
@@ -19,6 +17,26 @@ class SahabDeviceAgentTest {
                 command.toString(),
                 SahabDeviceAgentPolicy.isSupported(
                     ParseResult(command, 0.9f, ParseResult.Source.RULE)
+                )
+            )
+        }
+    }
+
+    @Test fun ambiguousAndSensitiveTargetsAreRejected() {
+        val rejected = listOf(
+            SahabCommand.TapReference,
+            SahabCommand.TapOrdinal(0),
+            SahabCommand.Tap("إرسال"),
+            SahabCommand.Tap("حذف الحساب"),
+            SahabCommand.Tap("Pay now"),
+            SahabCommand.LongPress("حذف الرسائل"),
+            SahabCommand.Drag("ملف", "سلة المحذوفات")
+        )
+        rejected.forEach { command ->
+            assertFalse(
+                command.toString(),
+                SahabDeviceAgentPolicy.isSupported(
+                    ParseResult(command, 0.99f, ParseResult.Source.RULE)
                 )
             )
         }
