@@ -58,6 +58,7 @@ internal class SahabDeviceAgent : SahabAgent {
         }
 
         val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
+        val beforeWindowId = SahabAccessibilityService.currentApplicationWindowId()
         val snapshot = SahabAccessibilityService.captureCurrentSemanticSnapshot()
             ?: return SahabAgentResult(
                 id, SahabAgentOutcome.NEEDS_USER_INPUT,
@@ -85,7 +86,7 @@ internal class SahabDeviceAgent : SahabAgent {
                 afterSnapshotGeneration,
                 snapshot.packageName,
                 SahabAccessibilityService.currentPackage(),
-                snapshot.windows.firstOrNull()?.id,
+                beforeWindowId,
                 windowId
             )
         ) {
