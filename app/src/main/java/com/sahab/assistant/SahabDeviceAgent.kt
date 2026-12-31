@@ -60,7 +60,7 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
         }
         return SahabAgentResult(
             id, SahabAgentOutcome.COMPLETED,
-            "التطبيق: ${foregroundPackage.ifBlank { "غير محدد" }}. الأمر: ${SahabDeviceAgentPolicy.actionLabel(parsed.command)}. يتطلب موافقة صريحة، وسيُعاد التحقق من التطبيق والنافذة والجيل قبل الإرسال. لا توجد سلسلة أو إعادة محاولة تلقائية."
+            if (installedAppName != null) "طلب فتح التطبيق: $installedAppName. يتطلب موافقة صريحة، وسيتم التحقق من ظهوره في المقدمة دون إعادة محاولة." else "التطبيق: ${foregroundPackage.ifBlank { "غير محدد" }}. الأمر: ${SahabDeviceAgentPolicy.actionLabel(parsed.command)}. يتطلب موافقة صريحة، وسيُعاد التحقق من التطبيق والنافذة والجيل قبل الإرسال. لا توجد سلسلة أو إعادة محاولة تلقائية."
         )
     }
 
