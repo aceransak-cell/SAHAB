@@ -56,9 +56,9 @@ jobs:
           git -C "$source_dir" submodule update --init --recursive
 
           test "$(git -C "$source_dir" rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C "$source_dir" rev-parse third_party/android_env)" = "c16c209fb09b4082b0d28b2f84de8b1693a870cb"
-          test "$(git -C "$source_dir" rev-parse third_party/android_lab)" = "373fc1d86617a5958a0ad768b1fc388e8722ba91"
-          test "$(git -C "$source_dir" rev-parse third_party/android_world)" = "9a207d1a378bacbef0dbf3b81b79c63369e11f7e"
+          test "$(git -C "$source_dir/third_party/android_env" rev-parse HEAD)" = "c16c209fb09b4082b0d28b2f84de8b1693a870cb"
+          test "$(git -C "$source_dir/third_party/android_lab" rev-parse HEAD)" = "373fc1d86617a5958a0ad768b1fc388e8722ba91"
+          test "$(git -C "$source_dir/third_party/android_world" rev-parse HEAD)" = "9a207d1a378bacbef0dbf3b81b79c63369e11f7e"
 
       - name: Materialize and verify Git LFS content
         shell: bash
