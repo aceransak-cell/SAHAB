@@ -72,8 +72,12 @@ internal class SahabAgentTaskQueueStore(context: Context) {
         queued.filter { nowMillis >= it.expiresAtMillis }.forEach {
             update(it.copy(state = SahabAgentTaskState.EXPIRED))
         }
+        queued.filter { nowMillis < it.expiresAtMillis && it.attempts >= MAX_ATTEMPTS }.forEach {
+            update(it.copy(state = SahabAgentTaskState.FAILED))
+        }
         val next = queued.firstOrNull {
             nowMillis < it.expiresAtMillis &&
+                it.attempts < MAX_ATTEMPTS &&
                 SahabAgentOrchestrator.route(it.task)?.requiresUserApproval != true
         } ?: return null
         if (!SahabAgentTaskLifecycle.canTransition(next.state, SahabAgentTaskState.RUNNING)) return null
