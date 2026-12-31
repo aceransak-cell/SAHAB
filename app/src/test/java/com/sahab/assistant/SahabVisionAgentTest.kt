@@ -6,7 +6,7 @@ import org.junit.Test
 class SahabVisionAgentTest {
     @Test fun liveScreenRequestsRouteToVisionSpecialist() {
         assertEquals(
-            SahabAgentTaskKind.IMAGE_UNDERSTANDING,
+            SahabAgentTaskKind.SCREEN_UNDERSTANDING,
             SahabAgentOrchestrator.classify("حلل الشاشة الحالية")
         )
         assertEquals(
