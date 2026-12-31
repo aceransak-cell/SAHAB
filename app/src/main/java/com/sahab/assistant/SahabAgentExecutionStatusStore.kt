@@ -129,6 +129,25 @@ internal object SahabAgentExecutionStatusStore {
     }
 
     @Synchronized
+    fun recordUnexpectedTaskFailure(taskId: String, errorCode: String) {
+        val previous = entries.firstOrNull { it.executionId == taskId }
+        if (previous == null || previous.state != "RUNNING") return
+        val now = System.currentTimeMillis()
+        val risk = previous.sideEffectRisk
+        append(
+            Entry(
+                executionId = taskId,
+                kind = "TASK",
+                state = if (risk) "OUTCOME_UNKNOWN" else "INTERRUPTED",
+                errorCode = safeErrorCode(errorCode),
+                startedAtMillis = previous.startedAtMillis,
+                finishedAtMillis = maxOf(now, previous.startedAtMillis),
+                sideEffectRisk = risk
+            )
+        )
+    }
+
+    @Synchronized
     fun record(sequence: SahabAgentCoordinator.SequenceReceipt) {
         val now = System.currentTimeMillis()
         val previous = entries.firstOrNull { it.executionId == sequence.executionId }
@@ -141,7 +160,8 @@ internal object SahabAgentExecutionStatusStore {
                 executionId = sequence.executionId,
                 kind = "DEVICE_SEQUENCE",
                 state = when {
-                    sequence.stopReason == "DEVICE_SEQUENCE_OUTCOME_UNKNOWN" -> "OUTCOME_UNKNOWN"
+                    sequence.stopReason == "DEVICE_SEQUENCE_OUTCOME_UNKNOWN" ||
+                        sequence.stopReason == "DEVICE_ACTION_OUTCOME_UNKNOWN" -> "OUTCOME_UNKNOWN"
                     sequence.stopReason == "DEVICE_SEQUENCE_INTERRUPTED" -> "INTERRUPTED"
                     sequence.completed -> "SUCCEEDED"
                     else -> "STOPPED"
