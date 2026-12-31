@@ -98,6 +98,17 @@ internal object SahabAgentExecutionStatusStore {
         )
     }
 
+    /** Persists the transition from a planned sequence to a possible side-effect boundary. */
+    @Synchronized
+    fun markSideEffectRisk(executionId: String): Boolean {
+        if (!isStorageHealthy()) return false
+        val current = entries.firstOrNull {
+            it.executionId == executionId && it.state == "RUNNING"
+        } ?: return false
+        if (current.sideEffectRisk) return true
+        return append(current.copy(sideEffectRisk = true), requireDurableWrite = true)
+    }
+
     @Synchronized
     fun record(receipt: SahabAgentRuntimeCore.ExecutionReceipt) {
         append(
