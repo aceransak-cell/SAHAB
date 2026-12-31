@@ -143,6 +143,39 @@ class OcrAccessibilityEvidenceMatcherTest {
     }
 
     @Test
+    fun rejectsCloseAlternativeInAnotherWindowEvenWhenSameWindowCandidateRanksSecond() {
+        val first = element(
+            "best", "Continue",
+            ScreenElementBounds(10, 10, 70, 45),
+            windowId = 7
+        )
+        val sameWindowAlternative = element(
+            "same-window", "Continue More",
+            ScreenElementBounds(5, 5, 90, 90),
+            windowId = 7
+        )
+        val otherWindowAlternative = element(
+            "other-window", "Continue Now",
+            ScreenElementBounds(10, 10, 70, 45),
+            windowId = 8
+        )
+        val current = snapshot(listOf(first, sameWindowAlternative, otherWindowAlternative))
+            .copy(
+                windows = listOf(
+                    ScreenWindowDescriptor(7, 1, 2, true, true, "example.app", "Main", 2, false),
+                    ScreenWindowDescriptor(8, 1, 3, true, true, "example.app", "Dialog", 1, false)
+                )
+            )
+
+        assertNull(
+            OcrAccessibilityEvidenceMatcher.match(
+                line("Continue"), NormalizedScreenRect(0.2f, 0.2f, 0.6f, 0.35f),
+                current, geometry
+            )
+        )
+    }
+
+    @Test
     fun rejectsPasswordInvisibleAndUnidentifiedWindowElements() {
         val elements = listOf(
             element("password", "Continue", ScreenElementBounds(10, 10, 70, 45), password = true),
