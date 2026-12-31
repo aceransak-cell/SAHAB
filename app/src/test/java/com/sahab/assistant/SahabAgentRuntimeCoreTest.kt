@@ -111,6 +111,69 @@ class SahabAgentRuntimeCoreTest {
         }
     }
 
+
+    @Test fun cancellationWinsOnlyBeforeDispatchBoundary() {
+        val cancelled = SahabAgentExecutionContext("cancelled", "corr-cancelled", Long.MAX_VALUE)
+        cancelled.cancel()
+        assertTrue(cancelled.isCancelled())
+        assertFalse(cancelled.markSideEffectDispatched())
+        assertFalse(cancelled.hasSideEffectBeenDispatched())
+        assertThrows(IllegalStateException::class.java) { cancelled.ensureActive() }
+
+        val dispatched = SahabAgentExecutionContext("dispatched", "corr-dispatched", Long.MAX_VALUE)
+        assertTrue(dispatched.markSideEffectDispatched())
+        dispatched.cancel()
+        assertFalse(dispatched.isCancelled())
+        assertTrue(dispatched.hasSideEffectBeenDispatched())
+        dispatched.ensureActive()
+    }
+
+    @Test fun runtimeWaitsForReceiptWhenTimeoutOccursAfterDispatch() {
+        val started = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val agent = object : SahabAgent {
+            override val id = SahabAgentId.DEVICE
+            override fun supports(kind: SahabAgentTaskKind) = kind == SahabAgentTaskKind.DEVICE_TASK
+            override fun describe(task: SahabAgentTask) =
+                SahabAgentResult(id, SahabAgentOutcome.COMPLETED, "description")
+            override fun execute(
+                task: SahabAgentTask,
+                context: SahabAgentExecutionContext
+            ): SahabAgentResult {
+                context.ensureActive()
+                check(context.markSideEffectDispatched())
+                started.countDown()
+                check(release.await(3, java.util.concurrent.TimeUnit.SECONDS))
+                context.ensureActive()
+                return SahabAgentResult(id, SahabAgentOutcome.COMPLETED, "verified after dispatch")
+            }
+        }
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
+        val prepared = core.prepare(
+            envelope(SahabAgentTaskKind.DEVICE_TASK), System.currentTimeMillis()
+        ) as SahabAgentRuntimeCore.Preparation.Ready
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val releaser = Thread {
+            if (started.await(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                Thread.sleep(250)
+                release.countDown()
+            }
+        }.apply { start() }
+        try {
+            assertTrue(started.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            val receipt = core.execute(
+                prepared, executor, System.currentTimeMillis(), 100L,
+                approvalGranted = true, freshContextVerified = true
+            )
+            assertEquals(SahabAgentTaskState.SUCCEEDED, receipt.state)
+            assertEquals("verified after dispatch", receipt.result?.summary)
+        } finally {
+            release.countDown()
+            releaser.join(2_000)
+            executor.shutdownNow()
+        }
+    }
+
     @Test fun executionCannotBypassApprovalGate() {
         val agent = ExecutableAgent(SahabAgentId.DEVICE, setOf(SahabAgentTaskKind.DEVICE_TASK))
         val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
