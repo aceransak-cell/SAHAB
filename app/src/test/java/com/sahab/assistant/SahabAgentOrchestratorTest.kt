@@ -49,6 +49,13 @@ class SahabAgentOrchestratorTest {
         )
     }
 
+    @Test fun workflowDraftPhraseRoutesToContentAgent() {
+        assertEquals(
+            SahabAgentTaskKind.CONTENT_PRODUCTION,
+            SahabAgentOrchestrator.classify("أنشئ محتوى موثقاً عن: بطاريات الحالة الصلبة")
+        )
+    }
+
     @Test fun modelResultNeverAuthorizesAndroidAction() {
         val result = SahabAgentResult(SahabAgentId.DEVICE, SahabAgentOutcome.COMPLETED, "done")
         assertFalse(SahabAgentSafetyBoundary.mayExecuteAndroidAction(result))
