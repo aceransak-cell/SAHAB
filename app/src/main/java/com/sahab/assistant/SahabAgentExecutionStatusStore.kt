@@ -1,12 +1,12 @@
 package com.sahab.assistant
 
+import android.content.Context
+import java.io.File
 import java.util.UUID
 
 /**
- * Process-scoped, bounded handoff for execution outcomes that outlive a dashboard Activity.
- *
- * Only lifecycle metadata is retained: never task objectives, screen text, message text,
- * summaries, evidence, URLs, or other user payloads. This is not a durable task journal.
+ * Process-wide status history. Durable state is metadata-only and authenticated with
+ * the existing Android Keystore key; no task or result payload is retained.
  */
 internal object SahabAgentExecutionStatusStore {
     data class Entry(
@@ -16,22 +16,86 @@ internal object SahabAgentExecutionStatusStore {
         val errorCode: String?,
         val startedAtMillis: Long,
         val finishedAtMillis: Long,
-        val stepStates: List<String> = emptyList()
+        val stepStates: List<String> = emptyList(),
+        val sideEffectRisk: Boolean = false
     )
 
     private const val MAX_ENTRIES = 12
     private val entries = ArrayDeque<Entry>()
     private val listeners = LinkedHashSet<(List<Entry>) -> Unit>()
+    private var persistence: SahabAgentExecutionStatusPersistence? = null
+    private var initialized = false
+    private var storageHealthy = false
+
+    @Synchronized
+    fun initialize(context: Context): Boolean {
+        if (initialized) return storageHealthy
+        val file = File(context.applicationContext.filesDir, "agent-execution-status/status.bin")
+        val durable = SahabAgentExecutionStatusPersistence(file, KnowledgeNotebookCrypto::getBinaryKey)
+        val loaded = try {
+            durable.load()
+        } catch (_: Exception) {
+            initialized = true
+            storageHealthy = false
+            return false
+        }
+        val recovered = SahabAgentExecutionStatusPersistence.recoverAbandonedEntries(
+            loaded, System.currentTimeMillis()
+        )
+        if (recovered != loaded && !durable.save(recovered)) {
+            entries.clear()
+            entries.addAll(recovered)
+            initialized = true
+            storageHealthy = false
+            publish()
+            return false
+        }
+        entries.clear()
+        entries.addAll(recovered)
+        persistence = durable
+        initialized = true
+        storageHealthy = true
+        publish()
+        return true
+    }
+
+    @Synchronized
+    fun isStorageHealthy(): Boolean = initialized && storageHealthy
 
     @Synchronized
     fun addListener(listener: (List<Entry>) -> Unit) {
         listeners.add(listener)
-        listener(entries.toList())
+        runCatching { listener(entries.toList()) }
     }
 
     @Synchronized
     fun removeListener(listener: (List<Entry>) -> Unit) {
         listeners.remove(listener)
+    }
+
+    /** Must be durably committed before invoking an agent or dispatching a device sequence. */
+    @Synchronized
+    fun recordStarted(
+        executionId: String,
+        kind: String,
+        startedAtMillis: Long,
+        sideEffectRisk: Boolean
+    ): Boolean {
+        if (!isStorageHealthy() || !executionId.matches(ID_PATTERN) ||
+            kind !in ALLOWED_KINDS || startedAtMillis < 0L
+        ) return false
+        return append(
+            Entry(
+                executionId = executionId,
+                kind = kind,
+                state = "RUNNING",
+                errorCode = null,
+                startedAtMillis = startedAtMillis,
+                finishedAtMillis = startedAtMillis,
+                sideEffectRisk = sideEffectRisk
+            ),
+            requireDurableWrite = true
+        )
     }
 
     @Synchronized
@@ -42,8 +106,9 @@ internal object SahabAgentExecutionStatusStore {
                 kind = "TASK",
                 state = receipt.state.name,
                 errorCode = safeErrorCode(receipt.errorCode),
-                startedAtMillis = receipt.startedAtMillis,
-                finishedAtMillis = receipt.finishedAtMillis
+                startedAtMillis = receipt.startedAtMillis.coerceAtLeast(0L),
+                finishedAtMillis = maxOf(receipt.finishedAtMillis, receipt.startedAtMillis).coerceAtLeast(0L),
+                sideEffectRisk = receipt.agentId == SahabAgentId.DEVICE
             )
         )
     }
@@ -53,30 +118,51 @@ internal object SahabAgentExecutionStatusStore {
         val now = System.currentTimeMillis()
         append(
             Entry(
-                executionId = UUID.randomUUID().toString(),
+                executionId = sequence.executionId,
                 kind = "DEVICE_SEQUENCE",
                 state = if (sequence.completed) "SUCCEEDED" else "STOPPED",
                 errorCode = safeErrorCode(sequence.stopReason),
                 startedAtMillis = sequence.receipts.firstOrNull()?.startedAtMillis ?: now,
                 finishedAtMillis = sequence.receipts.lastOrNull()?.finishedAtMillis ?: now,
                 stepStates = sequence.receipts.map { step ->
-                    step.state.name + (step.errorCode?.let { ":$it" } ?: "")
-                }
+                    step.state.name + (safeErrorCode(step.errorCode)?.let { ":$it" } ?: "")
+                },
+                sideEffectRisk = true
             )
         )
     }
 
     @Synchronized
-    fun recordSequenceFailure(errorCode: String) {
+    fun recordSequenceFailure(executionId: String, errorCode: String) {
         val now = System.currentTimeMillis()
         append(
             Entry(
-                executionId = UUID.randomUUID().toString(),
+                executionId = executionId,
                 kind = "DEVICE_SEQUENCE",
                 state = "FAILED",
                 errorCode = safeErrorCode(errorCode),
                 startedAtMillis = now,
-                finishedAtMillis = now
+                finishedAtMillis = now,
+                sideEffectRisk = true
+            )
+        )
+    }
+
+    @Synchronized
+    fun recordRecoveredQueueTask(
+        taskId: String,
+        state: String,
+        startedAtMillis: Long,
+        finishedAtMillis: Long
+    ) {
+        append(
+            Entry(
+                executionId = taskId,
+                kind = "TASK",
+                state = if (state == "EXPIRED") "EXPIRED" else "INTERRUPTED",
+                errorCode = "PROCESS_RESTART_RECOVERY",
+                startedAtMillis = startedAtMillis.coerceAtLeast(0L),
+                finishedAtMillis = maxOf(finishedAtMillis, startedAtMillis).coerceAtLeast(0L)
             )
         )
     }
@@ -90,15 +176,36 @@ internal object SahabAgentExecutionStatusStore {
     }
 
     private fun safeErrorCode(value: String?): String? =
-        value?.takeIf { it.length <= 96 && it.matches(Regex("[A-Z0-9_:-]+")) }
+        value?.takeIf { it.length <= 96 && it.matches(ERROR_PATTERN) }
 
-    private fun append(entry: Entry) {
-        entries.removeAll { it.executionId == entry.executionId }
-        entries.addFirst(entry.copy(stepStates = entry.stepStates.take(5).map { it.take(128) }))
-        while (entries.size > MAX_ENTRIES) entries.removeLast()
+    private fun append(entry: Entry, requireDurableWrite: Boolean = false): Boolean {
+        val previous = entries.firstOrNull { it.executionId == entry.executionId }
+        val safeEntry = entry.copy(
+            stepStates = entry.stepStates.take(5).mapNotNull { step ->
+                step.takeIf { it.length <= 128 && it.matches(STEP_PATTERN) }
+            },
+            sideEffectRisk = entry.sideEffectRisk || previous?.sideEffectRisk == true
+        )
+        val candidate = (listOf(safeEntry) + entries.filterNot {
+            it.executionId == safeEntry.executionId
+        }).take(MAX_ENTRIES)
+        val saved = persistence?.save(candidate) == true
+        if (requireDurableWrite && !saved) return false
+        entries.clear()
+        entries.addAll(candidate)
+        publish()
+        return saved
+    }
+
+    private fun publish() {
         val snapshot = entries.toList()
         listeners.toList().forEach { listener ->
             runCatching { listener(snapshot) }
         }
     }
+
+    private val ID_PATTERN = Regex("[a-fA-F0-9-]{36}")
+    private val ERROR_PATTERN = Regex("[A-Z0-9_:-]{1,96}")
+    private val STEP_PATTERN = Regex("(SUCCEEDED|FAILED|REJECTED|EXPIRED|CANCELLED|BLOCKED|RUNNING|INTERRUPTED|OUTCOME_UNKNOWN|NEEDS_USER_INPUT)(:[A-Z0-9_:-]{1,96})?")
+    private val ALLOWED_KINDS = setOf("TASK", "DEVICE_SEQUENCE")
 }
