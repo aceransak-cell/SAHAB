@@ -67,10 +67,10 @@
 - Sequence execution persists one parent RUNNING marker before the first step; final receipt updates that same ID.
 - Storage failure returns REJECTED/`EXECUTION_STATUS_PERSIST_FAILED` without invoking the agent.
 
-- [ ] Add tests for stable sequence IDs, marker persistence before invocation, fail-closed storage failure, and OUTCOME_UNKNOWN recovery.
-- [ ] Add durable RUNNING markers and final receipt updates in coordinator paths, including queued task execution.
-- [ ] Publish recovered queue RUNNING records as terminal interrupted statuses.
-- [ ] Preserve no-retry behavior and existing approval/fresh-context gates.
+- [x] Add tests for stable sequence IDs, marker persistence before invocation, fail-closed storage failure, and OUTCOME_UNKNOWN recovery.
+- [x] Add durable RUNNING markers and final receipt updates in coordinator paths, including queued task execution.
+- [x] Publish recovered queue RUNNING records as terminal interrupted statuses.
+- [x] Preserve no-retry behavior and existing approval/fresh-context gates.
 - [ ] Inspect changed files and diffs; do not run tests/build.
 
 ### Task 3: Dashboard startup recovery and documentation
@@ -80,13 +80,13 @@
 - Modify: `docs/SAHAB_AGENT_DURABLE_EXECUTION_STATUS_DESIGN.md`
 - Create: `docs/SAHAB_UNIVERSAL_AGENT_CORE_PHASE_01_BATCH_12.md`
 
-- [ ] Initialize the status store with application context before observing statuses.
-- [ ] Run queue recovery on the existing worker thread after dashboard creation.
-- [ ] Surface OUTCOME_UNKNOWN and INTERRUPTED distinctly in the existing status panel.
-- [ ] Ensure observers are detached on stop/destroy and no detached Activity receives UI writes.
-- [ ] Document persistence format, recovery semantics, fail-closed behavior, and unverified checks.
-- [ ] Fetch final files and current main HEAD; inspect the full compare against the pre-batch HEAD.
+- [x] Initialize the status store with application context before observing statuses.
+- [x] Run queue recovery on the existing worker thread after dashboard creation.
+- [x] Surface OUTCOME_UNKNOWN and INTERRUPTED distinctly in the existing status panel.
+- [x] Ensure observers are detached on stop/destroy and no detached Activity receives UI writes.
+- [x] Document persistence format, recovery semantics, fail-closed behavior, and unverified checks.
+- [x] Fetch final files and current main HEAD; inspect the full compare against the pre-batch HEAD.
 
 ## Verification status
 
-Tests are specified and will be added before production changes, but execution is intentionally withheld because the repository instructions require explicit user authorization to run tests/builds. Do not mark the test suite or build as passing.
+Test source was added before the production implementation. Test execution is intentionally withheld because the repository instructions require explicit user authorization to run tests/builds. The TDD RED/GREEN execution gates therefore remain unverified; do not mark the test suite or build as passing.
