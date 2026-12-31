@@ -79,6 +79,8 @@ payloads or replaying a possibly dispatched device action.
 - 12-entry bound and unsafe metadata rejection.
 - Device abandonment maps to OUTCOME_UNKNOWN; non-device abandonment maps to
   INTERRUPTED.
+- A sequence awaiting its first approval/fresh-context gate maps to INTERRUPTED;
+  once its side-effect-risk marker is committed it maps to OUTCOME_UNKNOWN.
 - Recovered OUTCOME_UNKNOWN state survives a subsequent load.
 - Stable sequence status identity.
 - Queue recovery does not overwrite a previously persisted final receipt.
@@ -88,6 +90,9 @@ payloads or replaying a possibly dispatched device action.
 - Re-read `AGENTS.md` and inspected current `main` before editing.
 - Fetched the final changed source and test files and inspected the GitHub
   compare from the Batch 11 HEAD.
+- No coordinator-level test directly asserts that a failed marker write prevents
+  agent invocation; the coordinator currently depends on Android Context and no
+  Android-context-free test seam was present in the inspected unit-test setup.
 - No Gradle build, unit tests, lint, APK build, GitHub Actions, installation,
   or device validation was run; explicit user authorization is required.
 - Kotlin compilation, Android Keystore behavior on-device, atomic replacement
