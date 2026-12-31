@@ -44,20 +44,21 @@ internal class SahabAgentExecutionStatusPersistence(
         try {
             val parent = file.parentFile ?: error("STATUS_JOURNAL_PARENT_MISSING")
             check(parent.exists() || parent.mkdirs()) { "STATUS_JOURNAL_DIRECTORY_FAILED" }
-            temporary = File(parent, file.name + ".tmp")
+            val temp = File(parent, file.name + ".tmp")
+            temporary = temp
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
             val ciphertext = cipher.doFinal(plain)
             encrypted = ciphertext
-            FileOutputStream(temporary).use { output ->
+            FileOutputStream(temp).use { output ->
                 output.write(MAGIC)
                 output.write(cipher.iv.size)
                 output.write(cipher.iv)
                 output.write(ciphertext)
                 output.fd.sync()
             }
-            check(temporary.length() <= MAX_ENCRYPTED_BYTES) { "STATUS_JOURNAL_TOO_LARGE" }
-            check(temporary.renameTo(file)) { "STATUS_JOURNAL_ATOMIC_RENAME_FAILED" }
+            check(temp.length() <= MAX_ENCRYPTED_BYTES) { "STATUS_JOURNAL_TOO_LARGE" }
+            check(temp.renameTo(file)) { "STATUS_JOURNAL_ATOMIC_RENAME_FAILED" }
         } finally {
             temporary?.delete()
             plain.fill(0)
