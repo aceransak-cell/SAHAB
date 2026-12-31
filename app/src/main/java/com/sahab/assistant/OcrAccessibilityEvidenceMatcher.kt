@@ -77,19 +77,22 @@ internal object OcrAccessibilityEvidenceMatcher {
                 )
             }
             .sortedWith(compareByDescending<Candidate> { it.score }.thenBy { it.area })
-            .take(3)
             .toList()
 
         val best = candidates.firstOrNull() ?: return null
-        val second = candidates.getOrNull(1) ?: return best.toMatch()
-
-        if (best.element.windowId != second.element.windowId &&
-            best.score - second.score < CROSS_WINDOW_AMBIGUITY_MARGIN
+        val sameWindowAlternative = candidates.drop(1).firstOrNull {
+            it.element.windowId == best.element.windowId
+        }
+        if (sameWindowAlternative != null &&
+            best.score - sameWindowAlternative.score < SAME_WINDOW_AMBIGUITY_MARGIN &&
+            similarArea(best.area, sameWindowAlternative.area)
         ) return null
 
-        if (best.element.windowId == second.element.windowId &&
-            best.score - second.score < SAME_WINDOW_AMBIGUITY_MARGIN &&
-            similarArea(best.area, second.area)
+        val otherWindowAlternative = candidates.firstOrNull {
+            it.element.windowId != best.element.windowId
+        }
+        if (otherWindowAlternative != null &&
+            best.score - otherWindowAlternative.score < CROSS_WINDOW_AMBIGUITY_MARGIN
         ) return null
 
         return best.toMatch()
