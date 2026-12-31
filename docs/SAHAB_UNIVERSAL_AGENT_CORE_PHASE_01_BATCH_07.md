@@ -50,7 +50,7 @@ No parallel click/gesture engine was created. The agent dispatches through the e
 
 Those entry points use the existing target resolver, interaction controller, action verifier, and action-specific postcondition evidence contracts.
 
-The agent waits for the typed callback with a bounded 12-second deadline. It does not retry if the callback is missing or the result is ambiguous. The result reports the evidence category and reason code, not screen text or private field contents.
+The agent captures its preflight snapshot and dispatches through the Android main thread, with bounded waits. Immediately before dispatch it rechecks the exact package, window ID, interaction generation, and screen signature. It waits for the typed callback with a bounded 12-second deadline. It does not retry if the callback is missing or the result is ambiguous. The result reports the evidence category and reason code, not screen text or private field contents.
 
 ### 3. Approval and freshness gates
 
