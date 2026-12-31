@@ -17,7 +17,7 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
     override val id: SahabAgentId = SahabAgentId.VISION
 
     override fun supports(kind: SahabAgentTaskKind): Boolean =
-        kind == SahabAgentTaskKind.IMAGE_UNDERSTANDING
+        kind == SahabAgentTaskKind.SCREEN_UNDERSTANDING
 
     override fun describe(task: SahabAgentTask): SahabAgentResult =
         if (!SahabAccessibilityService.isEnabled()) {
