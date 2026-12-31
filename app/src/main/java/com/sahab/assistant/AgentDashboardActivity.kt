@@ -1,6 +1,7 @@
 package com.sahab.assistant
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.content.ClipData
 import android.content.Intent
@@ -16,6 +17,7 @@ import java.util.concurrent.Executors
 /** Reviewable console for agent capabilities, RSS research, licensed images and content planning. */
 internal class AgentDashboardActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
+    private val agentCoordinator by lazy(LazyThreadSafetyMode.NONE) { SahabAgentCoordinator(this) }
     private lateinit var output: TextView
     private var latestImageCandidates: List<CommonsImageSearchAgent.LicensedImage> = emptyList()
     private var narrationEngine: SystemVoiceNarrationEngine? = null
@@ -63,6 +65,86 @@ internal class AgentDashboardActivity : Activity() {
         content.addView(feedInput)
         output = label("النتائج ستظهر هنا.")
         content.addView(output)
+
+        content.addView(label("تشغيل الوكلاء عبر المنسق المركزي", 18f))
+        content.addView(label(
+            "اكتب طلباً طبيعياً. البحث يستخدم مزود Gemini أو DeepSeek المحدد. إنتاج المحتوى يحتاج رابط RSS وموافقة صريحة. استرجاع المعرفة يحتاج معرف دفتر المعرفة.",
+            12f
+        ))
+        val agentRequest = EditText(this).apply {
+            hint = "مثال: ابحث عن أحدث تطورات بطاريات الحالة الصلبة"
+            textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(agentRequest)
+        val agentTarget = EditText(this).apply {
+            hint = "اختياري: رابط RSS أو معرف دفتر المعرفة"
+            setSingleLine(true); textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8996A3.toInt())
+        }
+        content.addView(agentTarget)
+        content.addView(Button(this).apply {
+            text = "حلل الطلب وشغّل الوكيل المناسب"
+            setOnClickListener {
+                val request = agentRequest.text.toString()
+                val target = agentTarget.text.toString()
+                val planning = agentCoordinator.plan(request, target)
+                when (planning) {
+                    is SahabAgentCoordinator.PlanningResult.Rejected -> {
+                        output.text = planning.reason
+                    }
+                    is SahabAgentCoordinator.PlanningResult.Ready -> {
+                        val plan = planning.plan
+                        val preview = buildString {
+                            append("الوكيل: ").append(plan.specialist).appendLine()
+                            append("المهمة: ").append(plan.envelope.task.kind).appendLine()
+                            append("الوصف: ").append(plan.description.summary).appendLine()
+                            if (plan.requiresApproval) append("تتطلب المهمة موافقة صريحة قبل التنفيذ.")
+                        }
+                        val executeApproved: (Boolean) -> Unit = { approved ->
+                            output.text = "جارٍ تنفيذ المهمة عبر المنسق…"
+                            worker.execute {
+                                val receipt = agentCoordinator.execute(
+                                    plan = plan,
+                                    executor = worker,
+                                    approvalGranted = approved,
+                                    freshContextVerified = false
+                                )
+                                runOnUiThread {
+                                    output.text = buildString {
+                                        append(preview).appendLine().appendLine()
+                                        append("الحالة: ").append(receipt.state).appendLine()
+                                        append("المدة: ").append(receipt.durationMillis).append(" ms").appendLine()
+                                        receipt.errorCode?.let { append("رمز الخطأ: ").append(it).appendLine() }
+                                        receipt.result?.let { result ->
+                                            appendLine().append(result.summary)
+                                            if (result.evidence.isNotEmpty()) {
+                                                appendLine().appendLine("المصادر والأدلة:")
+                                                result.evidence.take(12).forEachIndexed { index, evidence ->
+                                                    append(index + 1).append(". ").append(evidence.description).appendLine()
+                                                    evidence.sourceUri?.let { append(it).appendLine() }
+                                                }
+                                            }
+                                            result.nextAction?.let { appendLine().appendLine(it) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (plan.requiresApproval) {
+                            AlertDialog.Builder(this@AgentDashboardActivity)
+                                .setTitle("موافقة على تنفيذ المهمة")
+                                .setMessage(preview)
+                                .setNegativeButton("إلغاء", null)
+                                .setPositiveButton("موافقة وتنفيذ") { _, _ -> executeApproved(true) }
+                                .show()
+                        } else {
+                            executeApproved(false)
+                        }
+                    }
+                }
+            }
+        })
         content.addView(Button(this).apply {
             text = "قراءة الخلاصة"
             setOnClickListener {
