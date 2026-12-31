@@ -14,7 +14,7 @@ internal object SahabAgentCatalog {
             listOf("GeminiSearchClient", "DeepSeekSearchClient", "ArticleReader", "RssResearchAgent", "SahabRssResearchAgent", "SahabAgentCoordinator", "VoiceInputRouter", "ResearchEvidenceLedger", "Wikimedia Commons + license gate")),
         SahabAgentCapability(SahabAgentId.VISION, "وكيل الرؤية",
             "فهم الشاشة والصور مع فصل الرؤية عن صلاحية اللمس.", SahabAgentCapability.State.PARTIAL,
-            listOf("ONNX Runtime", "ScreenVision", "Tesseract", "ML Kit")),
+            listOf("SahabVisionAgent", "AccessibilityScreenSnapshotReader", "ScreenOcrEngine", "ScreenPerceptionFusion", "ScreenOnnxUiClassifier (optional NAV_001 only)", "Android AccessibilityService.takeScreenshot")),
         SahabAgentCapability(SahabAgentId.KNOWLEDGE, "وكيل المعرفة والتعلم",
             "استرجاع المعرفة وإدارة المهارات من نتائج مؤكدة.", SahabAgentCapability.State.PARTIAL,
             listOf("KnowledgeNotebookStore", "SahabKnowledgeAgent local retrieval + approval-gated evidence ingestion", "SahabAgentWorkflowEngine", "SkillLearningPolicy")),
