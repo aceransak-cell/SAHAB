@@ -13,6 +13,7 @@ class SahabAgentTaskLifecycleTest {
         assertTrue(SahabAgentTaskLifecycle.canTransition(SahabAgentTaskState.QUEUED, SahabAgentTaskState.RUNNING))
         assertTrue(SahabAgentTaskLifecycle.canTransition(SahabAgentTaskState.QUEUED, SahabAgentTaskState.WAITING_FOR_APPROVAL))
         assertTrue(SahabAgentTaskLifecycle.canTransition(SahabAgentTaskState.RUNNING, SahabAgentTaskState.CANCELLED))
+        assertTrue(SahabAgentTaskLifecycle.canTransition(SahabAgentTaskState.RUNNING, SahabAgentTaskState.EXPIRED))
     }
 
     @Test fun approvalAndUserInputPathsAreExplicit() {
