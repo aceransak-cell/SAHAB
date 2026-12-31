@@ -185,7 +185,7 @@ class OcrEngineResultFusionTest {
     @Test
     fun equalConfidenceDuplicateChoiceIsIndependentOfInputOrder() {
         val first = word("Same", 10, 10, 50, 30, 90f)
-        val second = word(" same ", 11, 10, 51, 30, 90f)
+        val second = word(" same ", 10, 10, 45, 28, 90f)
         val forward = OcrEngineResultFusion.combine(
             result(words = listOf(first, second)),
             result(),
@@ -199,7 +199,7 @@ class OcrEngineResultFusionTest {
             imageHeight = 100
         )
         assertEquals(forward.words, reversed.words)
-        assertEquals(OcrBounds(10, 10, 50, 30), forward.words.single().bounds)
+        assertEquals(OcrBounds(10, 10, 45, 28), forward.words.single().bounds)
     }
 
     @Test
