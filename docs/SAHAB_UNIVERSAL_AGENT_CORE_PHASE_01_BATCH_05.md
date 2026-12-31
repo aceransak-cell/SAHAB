@@ -3,19 +3,19 @@
 ## Repository and baseline
 
 - Repository: https://github.com/aceransak-cell/SAHAB
-- Branch: \`main\`
-- Baseline: \`d99568e383d0d584b96d2f44733e11de56522171\`
+- Branch: `main`
+- Baseline: `d99568e383d0d584b96d2f44733e11de56522171`
 - Focus: connect the document specialist to existing encrypted notebook and on-device PDF/OCR APIs.
 
 ## Delivered
 
 ### 1. Executable document agent
 
-- Added \`SahabDocumentAgent\`, registered in \`SahabAgentRuntimeFactory\` when an Android application context is available.
-- The agent handles \`DOCUMENT_READING\` and uses \`task.target\` as the existing knowledge notebook ID.
+- Added `SahabDocumentAgent`, registered in `SahabAgentRuntimeFactory` when an Android application context is available.
+- The agent handles `DOCUMENT_READING` and uses `task.target` as the existing knowledge notebook ID.
 - It reads only sources marked selected in that notebook.
 - Ordinary text/file sources are read from the existing local encrypted notebook store.
-- PDF sources use the existing \`KnowledgeNotebookPdfVault\` and \`KnowledgeNotebookPdfOcr\` path. The vault verifies the stored PDF against its SHA-256 digest before the OCR subsystem renders pages.
+- PDF sources use the existing `KnowledgeNotebookPdfVault` and `KnowledgeNotebookPdfOcr` path. The vault verifies the stored PDF against its SHA-256 digest before the OCR subsystem renders pages.
 - Existing cached OCR text is reused. Otherwise, OCR is performed locally with the existing Arabic/English Tesseract engine.
 - Extracted PDF text is returned to the caller but is not automatically written back to the notebook.
 - The agent does not upload PDF bytes or extracted text to Gemini, DeepSeek, or another remote provider.
@@ -47,7 +47,7 @@
 
 ## Verification
 
-- Source and API wiring were inspected against the current \`main\` branch before editing.
+- Source and API wiring were inspected against the current `main` branch before editing.
 - Unit-test source was added but not executed.
 - No Gradle build, lint, APK build, GitHub Actions run, or device test was started.
 - Compile-time and runtime behavior therefore remain unverified.
