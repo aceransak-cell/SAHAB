@@ -9,7 +9,7 @@ package com.sahab.assistant
  */
 internal object ScreenPerceptionFusion {
     private const val MAX_REGIONS = 500
-    private const val MIN_ACCESSIBILITY_OVERLAP = 0.55f
+    private const val MIN_ACCESSIBILITY_IOU = 0.35f
     private const val MIN_OCR_OVERLAP = 0.35f
     private const val MIN_OCR_CONFIDENCE = 45f
     private const val CROSS_WINDOW_GEOMETRY_AMBIGUITY_MARGIN = 0.12f
@@ -198,8 +198,8 @@ internal object ScreenPerceptionFusion {
         candidates: List<AccessibilityEvidence>
     ): AccessibilityEvidence? {
         val ranked = candidates.asSequence()
-            .map { it to overlapCoverage(bounds, it.bounds) }
-            .filter { it.second >= MIN_ACCESSIBILITY_OVERLAP }
+            .map { it to bounds.intersectionOverUnion(it.bounds) }
+            .filter { it.second >= MIN_ACCESSIBILITY_IOU }
             .sortedByDescending { it.second }
             .toList()
         val best = ranked.firstOrNull() ?: return null
