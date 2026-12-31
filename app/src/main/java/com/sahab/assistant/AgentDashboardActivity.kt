@@ -142,6 +142,68 @@ internal class AgentDashboardActivity : Activity() {
                         } else {
                             executeApproved(false)
                         }
+                        content.addView(Button(this@AgentDashboardActivity).apply {
+                            text = "حفظ المهمة في الطابور المشفر"
+                            setOnClickListener {
+                                val saved = agentCoordinator.enqueue(plan)
+                                output.text = if (saved) {
+                                    "حُفظت المهمة في الطابور المشفر. لن تبدأ تلقائياً؛ يمكن تشغيل المهام غير الحساسة من واجهة المنسق."
+                                } else {
+                                    "تعذر حفظ المهمة: تحقق من التكرار أو امتلاء الطابور أو صلاحية المهمة."
+                                }
+                            }
+                        })
+                    }
+                }
+            }
+        })
+        content.addView(Button(this).apply {
+            text = "بحث موثق ثم إعداد مسودة محتوى"
+            setOnClickListener {
+                val topic = agentRequest.text.toString().trim()
+                val feedUrl = agentTarget.text.toString().trim().ifBlank { null }
+                if (topic.isBlank()) {
+                    output.text = "اكتب موضوع البحث أولاً."
+                } else {
+                    output.text = "ينفذ وكيل البحث المرحلة الأولى…"
+                    worker.execute {
+                        val engine = SahabAgentWorkflowEngine(agentCoordinator)
+                        val stage = engine.researchAndPrepareDraft(topic, feedUrl, agentExecutor)
+                        runOnUiThread {
+                            val research = stage.researchReceipt
+                            if (stage.draftPlan == null) {
+                                output.text = "تعذر تجهيز المسودة بعد البحث. الحالة: " +
+                                    research.state + " — " + (research.errorCode ?: research.result?.summary.orEmpty())
+                            } else {
+                                val draftPlan = stage.draftPlan
+                                AlertDialog.Builder(this@AgentDashboardActivity)
+                                    .setTitle("مراجعة الأدلة والموافقة على إعداد المسودة")
+                                    .setMessage(
+                                        "اكتمل البحث وأعيدت " + (research.result?.evidence?.size ?: 0) +
+                                            " أدلة مرتبطة بمصادر HTTPS.\n\n" +
+                                            "سيحوّلها وكيل المحتوى إلى مسودة أولية دون إضافة حقائق غير موجودة في الأدلة.\n\n" +
+                                            "هل توافق على إنشاء المسودة؟"
+                                    )
+                                    .setNegativeButton("إلغاء", null)
+                                    .setPositiveButton("موافقة وإنشاء") { _, _ ->
+                                        output.text = "وكيل المحتوى يبني المسودة من أدلة البحث…"
+                                        worker.execute {
+                                            val result = engine.executeApprovedDraft(
+                                                stage, agentExecutor, approvalGranted = true
+                                            )
+                                            runOnUiThread {
+                                                output.text = buildString {
+                                                    append("البحث: ").append(result.research.state).appendLine()
+                                                    append("المسودة: ").append(result.draft?.state ?: "لم تُنفذ").appendLine()
+                                                    result.draft?.result?.let { appendLine().append(it.summary) }
+                                                    result.draft?.errorCode?.let { appendLine().append(it) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    .show()
+                            }
+                        }
                     }
                 }
             }
