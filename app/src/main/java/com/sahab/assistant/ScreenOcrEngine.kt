@@ -18,12 +18,34 @@ object ScreenOcrEngine {
             callback(OcrResult("", emptyList(), 0, "صورة OCR غير صالحة"))
             return
         }
+        val imageWidth = bitmap.width
+        val imageHeight = bitmap.height
+        if (imageWidth <= 0 || imageHeight <= 0) {
+            callback(OcrResult("", emptyList(), 0, "أبعاد صورة OCR غير صالحة"))
+            return
+        }
         val latinCopy = runCatching {
             bitmap.copy(Bitmap.Config.ARGB_8888, false)
         }.getOrNull()
 
         if (latinCopy == null) {
-            ArabicOcrEngine.recognizeDetailed(context, bitmap, callback)
+            ArabicOcrEngine.recognizeDetailed(context, bitmap) { result ->
+                callback(
+                    OcrEngineResultFusion.combine(
+                        multilingual = result,
+                        latin = OcrResult(
+                            text = "",
+                            words = emptyList(),
+                            meanConfidence = 0,
+                            failureMessage = "ML Kit bitmap copy unavailable",
+                            imageWidth = imageWidth,
+                            imageHeight = imageHeight
+                        ),
+                        imageWidth = imageWidth,
+                        imageHeight = imageHeight
+                    )
+                )
+            }
             return
         }
 
@@ -36,7 +58,12 @@ object ScreenOcrEngine {
             val merged = synchronized(lock) {
                 if (completed || latinResult == null || multilingualResult == null) return
                 completed = true
-                combine(multilingualResult!!, latinResult!!)
+                OcrEngineResultFusion.combine(
+                    multilingual = multilingualResult!!,
+                    latin = latinResult!!,
+                    imageWidth = imageWidth,
+                    imageHeight = imageHeight
+                )
             }
             callback(merged)
         }
@@ -52,38 +79,4 @@ object ScreenOcrEngine {
         }
     }
 
-    private fun combine(multilingual: OcrResult, latin: OcrResult): OcrResult {
-        val successful = listOf(multilingual, latin).filter { it.failureMessage == null }
-        val words = successful.flatMap { it.words }
-            .asSequence()
-            .filter { it.hasUsableGeometry }
-            .distinctBy { word ->
-                listOf(
-                    word.text.trim().lowercase(),
-                    word.bounds.left / 3,
-                    word.bounds.top / 3,
-                    word.bounds.right / 3,
-                    word.bounds.bottom / 3
-                )
-            }
-            .take(OcrResult.MAX_WORDS)
-            .toList()
-        val text = successful.fold("") { accumulated, result ->
-            ScreenTextFusion.merge(accumulated, result.text)
-        }
-        val confidences = words.map { it.confidence }.filter { it > 0f }
-        val meanConfidence = if (confidences.isEmpty()) 0
-            else confidences.average().toInt().coerceIn(0, 100)
-        val failures = listOfNotNull(multilingual.failureMessage, latin.failureMessage)
-        return OcrResult(
-            text = text,
-            words = words,
-            meanConfidence = meanConfidence,
-            failureMessage = if (successful.isEmpty() && failures.isNotEmpty()) {
-                failures.joinToString("; ")
-            } else null,
-            imageWidth = maxOf(multilingual.imageWidth, latin.imageWidth),
-            imageHeight = maxOf(multilingual.imageHeight, latin.imageHeight)
-        )
-    }
 }
