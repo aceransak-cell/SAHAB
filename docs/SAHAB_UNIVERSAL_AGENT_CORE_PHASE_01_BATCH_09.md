@@ -8,7 +8,7 @@ This batch adds a bounded sequential-execution API for explicit device actions. 
 
 - Accepts 2–5 separately supplied step requests, each nonblank and at most 2,000 characters.
 - Every step must independently classify as a deterministic DEVICE_TASK; research, content, vision, and unknown requests are rejected.
-- All steps are planned and described before the first side effect. If any plan is rejected, no step is executed.
+- All steps are planned and described before the first side effect. If any plan is rejected, no step is executed. Planning is now cancellation-aware: it checks before and after each step, and cancellation discards every partial plan.
 - Each step receives its own approval callback and fresh-context callback immediately before execution.
 - Each step is executed through the existing runtime, which revalidates the envelope and agent contract.
 - The next step is dispatched only after the previous receipt reaches SUCCEEDED.
@@ -24,8 +24,9 @@ This batch adds a bounded sequential-execution API for explicit device actions. 
 - A cancellation-probe exception fails closed as cancellation.
 - Existing device-agent policy remains authoritative for supported gestures, app launches, sensitive targets, and postcondition evidence.
 - The sequence API does not convert an agent result or model output into Android authorization.
-- The step-by-step approval/freshness/dispatch loop is isolated in `SahabDeviceSequenceRunner`; the coordinator still constructs and validates every plan before calling the runner, so a planning rejection cannot dispatch a partial sequence.
-- Deterministic unit-test source covers approval decline, freshness rejection, callback exceptions, cancellation before execution, cancellation during a dispatch (receipt retained), execution exceptions with uncertain outcome, a non-success execution receipt, and full ordered completion. These tests are added but have not been executed.
+- `SahabDeviceSequencePlanner` owns cancellable all-or-nothing planning. It checks cancellation before and after each planning callback; cancellation, rejection, or a planner exception returns an empty plan list. The coordinator dispatches only when the planner reports the complete sequence ready. `SahabDeviceSequenceRunner` then owns the approval/freshness/dispatch loop and performs its own cancellation checks before side effects.
+- Cancellation during a planning callback cannot forcibly interrupt that callback; it is observed immediately after the callback returns. Planning functions must therefore remain bounded and must not perform device side effects.
+- Deterministic unit-test source covers planner cancellation before/during planning, partial-plan discard on rejection or exception, cancellation-probe exceptions, approval decline, freshness rejection, callback exceptions, cancellation before execution, cancellation during a dispatch (receipt retained), execution exceptions with uncertain outcome, a non-success execution receipt, and full ordered completion. These tests are added but have not been executed.
 
 ## Validation status
 
