@@ -42,6 +42,7 @@ internal class AgentDashboardActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val statusStoreAvailable = SahabAgentExecutionStatusStore.initialize(applicationContext)
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         fun label(value: String, size: Float = 14f) = TextView(this).apply {
@@ -79,7 +80,11 @@ internal class AgentDashboardActivity : Activity() {
         content.addView(feedInput)
         output = label("النتائج ستظهر هنا.")
         content.addView(output)
-        agentStatusOutput = label("لا توجد نتائج تنفيذ سابقة في هذه الجلسة.", 12f)
+        agentStatusOutput = label(
+            if (statusStoreAvailable) "لا توجد نتائج تنفيذ سابقة في هذه الجلسة."
+            else "سجل التنفيذ المشفر غير متاح؛ سيتم رفض بدء المهام حتى استعادة التخزين.",
+            12f
+        )
         content.addView(agentStatusOutput)
 
         content.addView(label("تشغيل الوكلاء عبر المنسق المركزي", 18f))
@@ -808,6 +813,9 @@ internal class AgentDashboardActivity : Activity() {
         content.addView(Button(this).apply { text = "إغلاق"; setOnClickListener { finish() } })
         setContentView(ScrollView(this).apply { addView(content) })
         renderAgentStatuses(SahabAgentExecutionStatusStore.snapshot())
+        worker.execute {
+            agentCoordinator.recoverInterruptedQueueTasks()
+        }
     }
 
     private fun postAgentUiUpdate(update: () -> Unit) {
