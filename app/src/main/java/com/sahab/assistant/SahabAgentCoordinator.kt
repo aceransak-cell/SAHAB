@@ -124,7 +124,9 @@ internal class SahabAgentCoordinator(context: Context) {
         val stopReason: String? = null
     ) {
         val completed: Boolean
-            get() = receipts.size == totalSteps && receipts.all { it.state == SahabAgentTaskState.SUCCEEDED }
+            get() = totalSteps in SahabAgentSequencePolicy.MIN_STEPS..SahabAgentSequencePolicy.MAX_STEPS &&
+                stoppedAtStep == null && receipts.size == totalSteps &&
+                receipts.all { it.state == SahabAgentTaskState.SUCCEEDED }
     }
 
     /**
@@ -158,7 +160,7 @@ internal class SahabAgentCoordinator(context: Context) {
                     totalSteps = validation.requests.size,
                     receipts = emptyList(),
                     stoppedAtStep = index + 1,
-                    stopReason = "STEP_\${index + 1}_PLAN_REJECTED: \${result.reason}"
+                    stopReason = "STEP_${index + 1}_PLAN_REJECTED: ${result.reason}"
                 )
                 is PlanningResult.Ready -> {
                     if (result.plan.envelope.task.kind != SahabAgentTaskKind.DEVICE_TASK) {
