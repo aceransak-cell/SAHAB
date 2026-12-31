@@ -44,7 +44,6 @@ internal object ScreenOnnxUiClassifier {
     private const val MAX_MODEL_BYTES = 5_000_000L
     private const val MAX_METADATA_BYTES = 64 * 1024
     private const val INPUT_SIZE = 224
-    private const val MAX_CANDIDATES = 8
 
     private val inferenceExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -194,25 +193,8 @@ internal object ScreenOnnxUiClassifier {
         return ScreenOnnxClassificationResult(candidates, available = true)
     }
 
-    private fun candidateElements(snapshot: ScreenSemanticSnapshot): List<ScreenElementSnapshot> {
-        val minimum = (12f * snapshot.density).roundToInt().coerceAtLeast(12)
-        val maximum = (128f * snapshot.density).roundToInt().coerceAtLeast(128)
-        return snapshot.elements.asSequence()
-            .filter { it.visible && it.actionable && !it.password && !it.editable && !it.scrollable }
-            .filter { it.bounds.isValid }
-            .filter { it.bounds.top <= snapshot.screenHeight * 0.35f }
-            .filter {
-                it.bounds.width in minimum..maximum &&
-                    it.bounds.height in minimum..maximum
-            }
-            .sortedWith(
-                compareBy<ScreenElementSnapshot> { it.bounds.top }
-                    .thenBy { min(it.bounds.left, snapshot.screenWidth - it.bounds.right) }
-                    .thenBy { it.bounds.left }
-            )
-            .take(MAX_CANDIDATES)
-            .toList()
-    }
+    private fun candidateElements(snapshot: ScreenSemanticSnapshot): List<ScreenElementSnapshot> =
+        ScreenOnnxCandidatePolicy.select(snapshot)
 
     private fun createCandidateCrop(
         source: Bitmap,
