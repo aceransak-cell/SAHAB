@@ -181,16 +181,40 @@ internal class SahabAgentRuntimeCore(
     ): ExecutionReceipt {
         val envelope = prepared.envelope
         val agentId = prepared.agentId
+        val startedAt = nowMillis
+        val validation = envelope.validate(nowMillis)
+        if (validation.isNotEmpty()) {
+            val expired = SahabAgentTaskEnvelope.ValidationIssue.EXPIRED in validation
+            return ExecutionReceipt(
+                envelope.taskId, envelope.correlationId, agentId,
+                if (expired) SahabAgentTaskState.EXPIRED else SahabAgentTaskState.REJECTED,
+                errorCode = if (expired) "TASK_EXPIRED" else "INVALID_TASK_ENVELOPE",
+                startedAtMillis = startedAt, finishedAtMillis = nowMillis
+            )
+        }
+        val route = SahabAgentOrchestrator.route(envelope.task)
+            ?: return ExecutionReceipt(
+                envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.REJECTED,
+                errorCode = "NO_ROUTE", startedAtMillis = startedAt, finishedAtMillis = nowMillis
+            )
+        if (route.specialist != agentId) return ExecutionReceipt(
+            envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.REJECTED,
+            errorCode = "ROUTE_IDENTITY_MISMATCH", startedAtMillis = startedAt,
+            finishedAtMillis = nowMillis
+        )
+        val requiresApproval = route.requiresUserApproval ||
+            envelope.approval == SahabAgentTaskEnvelope.Approval.REQUIRED ||
+            prepared.requiresUserApproval
+        val requiresFreshContext = route.requiresFreshContext || prepared.requiresFreshContext
         val initialState = when {
             timeoutMillis !in MIN_EXECUTION_TIMEOUT_MS..MAX_EXECUTION_TIMEOUT_MS ->
                 SahabAgentTaskState.REJECTED
-            prepared.requiresUserApproval && !approvalGranted ->
+            requiresApproval && !approvalGranted ->
                 SahabAgentTaskState.WAITING_FOR_APPROVAL
-            prepared.requiresFreshContext && !freshContextVerified ->
+            requiresFreshContext && !freshContextVerified ->
                 SahabAgentTaskState.BLOCKED
             else -> SahabAgentTaskState.PLANNED
         }
-        val startedAt = nowMillis
         if (initialState != SahabAgentTaskState.PLANNED) {
             val error = when (initialState) {
                 SahabAgentTaskState.WAITING_FOR_APPROVAL -> "APPROVAL_REQUIRED"
