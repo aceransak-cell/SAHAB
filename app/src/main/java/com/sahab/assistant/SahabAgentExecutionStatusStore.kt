@@ -133,6 +133,11 @@ internal object SahabAgentExecutionStatusStore {
     }
 
     @Synchronized
+    fun recordSequenceFailure(errorCode: String) {
+        recordSequenceFailure(UUID.randomUUID().toString(), errorCode)
+    }
+
+    @Synchronized
     fun recordSequenceFailure(executionId: String, errorCode: String) {
         val now = System.currentTimeMillis()
         append(
