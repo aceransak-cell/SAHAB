@@ -110,6 +110,30 @@ class ScreenPerceptionFusionTest {
     }
 
     @Test
+    fun rejectsOcrFromDifferentCaptureEvenWhenPixelDimensionsMatch() {
+        val currentSnapshot = snapshot(emptyList())
+        val staleFrame = ocrFrame(
+            OcrResult(
+                text = "Stale",
+                words = listOf(OcrWord("Stale", OcrBounds(5, 70, 45, 88), 91f)),
+                meanConfidence = 91,
+                imageWidth = 100,
+                imageHeight = 100
+            ),
+            currentSnapshot
+        ).copy(identity = ocrFrame(
+            OcrResult("ignored", emptyList(), 0, imageWidth = 100, imageHeight = 100),
+            currentSnapshot
+        ).identity.copy(capturedAtMillis = 0L))
+
+        val regions = ScreenPerceptionFusion.fuse(
+            currentSnapshot, staleFrame, 42L, emptyList(), geometry
+        )
+
+        assertTrue(regions.isEmpty())
+    }
+
+    @Test
     fun unmatchedVisualRegionRemainsNonActionable() {
         val visual = ScreenVisualCandidate(
             id = "visual-only",
