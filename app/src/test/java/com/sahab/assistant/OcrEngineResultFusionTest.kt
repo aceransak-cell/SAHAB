@@ -32,72 +32,10 @@ class OcrEngineResultFusionTest {
             imageWidth = 200,
             imageHeight = 300
         )
-
         assertEquals(OcrBounds(20, 60, 40, 90), fused.words.single().bounds)
         assertEquals(200, fused.imageWidth)
         assertEquals(300, fused.imageHeight)
-    
-    @Test
-    fun equalConfidenceDuplicateChoiceIsIndependentOfInputOrder() {
-        val first = word("Same", 10, 10, 50, 30, 90f)
-        val second = word(" same ", 11, 10, 51, 30, 90f)
-        val forward = OcrEngineResultFusion.combine(
-            result(words = listOf(first, second)),
-            result(),
-            imageWidth = 100,
-            imageHeight = 100
-        )
-        val reversed = OcrEngineResultFusion.combine(
-            result(words = listOf(second, first)),
-            result(),
-            imageWidth = 100,
-            imageHeight = 100
-        )
-
-        assertEquals(forward.words, reversed.words)
-        assertEquals(OcrBounds(10, 10, 50, 30), forward.words.single().bounds)
     }
-
-    @Test
-    fun clipsExtremeIntegerCoordinatesWithoutOverflow() {
-        val fused = OcrEngineResultFusion.combine(
-            result(words = listOf(
-                word("wide", Int.MIN_VALUE, 0, Int.MAX_VALUE, 10)
-            )),
-            result(),
-            imageWidth = 100,
-            imageHeight = 100
-        )
-
-        assertEquals(OcrBounds(0, 0, 100, 10), fused.words.single().bounds)
-    }
-
-    @Test
-    fun rejectsInvalidTargetDimensions() {
-        val fused = OcrEngineResultFusion.combine(
-            result(text = "text"),
-            result(),
-            imageWidth = 0,
-            imageHeight = 100
-        )
-
-        assertEquals("Invalid OCR image dimensions", fused.failureMessage)
-        assertTrue(fused.words.isEmpty())
-        assertEquals("", fused.text)
-    }
-
-    @Test
-    fun ignoresEmptyEngineConfidenceInGeometryFreeFallback() {
-        val fused = OcrEngineResultFusion.combine(
-            result(text = "", confidence = 0),
-            result(text = "recognized", confidence = 72),
-            imageWidth = 100,
-            imageHeight = 100
-        )
-
-        assertEquals(72, fused.meanConfidence)
-    }
-}
 
     @Test
     fun clipsPartiallyOutsideWordsAndRejectsFullyOutsideWords() {
@@ -110,7 +48,6 @@ class OcrEngineResultFusionTest {
             imageWidth = 100,
             imageHeight = 100
         )
-
         assertEquals(listOf("edge"), fused.words.map { it.text })
         assertEquals(OcrBounds(0, 10, 20, 30), fused.words.single().bounds)
     }
@@ -123,14 +60,13 @@ class OcrEngineResultFusionTest {
                 word("nan", 12, 0, 22, 10, Float.NaN),
                 word("infinite", 24, 0, 34, 10, Float.POSITIVE_INFINITY),
                 word("negative", 36, 0, 46, 10, -1f),
-                word("high", 48, 0, 58, 10, 101f),
+                word("too-high", 48, 0, 58, 10, 101f),
                 word("valid", 60, 0, 70, 10, 80f)
             )),
             result(),
             imageWidth = 100,
             imageHeight = 100
         )
-
         assertEquals(listOf("zero", "valid"), fused.words.map { it.text })
         assertEquals(40, fused.meanConfidence)
     }
@@ -143,7 +79,6 @@ class OcrEngineResultFusionTest {
             imageWidth = 100,
             imageHeight = 100
         )
-
         assertEquals(1, fused.words.size)
         assertEquals("hello", fused.words.single().text)
         assertEquals(96f, fused.words.single().confidence, 0.001f)
@@ -160,7 +95,6 @@ class OcrEngineResultFusionTest {
             imageWidth = 100,
             imageHeight = 100
         )
-
         assertEquals(2, fused.words.size)
     }
 
@@ -172,7 +106,6 @@ class OcrEngineResultFusionTest {
             imageWidth = 100,
             imageHeight = 100
         )
-
         assertEquals(setOf("OK", "Cancel"), fused.words.map { it.text }.toSet())
     }
 
@@ -187,7 +120,6 @@ class OcrEngineResultFusionTest {
             imageWidth = 5_000,
             imageHeight = 20
         )
-
         assertEquals(OcrResult.MAX_WORDS, fused.words.size)
     }
 
@@ -203,7 +135,6 @@ class OcrEngineResultFusionTest {
             imageWidth = 100,
             imageHeight = 100
         )
-
         assertNull(fused.failureMessage)
         assertEquals("Continue", fused.text)
         assertEquals("Continue", fused.words.single().text)
@@ -217,7 +148,6 @@ class OcrEngineResultFusionTest {
             imageWidth = 100,
             imageHeight = 100
         )
-
         assertEquals("tesseract failed; mlkit failed", fused.failureMessage)
         assertTrue(fused.words.isEmpty())
     }
@@ -230,7 +160,6 @@ class OcrEngineResultFusionTest {
             imageWidth = 100,
             imageHeight = 100
         )
-
         assertEquals(78, fused.meanConfidence)
         assertTrue(fused.words.isEmpty())
     }
@@ -249,8 +178,62 @@ class OcrEngineResultFusionTest {
             imageWidth = 100,
             imageHeight = 100
         )
-
         assertEquals("Unanchored", fused.text)
         assertTrue(fused.words.isEmpty())
+    }
+
+    @Test
+    fun equalConfidenceDuplicateChoiceIsIndependentOfInputOrder() {
+        val first = word("Same", 10, 10, 50, 30, 90f)
+        val second = word(" same ", 11, 10, 51, 30, 90f)
+        val forward = OcrEngineResultFusion.combine(
+            result(words = listOf(first, second)),
+            result(),
+            imageWidth = 100,
+            imageHeight = 100
+        )
+        val reversed = OcrEngineResultFusion.combine(
+            result(words = listOf(second, first)),
+            result(),
+            imageWidth = 100,
+            imageHeight = 100
+        )
+        assertEquals(forward.words, reversed.words)
+        assertEquals(OcrBounds(10, 10, 50, 30), forward.words.single().bounds)
+    }
+
+    @Test
+    fun clipsExtremeIntegerCoordinatesWithoutOverflow() {
+        val fused = OcrEngineResultFusion.combine(
+            result(words = listOf(word("wide", Int.MIN_VALUE, 0, Int.MAX_VALUE, 10))),
+            result(),
+            imageWidth = 100,
+            imageHeight = 100
+        )
+        assertEquals(OcrBounds(0, 0, 100, 10), fused.words.single().bounds)
+    }
+
+    @Test
+    fun rejectsInvalidTargetDimensions() {
+        val fused = OcrEngineResultFusion.combine(
+            result(text = "text"),
+            result(),
+            imageWidth = 0,
+            imageHeight = 100
+        )
+        assertEquals("Invalid OCR image dimensions", fused.failureMessage)
+        assertTrue(fused.words.isEmpty())
+        assertEquals("", fused.text)
+    }
+
+    @Test
+    fun ignoresEmptyEngineConfidenceInGeometryFreeFallback() {
+        val fused = OcrEngineResultFusion.combine(
+            result(text = "", confidence = 0),
+            result(text = "recognized", confidence = 72),
+            imageWidth = 100,
+            imageHeight = 100
+        )
+        assertEquals(72, fused.meanConfidence)
     }
 }
