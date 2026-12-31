@@ -149,6 +149,73 @@ class SahabDeviceSequenceRunnerTest {
         assertEquals("STEP_FRESH_CONTEXT_NOT_VERIFIED", result.stopReason)
     }
 
+
+    @Test fun cancellationBeforeSequencePreventsApprovalAndDispatch() {
+        executed.clear()
+        var approvals = 0
+        val result = SahabDeviceSequenceRunner.run(
+            steps = steps,
+            requiresApproval = { true },
+            requiresFreshContext = { true },
+            approve = { _, _, _ -> approvals++; true },
+            verifyFreshContext = { _, _, _ -> true },
+            execute = { _, _ -> executed += 1; Receipt(true) },
+            isSuccessful = { it.successful },
+            failureReason = { it.error },
+            isCancelled = { true }
+        )
+        assertEquals(0, approvals)
+        assertTrue(executed.isEmpty())
+        assertTrue(result.receipts.isEmpty())
+        assertEquals(1, result.stoppedAtStep)
+        assertEquals("SEQUENCE_CANCELLED", result.stopReason)
+    }
+
+    @Test fun cancellationDuringDispatchRetainsReceiptAndDoesNotStartNextStep() {
+        executed.clear()
+        var cancelled = false
+        val result = SahabDeviceSequenceRunner.run(
+            steps = steps,
+            requiresApproval = { true },
+            requiresFreshContext = { true },
+            approve = { _, _, _ -> true },
+            verifyFreshContext = { _, _, _ -> true },
+            execute = { _, _ ->
+                executed += executed.size + 1
+                cancelled = true
+                Receipt(true)
+            },
+            isSuccessful = { it.successful },
+            failureReason = { it.error },
+            isCancelled = { cancelled }
+        )
+        assertEquals(listOf(1), executed)
+        assertEquals(listOf(Receipt(true)), result.receipts)
+        assertEquals(1, result.stoppedAtStep)
+        assertEquals(
+            "SEQUENCE_CANCELLED_AFTER_STEP_DISPATCH_OUTCOME_RECORDED",
+            result.stopReason
+        )
+    }
+
+    @Test fun executionExceptionReportsUnknownDispatchOutcomeAndStops() {
+        executed.clear()
+        val result = SahabDeviceSequenceRunner.run(
+            steps = steps,
+            requiresApproval = { true },
+            requiresFreshContext = { true },
+            approve = { _, _, _ -> true },
+            verifyFreshContext = { _, _, _ -> true },
+            execute = { _, _ -> executed += 1; throw IllegalStateException("dispatch outcome unknown") },
+            isSuccessful = { it.successful },
+            failureReason = { it.error }
+        )
+        assertEquals(listOf(1), executed)
+        assertTrue(result.receipts.isEmpty())
+        assertEquals(1, result.stoppedAtStep)
+        assertEquals("STEP_EXECUTION_EXCEPTION_OUTCOME_UNKNOWN", result.stopReason)
+    }
+
     @Test fun successfulSequenceExecutesEveryStepInOrder() {
         executed.clear()
         val result = run()
