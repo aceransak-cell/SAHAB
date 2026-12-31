@@ -176,7 +176,9 @@ internal object SahabAgentExecutionStatusStore {
         finishedAtMillis: Long,
         sideEffectRisk: Boolean = false
     ) {
-        val risk = sideEffectRisk || entries.firstOrNull { it.executionId == taskId }?.sideEffectRisk == true
+        val previous = entries.firstOrNull { it.executionId == taskId }
+        if (previous != null && previous.state != "RUNNING") return
+        val risk = sideEffectRisk || previous?.sideEffectRisk == true
         append(
             Entry(
                 executionId = taskId,
