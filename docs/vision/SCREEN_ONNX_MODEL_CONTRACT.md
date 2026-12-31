@@ -25,8 +25,8 @@ The model is loaded only when visual classification is needed. The runtime keeps
 - Classes: `not_back`, `back`; semantic class ID: `NAV_001`.
 - Model file maximum: 5,000,000 bytes.
 - Input: float32 NCHW RGB tensor, shape `[1,3,224,224]`.
-- Input range: `[0,1]`.
-- Preprocessing: RGB conversion, center crop to square, resize to 224×224, NCHW float32.
+- Input range after normalization: approximately `[-2.118,2.640]`.
+- Preprocessing: RGB conversion; preserve crop aspect ratio and center it on an RGB(16,16,16) square; resize to 224×224; apply ImageNet channel mean `[0.485,0.456,0.406]` and standard deviation `[0.229,0.224,0.225]`; emit NCHW float32.
 - Input name: `candidate_rgb`.
 - Output name: `class_logits`, shape `[batch,2]`.
 
@@ -41,7 +41,9 @@ The exporter must include:
 - `labels`: `["not_back","back"]`
 - `input`: `[1,3,224,224]`
 - `input_color`: `RGB`
-- `input_range`: `[0.0,1.0]`
+- `input_range`: `[-2.118,2.640]` after ImageNet normalization
+- `input_normalization.mean`: `[0.485,0.456,0.406]`
+- `input_normalization.std`: `[0.229,0.224,0.225]`
 - `outputs.class_logits`
 - `model_sha256` and `dataset_provenance_sha256`
 - approved `sources` with source ID, source URL, and license
