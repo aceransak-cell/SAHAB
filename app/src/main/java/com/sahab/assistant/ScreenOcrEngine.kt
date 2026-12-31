@@ -60,26 +60,13 @@ object ScreenOcrEngine {
         sourceWidth: Int,
         sourceHeight: Int
     ): OcrResult {
-        val successful = listOf(multilingual, latin).filter { it.failureMessage == null }
-        val words = successful.flatMap { it.words }
-            .asSequence()
-            .filter { word ->
-                val bounds = word.bounds
-                word.hasUsableGeometry && bounds.left >= 0 && bounds.top >= 0 &&
-                    bounds.right <= sourceWidth && bounds.bottom <= sourceHeight &&
-                    word.confidence.isFinite() && word.confidence in 0f..100f
-            }
-            .distinctBy { word ->
-                listOf(
-                    word.text.trim().lowercase(),
-                    word.bounds.left / 3,
-                    word.bounds.top / 3,
-                    word.bounds.right / 3,
-                    word.bounds.bottom / 3
-                )
-            }
-            .take(OcrResult.MAX_WORDS)
-            .toList()
+        val backendResults = listOf(multilingual, latin)
+        val successful = ScreenOcrWordGeometryPolicy.validResults(
+            backendResults, sourceWidth, sourceHeight
+        )
+        val words = ScreenOcrWordGeometryPolicy.validWords(
+            successful, sourceWidth, sourceHeight
+        )
         val text = successful.fold("") { accumulated, result ->
             ScreenTextFusion.merge(accumulated, result.text)
         }
@@ -91,9 +78,11 @@ object ScreenOcrEngine {
             text = text,
             words = words,
             meanConfidence = meanConfidence,
-            failureMessage = if (successful.isEmpty() && failures.isNotEmpty()) {
-                failures.joinToString("; ")
-            } else null,
+            failureMessage = when {
+                successful.isNotEmpty() -> null
+                failures.isNotEmpty() -> failures.joinToString("; ")
+                else -> "OCR backend image geometry did not match source bitmap"
+            },
             imageWidth = sourceWidth,
             imageHeight = sourceHeight
         )
