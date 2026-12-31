@@ -146,9 +146,11 @@ class ScreenElementCandidateResolverTest {
             .copy(clickable = false, actions = emptyList())
         val invalidBounds = element(id = "invalid", label = "الإعدادات")
             .copy(bounds = ScreenElementBounds(20, 30, 20, 90))
+        val outsideDisplay = element(id = "outside", label = "الإعدادات")
+            .copy(bounds = ScreenElementBounds(500, 500, 600, 600))
 
         val result = ScreenElementCandidateResolver.resolve(
-            snapshot(listOf(hidden, nonActionable, invalidBounds)),
+            snapshot(listOf(hidden, nonActionable, invalidBounds, outsideDisplay)),
             "الإعدادات"
         )
 
