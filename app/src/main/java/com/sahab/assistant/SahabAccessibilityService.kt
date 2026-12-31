@@ -147,10 +147,7 @@ class SahabAccessibilityService : AccessibilityService() {
      * Android 11+ screenshot bridge. The hardware buffer is copied to an app-owned
      * software bitmap and closed immediately; no screenshot is written to disk.
      */
-    internal fun captureBitmapForVision(
-        windowId: Int?,
-        callback: (Bitmap?) -> Unit
-    ) {
+    internal fun captureBitmapForVision(callback: (Bitmap?) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             callback(null)
             return
@@ -178,11 +175,7 @@ class SahabAccessibilityService : AccessibilityService() {
             }
         }
         runCatching {
-            if (Build.VERSION.SDK_INT >= 34 && windowId != null && windowId >= 0) {
-                takeScreenshotOfWindow(windowId, mainExecutor, screenshotCallback)
-            } else {
-                takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, screenshotCallback)
-            }
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, screenshotCallback)
         }.onFailure { callback(null) }
     }
 
@@ -2161,9 +2154,9 @@ class SahabAccessibilityService : AccessibilityService() {
         internal fun captureCurrentSemanticSnapshot(): ScreenSemanticSnapshot? =
             instance?.captureSemanticSnapshotForVision()
 
-        internal fun captureCurrentScreenBitmap(windowId: Int?, callback: (Bitmap?) -> Unit): Boolean {
+        internal fun captureCurrentScreenBitmap(callback: (Bitmap?) -> Unit): Boolean {
             val service = instance ?: return false
-            service.captureBitmapForVision(windowId, callback)
+            service.captureBitmapForVision(callback)
             return true
         }
 
