@@ -141,6 +141,7 @@ internal class SahabAgentCoordinator(context: Context) {
         executor: ExecutorService,
         approveStep: (stepIndex: Int, totalSteps: Int, plan: Plan) -> Boolean,
         verifyFreshContext: (stepIndex: Int, totalSteps: Int, plan: Plan) -> Boolean,
+        isCancelled: () -> Boolean = { false },
         nowMillis: Long = System.currentTimeMillis()
     ): SequenceReceipt {
         val validation = SahabAgentSequencePolicy.validate(requests)
@@ -191,7 +192,8 @@ internal class SahabAgentCoordinator(context: Context) {
                 )
             },
             isSuccessful = { it.state == SahabAgentTaskState.SUCCEEDED },
-            failureReason = { it.errorCode }
+            failureReason = { it.errorCode },
+            isCancelled = isCancelled
         )
         return SequenceReceipt(
             totalSteps = plans.size,
