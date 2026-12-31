@@ -17,6 +17,7 @@ import java.util.concurrent.Executors
 /** Reviewable console for agent capabilities, RSS research, licensed images and content planning. */
 internal class AgentDashboardActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
+    private val agentExecutor = Executors.newSingleThreadExecutor()
     private val agentCoordinator by lazy(LazyThreadSafetyMode.NONE) { SahabAgentCoordinator(this) }
     private lateinit var output: TextView
     private var latestImageCandidates: List<CommonsImageSearchAgent.LicensedImage> = emptyList()
@@ -106,7 +107,7 @@ internal class AgentDashboardActivity : Activity() {
                             worker.execute {
                                 val receipt = agentCoordinator.execute(
                                     plan = plan,
-                                    executor = worker,
+                                    executor = agentExecutor,
                                     approvalGranted = approved,
                                     freshContextVerified = false
                                 )
@@ -477,5 +478,5 @@ internal class AgentDashboardActivity : Activity() {
         }.onFailure { output.text = "تعذرت مشاركة الملف: " + (it.message ?: "خطأ غير معروف") }
     }
 
-    override fun onDestroy() { videoExporter?.cancel(); videoExporter = null; narrationEngine?.cancel(); narrationEngine = null; worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { videoExporter?.cancel(); videoExporter = null; narrationEngine?.cancel(); narrationEngine = null; worker.shutdownNow(); agentExecutor.shutdownNow(); super.onDestroy() }
 }
