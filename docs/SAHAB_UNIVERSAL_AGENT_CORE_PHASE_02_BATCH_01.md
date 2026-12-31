@@ -73,7 +73,7 @@ Scoring thresholds: minimum candidate score 70; minimum winner margin 12; maximu
 
 ## Tests
 
-Eight tests were added for:
+Eleven tests were added for:
 
 1. Exact label outranks broader partial label.
 2. Arabic diacritics and alef forms normalize for matching.
@@ -82,12 +82,12 @@ Eight tests were added for:
 5. Truncated snapshots cannot claim uniqueness.
 6. Resource ID can identify an unlabelled actionable control.
 7. Unlabelled controls without semantic evidence are not guessed.
-8. Candidate output is capped at five and ordered by score.
+8. Candidate output is capped at five and ordered by score.\n9. Near-equal label/hint evidence remains ambiguous.\n10. Hidden, non-actionable, and invalid-bounds elements are excluded.\n11. Blank queries return no candidates.
 
 ## Verification status
 
 - TDD RED: the targeted Kotlin compile failed as expected before the resolver existed, with unresolved `ScreenElementCandidateResolver` and status symbols.
-- TDD GREEN: a standalone Kotlin harness compiled the pure resolver logic and ran the eight targeted test methods: **8 passed, 0 failed**.
+- TDD GREEN: a standalone Kotlin harness compiled the pure resolver logic and ran the eleven targeted test methods: **11 passed, 0 failed**.
 - This is not a Gradle/Android unit-test run. The current environment has no Gradle installation or Android SDK; therefore the full project test suite remains unverified.
 - No build, lint, APK, GitHub Actions, installation, or device test was run.
 - No independent reviewer/subagent was available; final review is a source-level self-review only.
