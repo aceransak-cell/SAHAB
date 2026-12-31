@@ -56,6 +56,25 @@ internal class SahabAgentWorkflowEngine(
         return ResearchStage(workflowId, research, contentPlan)
     }
 
+    /** Prepares an approval-gated handoff of research evidence into a selected local notebook. */
+    fun prepareKnowledgeHandoff(
+        stage: ResearchStage,
+        notebookId: String
+    ): SahabAgentCoordinator.PlanningResult {
+        val evidence = stage.researchReceipt.result?.evidence.orEmpty()
+        if (evidence.isEmpty()) {
+            return SahabAgentCoordinator.PlanningResult.Rejected("لا توجد أدلة بحث صالحة لحفظها.")
+        }
+        if (notebookId.isBlank()) {
+            return SahabAgentCoordinator.PlanningResult.Rejected("حدد دفتر المعرفة المستهدف.")
+        }
+        return coordinator.plan(
+            request = "احفظ في دفتر المعرفة أدلة البحث المرتبطة بالمصادر",
+            target = notebookId,
+            upstreamEvidence = evidence
+        )
+    }
+
     /** Must be called only after the user explicitly approves the draft-generation stage. */
     fun executeApprovedDraft(
         stage: ResearchStage,
