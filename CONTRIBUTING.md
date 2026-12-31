@@ -52,6 +52,15 @@ AI output is a proposal, not proof. Verify APIs against reliable documentation, 
 
 Do not paste secrets, signing keys, access tokens, private user data, real conversations, passwords, OTPs, or unredacted personal information into AI tools, issues, logs, or public discussions. Use synthetic examples and sanitized diagnostics.
 
+## Mandatory skill-instructions prerequisite
+
+Before using an installed, available, or repository-provided agent skill for a contribution, investigation, review, or implementation task:
+
+- Identify all skills relevant to the task and read each skill's complete `skill.md` file with the available `skills__read` capability before using its tools or beginning its specialized workflow.
+- Read any supporting references or prerequisite files required by those skill instructions.
+- Do not substitute a skill name, short description, prior familiarity, or remembered content for reading the current instructions.
+- If no relevant skill is available, continue under the repository's normal engineering rules without inventing one.
+
 ## Required engineering rules
 
 All proposals must follow these rules:
@@ -120,6 +129,12 @@ If you are interested in helping, open an issue titled **"Contributor introducti
 مرحباً بك في مشروع سحاب. نرحب بالمبرمجين الذين يستخدمون ChatGPT أو Claude للمساعدة في فهم الكود، اكتشاف الأخطاء، كتابة الاختبارات، واقتراح التحسينات.
 
 **صاحب المشروع هو المسؤول الوحيد عن دمج التغييرات في الفرع main.** دور المساهم هو الفحص والاقتراح وتقديم إصلاح صغير قابل للمراجعة؛ لا ترفع تعديلات مباشرة إلى المستودع ولا تدمج شيئاً بنفسك.
+
+وقبل استخدام أي مهارة (Skill) متاحة أو مثبتة ومرتبطة بالمهمة:
+- حدّد جميع المهارات ذات الصلة واقرأ ملف التعليمات الكامل `skill.md` لكل مهارة باستخدام `skills__read` قبل استخدام أدواتها أو بدء سير عملها.
+- اقرأ الملفات المرجعية أو المتطلبات الإضافية التي تشير إليها تعليمات المهارة.
+- لا تعتمد على اسم المهارة أو وصفها المختصر أو معرفة سابقة بدلاً من قراءة تعليماتها الحالية.
+- إذا لم توجد مهارة مناسبة ومتاحة، تابع وفق قواعد المستودع دون اختلاق مهارة.
 
 قبل أي اقتراح:
 - اقرأ قواعد هندسة المستودع وخريطة التطوير.
