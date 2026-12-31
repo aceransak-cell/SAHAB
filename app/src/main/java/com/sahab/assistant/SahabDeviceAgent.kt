@@ -414,7 +414,12 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
         context: SahabAgentExecutionContext,
         block: () -> T
     ): T? {
-        if (Looper.myLooper() == Looper.getMainLooper()) return runCatching(block).getOrNull()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return runCatching {
+                context.ensureActive()
+                block()
+            }.getOrNull()
+        }
         val latch = CountDownLatch(1)
         val result = AtomicReference<Result<T>?>()
         if (!mainHandler.post {
