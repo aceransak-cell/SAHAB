@@ -18,6 +18,8 @@ object ScreenOcrEngine {
             callback(OcrResult("", emptyList(), 0, "صورة OCR غير صالحة"))
             return
         }
+        val sourceWidth = bitmap.width
+        val sourceHeight = bitmap.height
         val latinCopy = runCatching {
             bitmap.copy(Bitmap.Config.ARGB_8888, false)
         }.getOrNull()
@@ -36,7 +38,7 @@ object ScreenOcrEngine {
             val merged = synchronized(lock) {
                 if (completed || latinResult == null || multilingualResult == null) return
                 completed = true
-                combine(multilingualResult!!, latinResult!!)
+                combine(multilingualResult!!, latinResult!!, sourceWidth, sourceHeight)
             }
             callback(merged)
         }
@@ -52,22 +54,19 @@ object ScreenOcrEngine {
         }
     }
 
-    private fun combine(multilingual: OcrResult, latin: OcrResult): OcrResult {
-        val successful = listOf(multilingual, latin).filter { it.failureMessage == null }
-        val words = successful.flatMap { it.words }
-            .asSequence()
-            .filter { it.hasUsableGeometry }
-            .distinctBy { word ->
-                listOf(
-                    word.text.trim().lowercase(),
-                    word.bounds.left / 3,
-                    word.bounds.top / 3,
-                    word.bounds.right / 3,
-                    word.bounds.bottom / 3
-                )
-            }
-            .take(OcrResult.MAX_WORDS)
-            .toList()
+    private fun combine(
+        multilingual: OcrResult,
+        latin: OcrResult,
+        sourceWidth: Int,
+        sourceHeight: Int
+    ): OcrResult {
+        val backendResults = listOf(multilingual, latin)
+        val successful = ScreenOcrWordGeometryPolicy.validResults(
+            backendResults, sourceWidth, sourceHeight
+        )
+        val words = ScreenOcrWordGeometryPolicy.validWords(
+            successful, sourceWidth, sourceHeight
+        )
         val text = successful.fold("") { accumulated, result ->
             ScreenTextFusion.merge(accumulated, result.text)
         }
@@ -79,11 +78,13 @@ object ScreenOcrEngine {
             text = text,
             words = words,
             meanConfidence = meanConfidence,
-            failureMessage = if (successful.isEmpty() && failures.isNotEmpty()) {
-                failures.joinToString("; ")
-            } else null,
-            imageWidth = maxOf(multilingual.imageWidth, latin.imageWidth),
-            imageHeight = maxOf(multilingual.imageHeight, latin.imageHeight)
+            failureMessage = when {
+                successful.isNotEmpty() -> null
+                failures.isNotEmpty() -> failures.joinToString("; ")
+                else -> "OCR backend image geometry did not match source bitmap"
+            },
+            imageWidth = sourceWidth,
+            imageHeight = sourceHeight
         )
     }
 }

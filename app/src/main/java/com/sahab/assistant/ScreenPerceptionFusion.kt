@@ -15,7 +15,8 @@ internal object ScreenPerceptionFusion {
 
     fun fuse(
         snapshot: ScreenSemanticSnapshot,
-        ocr: OcrResult?,
+        ocrFrame: ScreenOcrFrame?,
+        interactionGeneration: Long,
         visualCandidates: List<ScreenVisualCandidate>,
         geometry: ScreenImageGeometry
     ): List<ScreenPerceptionRegion> {
@@ -29,9 +30,12 @@ internal object ScreenPerceptionFusion {
             }
             .toList()
 
-        val ocrImage = ocr?.takeIf {
-            it.failureMessage == null && it.imageWidth > 0 && it.imageHeight > 0
-        }
+        val ocrImage = ScreenOcrFramePolicy.validatedResult(
+            frame = ocrFrame,
+            snapshot = snapshot,
+            expectedInteractionGeneration = interactionGeneration,
+            geometry = geometry
+        )
         val ocrLines = ocrImage?.let { source ->
             OcrLineGrouper.group(source.words).mapNotNull { line ->
                 if (line.confidence < MIN_OCR_CONFIDENCE) return@mapNotNull null
