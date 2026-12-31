@@ -227,8 +227,8 @@ internal class SahabAgentCoordinator(context: Context) {
         return when (SahabBrain.interpret(request).domain) {
             SahabIntentDomain.WEB_SEARCH, SahabIntentDomain.ACADEMIC_QUERY ->
                 SahabAgentTaskKind.WEB_RESEARCH
-            SahabIntentDomain.CAMERA_OR_OCR, SahabIntentDomain.SCREEN_REFERENCE ->
-                SahabAgentTaskKind.IMAGE_UNDERSTANDING
+            SahabIntentDomain.CAMERA_OR_OCR -> SahabAgentTaskKind.IMAGE_UNDERSTANDING
+            SahabIntentDomain.SCREEN_REFERENCE -> SahabAgentTaskKind.SCREEN_UNDERSTANDING
             SahabIntentDomain.CHAT_ASSISTANT -> SahabAgentTaskKind.UNKNOWN
             else -> SahabAgentTaskKind.UNKNOWN
         }
