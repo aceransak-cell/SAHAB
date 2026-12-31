@@ -36,7 +36,68 @@ class OcrEngineResultFusionTest {
         assertEquals(OcrBounds(20, 60, 40, 90), fused.words.single().bounds)
         assertEquals(200, fused.imageWidth)
         assertEquals(300, fused.imageHeight)
+    
+    @Test
+    fun equalConfidenceDuplicateChoiceIsIndependentOfInputOrder() {
+        val first = word("Same", 10, 10, 50, 30, 90f)
+        val second = word(" same ", 11, 10, 51, 30, 90f)
+        val forward = OcrEngineResultFusion.combine(
+            result(words = listOf(first, second)),
+            result(),
+            imageWidth = 100,
+            imageHeight = 100
+        )
+        val reversed = OcrEngineResultFusion.combine(
+            result(words = listOf(second, first)),
+            result(),
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        assertEquals(forward.words, reversed.words)
+        assertEquals(OcrBounds(10, 10, 50, 30), forward.words.single().bounds)
     }
+
+    @Test
+    fun clipsExtremeIntegerCoordinatesWithoutOverflow() {
+        val fused = OcrEngineResultFusion.combine(
+            result(words = listOf(
+                word("wide", Int.MIN_VALUE, 0, Int.MAX_VALUE, 10)
+            )),
+            result(),
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        assertEquals(OcrBounds(0, 0, 100, 10), fused.words.single().bounds)
+    }
+
+    @Test
+    fun rejectsInvalidTargetDimensions() {
+        val fused = OcrEngineResultFusion.combine(
+            result(text = "text"),
+            result(),
+            imageWidth = 0,
+            imageHeight = 100
+        )
+
+        assertEquals("Invalid OCR image dimensions", fused.failureMessage)
+        assertTrue(fused.words.isEmpty())
+        assertEquals("", fused.text)
+    }
+
+    @Test
+    fun ignoresEmptyEngineConfidenceInGeometryFreeFallback() {
+        val fused = OcrEngineResultFusion.combine(
+            result(text = "", confidence = 0),
+            result(text = "recognized", confidence = 72),
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        assertEquals(72, fused.meanConfidence)
+    }
+}
 
     @Test
     fun clipsPartiallyOutsideWordsAndRejectsFullyOutsideWords() {
