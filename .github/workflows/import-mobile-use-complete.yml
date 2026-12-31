@@ -156,8 +156,22 @@ jobs:
           git fetch origin main
           git pull --ff-only origin main
           test "$(git branch --show-current)" = "main"
-          test -z "$(git status --porcelain)"
           test ! -e third_party/mobile-use
+          git diff --quiet
+
+          unexpected_changes=0
+          while IFS= read -r status_line; do
+            path="${status_line:3}"
+            case "$path" in
+              third_party/mobile-use/*|metadata/imported-sources/mobile-use.md|.github/workflows/trigger-mobile-use-import.once)
+                ;;
+              *)
+                echo "::error::Unexpected worktree change outside the import scope: $path"
+                unexpected_changes=1
+                ;;
+            esac
+          done < <(git status --porcelain --untracked-files=all)
+          test "$unexpected_changes" -eq 0
 
           marker=".github/workflows/trigger-mobile-use-import.once"
           if git ls-files --error-unmatch "$marker" >/dev/null 2>&1; then
