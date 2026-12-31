@@ -49,15 +49,15 @@ internal object SahabDeviceSequenceRunner {
                 return Result(receipts, stepNumber, "STEP_EXECUTION_EXCEPTION_OUTCOME_UNKNOWN")
             }
             receipts += receipt
-            if (cancellationRequested()) {
-                return Result(receipts, stepNumber, "SEQUENCE_CANCELLED_AFTER_STEP_DISPATCH_OUTCOME_RECORDED")
-            }
             if (!isSuccessful(receipt)) {
                 return Result(
                     receipts,
                     stepNumber,
                     failureReason(receipt) ?: "STEP_DID_NOT_REACH_SUCCEEDED"
                 )
+            }
+            if (cancellationRequested()) {
+                return Result(receipts, stepNumber, "SEQUENCE_CANCELLED_AFTER_STEP_DISPATCH_OUTCOME_RECORDED")
             }
         }
         return Result(receipts)
