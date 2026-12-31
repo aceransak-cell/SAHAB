@@ -13,6 +13,23 @@ class SahabAgentRuntimeCoreTest {
             SahabAgentResult(id, SahabAgentOutcome.COMPLETED, "prepared: ${task.objective}")
     }
 
+    private class ExecutableAgent(
+        override val id: SahabAgentId,
+        private val supported: Set<SahabAgentTaskKind>,
+        private val delayMillis: Long = 0L,
+        private val outcome: SahabAgentOutcome = SahabAgentOutcome.COMPLETED
+    ) : SahabAgent {
+        override fun supports(kind: SahabAgentTaskKind): Boolean = kind in supported
+        override fun describe(task: SahabAgentTask): SahabAgentResult =
+            SahabAgentResult(id, SahabAgentOutcome.COMPLETED, "description")
+        override fun execute(task: SahabAgentTask, context: SahabAgentExecutionContext): SahabAgentResult {
+            context.ensureActive()
+            if (delayMillis > 0) Thread.sleep(delayMillis)
+            context.ensureActive()
+            return SahabAgentResult(id, outcome, "executed: ${task.objective}")
+        }
+    }
+
     private fun envelope(
         kind: SahabAgentTaskKind = SahabAgentTaskKind.WEB_RESEARCH,
         approval: SahabAgentTaskEnvelope.Approval = SahabAgentTaskEnvelope.Approval.ROUTE_DECIDES,
@@ -73,6 +90,80 @@ class SahabAgentRuntimeCoreTest {
         val unsupported = envelope().copy(schemaVersion = SahabAgentTaskEnvelope.SCHEMA_VERSION + 1)
         assertEquals(setOf(SahabAgentRuntimeCore.Rejection.INVALID_ENVELOPE),
             (core.prepare(unsupported, nowMillis = 101L) as SahabAgentRuntimeCore.Preparation.Rejected).issues)
+    }
+
+    @Test fun executableAgentRunsThroughRuntimeCore() {
+        val agent = ExecutableAgent(SahabAgentId.RESEARCH, setOf(SahabAgentTaskKind.WEB_RESEARCH))
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
+        val prepared = core.prepare(envelope(), nowMillis = System.currentTimeMillis())
+            as SahabAgentRuntimeCore.Preparation.Ready
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val receipt = core.execute(
+                prepared, executor, System.currentTimeMillis(), 2_000L,
+                approvalGranted = true, freshContextVerified = true
+            )
+            assertEquals(SahabAgentTaskState.SUCCEEDED, receipt.state)
+            assertEquals(SahabAgentId.RESEARCH, receipt.agentId)
+            assertTrue(receipt.result?.summary?.startsWith("executed:") == true)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test fun executionCannotBypassApprovalGate() {
+        val agent = ExecutableAgent(SahabAgentId.DEVICE, setOf(SahabAgentTaskKind.DEVICE_TASK))
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
+        val prepared = core.prepare(
+            envelope(SahabAgentTaskKind.DEVICE_TASK), System.currentTimeMillis()
+        ) as SahabAgentRuntimeCore.Preparation.Ready
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val receipt = core.execute(prepared, executor, System.currentTimeMillis(), 1_000L)
+            assertEquals(SahabAgentTaskState.WAITING_FOR_APPROVAL, receipt.state)
+            assertEquals("APPROVAL_REQUIRED", receipt.errorCode)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test fun executionRequiresFreshContextForVisionAndDeviceTasks() {
+        val agent = ExecutableAgent(SahabAgentId.VISION, setOf(SahabAgentTaskKind.IMAGE_UNDERSTANDING))
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
+        val prepared = core.prepare(
+            envelope(SahabAgentTaskKind.IMAGE_UNDERSTANDING), System.currentTimeMillis()
+        ) as SahabAgentRuntimeCore.Preparation.Ready
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val receipt = core.execute(
+                prepared, executor, System.currentTimeMillis(), 1_000L,
+                approvalGranted = true, freshContextVerified = false
+            )
+            assertEquals(SahabAgentTaskState.BLOCKED, receipt.state)
+            assertEquals("FRESH_CONTEXT_REQUIRED", receipt.errorCode)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test fun timedOutExecutionIsCancelledAndReported() {
+        val agent = ExecutableAgent(
+            SahabAgentId.RESEARCH, setOf(SahabAgentTaskKind.WEB_RESEARCH), delayMillis = 500L
+        )
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
+        val prepared = core.prepare(envelope(), System.currentTimeMillis())
+            as SahabAgentRuntimeCore.Preparation.Ready
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val receipt = core.execute(
+                prepared, executor, System.currentTimeMillis(), 100L,
+                approvalGranted = true, freshContextVerified = true
+            )
+            assertEquals(SahabAgentTaskState.FAILED, receipt.state)
+            assertEquals("EXECUTION_TIMEOUT", receipt.errorCode)
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     @Test fun malformedEnvelopeIsRejected() {
