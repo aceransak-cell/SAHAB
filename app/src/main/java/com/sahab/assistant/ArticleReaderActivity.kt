@@ -32,6 +32,9 @@ class ArticleReaderActivity : Activity() {
     private var extractionGeneration = 0
     private var lastUrl = ""
     private var awaitingGeminiKey = false
+    private val readabilityScript by lazy(LazyThreadSafetyMode.NONE) {
+        assets.open("readability/Readability.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -188,8 +191,30 @@ class ArticleReaderActivity : Activity() {
         awaitingGeminiKey = false
         extractionStarted = true
         val generation = extractionGeneration
-        status.text = "أقرأ متن المقالة وأنزل تدريجياً حتى نهايتها..."
-        readPass(generation, pass = 0, previousLength = -1, previousHeight = -1, stablePasses = 0)
+        status.text = "أجهّز محرك استخراج المقالات ثم أقرأ الصفحة تدريجياً..."
+        val bootstrap = runCatching {
+            readabilityScript + "\n;typeof Readability === 'function';"
+        }.getOrElse {
+            failReading("تعذر تحميل محرك استخراج المقالات المضمّن.")
+            return
+        }
+        webView.evaluateJavascript(bootstrap) { ready ->
+            if (generation != extractionGeneration || isFinishing || isDestroyed) {
+                return@evaluateJavascript
+            }
+            if (ready != "true" && ready != "\"true\"") {
+                failReading("تعذر تهيئة محرك استخراج المقالات؛ لم أبدأ التلخيص.")
+                return@evaluateJavascript
+            }
+            status.text = "أقرأ متن المقالة وأنزل تدريجياً حتى نهايتها..."
+            readPass(
+                generation,
+                pass = 0,
+                previousLength = -1,
+                previousHeight = -1,
+                stablePasses = 0
+            )
+        }
     }
 
     private fun readPass(
@@ -211,7 +236,14 @@ class ArticleReaderActivity : Activity() {
                 failReading("يبدو أن المقالة محمية باشتراك أو تسجيل دخول. لن أتجاوز الحماية أو ألخص محتوى غير متاح.")
                 return@evaluateJavascript
             }
-            val articleText = data.optString("text").trim()
+            val articleText = ArticleExtractionPolicy.selectText(
+                data.optString("readabilityText"),
+                data.optString("fallbackText")
+            ).orEmpty()
+            if (articleText.isBlank()) {
+                failReading("لم أستطع استخراج متن المقالة بصورة موثوقة؛ لم أبدأ التلخيص.")
+                return@evaluateJavascript
+            }
             val title = data.optString("title").ifBlank { "مقالة من الإنترنت" }
             val url = data.optString("url").ifBlank { lastUrl }
             val atBottom = data.optBoolean("atBottom")
