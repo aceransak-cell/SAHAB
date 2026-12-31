@@ -127,7 +127,10 @@ internal class SahabAgentCoordinator(context: Context) {
                 task = envelope.task.copy(upstreamEvidence = emptyList()),
                 state = SahabAgentTaskState.QUEUED,
                 createdAtMillis = envelope.createdAtMillis,
-                expiresAtMillis = envelope.expiresAtMillis ?: return false,
+                expiresAtMillis = maxOf(
+                    envelope.expiresAtMillis ?: return false,
+                    System.currentTimeMillis() + QUEUED_TASK_TTL_MS
+                ),
                 attempts = 0
             )
         )
@@ -139,21 +142,31 @@ internal class SahabAgentCoordinator(context: Context) {
         return executeQueuedRecord(record, executor, approvalGranted = false)
     }
 
-    /** Explicitly approved queue execution; approval-required routes cannot use the unattended claim path. */
+    fun queuedTasks(): List<SahabAgentTaskQueueStore.Record> =
+        queue.listRecords().filter { it.state == SahabAgentTaskState.QUEUED }
+
+    /** Runs one selected queued task; approval-required tasks need an explicit positive decision. */
+    fun executeQueuedTask(
+        taskId: String,
+        executor: ExecutorService,
+        approvalGranted: Boolean = false
+    ): SahabAgentRuntimeCore.ExecutionReceipt? {
+        val record = queue.get(taskId) ?: return null
+        if (record.state != SahabAgentTaskState.QUEUED) return null
+        val requiresApproval = SahabAgentOrchestrator.route(record.task)?.requiresUserApproval == true
+        if (requiresApproval && !approvalGranted) return null
+        if (!requiresApproval && approvalGranted) return null
+        val running = record.copy(state = SahabAgentTaskState.RUNNING, attempts = record.attempts + 1)
+        if (!queue.update(running)) return null
+        return executeQueuedRecord(running, executor, approvalGranted)
+    }
+
     fun approveAndExecuteQueued(
         taskId: String,
         executor: ExecutorService,
         approvalGranted: Boolean
-    ): SahabAgentRuntimeCore.ExecutionReceipt? {
-        if (!approvalGranted) return null
-        val record = queue.get(taskId) ?: return null
-        if (record.state != SahabAgentTaskState.QUEUED ||
-            SahabAgentOrchestrator.route(record.task)?.requiresUserApproval != true
-        ) return null
-        val running = record.copy(state = SahabAgentTaskState.RUNNING, attempts = record.attempts + 1)
-        if (!queue.update(running)) return null
-        return executeQueuedRecord(running, executor, approvalGranted = true)
-    }
+    ): SahabAgentRuntimeCore.ExecutionReceipt? =
+        if (approvalGranted) executeQueuedTask(taskId, executor, approvalGranted = true) else null
 
     fun recoverInterruptedQueueTasks(): Int = queue.recoverInterrupted()
 
@@ -215,5 +228,6 @@ internal class SahabAgentCoordinator(context: Context) {
         private const val MAX_TARGET_CHARS = 2_000
         private const val TASK_TTL_MS = 120_000L
         private const val EXECUTION_TIMEOUT_MS = 90_000L
+        private const val QUEUED_TASK_TTL_MS = 24 * 60 * 60 * 1_000L
     }
 }
