@@ -19,11 +19,13 @@ internal object SahabDeviceSequenceRunner {
         verifyFreshContext: (stepIndex: Int, totalSteps: Int, step: T) -> Boolean,
         execute: (step: T, freshContextVerified: Boolean) -> R,
         isSuccessful: (R) -> Boolean,
-        failureReason: (R) -> String?
+        failureReason: (R) -> String?,
+        isCancelled: () -> Boolean = { false }
     ): Result<R> {
         val receipts = mutableListOf<R>()
         steps.forEachIndexed { index, step ->
             val stepNumber = index + 1
+            if (isCancelled()) return Result(receipts, stepNumber, "SEQUENCE_CANCELLED")
             if (requiresApproval(step) && !runCatching {
                     approve(stepNumber, steps.size, step)
                 }.getOrDefault(false)
@@ -31,6 +33,7 @@ internal object SahabDeviceSequenceRunner {
                 return Result(receipts, stepNumber, "STEP_APPROVAL_DECLINED")
             }
 
+            if (isCancelled()) return Result(receipts, stepNumber, "SEQUENCE_CANCELLED")
             val fresh = runCatching {
                 verifyFreshContext(stepNumber, steps.size, step)
             }.getOrDefault(false)
@@ -38,8 +41,16 @@ internal object SahabDeviceSequenceRunner {
                 return Result(receipts, stepNumber, "STEP_FRESH_CONTEXT_NOT_VERIFIED")
             }
 
-            val receipt = execute(step, fresh)
+            if (isCancelled()) return Result(receipts, stepNumber, "SEQUENCE_CANCELLED_BEFORE_DISPATCH")
+            val receipt = try {
+                execute(step, fresh)
+            } catch (_: Exception) {
+                return Result(receipts, stepNumber, "STEP_EXECUTION_EXCEPTION_OUTCOME_UNKNOWN")
+            }
             receipts += receipt
+            if (isCancelled()) {
+                return Result(receipts, stepNumber, "SEQUENCE_CANCELLED_AFTER_STEP_DISPATCH_OUTCOME_RECORDED")
+            }
             if (!isSuccessful(receipt)) {
                 return Result(
                     receipts,
