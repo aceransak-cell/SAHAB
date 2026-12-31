@@ -236,4 +236,16 @@ class OcrEngineResultFusionTest {
         )
         assertEquals(72, fused.meanConfidence)
     }
+
+    @Test
+    fun reportsGenericFailureWhenBothFailureMessagesAreBlank() {
+        val fused = OcrEngineResultFusion.combine(
+            result(failure = ""),
+            result(failure = "   "),
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        assertEquals("OCR recognition failed", fused.failureMessage)
+    }
 }
