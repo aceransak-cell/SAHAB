@@ -44,14 +44,15 @@ internal class SahabAgentExecutionStatusPersistence(
         try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
-            encrypted = cipher.doFinal(plain)
+            val ciphertext = cipher.doFinal(plain)
+            encrypted = ciphertext
             val parent = file.parentFile ?: error("STATUS_JOURNAL_PARENT_MISSING")
             check(parent.exists() || parent.mkdirs()) { "STATUS_JOURNAL_DIRECTORY_FAILED" }
             FileOutputStream(temporary).use { output ->
                 output.write(MAGIC)
                 output.write(cipher.iv.size)
                 output.write(cipher.iv)
-                output.write(encrypted)
+                output.write(ciphertext)
                 output.fd.sync()
             }
             check(temporary.length() <= MAX_ENCRYPTED_BYTES) { "STATUS_JOURNAL_TOO_LARGE" }
