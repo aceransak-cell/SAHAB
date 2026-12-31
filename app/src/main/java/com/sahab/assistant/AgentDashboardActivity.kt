@@ -827,7 +827,9 @@ internal class AgentDashboardActivity : Activity() {
         narrationEngine?.cancel()
         narrationEngine = null
         worker.shutdownNow()
-        agentExecutor.shutdownNow()
+        // Device agents that crossed the dispatch boundary must be allowed to
+        // finish their bounded Accessibility callback and return its receipt.
+        agentExecutor.shutdown()
         super.onDestroy()
     }
 }
