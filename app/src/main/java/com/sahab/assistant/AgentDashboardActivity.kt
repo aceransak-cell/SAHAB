@@ -209,6 +209,55 @@ internal class AgentDashboardActivity : Activity() {
             }
         })
         content.addView(Button(this).apply {
+            text = "إدارة وتشغيل الطابور المشفر"
+            setOnClickListener {
+                val records = agentCoordinator.queuedTasks()
+                if (records.isEmpty()) {
+                    output.text = "لا توجد مهام معلقة في الطابور المشفر."
+                } else {
+                    val labels = records.map { record ->
+                        record.task.kind.name + " — " + record.task.objective.take(90) +
+                            if (SahabAgentOrchestrator.route(record.task)?.requiresUserApproval == true) {
+                                " [تحتاج موافقة]"
+                            } else ""
+                    }.toTypedArray()
+                    AlertDialog.Builder(this@AgentDashboardActivity)
+                        .setTitle("المهام المحفوظة مشفراً")
+                        .setItems(labels) { _, index ->
+                            val record = records[index]
+                            val requiresApproval =
+                                SahabAgentOrchestrator.route(record.task)?.requiresUserApproval == true
+                            val runSelected: (Boolean) -> Unit = { approved ->
+                                output.text = "جارٍ تشغيل المهمة المحفوظة…"
+                                worker.execute {
+                                    val receipt = agentCoordinator.executeQueuedTask(
+                                        record.taskId, agentExecutor, approvalGranted = approved
+                                    )
+                                    runOnUiThread {
+                                        output.text = receipt?.let {
+                                            "الحالة: " + it.state + "\n" +
+                                                (it.result?.summary ?: it.errorCode.orEmpty())
+                                        } ?: "تعذر تشغيل المهمة أو تغيرت حالتها."
+                                    }
+                                }
+                            }
+                            if (requiresApproval) {
+                                AlertDialog.Builder(this@AgentDashboardActivity)
+                                    .setTitle("موافقة صريحة مطلوبة")
+                                    .setMessage("هل توافق على تنفيذ مهمة إنتاج المحتوى المحفوظة؟\n\n" + record.task.objective)
+                                    .setNegativeButton("إلغاء", null)
+                                    .setPositiveButton("موافقة وتنفيذ") { _, _ -> runSelected(true) }
+                                    .show()
+                            } else {
+                                runSelected(false)
+                            }
+                        }
+                        .setNegativeButton("إغلاق", null)
+                        .show()
+                }
+            }
+        })
+        content.addView(Button(this).apply {
             text = "قراءة الخلاصة"
             setOnClickListener {
                 val feedUrl = feedInput.text.toString().trim()
