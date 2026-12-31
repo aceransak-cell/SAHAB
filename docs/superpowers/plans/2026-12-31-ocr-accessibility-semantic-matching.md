@@ -56,8 +56,8 @@
 - Consumes: Task 1 matcher.
 - Produces: OCR evidence attached only to the same matched Accessibility element; unmatched OCR remains an OCR-only region.
 
-- [x] Write integration tests for matching text, mismatched text, foreign/inactive windows, indistinguishable active windows, and preserving additional OCR lines in one container.
-- [x] Verify RED against the prior fusion implementation: 4/4 failed; the additional-line regression failed before its fix.
+- [x] Write integration tests for matching text, mismatched text, foreign/inactive windows, indistinguishable active windows, same-window ambiguity, broad visual regions, window-qualified IDs, malformed OCR geometry, missing window descriptors, and preserving additional OCR lines in one container.
+- [x] Verify RED against the prior fusion implementation: the initial 4/4 integration cases failed; subsequent regressions for additional lines, window identity, broad regions, and malformed OCR also failed before their respective fixes.
 - [x] Integrate strict window filtering and exact element-ID association.
 - [x] Verify GREEN with standalone Kotlin/JDK harness: 10/10 mirrored cases.
 
@@ -67,15 +67,15 @@
 - Create: `docs/SAHAB_UNIVERSAL_AGENT_CORE_PHASE_02_BATCH_04.md`
 - Create: this implementation plan and the design document.
 
-- [ ] Record exact external files read and migration decisions.
-- [ ] Inspect the complete branch diff and all changed source/test files.
-- [ ] Create PR; keep it open if official Gradle tests cannot run.
+- [x] Record exact external files read and migration decisions.
+- [x] Inspect the complete branch diff and all changed source/test files (self-review; no independent reviewer tool available).
+- [x] Create PR; keep it open because official Gradle tests cannot run.
 
 ## Verification Record
 
 - Local compiler: Kotlin 1.9.0, JRE 21.
 - Gradle and Android SDK are unavailable in this environment.
 - Standalone matcher harness: 8 passed, 0 failed.
-- Standalone fusion harness: 5 passed, 0 failed.
+- Standalone fusion harness: 11 passed, 0 failed.
 - These harnesses use lightweight local domain/JUnit stubs and mirror the focused test cases; they are not the repository's Gradle/JUnit suite.
 - No Android build, lint, APK, GitHub Actions, installation, or device validation.
