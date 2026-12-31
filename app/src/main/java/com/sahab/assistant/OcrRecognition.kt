@@ -40,8 +40,8 @@ data class OcrLine(
 )
 
 /**
- * Groups Tesseract words by vertical overlap while preserving iterator order,
- * which is important for right-to-left Arabic text.
+ * Groups OCR words into deterministic lines using geometry and Unicode directionality.
+ * Backend iterator order is ignored; Arabic lines are emitted right-to-left.
  */
 object OcrLineGrouper {
     fun group(words: List<OcrWord>): List<OcrLine> =
