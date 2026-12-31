@@ -1,6 +1,8 @@
 package com.sahab.assistant
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -128,6 +130,54 @@ class OcrClickableTargetPolicyTest {
             listOf(candidate("wide", Int.MIN_VALUE, 0, Int.MAX_VALUE, 100)),
             x = 0,
             y = 50
+        ))
+    }
+
+    @Test
+    fun acceptsOnlyFinitePlausibleDisplayMetrics() {
+        assertTrue(OcrClickableTargetPolicy.isValidDisplay(1080, 2400, 3f))
+        assertFalse(OcrClickableTargetPolicy.isValidDisplay(0, 2400, 3f))
+        assertFalse(OcrClickableTargetPolicy.isValidDisplay(1080, 0, 3f))
+        assertFalse(OcrClickableTargetPolicy.isValidDisplay(1080, 2400, Float.NaN))
+        assertFalse(OcrClickableTargetPolicy.isValidDisplay(1080, 2400, Float.POSITIVE_INFINITY))
+        assertFalse(OcrClickableTargetPolicy.isValidDisplay(1080, 2400, 0.1f))
+        assertFalse(OcrClickableTargetPolicy.isValidDisplay(1080, 2400, 11f))
+    }
+
+    @Test
+    fun mapsOcrLineCenterIntoDisplayCoordinates() {
+        val point = OcrClickableTargetPolicy.mapCenter(
+            OcrBounds(10, 20, 30, 40),
+            imageWidth = 100,
+            imageHeight = 100,
+            displayWidth = 200,
+            displayHeight = 300
+        )
+
+        assertEquals(OcrScreenPoint(40, 90), point)
+    }
+
+    @Test
+    fun rejectsOutOfFrameAndInvalidOcrBounds() {
+        assertNull(OcrClickableTargetPolicy.mapCenter(
+            OcrBounds(-1, 0, 20, 20), 100, 100, 200, 200
+        ))
+        assertNull(OcrClickableTargetPolicy.mapCenter(
+            OcrBounds(10, 10, 10, 20), 100, 100, 200, 200
+        ))
+        assertNull(OcrClickableTargetPolicy.mapCenter(
+            OcrBounds(10, 10, 120, 20), 100, 100, 200, 200
+        ))
+    }
+
+    @Test
+    fun rejectsNonpositiveDimensionsAndExtremeOverflowBounds() {
+        assertNull(OcrClickableTargetPolicy.mapCenter(
+            OcrBounds(10, 10, 20, 20), 0, 100, 200, 200
+        ))
+        assertNull(OcrClickableTargetPolicy.mapCenter(
+            OcrBounds(Int.MIN_VALUE, 0, Int.MAX_VALUE, 10),
+            100, 100, 200, 200
         ))
     }
 }
