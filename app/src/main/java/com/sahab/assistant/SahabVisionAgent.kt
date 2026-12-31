@@ -60,7 +60,7 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
         }
 
         context.ensureActive()
-        val bitmap = captureScreenshot(context, snapshot)
+        val bitmap = captureScreenshot(context)
         val capturedImageWidth = bitmap?.width ?: snapshot.screenWidth
         val capturedImageHeight = bitmap?.height ?: snapshot.screenHeight
         var bitmapOwnershipTransferred = false
@@ -149,10 +149,7 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
         }
     }
 
-    private fun captureScreenshot(
-        context: SahabAgentExecutionContext,
-        snapshot: ScreenSemanticSnapshot
-    ): Bitmap? {
+    private fun captureScreenshot(context: SahabAgentExecutionContext): Bitmap? {
         val latch = CountDownLatch(1)
         val result = AtomicReference<Bitmap?>()
         val lock = Any()
