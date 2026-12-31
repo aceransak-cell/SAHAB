@@ -1,0 +1,178 @@
+name: Import complete MobileUse source snapshot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sahab-mobile-use-complete-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout latest SAHAB main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Verify target and install transfer tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git branch --show-current)" = "main"
+          test -z "$(git status --porcelain)"
+          test ! -e third_party/mobile-use
+          sudo apt-get update
+          sudo apt-get install --yes git-lfs rsync
+          git lfs install
+
+      - name: Clone pinned source and all nested submodules
+        shell: bash
+        env:
+          SOURCE_SHA: f3e6cd29cb4d7a77369ecc689e294d687810fe92
+        run: |
+          set -Eeuo pipefail
+          source_dir="$RUNNER_TEMP/mobile-use"
+
+          git clone --no-checkout https://github.com/MadeAgents/mobile-use.git "$source_dir"
+          git -C "$source_dir" checkout --detach "$SOURCE_SHA"
+          git -C "$source_dir" submodule sync --recursive
+          git -C "$source_dir" submodule update --init --recursive
+
+          test "$(git -C "$source_dir" rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C "$source_dir" rev-parse third_party/android_env)" = "c16c209fb09b4082b0d28b2f84de8b1693a870cb"
+          test "$(git -C "$source_dir" rev-parse third_party/android_lab)" = "373fc1d86617a5958a0ad768b1fc388e8722ba91"
+          test "$(git -C "$source_dir" rev-parse third_party/android_world)" = "9a207d1a378bacbef0dbf3b81b79c63369e11f7e"
+
+      - name: Materialize and verify Git LFS content
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          source_dir="$RUNNER_TEMP/mobile-use"
+
+          git -C "$source_dir" lfs pull
+          git -C "$source_dir" submodule foreach --recursive 'git lfs pull'
+          git -C "$source_dir" fsck --full
+
+          while IFS= read -r submodule_path; do
+            [[ -n "$submodule_path" ]] || continue
+            git -C "$source_dir/$submodule_path" fsck --full
+          done < <(git -C "$source_dir" config --file .gitmodules --get-regexp path | awk '{print $2}')
+
+          for path in third_party/android_env third_party/android_lab third_party/android_world; do
+            test -d "$source_dir/$path"
+            test -n "$(find "$source_dir/$path" -type f -not -name .git -print -quit)"
+          done
+
+          if git -C "$source_dir" lfs ls-files | grep -q .; then
+            echo "Main repository contains LFS-tracked files; confirming all objects."
+            git -C "$source_dir" lfs fsck
+          fi
+
+          while IFS= read -r submodule_path; do
+            [[ -n "$submodule_path" ]] || continue
+            if git -C "$source_dir/$submodule_path" lfs ls-files | grep -q .; then
+              git -C "$source_dir/$submodule_path" lfs fsck
+            fi
+          done < <(git -C "$source_dir" config --file .gitmodules --get-regexp path | awk '{print $2}')
+
+      - name: Copy complete source tree as ordinary files
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          source_dir="$RUNNER_TEMP/mobile-use"
+          mkdir -p third_party
+          test ! -e third_party/mobile-use
+          rsync -a --exclude='.git' "$source_dir/" third_party/mobile-use/
+
+          # The import is flattened: nested repositories become ordinary files.
+          test -f third_party/mobile-use/.gitmodules
+          test -f third_party/mobile-use/LICENSE
+          test -f third_party/mobile-use/third_party/android_env/LICENSE
+          test -f third_party/mobile-use/third_party/android_lab/LICENSE
+          test -f third_party/mobile-use/third_party/android_world/LICENSE
+
+          file_count="$(find third_party/mobile-use -type f -not -name .git | wc -l | tr -d ' ')"
+          echo "Imported regular files: $file_count"
+          test "$file_count" = "1023"
+
+          if find third_party/mobile-use -type f -size +95M -print -quit | grep -q .; then
+            echo "::error::A file exceeds the 95 MiB safety threshold for GitHub repository storage."
+            exit 1
+          fi
+
+          if grep -RIl --exclude-dir=.git '^version https://git-lfs.github.com/spec/v1$' third_party/mobile-use | grep -q .; then
+            echo "::error::Unmaterialized Git LFS pointer files remain."
+            exit 1
+          fi
+
+          if find third_party/mobile-use -name .git -print -quit | grep -q .; then
+            echo "::error::Nested Git metadata was copied; refusing to commit."
+            exit 1
+          fi
+
+      - name: Record exact source provenance
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p metadata/imported-sources
+          cat > metadata/imported-sources/mobile-use.md <<'EOF'
+          # MobileUse source snapshot
+
+          - Source: https://github.com/MadeAgents/mobile-use
+          - Imported source commit: `f3e6cd29cb4d7a77369ecc689e294d687810fe92`
+          - Import destination: `third_party/mobile-use/`
+          - Import mode: complete flattened source snapshot; nested Git repositories are materialized as ordinary files.
+          - Git LFS: fetched and checked where tracked; residual LFS pointers are rejected.
+          - Original root `.gitmodules` is retained as provenance; its submodule directories are ordinary vendored directories in SAHAB.
+
+          ## Pinned nested repositories
+
+          | Path | Repository | Commit |
+          |---|---|---|
+          | `third_party/android_env` | https://github.com/google-deepmind/android_env | `c16c209fb09b4082b0d28b2f84de8b1693a870cb` |
+          | `third_party/android_lab` | https://github.com/MadeAgents/Android-Lab | `373fc1d86617a5958a0ad768b1fc388e8722ba91` |
+          | `third_party/android_world` | https://github.com/MadeAgents/android_world | `9a207d1a378bacbef0dbf3b81b79c63369e11f7e` |
+
+          The original LICENSE files are preserved at the root and within each nested source directory.
+          EOF
+
+      - name: Reconcile latest main and commit import
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch origin main
+          git pull --ff-only origin main
+          test "$(git branch --show-current)" = "main"
+          test -z "$(git status --porcelain)"
+          test ! -e third_party/mobile-use
+
+          git add -- third_party/mobile-use metadata/imported-sources/mobile-use.md
+          git diff --cached --check
+          git diff --cached --stat
+
+          git config user.name "SAHAB Source Integrator"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Vendor complete MobileUse source snapshot [skip ci]"
+          git push origin HEAD:main
+
+      - name: Verify pushed snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch origin main
+          local_head="$(git rev-parse HEAD)"
+          remote_head="$(git rev-parse origin/main)"
+          test "$local_head" = "$remote_head"
+          test -d third_party/mobile-use/third_party/android_env
+          test -d third_party/mobile-use/third_party/android_lab
+          test -d third_party/mobile-use/third_party/android_world
+          echo "Verified pushed commit: $remote_head"
+          echo "Verified imported file count: $(find third_party/mobile-use -type f -not -name .git | wc -l | tr -d ' ')"
