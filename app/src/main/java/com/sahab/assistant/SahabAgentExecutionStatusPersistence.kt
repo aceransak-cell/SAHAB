@@ -40,14 +40,15 @@ internal class SahabAgentExecutionStatusPersistence(
         validateEntries(entries)
         val plain = encode(entries)
         var encrypted: ByteArray? = null
-        val temporary = File(file.parentFile ?: error("STATUS_JOURNAL_PARENT_MISSING"), file.name + ".tmp")
+        var temporary: File? = null
         try {
+            val parent = file.parentFile ?: error("STATUS_JOURNAL_PARENT_MISSING")
+            check(parent.exists() || parent.mkdirs()) { "STATUS_JOURNAL_DIRECTORY_FAILED" }
+            temporary = File(parent, file.name + ".tmp")
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
             val ciphertext = cipher.doFinal(plain)
             encrypted = ciphertext
-            val parent = file.parentFile ?: error("STATUS_JOURNAL_PARENT_MISSING")
-            check(parent.exists() || parent.mkdirs()) { "STATUS_JOURNAL_DIRECTORY_FAILED" }
             FileOutputStream(temporary).use { output ->
                 output.write(MAGIC)
                 output.write(cipher.iv.size)
@@ -58,7 +59,7 @@ internal class SahabAgentExecutionStatusPersistence(
             check(temporary.length() <= MAX_ENCRYPTED_BYTES) { "STATUS_JOURNAL_TOO_LARGE" }
             check(temporary.renameTo(file)) { "STATUS_JOURNAL_ATOMIC_RENAME_FAILED" }
         } finally {
-            temporary.delete()
+            temporary?.delete()
             plain.fill(0)
             encrypted?.fill(0)
         }
@@ -72,11 +73,12 @@ internal class SahabAgentExecutionStatusPersistence(
             val ivLength = input.read()
             require(ivLength in 12..16) { "STATUS_JOURNAL_BAD_IV" }
             val iv = ByteArray(ivLength)
-            input.readFully(iv)
-            val encrypted = ByteArray(input.available())
-            input.readFully(encrypted)
-            require(encrypted.size >= 17) { "STATUS_JOURNAL_TRUNCATED" }
+            var encrypted = ByteArray(0)
             try {
+                input.readFully(iv)
+                encrypted = ByteArray(input.available())
+                input.readFully(encrypted)
+                require(encrypted.size >= 17) { "STATUS_JOURNAL_TRUNCATED" }
                 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
                 cipher.init(Cipher.DECRYPT_MODE, keyProvider(), GCMParameterSpec(128, iv))
                 cipher.doFinal(encrypted)
