@@ -27,7 +27,11 @@ internal class SahabRssResearchAgent(
         } else {
             SahabAgentResult(
                 id, SahabAgentOutcome.COMPLETED,
-                "سيتم جلب موجز RSS/Atom وتحويل مدخلاته إلى أدلة مرتبطة بالمصادر."
+                if (appContext != null && task.target.isNullOrBlank()) {
+                    "سيستخدم مزود البحث المحدد في إعدادات SAHAB للبحث على الويب وإرجاع ملخص ومصادر."
+                } else {
+                    "سيتم جلب موجز RSS/Atom وتحويل مدخلاته إلى أدلة مرتبطة بالمصادر."
+                }
             )
         }
 
