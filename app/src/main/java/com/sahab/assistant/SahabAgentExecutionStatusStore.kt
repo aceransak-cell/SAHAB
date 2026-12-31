@@ -162,16 +162,19 @@ internal object SahabAgentExecutionStatusStore {
         taskId: String,
         state: String,
         startedAtMillis: Long,
-        finishedAtMillis: Long
+        finishedAtMillis: Long,
+        sideEffectRisk: Boolean = false
     ) {
+        val risk = sideEffectRisk || entries.firstOrNull { it.executionId == taskId }?.sideEffectRisk == true
         append(
             Entry(
                 executionId = taskId,
                 kind = "TASK",
-                state = if (state == "EXPIRED") "EXPIRED" else "INTERRUPTED",
-                errorCode = "PROCESS_RESTART_RECOVERY",
+                state = if (risk) "OUTCOME_UNKNOWN" else if (state == "EXPIRED") "EXPIRED" else "INTERRUPTED",
+                errorCode = if (risk) "PROCESS_DIED_DURING_EXECUTION" else "PROCESS_RESTART_RECOVERY",
                 startedAtMillis = startedAtMillis.coerceAtLeast(0L),
-                finishedAtMillis = maxOf(finishedAtMillis, startedAtMillis).coerceAtLeast(0L)
+                finishedAtMillis = maxOf(finishedAtMillis, startedAtMillis).coerceAtLeast(0L),
+                sideEffectRisk = risk
             )
         )
     }
