@@ -77,6 +77,8 @@ No upstream source code was copied into SAHAB. No new dependency was added.
 Added:
 - `ScreenOcrFramePolicy.kt`
 - `ScreenOcrFramePolicyTest.kt`
+- `ScreenOcrWordGeometryPolicy.kt`
+- `ScreenOcrWordGeometryPolicyTest.kt`
 
 Updated:
 - `ScreenOcrEngine.kt`
@@ -102,14 +104,14 @@ The policy rejects:
 
 Within an otherwise valid frame, malformed individual word boxes and non-finite/out-of-range confidence values are filtered rather than allowed to corrupt geometry. The word count remains bounded by `OcrResult.MAX_WORDS`.
 
-The parallel OCR merger now reports the dimensions of the actual source bitmap, not the maximum dimensions claimed by its two OCR backends, and filters boxes that fall outside that source image.
+The parallel OCR merger now reports the dimensions of the actual source bitmap, not the maximum dimensions claimed by its two OCR backends. A backend result contributes neither text nor coordinates unless its reported image dimensions match the source bitmap; individual boxes outside the image or with invalid confidence are filtered.
 
 The existing safety boundary remains unchanged: OCR and visual evidence do not authorize actions; only a freshly matched, visible Accessibility node can provide actionable grounding.
 
 ## Verification
 
 - TDD RED: compiled the new test fixture before the production policy existed. Compilation failed with the expected unresolved `ScreenOcrFrame`, `ScreenOcrFrameIdentity`, and `ScreenOcrFramePolicy` symbols.
-- TDD GREEN: standalone Kotlin/JDK harness compiled the policy against local domain/JUnit stubs and mirrored the six new policy test cases: **6 passed, 0 failed**. The repository's Gradle/JUnit test source itself was not executed.
+- TDD GREEN: standalone Kotlin/JDK harnesses compiled the pure policies against local domain/JUnit stubs and mirrored the repository test cases: capture identity **6 passed, 0 failed**; backend source-image geometry **3 passed, 0 failed**. The repository's Gradle/JUnit test sources themselves were not executed.
 - The harness used local lightweight JUnit/domain stubs. It is not the Android Gradle/JUnit project test task.
 - Gradle unit tests were not run because Gradle and the Android SDK are unavailable in this execution environment.
 - No build, lint, APK, GitHub Actions, install, or device check was run.
