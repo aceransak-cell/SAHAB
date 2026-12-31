@@ -17,13 +17,13 @@ internal object SahabAgentCatalog {
             listOf("ONNX Runtime", "ScreenVision", "Tesseract", "ML Kit")),
         SahabAgentCapability(SahabAgentId.KNOWLEDGE, "وكيل المعرفة والتعلم",
             "استرجاع المعرفة وإدارة المهارات من نتائج مؤكدة.", SahabAgentCapability.State.PARTIAL,
-            listOf("KnowledgeNotebookStore", "SkillLearningPolicy")),
+            listOf("KnowledgeNotebookStore", "SahabKnowledgeAgent local retrieval adapter", "SkillLearningPolicy")),
         SahabAgentCapability(SahabAgentId.DOCUMENTS, "وكيل المستندات",
             "قراءة PDF واستخراج النصوص والملخصات.", SahabAgentCapability.State.PARTIAL,
             listOf("PdfRenderer", "KnowledgeNotebookPdfOcr", "ArticleSummaryGenerator")),
         SahabAgentCapability(SahabAgentId.CONTENT, "وكيل إنتاج المحتوى",
             "بحث موثق وسيناريو ومخطط مشاهد وصوت Android محلي وترجمة SRT وصور معتمدة وتصدير MP4؛ النشر ما زال قيد التنفيذ.", SahabAgentCapability.State.PARTIAL,
-            listOf("ResearchEvidenceLedger", "SourceGroundedScriptAgent", "ContentAssetRegistry", "ContentStoryboardBuilder", "SystemVoiceNarrationEngine", "SrtCaptionWriter", "Android TextToSpeech", "LocalContentAssetStore", "Media3 Transformer 1.10.1", "TimedCaptionCanvasOverlay", "MP4 export + FileProvider share", "YouTube Data API pending"))
+            listOf("ResearchEvidenceLedger", "SourceGroundedScriptAgent", "SahabContentDraftAgent", "ContentAssetRegistry", "ContentStoryboardBuilder", "SystemVoiceNarrationEngine", "SrtCaptionWriter", "Android TextToSpeech", "LocalContentAssetStore", "Media3 Transformer 1.10.1", "TimedCaptionCanvasOverlay", "MP4 export + FileProvider share", "YouTube Data API pending"))
     )
     fun capability(id: SahabAgentId): SahabAgentCapability? = capabilities.firstOrNull { it.id == id }
 }
