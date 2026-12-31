@@ -62,7 +62,8 @@ internal object ScreenElementCandidateResolver {
         val ranked = snapshot.elements.asSequence()
             .filter { element ->
                 element.visible && element.enabled && element.actionable &&
-                    !element.password && element.bounds.isValid
+                    !element.password && element.bounds.isValid &&
+                    element.bounds.intersects(snapshot.screenWidth, snapshot.screenHeight)
             }
             .mapNotNull { element -> score(element, normalizedQuery) }
             .filter { it.score >= MINIMUM_SCORE }
