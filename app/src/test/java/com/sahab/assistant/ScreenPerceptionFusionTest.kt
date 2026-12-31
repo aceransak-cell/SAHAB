@@ -11,7 +11,8 @@ class ScreenPerceptionFusionTest {
         id: String,
         bounds: ScreenElementBounds,
         label: String = "Settings",
-        clickable: Boolean = true
+        clickable: Boolean = true,
+        windowId: Int = -1
     ) = ScreenElementSnapshot(
         id = id,
         parentId = null,
@@ -40,10 +41,14 @@ class ScreenPerceptionFusionTest {
         actions = listOf("نقر"),
         collectionInfo = null,
         collectionItemInfo = null,
-        rangeInfo = null
+        rangeInfo = null,
+        windowId = windowId
     )
 
-    private fun snapshot(elements: List<ScreenElementSnapshot>) = ScreenSemanticSnapshot(
+    private fun snapshot(
+        elements: List<ScreenElementSnapshot>,
+        windows: List<ScreenWindowDescriptor> = emptyList()
+    ) = ScreenSemanticSnapshot(
         packageName = "example.app",
         windowClass = "Main",
         capturedAtMillis = 1L,
@@ -51,7 +56,8 @@ class ScreenPerceptionFusionTest {
         screenHeight = 100,
         density = 1f,
         elements = elements,
-        truncated = false
+        truncated = false,
+        windows = windows
     )
 
     private val geometry = ScreenImageGeometry(100, 100, 100, 100)
@@ -90,6 +96,123 @@ class ScreenPerceptionFusionTest {
             ScreenPerceptionSource.ACCESSIBILITY
         )))
         assertTrue(region.safeForAccessibilityAction)
+    }
+
+    @Test
+    fun addsOcrEvidenceToAccessibilityRegionOnlyWhenTextGeometryAndWindowMatch() {
+        val target = element(
+            "node-1",
+            ScreenElementBounds(10, 10, 70, 45),
+            label = "Continue",
+            windowId = 7
+        )
+        val current = snapshot(
+            listOf(target),
+            listOf(ScreenWindowDescriptor(7, 1, 2, true, true, "example.app", "Main", 1, false))
+        )
+        val ocr = OcrResult(
+            text = "Continue",
+            words = listOf(OcrWord("Continue", OcrBounds(20, 20, 60, 35), 92f)),
+            meanConfidence = 92,
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        val region = ScreenPerceptionFusion.fuse(current, ocr, emptyList(), geometry)
+            .single { it.accessibilityElementId == "node-1" }
+
+        assertTrue(region.evidence.contains(ScreenPerceptionSource.ACCESSIBILITY))
+        assertTrue(region.evidence.contains(ScreenPerceptionSource.OCR))
+    }
+
+    @Test
+    fun doesNotAttachSpatiallyOverlappingOcrWhenTextDisagrees() {
+        val target = element(
+            "node-1",
+            ScreenElementBounds(10, 10, 70, 45),
+            label = "Cancel",
+            windowId = 7
+        )
+        val current = snapshot(
+            listOf(target),
+            listOf(ScreenWindowDescriptor(7, 1, 2, true, true, "example.app", "Main", 1, false))
+        )
+        val ocr = OcrResult(
+            text = "Continue",
+            words = listOf(OcrWord("Continue", OcrBounds(20, 20, 60, 35), 92f)),
+            meanConfidence = 92,
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        val regions = ScreenPerceptionFusion.fuse(current, ocr, emptyList(), geometry)
+        val accessible = regions.single { it.accessibilityElementId == "node-1" }
+
+        assertFalse(accessible.evidence.contains(ScreenPerceptionSource.OCR))
+        assertTrue(regions.any {
+            it.accessibilityElementId == null &&
+                it.caption == "Continue" &&
+                it.evidence == setOf(ScreenPerceptionSource.OCR)
+        })
+    }
+
+    @Test
+    fun doesNotFuseOcrIntoForeignOrInactiveApplicationWindow() {
+        val target = element(
+            "node-1",
+            ScreenElementBounds(10, 10, 70, 45),
+            label = "Continue",
+            windowId = 8
+        )
+        val current = snapshot(
+            listOf(target),
+            listOf(ScreenWindowDescriptor(8, 1, 3, false, false, "other.app", "Overlay", 1, false))
+        )
+        val ocr = OcrResult(
+            text = "Continue",
+            words = listOf(OcrWord("Continue", OcrBounds(20, 20, 60, 35), 92f)),
+            meanConfidence = 92,
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        val region = ScreenPerceptionFusion.fuse(current, ocr, emptyList(), geometry).single()
+
+        assertEquals(null, region.accessibilityElementId)
+        assertEquals(setOf(ScreenPerceptionSource.OCR), region.evidence)
+    }
+
+    @Test
+    fun leavesOcrUnmatchedWhenTwoActiveWindowsHaveIndistinguishableTargets() {
+        val first = element(
+            "node-1", ScreenElementBounds(10, 10, 70, 45),
+            label = "Continue", windowId = 7
+        )
+        val second = element(
+            "node-2", ScreenElementBounds(10, 10, 70, 45),
+            label = "Continue", windowId = 8
+        )
+        val current = snapshot(
+            listOf(first, second),
+            listOf(
+                ScreenWindowDescriptor(7, 1, 2, true, true, "example.app", "Main", 1, false),
+                ScreenWindowDescriptor(8, 1, 3, true, true, "example.app", "Dialog", 1, false)
+            )
+        )
+        val ocr = OcrResult(
+            text = "Continue",
+            words = listOf(OcrWord("Continue", OcrBounds(20, 20, 60, 35), 92f)),
+            meanConfidence = 92,
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        val regions = ScreenPerceptionFusion.fuse(current, ocr, emptyList(), geometry)
+
+        assertTrue(regions.none {
+            it.evidence.contains(ScreenPerceptionSource.OCR) &&
+                it.evidence.contains(ScreenPerceptionSource.ACCESSIBILITY)
+        })
     }
 
     @Test
