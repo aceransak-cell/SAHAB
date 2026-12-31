@@ -13,6 +13,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.Log
 import android.speech.SpeechRecognizer
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicBoolean
 
 class SahabVoiceService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -25,6 +28,11 @@ class SahabVoiceService : Service() {
     private var taskGeneration = 0L
     private var interruptedTaskNotice: String? = null
     private val taskState = TaskExecutionState()
+    private val agentDispatchExecutor = Executors.newSingleThreadExecutor()
+    private val agentWorkerExecutor = Executors.newSingleThreadExecutor()
+    private val agentResearchRunning = AtomicBoolean(false)
+    @Volatile private var activeAgentDispatch: Future<*>? = null
+    private val agentCoordinator by lazy(LazyThreadSafetyMode.NONE) { SahabAgentCoordinator(this) }
     private val recognitionLifecycle = RecognitionLifecycle()
     private var recognizerGeneration = 0L
     private var recognitionInProgress = false
@@ -301,7 +309,8 @@ class SahabVoiceService : Service() {
             { enabled -> setDictationModeState(enabled) },
             { taskState.isActive() },
             ::executePlan,
-            ::executeCommand
+            ::executeCommand,
+            ::executeAgentResearchRequest
         )
     }
 
@@ -310,6 +319,69 @@ class SahabVoiceService : Service() {
         dictationBindingAtRecognitionStart: DictationRecognitionBinding?
     ) {
         voiceInputRouter.handle(spoken, dictationBindingAtRecognitionStart)
+    }
+
+    /** Routes ordinary spoken web research through the shared specialist runtime. */
+    private fun executeAgentResearchRequest(request: String): Boolean {
+        if (!agentResearchRunning.compareAndSet(false, true)) {
+            saveStatus("يوجد بحث جارٍ بالفعل. انتظر نتيجته قبل بدء بحث آخر.")
+            return true
+        }
+        val planning = agentCoordinator.plan(request)
+        if (planning !is SahabAgentCoordinator.PlanningResult.Ready ||
+            planning.plan.specialist != SahabAgentId.RESEARCH
+        ) {
+            agentResearchRunning.set(false)
+            val message = (planning as? SahabAgentCoordinator.PlanningResult.Rejected)?.reason
+                ?: "تعذر توجيه طلب البحث إلى وكيل البحث."
+            saveStatus(message)
+            return true
+        }
+
+        val plan = planning.plan
+        val generation = ++taskGeneration
+        saveStatus("بدأ وكيل البحث تنفيذ طلبك عبر مزود البحث المحدد في إعدادات سحاب…")
+        activeAgentDispatch = agentDispatchExecutor.submit {
+            val receipt = try {
+                agentCoordinator.execute(
+                    plan = plan,
+                    executor = agentWorkerExecutor,
+                    approvalGranted = false,
+                    freshContextVerified = false
+                )
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                null
+            } catch (_: Exception) {
+                null
+            } finally {
+                agentResearchRunning.set(false)
+            }
+            handler.post {
+                if (!active || generation != taskGeneration) return@post
+                activeAgentDispatch = null
+                if (receipt == null) {
+                    saveStatus("توقف البحث أو تعذر إكماله.")
+                    return@post
+                }
+                val result = receipt.result
+                if (receipt.state != SahabAgentTaskState.SUCCEEDED || result == null) {
+                    saveStatus("تعذر إكمال البحث: " + (receipt.errorCode ?: receipt.state.name))
+                    return@post
+                }
+                saveStatus(buildString {
+                    append(result.summary.take(5_000))
+                    if (result.evidence.isNotEmpty()) {
+                        appendLine().appendLine("المصادر:")
+                        result.evidence.take(8).forEachIndexed { index, evidence ->
+                            append(index + 1).append(". ").append(evidence.description.take(300)).appendLine()
+                            evidence.sourceUri?.let { append(it).appendLine() }
+                        }
+                    }
+                })
+            }
+        }
+        return true
     }
 
     private fun scheduleRecognitionRestart(delayMs: Long) {
@@ -431,6 +503,9 @@ class SahabVoiceService : Service() {
         recognitionLifecycle.stop()
         setDictationModeState(false)
         taskGeneration++
+        activeAgentDispatch?.cancel(true)
+        activeAgentDispatch = null
+        agentResearchRunning.set(false)
         taskState.cancel()
         TaskCheckpointStore.clear(this)
         recognitionInProgress = false
@@ -452,6 +527,11 @@ class SahabVoiceService : Service() {
         recognitionLifecycle.stop()
         setDictationModeState(false)
         taskGeneration++
+        activeAgentDispatch?.cancel(true)
+        activeAgentDispatch = null
+        agentResearchRunning.set(false)
+        agentDispatchExecutor.shutdownNow()
+        agentWorkerExecutor.shutdownNow()
         taskState.cancel()
         recognitionInProgress = false
         handler.removeCallbacksAndMessages(null)
