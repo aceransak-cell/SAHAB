@@ -42,13 +42,13 @@ internal class SahabDocumentAgent(context: Context) : SahabAgent {
         val selected = store.listSources(notebookId).filter { it.selected }
         if (selected.isEmpty()) {
             return SahabAgentResult(id, SahabAgentOutcome.NEEDS_USER_INPUT,
-                "لا توجد مصادر محددة في دفتر \${notebook.title}.")
+                "لا توجد مصادر محددة في دفتر ${notebook.title}.")
         }
 
         val pdfSources = selected.filter { it.kind == KnowledgeNotebookStore.SOURCE_PDF }
         if (pdfSources.size > MAX_PDF_FILES) {
             return SahabAgentResult(id, SahabAgentOutcome.NEEDS_USER_INPUT,
-                "يحتوي الدفتر على \${pdfSources.size} ملفات PDF محددة. حد القراءة في المهمة الواحدة هو $MAX_PDF_FILES؛ أزل تحديد الملفات الزائدة ثم أعد المحاولة.")
+                "يحتوي الدفتر على ${pdfSources.size} ملفات PDF محددة. حد القراءة في المهمة الواحدة هو $MAX_PDF_FILES؛ أزل تحديد الملفات الزائدة ثم أعد المحاولة.")
         }
 
         val sections = mutableListOf<String>()
@@ -60,16 +60,16 @@ internal class SahabDocumentAgent(context: Context) : SahabAgent {
             val body = if (source.kind == KnowledgeNotebookStore.SOURCE_PDF) {
                 readPdfSource(source.content, context)
                     ?: return SahabAgentResult(id, SahabAgentOutcome.FAILED,
-                        "تعذر استخراج نص موثوق من ملف PDF «\${source.title}». لم يُرسل الملف إلى أي خدمة خارجية.")
+                        "تعذر استخراج نص موثوق من ملف PDF «${source.title}». لم يُرسل الملف إلى أي خدمة خارجية.")
             } else source.content.trim()
             if (body.isBlank()) continue
             val excerpt = body.take(minOf(remaining, MAX_SOURCE_CHARS))
             if (excerpt.isBlank()) continue
-            sections += "## \${source.title}\n$excerpt"
+            sections += "## ${source.title}\n$excerpt"
             evidence += SahabAgentEvidence(
                 sourceId = source.id,
                 observedAtMillis = source.createdAtMillis,
-                description = "محتوى محلي من دفتر \${notebook.title}: \${source.title}".take(500)
+                description = "محتوى محلي من دفتر ${notebook.title}: ${source.title}".take(500)
             )
             remaining -= excerpt.length
         }
