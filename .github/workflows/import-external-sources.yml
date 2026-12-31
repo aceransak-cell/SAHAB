@@ -111,9 +111,10 @@ jobs:
           git config user.name "SAHAB Source Integrator"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          mkdir -p third_party metadata
-          manifest="metadata/imported-sources.csv"
-          if [[ ! -f "$manifest" ]]; then
+          manifest="$RUNNER_TEMP/imported-sources.csv"
+          if [[ -f metadata/imported-sources.csv ]]; then
+            cp metadata/imported-sources.csv "$manifest"
+          else
             printf 'name,repository,default_branch,source_commit,import_method\n' > "$manifest"
           fi
 
@@ -158,6 +159,8 @@ jobs:
             printf 'IMPORTED\t%s\t%s\t%s\t%s\n' "$name" "$repo" "$branch" "$source_commit" >> "$RUNNER_TEMP/import-results.tsv"
           done < "$RUNNER_TEMP/valid-sources.tsv"
 
+          mkdir -p metadata
+          cp "$manifest" metadata/imported-sources.csv
           cp "$RUNNER_TEMP/import-results.tsv" metadata/import-results.tsv
 
           {
