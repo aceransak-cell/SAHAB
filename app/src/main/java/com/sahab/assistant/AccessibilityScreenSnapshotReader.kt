@@ -30,11 +30,13 @@ internal object AccessibilityScreenSnapshotReader {
             .filter { isApplicationWindow(it.type) }
             .mapNotNull { window ->
                 val root = runCatching { window.root }.getOrNull() ?: return@mapNotNull null
+                val windowBounds = Rect().also { window.getBoundsInScreen(it) }
                 val snapshot = capture(
                     root = root,
                     metrics = metrics,
                     nowMillis = nowMillis,
-                    windowId = window.id
+                    windowId = window.id,
+                    windowBounds = windowBounds
                 )
                 val descriptor = ScreenWindowDescriptor(
                     id = window.id,
@@ -105,7 +107,8 @@ internal object AccessibilityScreenSnapshotReader {
         root: AccessibilityNodeInfo,
         metrics: DisplayMetrics,
         nowMillis: Long = System.currentTimeMillis(),
-        windowId: Int = -1
+        windowId: Int = -1,
+        windowBounds: Rect? = null
     ): ScreenSemanticSnapshot {
         val elements = ArrayList<ScreenElementSnapshot>()
         var visited = 0
@@ -113,7 +116,14 @@ internal object AccessibilityScreenSnapshotReader {
         val screenWidth = metrics.widthPixels.coerceAtLeast(1)
         val screenHeight = metrics.heightPixels.coerceAtLeast(1)
 
-        fun visit(node: AccessibilityNodeInfo, parentId: String?, depth: Int, id: String) {
+        val windowClip = windowBounds?.toSnapshotBounds()
+        fun visit(
+            node: AccessibilityNodeInfo,
+            parentId: String?,
+            depth: Int,
+            id: String,
+            scrollableAncestorBounds: List<ScreenElementBounds>
+        ) {
             if (depth > MAX_DEPTH || visited >= MAX_NODES) {
                 truncated = true
                 return
@@ -121,16 +131,27 @@ internal object AccessibilityScreenSnapshotReader {
             visited++
             if (depth > 0 && !node.isVisibleToUser) return
 
-            val bounds = Rect().also(node::getBoundsInScreen)
+            val rawBounds = Rect().also(node::getBoundsInScreen).toSnapshotBounds()
+            val clippedBounds = ScreenBoundsClipper.clip(
+                bounds = rawBounds,
+                screenWidth = screenWidth,
+                screenHeight = screenHeight,
+                windowBounds = windowClip,
+                scrollableAncestorBounds = scrollableAncestorBounds
+            )
+            // A scroll container outside its viewport cannot expose visible descendants.
+            if (node.isScrollable && clippedBounds == null) return
+
             if (node.isPassword) {
+                if (clippedBounds == null) return
                 elements.add(
                     ScreenElementSnapshot(
                         id = id, parentId = parentId, depth = depth,
                         className = node.className?.toString().orEmpty(),
                         role = "حقل محمي", label = "", hint = "", stateDescription = "",
                         resourceId = node.viewIdResourceName.orEmpty(),
-                        bounds = bounds.toSnapshotBounds(),
-                        visible = node.isVisibleToUser, enabled = node.isEnabled,
+                        bounds = clippedBounds ?: ScreenElementBounds(0, 0, 0, 0),
+                        visible = node.isVisibleToUser && clippedBounds != null, enabled = node.isEnabled,
                         clickable = node.isClickable, longClickable = node.isLongClickable,
                         focusable = node.isFocusable, focused = node.isFocused,
                         accessibilityFocused = node.isAccessibilityFocused,
@@ -162,7 +183,7 @@ internal object AccessibilityScreenSnapshotReader {
             val customActions = customActionSnapshots(node)
             val role = roleFor(node.className?.toString().orEmpty(), editable)
             val isImage = role == "صورة" || role == "زر صورة"
-            val hasUsefulBounds = bounds.width() > 0 && bounds.height() > 0
+            val hasUsefulBounds = clippedBounds?.isValid == true
             val relevant = label.isNotBlank() || safeHint.isNotBlank() ||
                 stateDescription.isNotBlank() || node.isClickable || node.isLongClickable ||
                 node.isFocusable || editable || node.isScrollable || node.isCheckable ||
@@ -170,7 +191,7 @@ internal object AccessibilityScreenSnapshotReader {
                 customActions.isNotEmpty() ||
                 (isImage && hasUsefulBounds)
 
-            if (relevant) {
+            if (relevant && clippedBounds != null) {
                 elements.add(
                     ScreenElementSnapshot(
                         id = id, parentId = parentId, depth = depth,
@@ -178,7 +199,7 @@ internal object AccessibilityScreenSnapshotReader {
                         role = role, label = label, hint = safeHint,
                         stateDescription = stateDescription.take(MAX_LABEL_LENGTH),
                         resourceId = node.viewIdResourceName.orEmpty(),
-                        bounds = bounds.toSnapshotBounds(),
+                        bounds = clippedBounds,
                         visible = node.isVisibleToUser, enabled = node.isEnabled,
                         clickable = node.isClickable, longClickable = node.isLongClickable,
                         focusable = node.isFocusable, focused = node.isFocused,
@@ -201,11 +222,16 @@ internal object AccessibilityScreenSnapshotReader {
                     break
                 }
                 val child = node.getChild(index) ?: continue
-                visit(child, id, depth + 1, "$id.$index")
+                val childScrollClips = if (node.isScrollable) {
+                    scrollableAncestorBounds + clippedBounds!!
+                } else {
+                    scrollableAncestorBounds
+                }
+                visit(child, id, depth + 1, "$id.$index", childScrollClips)
             }
         }
 
-        visit(root, null, 0, "n0")
+        visit(root, null, 0, "n0", emptyList())
         return ScreenSemanticSnapshot(
             packageName = root.packageName?.toString().orEmpty(),
             windowClass = root.className?.toString().orEmpty(),
