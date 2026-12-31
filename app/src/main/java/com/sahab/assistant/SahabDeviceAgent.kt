@@ -11,8 +11,14 @@ import java.util.concurrent.atomic.AtomicReference
  * This adapter composes SAHAB's verified Accessibility entry points; it never
  * interprets model-generated action payloads or retries ambiguous dispatches.
  */
-internal class SahabDeviceAgent : SahabAgent {
+internal class SahabDeviceAgent(private val appContext: android.content.Context) : SahabAgent {
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private data class AppLaunchAttempt(
+        val app: InstalledSahabApp?,
+        val ambiguousLabels: List<String> = emptyList(),
+        val blocked: Boolean = false
+    )
 
     private data class DevicePreflight(
         val beforeGeneration: Long,
@@ -70,6 +76,10 @@ internal class SahabDeviceAgent : SahabAgent {
                 id, SahabAgentOutcome.UNSUPPORTED,
                 "الأمر غير مدعوم في نطاق وكيل الجهاز الحالي؛ لم يُرسل أي إجراء."
             )
+        }
+
+        if (parsed.command is SahabCommand.OpenInstalledApp) {
+            return launchInstalledApp(parsed.command, context)
         }
 
         val preflight = runOnMain(context) {
@@ -169,6 +179,71 @@ internal class SahabDeviceAgent : SahabAgent {
             } else {
                 "راجع الشاشة الحالية قبل إصدار أمر جديد. لا تعِد الإجراء ما دامت نتيجته غير مؤكدة."
             }
+        )
+    }
+
+
+    /**
+     * App launch is a dedicated allowlisted operation, not a generic screen tap.
+     * Resolution must be unique and the foreground package must confirm the
+     * postcondition. A missing/ambiguous result never falls back to a browser.
+     */
+    private fun launchInstalledApp(
+        command: SahabCommand.OpenInstalledApp,
+        context: SahabAgentExecutionContext
+    ): SahabAgentResult {
+        val attempt = runOnMain(context) {
+            if (SahabAccessibilityService.currentModalState().blocksAutomation) {
+                AppLaunchAttempt(null, blocked = true)
+            } else {
+                val matches = AppCatalog.findMatches(appContext, command.spokenName)
+                when {
+                    matches.size > 1 -> AppLaunchAttempt(
+                        null, ambiguousLabels = matches.take(5).map { it.label }
+                    )
+                    matches.isEmpty() -> AppLaunchAttempt(null)
+                    else -> AppLaunchAttempt(AppCatalog.launch(appContext, matches.single()))
+                }
+            }
+        } ?: return SahabAgentResult(
+            id, SahabAgentOutcome.NEEDS_USER_INPUT,
+            "تعذر تجهيز فتح التطبيق على خيط Android الرئيسي؛ لم أرسل طلب تشغيل."
+        )
+        if (attempt.blocked) return SahabAgentResult(
+            id, SahabAgentOutcome.BLOCKED,
+            "توجد نافذة أو حالة نظام تمنع تشغيل التطبيق بأمان؛ لم أرسل طلباً."
+        )
+        if (attempt.ambiguousLabels.isNotEmpty()) return SahabAgentResult(
+            id, SahabAgentOutcome.NEEDS_USER_INPUT,
+            "وجدت تطبيقات متشابهة: \${attempt.ambiguousLabels.joinToString("، ")}. اختر التطبيق المقصود من قائمة التطبيقات المثبتة."
+        )
+        val app = attempt.app ?: return SahabAgentResult(
+            id, SahabAgentOutcome.NEEDS_USER_INPUT,
+            "لم أجد تطبيقاً مثبتاً بهذا الاسم أو تعذر تشغيله. لم أفتح المتصفح."
+        )
+
+        val deadline = minOf(context.deadlineAtMillis, System.currentTimeMillis() + APP_LAUNCH_VERIFY_TIMEOUT_MS)
+        while (System.currentTimeMillis() < deadline) {
+            context.ensureActive()
+            if (SahabAccessibilityService.isPackageForeground(app.packageName)) {
+                return SahabAgentResult(
+                    agentId = id,
+                    outcome = SahabAgentOutcome.COMPLETED,
+                    summary = "تم فتح \${app.label} والتحقق من ظهوره في المقدمة.\\nالحزمة: \${app.packageName}\\nمصدر التحقق: FOREGROUND_PACKAGE",
+                    evidence = listOf(
+                        SahabAgentEvidence(
+                            sourceId = "app-launch-\${context.taskId}",
+                            observedAtMillis = System.currentTimeMillis(),
+                            description = "Foreground package matched the uniquely resolved installed app; no screen text was captured."
+                        )
+                    )
+                )
+            }
+            Thread.sleep(APP_LAUNCH_POLL_MS)
+        }
+        return SahabAgentResult(
+            id, SahabAgentOutcome.NEEDS_USER_INPUT,
+            "أرسلت طلب فتح \${app.label} لكن لم أتحقق من ظهوره في المقدمة. لم أكرر طلب التشغيل."
         )
     }
 
@@ -315,6 +390,8 @@ internal class SahabDeviceAgent : SahabAgent {
     companion object {
         private const val PREFLIGHT_TIMEOUT_MS = 3_000L
         private const val ACTION_TIMEOUT_MS = 12_000L
+        private const val APP_LAUNCH_VERIFY_TIMEOUT_MS = 5_000L
+        private const val APP_LAUNCH_POLL_MS = 100L
         private const val POLL_INTERVAL_MS = 100L
     }
 }
@@ -329,6 +406,7 @@ internal object SahabDeviceAgentPolicy {
                 is SahabCommand.LongPress -> isSafeNamedTarget(command.target)
                 is SahabCommand.Drag ->
                     isSafeNamedTarget(command.source) && isSafeNamedTarget(command.destination)
+                is SahabCommand.OpenInstalledApp -> command.spokenName.isNotBlank() && command.spokenName.length <= 120
                 is SahabCommand.Scroll, is SahabCommand.Navigate -> true
                 else -> false
             }
@@ -376,6 +454,7 @@ internal object SahabDeviceAgentPolicy {
         is SahabCommand.TapOrdinal -> "ضغط على عنصر مرقم"
         is SahabCommand.LongPress -> "ضغط مطول على: ${command.target.take(120)}"
         is SahabCommand.Drag -> "سحب ${command.source.take(80)} إلى ${command.destination.take(80)}"
+        is SahabCommand.OpenInstalledApp -> "فتح التطبيق: ${command.spokenName.take(120)}"
         is SahabCommand.Scroll -> "تمرير ${command.direction} — ${command.steps} خطوة"
         is SahabCommand.Navigate -> "تنقل نظامي ${command.action}"
         else -> "أمر غير مدعوم"
@@ -386,6 +465,7 @@ internal object SahabDeviceAgentPolicy {
             UniversalInteractionAction.CLICK
         is SahabCommand.LongPress -> UniversalInteractionAction.LONG_PRESS
         is SahabCommand.Drag -> UniversalInteractionAction.DRAG
+        is SahabCommand.OpenInstalledApp -> UniversalInteractionAction.OPEN_APP
         is SahabCommand.Scroll -> UniversalInteractionAction.SCROLL
         is SahabCommand.Navigate -> UniversalInteractionAction.NAVIGATE
         else -> UniversalInteractionAction.CUSTOM_ACTION
