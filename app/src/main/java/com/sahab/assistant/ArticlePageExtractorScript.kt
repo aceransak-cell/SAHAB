@@ -107,8 +107,8 @@ internal object ArticlePageExtractorScript {
           // clone so the page shown to the user and its lazy-loading controls stay intact.
           let readabilityResult = null;
           try {
-            if (typeof Readability === 'function') {
-              readabilityResult = new Readability(document.cloneNode(true), {
+            if (typeof window.__sahabReadability === 'function') {
+              readabilityResult = new window.__sahabReadability(document.cloneNode(true), {
                 charThreshold: 240,
                 maxElemsToParse: 12000
               }).parse();
