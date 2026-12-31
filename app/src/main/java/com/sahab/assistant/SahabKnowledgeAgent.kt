@@ -59,7 +59,7 @@ internal class SahabKnowledgeAgent(context: Context) : SahabAgent {
                 val normalizedContent = source.content.lowercase(Locale.ROOT)
                 val score = terms.sumOf { term ->
                     (if (normalizedTitle.contains(term)) 3 else 0) +
-                        normalizedContent.windowed(term.length).count { it == term }.coerceAtMost(5)
+                        countOccurrences(normalizedContent, term, MAX_OCCURRENCES_PER_TERM)
                 }
                 source to score
             }
@@ -91,8 +91,21 @@ internal class SahabKnowledgeAgent(context: Context) : SahabAgent {
         )
     }
 
+    private fun countOccurrences(value: String, term: String, limit: Int): Int {
+        var count = 0
+        var offset = 0
+        while (count < limit) {
+            val found = value.indexOf(term, offset)
+            if (found < 0) break
+            count++
+            offset = found + term.length
+        }
+        return count
+    }
+
     companion object {
         private const val MAX_RESULTS = 5
         private const val MAX_EXCERPT_CHARS = 700
+        private const val MAX_OCCURRENCES_PER_TERM = 5
     }
 }
