@@ -35,10 +35,10 @@
 **Interface:**
 - `OcrClickableTargetPolicy.selectContainingCenter(candidates: List<OcrClickableTargetCandidate>, x: Int, y: Int): String?`
 
-- [ ] Step 1: Add failing tests for unique smallest container, equal-area ambiguity, same-bounds distinct identities, hidden/disabled/password rejection, invalid geometry, blank identity, candidate cap, and conflicting duplicate identities.
-- [ ] Step 2: Run tests and confirm they fail because the policy is absent.
-- [ ] Step 3: Implement the pure policy.
-- [ ] Step 4: Run focused Kotlin/JDK harness.
+- [x] Step 1: Add failing tests for unique smallest container, equal-area ambiguity, same-bounds distinct identities, hidden/disabled/password rejection, invalid geometry, blank identity, candidate cap, and conflicting duplicate identities.
+- [x] Step 2: Run tests and confirm they fail because the policy is absent.
+- [x] Step 3: Implement the pure policy.
+- [x] Step 4: Run focused Kotlin/JDK harness.
 
 ### Task 2: Integrate with AccessibilityOcrTargetMapper
 
@@ -50,10 +50,10 @@
 - The mapper assigns a unique root-to-child-index path to every collected clickable node.
 - The policy receives candidate paths, copied bounds, and live visible/enabled/password state.
 
-- [ ] Step 1: Add failing policy tests for ambiguous equal-area targets and cap overflow.
-- [ ] Step 2: Integrate metrics validation, finite confidence checks, overflow-safe center mapping, path identity, and fail-closed traversal truncation.
-- [ ] Step 3: Run focused Kotlin/JDK harness and compile mapper with Android stubs if feasible.
-- [ ] Step 4: Review full diff and document external-source migration.
+- [x] Step 1: Add failing policy tests for ambiguous equal-area targets and cap overflow.
+- [x] Step 2: Integrate metrics validation, finite confidence checks, overflow-safe center mapping, path identity, and fail-closed traversal truncation.
+- [x] Step 3: Run focused Kotlin/JDK harness and compile mapper with Android stubs.
+- [x] Step 4: Review full diff and document external-source migration.
 - [ ] Step 5: Open PR against main.
 
 ## Verification
