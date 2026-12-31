@@ -2,6 +2,11 @@ name: Import complete MobileUse source snapshot
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/trigger-mobile-use-import.once
 
 permissions:
   contents: write
@@ -12,6 +17,7 @@ concurrency:
 
 jobs:
   import:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.added, '.github/workflows/trigger-mobile-use-import.once')
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -29,6 +35,9 @@ jobs:
           test "$(git branch --show-current)" = "main"
           test -z "$(git status --porcelain)"
           test ! -e third_party/mobile-use
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            test -f .github/workflows/trigger-mobile-use-import.once
+          fi
           sudo apt-get update
           sudo apt-get install --yes git-lfs rsync
           git lfs install
@@ -60,28 +69,22 @@ jobs:
           git -C "$source_dir" lfs pull
           git -C "$source_dir" submodule foreach --recursive 'git lfs pull'
           git -C "$source_dir" fsck --full
-
-          while IFS= read -r submodule_path; do
-            [[ -n "$submodule_path" ]] || continue
-            git -C "$source_dir/$submodule_path" fsck --full
-          done < <(git -C "$source_dir" config --file .gitmodules --get-regexp path | awk '{print $2}')
+          git -C "$source_dir" submodule foreach --recursive 'git fsck --full'
 
           for path in third_party/android_env third_party/android_lab third_party/android_world; do
             test -d "$source_dir/$path"
-            test -n "$(find "$source_dir/$path" -type f -not -name .git -print -quit)"
+            test -n "$(find "$source_dir/$path" -type f ! -name .git -print -quit)"
           done
 
           if git -C "$source_dir" lfs ls-files | grep -q .; then
-            echo "Main repository contains LFS-tracked files; confirming all objects."
             git -C "$source_dir" lfs fsck
           fi
 
-          while IFS= read -r submodule_path; do
-            [[ -n "$submodule_path" ]] || continue
-            if git -C "$source_dir/$submodule_path" lfs ls-files | grep -q .; then
-              git -C "$source_dir/$submodule_path" lfs fsck
+          git -C "$source_dir" submodule foreach --recursive '
+            if git lfs ls-files | grep -q .; then
+              git lfs fsck
             fi
-          done < <(git -C "$source_dir" config --file .gitmodules --get-regexp path | awk '{print $2}')
+          '
 
       - name: Copy complete source tree as ordinary files
         shell: bash
@@ -99,9 +102,11 @@ jobs:
           test -f third_party/mobile-use/third_party/android_lab/LICENSE
           test -f third_party/mobile-use/third_party/android_world/LICENSE
 
-          file_count="$(find third_party/mobile-use -type f -not -name .git | wc -l | tr -d ' ')"
-          echo "Imported regular files: $file_count"
-          test "$file_count" = "1023"
+          source_file_count="$(find "$source_dir" -type f ! -name .git | wc -l | tr -d ' ')"
+          imported_file_count="$(find third_party/mobile-use -type f ! -name .git | wc -l | tr -d ' ')"
+          echo "Source regular files: $source_file_count"
+          echo "Imported regular files: $imported_file_count"
+          test "$source_file_count" = "$imported_file_count"
 
           if find third_party/mobile-use -type f -size +95M -print -quit | grep -q .; then
             echo "::error::A file exceeds the 95 MiB safety threshold for GitHub repository storage."
@@ -154,6 +159,11 @@ jobs:
           test -z "$(git status --porcelain)"
           test ! -e third_party/mobile-use
 
+          marker=".github/workflows/trigger-mobile-use-import.once"
+          if git ls-files --error-unmatch "$marker" >/dev/null 2>&1; then
+            git rm -- "$marker"
+          fi
+
           git add -- third_party/mobile-use metadata/imported-sources/mobile-use.md
           git diff --cached --check
           git diff --cached --stat
@@ -175,4 +185,4 @@ jobs:
           test -d third_party/mobile-use/third_party/android_lab
           test -d third_party/mobile-use/third_party/android_world
           echo "Verified pushed commit: $remote_head"
-          echo "Verified imported file count: $(find third_party/mobile-use -type f -not -name .git | wc -l | tr -d ' ')"
+          echo "Verified imported file count: $(find third_party/mobile-use -type f ! -name .git | wc -l | tr -d ' ')"
