@@ -74,7 +74,7 @@ jobs:
             exit 1
           fi
 
-          if git ls-tree -r "$source_commit" | grep -q 'version https://git-lfs.github.com/spec/v1'; then
+          if git grep -I -l 'version https://git-lfs.github.com/spec/v1' "$source_commit" -- >/dev/null; then
             echo "::error::Source tree contains a Git LFS pointer; refusing an incomplete import."
             exit 1
           fi
@@ -131,7 +131,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
           test -d third_party/mobi-agent
           test -f metadata/imported-sources/mobi-agent.md
-          test ! -e "$marker"
+          test ! -e .github/workflows/trigger-mobiagent-import.once
           count="$(git ls-tree -r --name-only origin/main -- third_party/mobi-agent | wc -l | tr -d ' ')"
           test "$count" -gt 0
           echo "Verified source snapshot files: $count"
