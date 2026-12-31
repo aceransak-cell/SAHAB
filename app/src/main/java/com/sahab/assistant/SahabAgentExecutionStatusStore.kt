@@ -29,7 +29,7 @@ internal object SahabAgentExecutionStatusStore {
                 executionId = receipt.taskId,
                 kind = "TASK",
                 state = receipt.state.name,
-                errorCode = receipt.errorCode,
+                errorCode = safeErrorCode(receipt.errorCode),
                 startedAtMillis = receipt.startedAtMillis,
                 finishedAtMillis = receipt.finishedAtMillis
             )
@@ -44,7 +44,7 @@ internal object SahabAgentExecutionStatusStore {
                 executionId = UUID.randomUUID().toString(),
                 kind = "DEVICE_SEQUENCE",
                 state = if (sequence.completed) "SUCCEEDED" else "STOPPED",
-                errorCode = sequence.stopReason,
+                errorCode = safeErrorCode(sequence.stopReason),
                 startedAtMillis = sequence.receipts.firstOrNull()?.startedAtMillis ?: now,
                 finishedAtMillis = sequence.receipts.lastOrNull()?.finishedAtMillis ?: now,
                 stepStates = sequence.receipts.map { step ->
@@ -62,7 +62,7 @@ internal object SahabAgentExecutionStatusStore {
                 executionId = UUID.randomUUID().toString(),
                 kind = "DEVICE_SEQUENCE",
                 state = "FAILED",
-                errorCode = errorCode.take(96),
+                errorCode = safeErrorCode(errorCode),
                 startedAtMillis = now,
                 finishedAtMillis = now
             )
@@ -76,6 +76,9 @@ internal object SahabAgentExecutionStatusStore {
     fun clearForTests() {
         entries.clear()
     }
+
+    private fun safeErrorCode(value: String?): String? =
+        value?.takeIf { it.length <= 96 && it.matches(Regex("[A-Z0-9_:-]+")) }
 
     private fun append(entry: Entry) {
         entries.removeAll { it.executionId == entry.executionId }
