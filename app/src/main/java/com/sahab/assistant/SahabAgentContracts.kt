@@ -1,6 +1,6 @@
 package com.sahab.assistant
 
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 internal enum class SahabAgentId { COORDINATOR, DEVICE, RESEARCH, VISION, KNOWLEDGE, DOCUMENTS, CONTENT }
 internal enum class SahabAgentTaskKind { DEVICE_TASK, WEB_RESEARCH, IMAGE_UNDERSTANDING, SCREEN_UNDERSTANDING, KNOWLEDGE_RETRIEVAL, DOCUMENT_READING, CONTENT_PRODUCTION, UNKNOWN }
@@ -44,16 +44,40 @@ internal class SahabAgentExecutionContext(
     val deadlineAtMillis: Long,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    private val cancelled = AtomicBoolean(false)
+    private val executionPhase = AtomicInteger(PHASE_ACTIVE)
 
-    fun cancel() { cancelled.set(true) }
+    /**
+     * Cancellation only wins before an external side effect begins. Once the
+     * dispatch boundary is crossed, the agent must be allowed to collect its
+     * bounded postcondition result instead of being interrupted mid-action.
+     */
+    fun cancel() {
+        executionPhase.compareAndSet(PHASE_ACTIVE, PHASE_CANCELLED_BEFORE_DISPATCH)
+    }
 
-    fun isCancelled(): Boolean = cancelled.get()
+    fun isCancelled(): Boolean =
+        executionPhase.get() == PHASE_CANCELLED_BEFORE_DISPATCH
+
+    fun markSideEffectDispatched(): Boolean =
+        executionPhase.compareAndSet(PHASE_ACTIVE, PHASE_DISPATCHED)
+
+    fun hasSideEffectBeenDispatched(): Boolean =
+        executionPhase.get() == PHASE_DISPATCHED
 
     fun ensureActive() {
-        check(!cancelled.get()) { "AGENT_EXECUTION_CANCELLED" }
+        when (executionPhase.get()) {
+            PHASE_CANCELLED_BEFORE_DISPATCH ->
+                error("AGENT_EXECUTION_CANCELLED")
+            PHASE_DISPATCHED -> return
+        }
         check(!Thread.currentThread().isInterrupted) { "AGENT_EXECUTION_INTERRUPTED" }
         check(clock() < deadlineAtMillis) { "AGENT_EXECUTION_DEADLINE_EXCEEDED" }
+    }
+
+    private companion object {
+        const val PHASE_ACTIVE = 0
+        const val PHASE_CANCELLED_BEFORE_DISPATCH = 1
+        const val PHASE_DISPATCHED = 2
     }
 }
 
