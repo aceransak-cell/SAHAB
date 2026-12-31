@@ -207,7 +207,14 @@ class ScreenPerceptionFusionTest {
             imageHeight = 100
         )
 
-        val regions = ScreenPerceptionFusion.fuse(current, ocr, emptyList(), geometry)
+        val visual = ScreenVisualCandidate(
+            id = "visual-ambiguous",
+            bounds = NormalizedScreenRect(0.1f, 0.1f, 0.7f, 0.45f),
+            role = ScreenVisualRole.BUTTON,
+            confidence = 0.9f,
+            source = ScreenPerceptionSource.VISUAL_MODEL
+        )
+        val regions = ScreenPerceptionFusion.fuse(current, ocr, listOf(visual), geometry)
 
         assertTrue(regions.none {
             it.evidence.contains(ScreenPerceptionSource.OCR) &&
