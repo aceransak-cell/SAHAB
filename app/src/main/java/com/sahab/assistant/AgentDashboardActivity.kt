@@ -158,7 +158,6 @@ internal class AgentDashboardActivity : Activity() {
                                 approvalGranted = approved,
                                 freshContextVerified = freshContextVerified
                             )
-                            SahabAgentExecutionStatusStore.record(receipt)
                             postAgentUiUpdate {
                                 output.text = buildString {
                                     append("الوكيل: ").append(plan.specialist).appendLine()
@@ -320,8 +319,9 @@ internal class AgentDashboardActivity : Activity() {
                             isCancelled = { cancellation.get() || Thread.currentThread().isInterrupted }
                         )
                     }
-                    receipt.onSuccess { SahabAgentExecutionStatusStore.record(it) }
-                        .onFailure { SahabAgentExecutionStatusStore.recordSequenceFailure("SEQUENCE_EXECUTION_FAILED") }
+                    receipt.onFailure {
+                        SahabAgentExecutionStatusStore.recordSequenceFailure("SEQUENCE_EXECUTION_FAILED")
+                    }
                     postAgentUiUpdate {
                         if (activeSequenceCancellation === cancellation) {
                             activeSequenceCancellation = null
@@ -474,7 +474,6 @@ internal class AgentDashboardActivity : Activity() {
                                     val receipt = agentCoordinator.executeQueuedTask(
                                         record.taskId, agentExecutor, approvalGranted = approved
                                     )
-                                    receipt?.let { SahabAgentExecutionStatusStore.record(it) }
                                     postAgentUiUpdate {
                                         output.text = receipt?.let {
                                             "الحالة: " + it.state + "\n" +
