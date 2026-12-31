@@ -38,10 +38,14 @@ jobs:
             chmod 0755 "$subtree_script"
           fi
 
-          git subtree -h >/dev/null 2>&1 || {
-            echo "::error::Could not install or execute the pinned Git subtree helper."
+          set +e
+          git subtree -h >/dev/null 2>&1
+          subtree_status=$?
+          set -e
+          if [[ "$subtree_status" -ne 0 && "$subtree_status" -ne 129 ]]; then
+            echo "::error::Could not install or execute the pinned Git subtree helper (exit $subtree_status)."
             exit 1
-          }
+          fi
 
       - name: Preflight all source repositories
         shell: bash
