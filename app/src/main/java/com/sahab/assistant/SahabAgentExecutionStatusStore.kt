@@ -21,6 +21,18 @@ internal object SahabAgentExecutionStatusStore {
 
     private const val MAX_ENTRIES = 12
     private val entries = ArrayDeque<Entry>()
+    private val listeners = LinkedHashSet<(List<Entry>) -> Unit>()
+
+    @Synchronized
+    fun addListener(listener: (List<Entry>) -> Unit) {
+        listeners.add(listener)
+        listener(entries.toList())
+    }
+
+    @Synchronized
+    fun removeListener(listener: (List<Entry>) -> Unit) {
+        listeners.remove(listener)
+    }
 
     @Synchronized
     fun record(receipt: SahabAgentRuntimeCore.ExecutionReceipt) {
@@ -84,5 +96,9 @@ internal object SahabAgentExecutionStatusStore {
         entries.removeAll { it.executionId == entry.executionId }
         entries.addFirst(entry.copy(stepStates = entry.stepStates.take(5).map { it.take(128) }))
         while (entries.size > MAX_ENTRIES) entries.removeLast()
+        val snapshot = entries.toList()
+        listeners.toList().forEach { listener ->
+            runCatching { listener(snapshot) }
+        }
     }
 }
