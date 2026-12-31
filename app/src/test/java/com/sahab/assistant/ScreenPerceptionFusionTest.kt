@@ -267,6 +267,35 @@ class ScreenPerceptionFusionTest {
     }
 
     @Test
+    fun keepsLegacyAccessibilityButDoesNotGuessOcrWindowWithoutDescriptors() {
+        val target = element(
+            "node-1",
+            ScreenElementBounds(10, 10, 70, 45),
+            label = "Continue"
+        )
+        val ocr = OcrResult(
+            text = "Continue",
+            words = listOf(OcrWord("Continue", OcrBounds(20, 20, 60, 35), 92f)),
+            meanConfidence = 92,
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        val regions = ScreenPerceptionFusion.fuse(
+            snapshot(listOf(target)), ocr, emptyList(), geometry
+        )
+        val accessible = regions.single { it.accessibilityElementId == "node-1" }
+
+        assertTrue(accessible.evidence.contains(ScreenPerceptionSource.ACCESSIBILITY))
+        assertFalse(accessible.evidence.contains(ScreenPerceptionSource.OCR))
+        assertTrue(regions.any {
+            it.accessibilityElementId == null &&
+                it.caption == "Continue" &&
+                it.evidence == setOf(ScreenPerceptionSource.OCR)
+        })
+    }
+
+    @Test
     fun doesNotGroundLargeVisualRegionToOneOfSeveralContainedControls() {
         val first = element(
             "node-1", ScreenElementBounds(10, 10, 40, 30),
