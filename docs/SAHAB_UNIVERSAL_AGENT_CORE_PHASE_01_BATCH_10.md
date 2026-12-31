@@ -18,7 +18,7 @@ This batch closes the device-agent lifecycle gap between cancellation and an alr
 - If interruption/timeout occurs after dispatch, the runtime does not cancel the agent future. It waits up to 15 seconds for the bounded device result and returns the verified receipt when it arrives.
 - If no receipt arrives within that settlement window, the runtime reports a specific `DEVICE_ACTION_OUTCOME_UNKNOWN_*` error. It does not retry the action.
 - The device agent continues its bounded Accessibility callback wait after dispatch interruption; app-launch verification likewise continues within its own deadline.
-- `AgentDashboardActivity.onDestroy()` now uses graceful `agentExecutor.shutdown()` rather than `shutdownNow()`, so an already-dispatched action can finish collecting its bounded result. The dashboard worker is still interrupted to stop orchestration and prevent later sequence steps.
+- `AgentDashboardActivity.onDestroy()` keeps `shutdownNow()` to drop queued work and interrupt pre-dispatch work. Device-agent waits after dispatch now absorb interruption and continue only for their bounded verification window, allowing the active task to return a receipt without allowing queued tasks to run.
 
 ## Tests added
 
@@ -33,7 +33,7 @@ These are source-level unit tests only; they have not been executed.
 
 - The atomic phase boundary means SAHAB can reliably distinguish cancellation before its dispatch call from cancellation after entering that call. It cannot prove that Android performed the external action merely because the call was entered.
 - A missing callback or postcondition remains outcome-unknown. The user must inspect the current screen before issuing another command.
-- Graceful executor shutdown allows already-running tasks to finish; it does not accept new tasks after Activity teardown.
+- Executor shutdown interrupts running work and drops queued tasks. The atomic dispatch phase and interruption-tolerant bounded waits preserve only an already-started device action's opportunity to return its result.
 - No action is rolled back, replayed, or automatically retried.
 - The 15-second runtime settlement window is bounded and intentionally separate from the device agent's own action/foreground verification deadlines.
 
