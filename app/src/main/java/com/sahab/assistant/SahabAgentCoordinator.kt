@@ -122,7 +122,7 @@ internal class SahabAgentCoordinator(context: Context) {
                 errorCode = "EXECUTION_STATUS_PERSIST_FAILED",
                 startedAtMillis = nowMillis,
                 finishedAtMillis = System.currentTimeMillis()
-            ).also(SahabAgentExecutionStatusStore::record)
+            ).also { SahabAgentExecutionStatusStore.record(it) }
         }
         return try {
             runtime.execute(
@@ -132,7 +132,7 @@ internal class SahabAgentCoordinator(context: Context) {
                 timeoutMillis = EXECUTION_TIMEOUT_MS,
                 approvalGranted = approvalGranted,
                 freshContextVerified = freshContextVerified
-            ).also(SahabAgentExecutionStatusStore::record)
+            ).also { SahabAgentExecutionStatusStore.record(it) }
         } finally {
             inFlight.remove(plan.envelope.taskId, gate)
         }
@@ -176,7 +176,7 @@ internal class SahabAgentCoordinator(context: Context) {
                 stoppedAtStep = 1,
                 stopReason = validation.errorCode,
                 executionId = sequenceId
-            ).also(SahabAgentExecutionStatusStore::record)
+            ).also { SahabAgentExecutionStatusStore.record(it) }
         }
 
         val planning = SahabDeviceSequencePlanner.prepareAll(
@@ -202,7 +202,7 @@ internal class SahabAgentCoordinator(context: Context) {
                 stoppedAtStep = planning.stoppedAtStep,
                 stopReason = planning.stopReason,
                 executionId = sequenceId
-            ).also(SahabAgentExecutionStatusStore::record)
+            ).also { SahabAgentExecutionStatusStore.record(it) }
         }
         val plans = planning.plans
         if (!SahabAgentExecutionStatusStore.recordStarted(
@@ -218,34 +218,44 @@ internal class SahabAgentCoordinator(context: Context) {
                 stoppedAtStep = 1,
                 stopReason = "EXECUTION_STATUS_PERSIST_FAILED",
                 executionId = sequenceId
-            ).also(SahabAgentExecutionStatusStore::record)
+            ).also { SahabAgentExecutionStatusStore.record(it) }
         }
 
-        val sequence = SahabDeviceSequenceRunner.run(
-            steps = plans,
-            requiresApproval = Plan::requiresApproval,
-            requiresFreshContext = { it.prepared.requiresFreshContext },
-            approve = approveStep,
-            verifyFreshContext = verifyFreshContext,
-            execute = { stepPlan, fresh ->
-                execute(
-                    plan = stepPlan,
-                    executor = executor,
-                    approvalGranted = stepPlan.requiresApproval,
-                    freshContextVerified = fresh
-                )
-            },
-            isSuccessful = { it.state == SahabAgentTaskState.SUCCEEDED },
-            failureReason = { it.errorCode },
-            isCancelled = isCancelled
-        )
+        val sequence = try {
+            SahabDeviceSequenceRunner.run(
+                steps = plans,
+                requiresApproval = Plan::requiresApproval,
+                requiresFreshContext = { it.prepared.requiresFreshContext },
+                approve = approveStep,
+                verifyFreshContext = verifyFreshContext,
+                execute = { stepPlan, fresh ->
+                    execute(
+                        plan = stepPlan,
+                        executor = executor,
+                        approvalGranted = stepPlan.requiresApproval,
+                        freshContextVerified = fresh
+                    )
+                },
+                isSuccessful = { it.state == SahabAgentTaskState.SUCCEEDED },
+                failureReason = { it.errorCode },
+                isCancelled = isCancelled
+            )
+        } catch (_: Exception) {
+            return SequenceReceipt(
+                totalSteps = plans.size,
+                receipts = emptyList(),
+                stoppedAtStep = 1,
+                stopReason = "DEVICE_SEQUENCE_OUTCOME_UNKNOWN",
+                executionId = sequenceId
+            ).also { SahabAgentExecutionStatusStore.record(it) }
+        }
         return SequenceReceipt(
             totalSteps = plans.size,
             receipts = sequence.receipts,
             stoppedAtStep = sequence.stoppedAtStep,
             stopReason = sequence.stopReason,
             executionId = sequenceId
-        ).also(SahabAgentExecutionStatusStore::record)
+        ).also { SahabAgentExecutionStatusStore.record(it) }
     }
 
     /** Persists only an encrypted task record; execution remains an explicit caller action. */
@@ -352,7 +362,7 @@ internal class SahabAgentCoordinator(context: Context) {
                     SahabAgentOrchestrator.route(record.task)?.specialist ?: SahabAgentId.COORDINATOR,
                     state, errorCode = result.issues.joinToString(),
                     startedAtMillis = record.createdAtMillis, finishedAtMillis = System.currentTimeMillis()
-                ).also(SahabAgentExecutionStatusStore::record)
+                ).also { SahabAgentExecutionStatusStore.record(it) }
             }
         }
         val startedAt = System.currentTimeMillis()
@@ -372,7 +382,7 @@ internal class SahabAgentCoordinator(context: Context) {
                 errorCode = "EXECUTION_STATUS_PERSIST_FAILED",
                 startedAtMillis = startedAt,
                 finishedAtMillis = System.currentTimeMillis()
-            ).also(SahabAgentExecutionStatusStore::record)
+            ).also { SahabAgentExecutionStatusStore.record(it) }
         }
         val receipt = runtime.execute(
             prepared = prepared,
