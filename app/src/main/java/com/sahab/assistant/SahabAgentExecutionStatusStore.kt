@@ -120,7 +120,11 @@ internal object SahabAgentExecutionStatusStore {
             Entry(
                 executionId = sequence.executionId,
                 kind = "DEVICE_SEQUENCE",
-                state = if (sequence.completed) "SUCCEEDED" else "STOPPED",
+                state = when {
+                    sequence.stopReason == "DEVICE_SEQUENCE_OUTCOME_UNKNOWN" -> "OUTCOME_UNKNOWN"
+                    sequence.completed -> "SUCCEEDED"
+                    else -> "STOPPED"
+                },
                 errorCode = safeErrorCode(sequence.stopReason),
                 startedAtMillis = sequence.receipts.firstOrNull()?.startedAtMillis ?: now,
                 finishedAtMillis = sequence.receipts.lastOrNull()?.finishedAtMillis ?: now,
@@ -144,7 +148,7 @@ internal object SahabAgentExecutionStatusStore {
             Entry(
                 executionId = executionId,
                 kind = "DEVICE_SEQUENCE",
-                state = "FAILED",
+                state = "OUTCOME_UNKNOWN",
                 errorCode = safeErrorCode(errorCode),
                 startedAtMillis = now,
                 finishedAtMillis = now,
