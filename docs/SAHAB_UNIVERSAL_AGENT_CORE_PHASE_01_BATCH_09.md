@@ -18,12 +18,13 @@ This batch adds a bounded sequential-execution API for explicit device actions. 
 
 - The sequence API does not parse conjunctions or infer steps from an LLM response. Callers must provide an explicit ordered list.
 - The dashboard now accepts 2–5 newline-separated device requests and invokes this coordinator API. It displays a separate approval dialog for each step and checks Accessibility availability, foreground package presence, and interaction generation on the UI thread before each step.
-- Each step's approval callback presents that exact step's description and explicit request. The dashboard's fresh-context callback re-reads Accessibility availability, foreground package, and interaction generation on the UI thread immediately before each step; the device agent still performs its own semantic preflight and dispatch-boundary checks.
+- Each step's approval callback presents that exact step's description and explicit request. Approval waits are bounded to 45 seconds; a timed-out dialog is dismissed and its late positive action cannot approve the step. Fresh-context waits are bounded to 10 seconds. The dashboard re-reads Accessibility availability, foreground package, and interaction generation on the UI thread immediately before each step; the device agent still performs its own semantic preflight and dispatch-boundary checks.
+- The dashboard cancels pending approval/freshness waits when its Activity stops or is destroyed. This prevents subsequent steps from starting; it cannot roll back an Accessibility action already dispatched to Android.
 - Existing device-agent policy remains authoritative for supported gestures, app launches, sensitive targets, and postcondition evidence.
 - The sequence API does not convert an agent result or model output into Android authorization.
 
 ## Validation status
 
 - Added source-level unit tests for step count, length, blank text, deterministic device-only routing, and trimming. Dashboard integration uses bounded waits for approval and UI-thread freshness checks.
-- Tests and Gradle build were not run. No lint, APK, GitHub Actions, or device validation was run.
+- Tests and Gradle build were not run. No lint, APK, GitHub Actions, or device validation was run. Cancellation/timeout behavior was source-reviewed but has no executed instrumentation test.
 - Kotlin compilation and runtime behavior remain unverified.
