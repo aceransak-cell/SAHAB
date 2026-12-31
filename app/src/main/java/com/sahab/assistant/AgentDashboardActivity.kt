@@ -457,7 +457,8 @@ internal class AgentDashboardActivity : Activity() {
                                     val receipt = agentCoordinator.executeQueuedTask(
                                         record.taskId, agentExecutor, approvalGranted = approved
                                     )
-                                    runOnUiThread {
+                                    receipt?.let { SahabAgentExecutionStatusStore.record(it) }
+                                    postAgentUiUpdate {
                                         output.text = receipt?.let {
                                             "الحالة: " + it.state + "\n" +
                                                 (it.result?.summary ?: it.errorCode.orEmpty())
