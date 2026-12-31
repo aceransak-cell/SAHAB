@@ -61,25 +61,31 @@ internal object OcrClickableTargetPolicy {
     ): String? {
         if (candidates.isEmpty() || candidates.size > MAX_CANDIDATES) return null
 
-        val identityGroups = candidates.groupBy { it.identity }
-        if (identityGroups.values.any { group -> group.distinct().size > 1 }) return null
+        val identities = HashSet<String>(candidates.size)
+        var selectedIdentity: String? = null
+        var smallestArea = Double.POSITIVE_INFINITY
+        var ambiguous = false
 
-        val eligible = identityGroups.values.asSequence()
-            .map { it.first() }
-            .filter { candidate ->
-                candidate.identity.isNotBlank() &&
-                    candidate.visible &&
-                    candidate.enabled &&
-                    !candidate.password &&
-                    hasPositiveBounds(candidate.bounds) &&
-                    contains(candidate.bounds, x, y)
+        for (candidate in candidates) {
+            if (candidate.identity.isBlank()) continue
+            if (!identities.add(candidate.identity)) return null
+            if (!candidate.visible || !candidate.enabled || candidate.password ||
+                !hasPositiveBounds(candidate.bounds) ||
+                !contains(candidate.bounds, x, y)
+            ) continue
+
+            val candidateArea = area(candidate.bounds)
+            when {
+                candidateArea < smallestArea -> {
+                    smallestArea = candidateArea
+                    selectedIdentity = candidate.identity
+                    ambiguous = false
+                }
+                candidateArea == smallestArea -> ambiguous = true
             }
-            .toList()
-        if (eligible.isEmpty()) return null
+        }
 
-        val smallestArea = eligible.minOf { area(it.bounds) }
-        val smallest = eligible.filter { area(it.bounds) == smallestArea }
-        return smallest.singleOrNull()?.identity
+        return selectedIdentity.takeUnless { ambiguous }
     }
 
     private fun hasPositiveBounds(bounds: OcrBounds): Boolean {
