@@ -307,7 +307,7 @@ class SahabVoiceService : Service() {
             ::saveStatus,
             { dictationMode },
             { enabled -> setDictationModeState(enabled) },
-            { taskState.isActive() },
+            { taskState.isActive() || agentResearchRunning.get() },
             ::executePlan,
             ::executeCommand,
             ::executeAgentResearchRequest
@@ -469,6 +469,13 @@ class SahabVoiceService : Service() {
     }
 
     private fun executeCommand(command: SahabCommand, spoken: String) {
+        if (command == SahabCommand.CancelTask && agentResearchRunning.get()) {
+            activeAgentDispatch?.cancel(true)
+            activeAgentDispatch = null
+            agentResearchRunning.set(false)
+            saveStatus("ألغيت مهمة البحث الجارية.")
+            return
+        }
         commandExecutor.execute(command, spoken)
     }
 
