@@ -35,6 +35,13 @@ class SahabAgentOrchestratorTest {
             }
     }
 
+    @Test fun englishResearchRequestsRouteToResearchSpecialist() {
+        assertEquals(
+            SahabAgentTaskKind.WEB_RESEARCH,
+            SahabAgentOrchestrator.classify("Search for recent solid state battery research")
+        )
+    }
+
     @Test fun spokenContentRequestsRouteToContentSpecialist() {
         assertEquals(
             SahabAgentTaskKind.CONTENT_PRODUCTION,
