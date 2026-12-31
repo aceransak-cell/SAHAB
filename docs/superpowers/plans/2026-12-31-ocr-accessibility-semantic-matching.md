@@ -27,6 +27,7 @@
 - Multiple OCR lines inside one large container must not silently disappear after one line is matched.
 - Missing window descriptors must fail closed for OCR-to-Accessibility association without removing existing non-OCR Accessibility evidence.
 - Reused local element IDs across windows must be namespaced; broad visual regions containing several controls must not ground to the first element.
+- Invalid/out-of-frame OCR boxes and non-finite confidence must not create screen evidence.
 
 ---
 
