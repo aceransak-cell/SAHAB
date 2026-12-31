@@ -58,6 +58,39 @@ class SahabAgentExecutionStatusStoreTest {
         assertEquals("task-8", saved.last().executionId)
     }
 
+
+    @Test fun activeObserversReceiveLateReceiptsAndCanUnsubscribe() {
+        SahabAgentExecutionStatusStore.clearForTests()
+        val observedSizes = mutableListOf<Int>()
+        val listener: (List<SahabAgentExecutionStatusStore.Entry>) -> Unit = {
+            observedSizes += it.size
+        }
+        SahabAgentExecutionStatusStore.addListener(listener)
+        SahabAgentExecutionStatusStore.record(
+            SahabAgentRuntimeCore.ExecutionReceipt(
+                taskId = "late-task",
+                correlationId = "late-correlation",
+                agentId = SahabAgentId.DEVICE,
+                state = SahabAgentTaskState.SUCCEEDED,
+                startedAtMillis = 1L,
+                finishedAtMillis = 2L
+            )
+        )
+        SahabAgentExecutionStatusStore.removeListener(listener)
+        SahabAgentExecutionStatusStore.record(
+            SahabAgentRuntimeCore.ExecutionReceipt(
+                taskId = "unobserved-task",
+                correlationId = "unobserved-correlation",
+                agentId = SahabAgentId.DEVICE,
+                state = SahabAgentTaskState.FAILED,
+                startedAtMillis = 3L,
+                finishedAtMillis = 4L
+            )
+        )
+
+        assertEquals(listOf(0, 1), observedSizes)
+    }
+
     @Test fun sequenceStatusRetainsStepOutcomesWithoutPayloads() {
         SahabAgentExecutionStatusStore.clearForTests()
         val first = SahabAgentRuntimeCore.ExecutionReceipt(
