@@ -2,10 +2,6 @@ name: Import MobiAgent Source into SAHAB
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/trigger-mobiagent-import.once"
-
 concurrency:
   group: sahab-mobiagent-import
   cancel-in-progress: false
