@@ -12,6 +12,8 @@ internal object ScreenPerceptionFusion {
     private const val MIN_ACCESSIBILITY_OVERLAP = 0.55f
     private const val MIN_OCR_OVERLAP = 0.35f
     private const val MIN_OCR_CONFIDENCE = 45f
+    private const val CROSS_WINDOW_GEOMETRY_AMBIGUITY_MARGIN = 0.12f
+    private const val SAME_WINDOW_GEOMETRY_AMBIGUITY_MARGIN = 0.025f
 
     fun fuse(
         snapshot: ScreenSemanticSnapshot,
@@ -88,19 +90,16 @@ internal object ScreenPerceptionFusion {
             .sortedByDescending { it.confidence }
             .take(MAX_REGIONS)
             .forEach { candidate ->
-                val accessibleMatch = accessibility
-                    .asSequence()
-                    .filter { it.element.id !in usedAccessibilityIds }
-                    .map { it to overlapCoverage(candidate.bounds, it.bounds) }
-                    .filter { it.second >= MIN_ACCESSIBILITY_OVERLAP }
-                    .maxByOrNull { it.second }
-                    ?.first
+                val availableAccessibility = accessibility.filter {
+                    accessibilityIdentity(it.element) !in usedAccessibilityIds
+                }
+                val accessibleMatch = uniqueAccessibilityMatch(candidate.bounds, availableAccessibility)
 
                 val ocrMatch = ocrLines.mapIndexedNotNull { index, line ->
                     if (index in usedOcrIndices) return@mapIndexedNotNull null
                     val accessibilityMatch = ocrAccessibilityMatches[index]
                     if (accessibleMatch != null &&
-                        accessibilityMatch?.elementId != accessibleMatch.element.id
+                        !accessibilityMatch.matches(accessibleMatch.element)
                     ) return@mapIndexedNotNull null
                     if (accessibleMatch == null && accessibilityMatch != null) {
                         return@mapIndexedNotNull null
@@ -112,7 +111,7 @@ internal object ScreenPerceptionFusion {
                 val evidence = linkedSetOf(candidate.source)
                 if (accessibleMatch != null) {
                     evidence.add(ScreenPerceptionSource.ACCESSIBILITY)
-                    usedAccessibilityIds.add(accessibleMatch.element.id)
+                    usedAccessibilityIds.add(accessibilityIdentity(accessibleMatch.element))
                 }
                 val ocrLine = ocrMatch?.let { match ->
                     usedOcrIndices.add(match.first)
@@ -143,10 +142,11 @@ internal object ScreenPerceptionFusion {
             }
 
         accessibility.forEach { item ->
-            if (item.element.id in usedAccessibilityIds || regions.size >= MAX_REGIONS) return@forEach
+            val elementIdentity = accessibilityIdentity(item.element)
+            if (elementIdentity in usedAccessibilityIds || regions.size >= MAX_REGIONS) return@forEach
             val matchedOcr = ocrAccessibilityMatches.entries
                 .asSequence()
-                .filter { it.value.elementId == item.element.id && it.key !in usedOcrIndices }
+                .filter { it.value.matches(item.element) && it.key !in usedOcrIndices }
                 .maxByOrNull { it.value.score }
             val evidence = linkedSetOf(ScreenPerceptionSource.ACCESSIBILITY)
             val ocrLine = matchedOcr?.let { match ->
@@ -162,7 +162,7 @@ internal object ScreenPerceptionFusion {
                     caption = label.take(512),
                     confidence = 1f,
                     evidence = evidence,
-                    accessibilityElementId = item.element.id,
+                    accessibilityElementId = elementIdentity,
                     accessibilityActionable = item.element.actionable
                 )
             )
@@ -170,7 +170,9 @@ internal object ScreenPerceptionFusion {
 
         ocrLines.forEachIndexed { index, item ->
             if (index in usedOcrIndices || regions.size >= MAX_REGIONS) return@forEachIndexed
-            val matchedElementId = ocrAccessibilityMatches[index]?.elementId
+            val matchedElementId = ocrAccessibilityMatches[index]?.let {
+                accessibilityIdentity(it.elementId, it.windowId)
+            }
             val alreadyRepresented = matchedElementId == null && regions.any {
                 it.accessibilityElementId == null &&
                     overlapCoverage(it.bounds, item.bounds) >= MIN_OCR_OVERLAP
@@ -190,6 +192,51 @@ internal object ScreenPerceptionFusion {
 
         return regions.take(MAX_REGIONS)
     }
+
+    private fun uniqueAccessibilityMatch(
+        bounds: NormalizedScreenRect,
+        candidates: List<AccessibilityEvidence>
+    ): AccessibilityEvidence? {
+        val ranked = candidates.asSequence()
+            .map { it to overlapCoverage(bounds, it.bounds) }
+            .filter { it.second >= MIN_ACCESSIBILITY_OVERLAP }
+            .sortedByDescending { it.second }
+            .toList()
+        val best = ranked.firstOrNull() ?: return null
+
+        val sameWindowAlternative = ranked.drop(1).firstOrNull {
+            it.first.element.windowId == best.first.element.windowId
+        }
+        if (sameWindowAlternative != null &&
+            best.second - sameWindowAlternative.second < SAME_WINDOW_GEOMETRY_AMBIGUITY_MARGIN &&
+            similarArea(best.first.element.bounds.area, sameWindowAlternative.first.element.bounds.area)
+        ) return null
+
+        val otherWindowAlternative = ranked.firstOrNull {
+            it.first.element.windowId != best.first.element.windowId
+        }
+        if (otherWindowAlternative != null &&
+            best.second - otherWindowAlternative.second < CROSS_WINDOW_GEOMETRY_AMBIGUITY_MARGIN
+        ) return null
+
+        return best.first
+    }
+
+    private fun similarArea(first: Long, second: Long): Boolean {
+        if (first <= 0L || second <= 0L) return false
+        return minOf(first, second).toDouble() / maxOf(first, second).toDouble() >= 0.85
+    }
+
+    private fun accessibilityIdentity(element: ScreenElementSnapshot): String =
+        accessibilityIdentity(element.id, element.windowId)
+
+    private fun accessibilityIdentity(elementId: String, windowId: Int): String =
+        if (windowId >= 0) "$windowId/$elementId" else elementId
+
+    private fun OcrAccessibilityEvidenceMatcher.Match?.matches(
+        element: ScreenElementSnapshot
+    ): Boolean = this != null &&
+        elementId == element.id && windowId == element.windowId
 
     private fun overlapCoverage(
         first: NormalizedScreenRect,
