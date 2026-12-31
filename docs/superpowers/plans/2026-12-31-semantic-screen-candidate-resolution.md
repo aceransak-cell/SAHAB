@@ -30,7 +30,7 @@ Add a bounded, deterministic, read-only resolver that ranks actionable elements 
 
 ## Tasks
 
-1. Add tests first for exact-vs-partial ranking, Arabic normalization, equal-score ambiguity, disabled/password exclusion, truncated-snapshot rejection, resource-ID matching, unknown icon rejection, and bounded output.
+1. Add tests first for exact-vs-partial ranking, Arabic normalization, equal-score ambiguity, disabled/password exclusion, truncated-snapshot rejection, resource-ID matching, unknown icon rejection, near-score ambiguity, hidden/non-actionable/invalid/off-display exclusion, blank-query rejection, and bounded output.
 2. Run the tests before production code and confirm the expected missing-resolver failure.
 3. Add `ScreenElementCandidateResolver.kt` with score threshold 70, minimum winner margin 12, and maximum 5 candidates.
 4. Run the targeted tests again; then inspect the full branch diff and update batch documentation.
