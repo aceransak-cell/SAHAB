@@ -90,7 +90,8 @@ Eleven tests were added for:
 ## Verification status
 
 - TDD RED: the targeted Kotlin compile failed as expected before the resolver existed, with unresolved `ScreenElementCandidateResolver` and status symbols.
-- TDD GREEN: a standalone Kotlin harness compiled the pure resolver logic and ran the eleven targeted test methods: **11 passed, 0 failed**.\n- A regression case for a valid-looking rectangle outside the captured display failed before the display-intersection guard was added, then passed after the guard (RED → GREEN).
+- TDD GREEN: a standalone Kotlin harness compiled the pure resolver logic and ran the eleven targeted test methods: **11 passed, 0 failed**.
+- A regression case for a valid-looking rectangle outside the captured display failed before the display-intersection guard was added, then passed after the guard (RED → GREEN).
 - This is not a Gradle/Android unit-test run. The current environment has no Gradle installation or Android SDK; therefore the full project test suite remains unverified.
 - No build, lint, APK, GitHub Actions, installation, or device test was run.
 - No independent reviewer/subagent was available; final review is a source-level self-review only.
