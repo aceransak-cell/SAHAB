@@ -120,6 +120,8 @@ internal class SahabAgentCoordinator(context: Context) {
     fun enqueue(plan: Plan): Boolean {
         val envelope = plan.envelope
         if (envelope.task.upstreamEvidence.isNotEmpty()) return false
+        // Screen/device tasks require fresh live context and cannot be safely resumed from a stale queue record.
+        if (SahabAgentOrchestrator.route(envelope.task)?.requiresFreshContext == true) return false
         return queue.enqueue(
             SahabAgentTaskQueueStore.Record(
                 taskId = envelope.taskId,
