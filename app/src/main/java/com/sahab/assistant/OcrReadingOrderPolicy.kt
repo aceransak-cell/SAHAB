@@ -36,10 +36,11 @@ internal object OcrReadingOrderPolicy {
 
         val medianHeight = median(unique.map { height(it.bounds).toFloat() })
         val rows = mutableListOf<MutableList<OcrWord>>()
+        val isolatedWords = mutableListOf<OcrWord>()
         unique.forEach { word ->
             val wordHeight = height(word.bounds).toFloat()
             if (medianHeight > 0f && wordHeight > medianHeight * TALL_WORD_HEIGHT_MULTIPLIER) {
-                rows.add(mutableListOf(word))
+                isolatedWords.add(word)
                 return@forEach
             }
 
@@ -58,6 +59,7 @@ internal object OcrReadingOrderPolicy {
             }
         }
 
+        isolatedWords.forEach { rows.add(mutableListOf(it)) }
         val pageRtl = isRightToLeft(unique.joinToString(" ") { it.text })
         return rows.map(::toLine)
             .sortedWith { first, second ->
