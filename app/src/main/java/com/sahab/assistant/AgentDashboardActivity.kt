@@ -809,6 +809,13 @@ internal class AgentDashboardActivity : Activity() {
         }.onFailure { output.text = "تعذرت مشاركة الملف: " + (it.message ?: "خطأ غير معروف") }
     }
 
+    override fun onStop() {
+        activeSequenceCancellation?.set(true)
+        activeSequenceDialog?.dismiss()
+        activeSequenceDialog = null
+        super.onStop()
+    }
+
     override fun onDestroy() {
         activeSequenceCancellation?.set(true)
         activeSequenceDialog?.dismiss()
