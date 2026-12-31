@@ -98,6 +98,10 @@ internal object SahabAgentExecutionStatusStore {
         )
     }
 
+    @Synchronized
+    fun hasSideEffectRisk(executionId: String): Boolean =
+        entries.firstOrNull { it.executionId == executionId }?.sideEffectRisk == true
+
     /** Persists the transition from a planned sequence to a possible side-effect boundary. */
     @Synchronized
     fun markSideEffectRisk(executionId: String): Boolean {
@@ -138,6 +142,7 @@ internal object SahabAgentExecutionStatusStore {
                 kind = "DEVICE_SEQUENCE",
                 state = when {
                     sequence.stopReason == "DEVICE_SEQUENCE_OUTCOME_UNKNOWN" -> "OUTCOME_UNKNOWN"
+                    sequence.stopReason == "DEVICE_SEQUENCE_INTERRUPTED" -> "INTERRUPTED"
                     sequence.completed -> "SUCCEEDED"
                     else -> "STOPPED"
                 },
