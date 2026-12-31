@@ -221,7 +221,7 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
         )
         if (attempt.ambiguousLabels.isNotEmpty()) return SahabAgentResult(
             id, SahabAgentOutcome.NEEDS_USER_INPUT,
-            "وجدت تطبيقات متشابهة: \${attempt.ambiguousLabels.joinToString("، ")}. اختر التطبيق المقصود من قائمة التطبيقات المثبتة."
+            "وجدت تطبيقات متشابهة: ${attempt.ambiguousLabels.joinToString("، ")}. اختر التطبيق المقصود من قائمة التطبيقات المثبتة."
         )
         val app = attempt.app ?: return SahabAgentResult(
             id, SahabAgentOutcome.NEEDS_USER_INPUT,
@@ -235,10 +235,10 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
                 return SahabAgentResult(
                     agentId = id,
                     outcome = SahabAgentOutcome.COMPLETED,
-                    summary = "تم فتح \${app.label} والتحقق من ظهوره في المقدمة.\\nالحزمة: \${app.packageName}\\nمصدر التحقق: FOREGROUND_PACKAGE",
+                    summary = "تم فتح ${app.label} والتحقق من ظهوره في المقدمة.\nالحزمة: ${app.packageName}\nمصدر التحقق: FOREGROUND_PACKAGE",
                     evidence = listOf(
                         SahabAgentEvidence(
-                            sourceId = "app-launch-\${context.taskId}",
+                            sourceId = "app-launch-${context.taskId}",
                             observedAtMillis = System.currentTimeMillis(),
                             description = "Foreground package matched the uniquely resolved installed app; no screen text was captured."
                         )
@@ -249,7 +249,7 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
         }
         return SahabAgentResult(
             id, SahabAgentOutcome.NEEDS_USER_INPUT,
-            "أرسلت طلب فتح \${app.label} لكن لم أتحقق من ظهوره في المقدمة. لم أكرر طلب التشغيل."
+            "أرسلت طلب فتح ${app.label} لكن لم أتحقق من ظهوره في المقدمة. لم أكرر طلب التشغيل."
         )
     }
 
