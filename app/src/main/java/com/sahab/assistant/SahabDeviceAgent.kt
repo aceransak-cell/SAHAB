@@ -1,5 +1,7 @@
 package com.sahab.assistant
 
+import android.os.Handler
+import android.os.Looper
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -10,6 +12,19 @@ import java.util.concurrent.atomic.AtomicReference
  * interprets model-generated action payloads or retries ambiguous dispatches.
  */
 internal class SahabDeviceAgent : SahabAgent {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private data class DevicePreflight(
+        val beforeGeneration: Long,
+        val beforeWindowId: Int?,
+        val snapshot: ScreenSemanticSnapshot?,
+        val expectedPackage: String?,
+        val modalBlocksAutomation: Boolean,
+        val screenSignature: String?,
+        val afterGeneration: Long,
+        val afterWindowId: Int?
+    )
+
     override val id: SahabAgentId = SahabAgentId.DEVICE
 
     override fun supports(kind: SahabAgentTaskKind): Boolean =
@@ -20,7 +35,7 @@ internal class SahabDeviceAgent : SahabAgent {
         if (!SahabDeviceAgentPolicy.isSupported(parsed)) {
             return SahabAgentResult(
                 id, SahabAgentOutcome.UNSUPPORTED,
-                "الأوامر المتاحة حالياً: الضغط على عنصر محدد أو مرجعي أو مرقم، الضغط المطول، السحب، التمرير، والتنقل النظامي. لم يُرسل أي إجراء."
+                "الأوامر المتاحة حالياً: الضغط على عنصر مسمى غير حساس، الضغط المطول عليه، السحب بين عنصرين مسميين، التمرير، والتنقل النظامي. لا تُقبل الأهداف المرقمة أو المرجعية أو العمليات الحساسة."
             )
         }
         if (!SahabAccessibilityService.isEnabled()) {
@@ -57,13 +72,25 @@ internal class SahabDeviceAgent : SahabAgent {
             )
         }
 
-        val beforeGeneration = SahabAccessibilityService.currentInteractionGeneration()
-        val beforeWindowId = SahabAccessibilityService.currentApplicationWindowId()
-        val snapshot = SahabAccessibilityService.captureCurrentSemanticSnapshot()
-            ?: return SahabAgentResult(
-                id, SahabAgentOutcome.NEEDS_USER_INPUT,
-                "لا توجد نافذة تطبيق أمامية صالحة. افتح التطبيق المقصود ثم أعد الطلب."
+        val preflight = runOnMain(context) {
+            DevicePreflight(
+                beforeGeneration = SahabAccessibilityService.currentInteractionGeneration(),
+                beforeWindowId = SahabAccessibilityService.currentApplicationWindowId(),
+                snapshot = SahabAccessibilityService.captureCurrentSemanticSnapshot(),
+                expectedPackage = SahabAccessibilityService.currentPackage(),
+                modalBlocksAutomation = SahabAccessibilityService.currentModalState().blocksAutomation,
+                screenSignature = SahabAccessibilityService.currentScreenSignature(),
+                afterGeneration = SahabAccessibilityService.currentInteractionGeneration(),
+                afterWindowId = SahabAccessibilityService.currentApplicationWindowId()
             )
+        } ?: return SahabAgentResult(
+            id, SahabAgentOutcome.NEEDS_USER_INPUT,
+            "تعذر التقاط سياق Accessibility على خيط Android الرئيسي ضمن المهلة."
+        )
+        val snapshot = preflight.snapshot ?: return SahabAgentResult(
+            id, SahabAgentOutcome.NEEDS_USER_INPUT,
+            "لا توجد نافذة تطبيق أمامية صالحة. افتح التطبيق المقصود ثم أعد الطلب."
+        )
         val expectedPackage = task.target?.trim()?.takeIf { it.isNotBlank() }
         if (!SahabDeviceAgentPolicy.targetMatches(expectedPackage, snapshot.packageName)) {
             return SahabAgentResult(
@@ -71,23 +98,21 @@ internal class SahabDeviceAgent : SahabAgent {
                 "الحزمة الأمامية لا تطابق الحزمة المطلوبة؛ لم أرسل الإجراء."
             )
         }
-        if (SahabAccessibilityService.currentModalState().blocksAutomation) {
+        if (preflight.modalBlocksAutomation) {
             return SahabAgentResult(
                 id, SahabAgentOutcome.BLOCKED,
                 "توجد نافذة أو حالة نظام تمنع الأتمتة حالياً؛ لم أرسل الإجراء."
             )
         }
-        val screenSignature = SahabAccessibilityService.currentScreenSignature()
-        val windowId = SahabAccessibilityService.currentApplicationWindowId()
-        val afterSnapshotGeneration = SahabAccessibilityService.currentInteractionGeneration()
-        if (screenSignature.isNullOrBlank() || windowId == null ||
+        val screenSignature = preflight.screenSignature
+        if (screenSignature.isNullOrBlank() ||
             !SahabDeviceAgentPolicy.sameContext(
-                beforeGeneration,
-                afterSnapshotGeneration,
+                preflight.beforeGeneration,
+                preflight.afterGeneration,
                 snapshot.packageName,
-                SahabAccessibilityService.currentPackage(),
-                beforeWindowId,
-                windowId
+                preflight.expectedPackage,
+                preflight.beforeWindowId,
+                preflight.afterWindowId
             )
         ) {
             return SahabAgentResult(
@@ -159,39 +184,61 @@ internal class SahabDeviceAgent : SahabAgent {
             }
         }
 
-        try {
-            when (command) {
-                is SahabCommand.Tap -> SahabAccessibilityService.clickScreenElementVerifiedResult(
-                    target = command.target,
-                    expectedPackage = expectedPackage,
-                    expectedScreenSignature = expectedScreenSignature,
-                    callback = callback
+        val dispatch = Runnable {
+            try {
+                when (command) {
+                    is SahabCommand.Tap -> SahabAccessibilityService.clickScreenElementVerifiedResult(
+                        target = command.target,
+                        expectedPackage = expectedPackage,
+                        expectedScreenSignature = expectedScreenSignature,
+                        callback = callback
+                    )
+                    is SahabCommand.LongPress ->
+                        SahabAccessibilityService.longPressScreenElementVerifiedResult(command.target, callback)
+                    is SahabCommand.Drag ->
+                        SahabAccessibilityService.dragScreenElementsVerifiedResult(
+                            command.source, command.destination, callback
+                        )
+                    is SahabCommand.Scroll ->
+                        SahabAccessibilityService.scrollCurrentScreenVerifiedResult(
+                            command.direction, command.steps, command.fraction, callback
+                        )
+                    is SahabCommand.Navigate ->
+                        SahabAccessibilityService.navigateVerifiedResult(command.action, callback)
+                    else -> callback(
+                        VoiceTaskActionVerifier.classify(
+                            false, null, false, ActionEvidenceSource.NONE,
+                            "DEVICE_AGENT_COMMAND_NOT_ALLOWLISTED",
+                            SahabDeviceAgentPolicy.actionKind(command)
+                        )
+                    )
+                }
+            } catch (_: Exception) {
+                callback(
+                    VoiceTaskActionVerifier.classify(
+                        actionAccepted = false,
+                        postconditionVerified = null,
+                        evidenceFresh = false,
+                        evidenceSource = ActionEvidenceSource.NONE,
+                        reasonCode = "DEVICE_AGENT_DISPATCH_EXCEPTION",
+                        action = SahabDeviceAgentPolicy.actionKind(command)
+                    )
                 )
-                SahabCommand.TapReference ->
-                    SahabAccessibilityService.clickLastVerifiedTargetResult(callback)
-                is SahabCommand.TapOrdinal ->
-                    SahabAccessibilityService.clickScreenOrdinalVerifiedResult(command.index, callback)
-                is SahabCommand.LongPress ->
-                    SahabAccessibilityService.longPressScreenElementVerifiedResult(command.target, callback)
-                is SahabCommand.Drag ->
-                    SahabAccessibilityService.dragScreenElementsVerifiedResult(
-                        command.source, command.destination, callback
-                    )
-                is SahabCommand.Scroll ->
-                    SahabAccessibilityService.scrollCurrentScreenVerifiedResult(
-                        command.direction, command.steps, command.fraction, callback
-                    )
-                is SahabCommand.Navigate ->
-                    SahabAccessibilityService.navigateVerifiedResult(command.action, callback)
-                else -> return null
             }
-        } catch (_: Exception) {
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
             return VoiceTaskActionVerifier.classify(
-                actionAccepted = false,
-                postconditionVerified = null,
-                evidenceFresh = false,
+                actionAccepted = false, postconditionVerified = null, evidenceFresh = false,
                 evidenceSource = ActionEvidenceSource.NONE,
-                reasonCode = "DEVICE_AGENT_DISPATCH_EXCEPTION",
+                reasonCode = "DEVICE_AGENT_MUST_NOT_BLOCK_MAIN_THREAD",
+                action = SahabDeviceAgentPolicy.actionKind(command)
+            )
+        }
+        if (!mainHandler.post(dispatch)) {
+            return VoiceTaskActionVerifier.classify(
+                actionAccepted = false, postconditionVerified = null, evidenceFresh = false,
+                evidenceSource = ActionEvidenceSource.NONE,
+                reasonCode = "DEVICE_AGENT_MAIN_THREAD_DISPATCH_REJECTED",
                 action = SahabDeviceAgentPolicy.actionKind(command)
             )
         }
@@ -205,12 +252,36 @@ internal class SahabDeviceAgent : SahabAgent {
         return result.get()
     }
 
+    private fun <T> runOnMain(
+        context: SahabAgentExecutionContext,
+        block: () -> T
+    ): T? {
+        if (Looper.myLooper() == Looper.getMainLooper()) return runCatching(block).getOrNull()
+        val latch = CountDownLatch(1)
+        val result = AtomicReference<Result<T>?>()
+        if (!mainHandler.post {
+                result.set(runCatching(block))
+                latch.countDown()
+            }
+        ) return null
+        val deadline = System.currentTimeMillis() + PREFLIGHT_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            context.ensureActive()
+            if (latch.await(POLL_INTERVAL_MS, TimeUnit.MILLISECONDS)) {
+                return result.get()?.getOrNull()
+            }
+        }
+        context.ensureActive()
+        return null
+    }
+
     private fun needsService() = SahabAgentResult(
         id, SahabAgentOutcome.NEEDS_USER_INPUT,
         "خدمة إمكانية الوصول غير متاحة. فعّلها ثم أعد الأمر."
     )
 
     companion object {
+        private const val PREFLIGHT_TIMEOUT_MS = 3_000L
         private const val ACTION_TIMEOUT_MS = 12_000L
         private const val POLL_INTERVAL_MS = 100L
     }
@@ -227,8 +298,6 @@ internal object SahabDeviceAgentPolicy {
                 is SahabCommand.Drag ->
                     isSafeNamedTarget(command.source) && isSafeNamedTarget(command.destination)
                 is SahabCommand.Scroll, is SahabCommand.Navigate -> true
-                // Ordinal/reference targets do not expose enough semantics for this agent's approval dialog.
-                SahabCommand.TapReference, is SahabCommand.TapOrdinal -> false
                 else -> false
             }
 
