@@ -49,6 +49,9 @@ payloads or replaying a possibly dispatched device action.
 - Device sequence exceptions before the side-effect boundary are reported as
   `INTERRUPTED`; exceptions after the boundary are reported as
   `OUTCOME_UNKNOWN`, not as a confirmed failure.
+- Unexpected runtime exceptions update the in-memory/durable status immediately:
+  non-device work becomes INTERRUPTED; device work becomes OUTCOME_UNKNOWN.
+  Queued work is terminally failed in the queue, with no retry.
 - Existing encrypted queue RUNNING records are recovered on dashboard startup
   from the existing worker thread. Recovery remains terminal and never retries.
   A previously committed final receipt is not overwritten by queue recovery.
