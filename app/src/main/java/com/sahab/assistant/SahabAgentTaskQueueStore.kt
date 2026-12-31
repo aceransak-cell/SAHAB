@@ -36,8 +36,9 @@ internal class SahabAgentTaskQueueStore(context: Context) {
         require(record.task.target == null || record.task.target.length <= MAX_TEXT_CHARS)
         require(record.expiresAtMillis > record.createdAtMillis)
         require(record.state == SahabAgentTaskState.QUEUED)
+        pruneTerminalRecords()
         val current = listRecords()
-        if (current.size >= MAX_RECORDS) return false
+        if (current.count { !SahabAgentTaskLifecycle.isTerminal(it.state) } >= MAX_ACTIVE_RECORDS) return false
         if (current.any { it.idempotencyKey == record.idempotencyKey }) return false
         val target = fileFor(record.taskId)
         if (target.exists()) return false
@@ -110,6 +111,13 @@ internal class SahabAgentTaskQueueStore(context: Context) {
     @Synchronized
     fun delete(taskId: String): Boolean =
         if (validId(taskId)) fileFor(taskId).delete() else false
+
+    private fun pruneTerminalRecords() {
+        val terminal = listRecords()
+            .filter { SahabAgentTaskLifecycle.isTerminal(it.state) }
+            .sortedByDescending { it.createdAtMillis }
+        terminal.drop(MAX_RETAINED_TERMINAL_RECORDS).forEach { delete(it.taskId) }
+    }
 
     private fun encode(record: Record): ByteArray = ByteArrayOutputStream().use { buffer ->
         DataOutputStream(buffer).use { out ->
@@ -206,7 +214,8 @@ internal class SahabAgentTaskQueueStore(context: Context) {
 
     companion object {
         private const val FORMAT_VERSION = 1
-        private const val MAX_RECORDS = 64
+        private const val MAX_ACTIVE_RECORDS = 48
+        private const val MAX_RETAINED_TERMINAL_RECORDS = 16
         private const val MAX_TEXT_CHARS = 2_000
         private const val MAX_ATTEMPTS = 5
         private const val MAX_ENCRYPTED_BYTES = 16_384L
