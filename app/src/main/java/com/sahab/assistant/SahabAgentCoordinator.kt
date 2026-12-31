@@ -198,7 +198,7 @@ internal class SahabAgentCoordinator(context: Context) {
             is SahabAgentRuntimeCore.Preparation.Rejected -> {
                 val state = if (SahabAgentTaskEnvelope.ValidationIssue.EXPIRED in envelope.validate(System.currentTimeMillis())) {
                     SahabAgentTaskState.EXPIRED
-                } else SahabAgentTaskState.REJECTED
+                } else SahabAgentTaskState.FAILED
                 queue.update(record.copy(state = state))
                 return SahabAgentRuntimeCore.ExecutionReceipt(
                     record.taskId, record.correlationId,
