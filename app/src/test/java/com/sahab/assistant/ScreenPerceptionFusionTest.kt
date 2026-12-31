@@ -119,7 +119,7 @@ class ScreenPerceptionFusionTest {
         )
 
         val region = ScreenPerceptionFusion.fuse(current, ocr, emptyList(), geometry)
-            .single { it.accessibilityElementId == "node-1" }
+            .single { it.accessibilityElementId == "7/node-1" }
 
         assertTrue(region.evidence.contains(ScreenPerceptionSource.ACCESSIBILITY))
         assertTrue(region.evidence.contains(ScreenPerceptionSource.OCR))
