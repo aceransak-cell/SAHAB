@@ -166,6 +166,50 @@ class SahabAgentRuntimeCoreTest {
         }
     }
 
+    @Test fun callerCannotForgePreparedTaskToRemoveApprovalRequirement() {
+        val agent = ExecutableAgent(SahabAgentId.DEVICE, setOf(SahabAgentTaskKind.DEVICE_TASK))
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
+        val prepared = core.prepare(
+            envelope(SahabAgentTaskKind.DEVICE_TASK), System.currentTimeMillis()
+        ) as SahabAgentRuntimeCore.Preparation.Ready
+        val forged = prepared.copy(requiresUserApproval = false, requiresFreshContext = false)
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val receipt = core.execute(forged, executor, System.currentTimeMillis(), 1_000L)
+            assertEquals(SahabAgentTaskState.WAITING_FOR_APPROVAL, receipt.state)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test fun taskThatExpiresAfterPreparationCannotExecute() {
+        val agent = ExecutableAgent(SahabAgentId.RESEARCH, setOf(SahabAgentTaskKind.WEB_RESEARCH))
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
+        val expiry = System.currentTimeMillis() + 1_000L
+        val expiringEnvelope = envelope().copy(expiresAtMillis = expiry)
+        val prepared = core.prepare(expiringEnvelope, System.currentTimeMillis())
+            as SahabAgentRuntimeCore.Preparation.Ready
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val receipt = core.execute(
+                prepared, executor, expiry + 1L, 1_000L,
+                approvalGranted = true, freshContextVerified = true
+            )
+            assertEquals(SahabAgentTaskState.EXPIRED, receipt.state)
+            assertEquals("TASK_EXPIRED", receipt.errorCode)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test fun rssResearchAgentRequestsFeedUrlInsteadOfPretendingToRun() {
+        val agent = SahabRssResearchAgent()
+        val result = agent.describe(SahabAgentTask(
+            SahabAgentTaskKind.WEB_RESEARCH, "ابحث عن الموضوع"
+        ))
+        assertEquals(SahabAgentOutcome.NEEDS_USER_INPUT, result.outcome)
+    }
+
     @Test fun malformedEnvelopeIsRejected() {
         val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(
             StubAgent(SahabAgentId.RESEARCH, setOf(SahabAgentTaskKind.WEB_RESEARCH))
