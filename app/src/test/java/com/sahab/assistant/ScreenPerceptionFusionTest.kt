@@ -220,6 +220,35 @@ class ScreenPerceptionFusionTest {
             it.evidence.contains(ScreenPerceptionSource.OCR) &&
                 it.evidence.contains(ScreenPerceptionSource.ACCESSIBILITY)
         })
+        val visualRegion = regions.single {
+            it.evidence.contains(ScreenPerceptionSource.VISUAL_MODEL)
+        }
+        assertEquals(null, visualRegion.accessibilityElementId)
+    }
+
+    @Test
+    fun namespacesAccessibilityIdentityByOwningWindow() {
+        val first = element(
+            "n0.1", ScreenElementBounds(10, 10, 40, 35),
+            label = "Continue", windowId = 7
+        )
+        val second = element(
+            "n0.1", ScreenElementBounds(60, 10, 90, 35),
+            label = "Cancel", windowId = 8
+        )
+        val current = snapshot(
+            listOf(first, second),
+            listOf(
+                ScreenWindowDescriptor(7, 1, 2, true, true, "example.app", "Main", 1, false),
+                ScreenWindowDescriptor(8, 1, 3, true, true, "example.app", "Dialog", 1, false)
+            )
+        )
+
+        val regions = ScreenPerceptionFusion.fuse(current, null, emptyList(), geometry)
+
+        assertEquals(setOf("7/n0.1", "8/n0.1"), regions.mapNotNull {
+            it.accessibilityElementId
+        }.toSet())
     }
 
     @Test
