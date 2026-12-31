@@ -31,7 +31,7 @@ internal object SahabAgentOrchestrator {
         if (text.isBlank()) return SahabAgentTaskKind.UNKNOWN
         return when {
             listOf("فيديو", "يوتيوب", "سيناريو", "اصنع محتوى", "انشئ محتوى", "video", "youtube", "create content").any(text::contains) -> SahabAgentTaskKind.CONTENT_PRODUCTION
-            listOf("صورة", "صور", "حلل الصورة", "ماذا في الصورة").any(text::contains) -> SahabAgentTaskKind.IMAGE_UNDERSTANDING
+            listOf("صورة", "صور", "حلل الصورة", "ماذا في الصورة", "حلل الشاشة", "اقرأ الشاشة", "اقرا الشاشة", "افهم الشاشة", "ماذا يظهر على الشاشة", "ما الذي يظهر على الشاشة", "screen", "read screen", "analyze screen", "current screen").any(text::contains) -> SahabAgentTaskKind.IMAGE_UNDERSTANDING
             listOf("pdf", "ملف", "مستند", "اقرا الملف", "اقرأ الملف").any(text::contains) -> SahabAgentTaskKind.DOCUMENT_READING
             listOf("دفتر المعرفة", "معلومة محفوظة", "ذاكرتك", "المعرفة المحلية", "احفظ في دفتر", "save to knowledge", "store in notebook").any(text::contains) -> SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL
             listOf("ابحث", "بحث", "مصادر", "مواقع", "على الانترنت", "على الإنترنت", "search", "look up", "find sources", "research").any(text::contains) -> SahabAgentTaskKind.WEB_RESEARCH
