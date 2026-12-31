@@ -393,6 +393,12 @@ internal class SahabAgentRuntimeCore(
                 errorCode = "DEVICE_ACTION_OUTCOME_UNKNOWN_AGENT_FAILURE",
                 startedAtMillis = startedAt, finishedAtMillis = System.currentTimeMillis()
             )
+        } catch (_: java.util.concurrent.CancellationException) {
+            return ExecutionReceipt(
+                envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
+                errorCode = "DEVICE_ACTION_OUTCOME_UNKNOWN_FUTURE_CANCELLED",
+                startedAtMillis = startedAt, finishedAtMillis = System.currentTimeMillis()
+            )
         } finally {
             if (interrupted) Thread.currentThread().interrupt()
         }
