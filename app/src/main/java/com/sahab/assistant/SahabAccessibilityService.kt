@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Rect
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.view.Gravity
@@ -133,6 +134,52 @@ class SahabAccessibilityService : AccessibilityService() {
         val button = diagnosticCaptureButton ?: return
         diagnosticCaptureButton = null
         runCatching { getSystemService(WindowManager::class.java).removeView(button) }
+    }
+
+    /** Captures one fresh immutable semantic snapshot for the read-only vision agent. */
+    internal fun captureSemanticSnapshotForVision(): ScreenSemanticSnapshot? {
+        val snapshot = runCatching { AccessibilityScreenSnapshotReader.capture(this) }.getOrNull()
+            ?: return null
+        return snapshot.takeIf { it.packageName.isNotBlank() && it.elements.isNotEmpty() }
+    }
+
+    /**
+     * Android 11+ screenshot bridge. The hardware buffer is copied to an app-owned
+     * software bitmap and closed immediately; no screenshot is written to disk.
+     */
+    internal fun captureBitmapForVision(callback: (Bitmap?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            callback(null)
+            return
+        }
+        runCatching {
+            takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: ScreenshotResult) {
+                        val buffer = screenshot.hardwareBuffer
+                        val bitmap = try {
+                            val wrapped = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                            try {
+                                wrapped?.copy(Bitmap.Config.ARGB_8888, false)
+                            } finally {
+                                wrapped?.recycle()
+                            }
+                        } catch (_: Exception) {
+                            null
+                        } finally {
+                            buffer.close()
+                        }
+                        callback(bitmap)
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        callback(null)
+                    }
+                }
+            )
+        }.onFailure { callback(null) }
     }
 
     /** Current generation for short-lived target/session validation. */
@@ -2107,6 +2154,15 @@ class SahabAccessibilityService : AccessibilityService() {
         fun controlMedia(action: SahabCommand.MediaAction): Boolean = instance?.controlMedia(action) ?: false
         fun launchApp(packageName: String): Boolean = instance?.launchPackage(packageName) ?: false
         fun launchIntent(intent: android.content.Intent): Boolean = instance?.launchExternalIntent(intent) ?: false
+        internal fun captureCurrentSemanticSnapshot(): ScreenSemanticSnapshot? =
+            instance?.captureSemanticSnapshotForVision()
+
+        internal fun captureCurrentScreenBitmap(callback: (Bitmap?) -> Unit): Boolean {
+            val service = instance ?: return false
+            service.captureBitmapForVision(callback)
+            return true
+        }
+
         fun currentPackage(): String? = instance?.activePackageName()
         fun currentWebUrl(): String? = instance?.activeWebUrl()
         fun currentScreenSignature(): String? =
