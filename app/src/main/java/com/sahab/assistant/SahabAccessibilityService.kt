@@ -152,8 +152,8 @@ class SahabAccessibilityService : AccessibilityService() {
             callback(null)
             return
         }
-        val screenshotCallback = object : TakeScreenshotCallback {
-            override fun onSuccess(screenshot: ScreenshotResult) {
+        val screenshotCallback = object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
                 val buffer = screenshot.hardwareBuffer
                 val bitmap = try {
                     val wrapped = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
