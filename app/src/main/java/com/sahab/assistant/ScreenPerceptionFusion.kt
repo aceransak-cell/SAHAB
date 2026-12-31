@@ -157,13 +157,9 @@ internal object ScreenPerceptionFusion {
         ocrLines.forEachIndexed { index, item ->
             if (index in usedOcrIndices || regions.size >= MAX_REGIONS) return@forEachIndexed
             val matchedElementId = ocrAccessibilityMatches[index]?.elementId
-            val alreadyRepresented = regions.any {
-                if (matchedElementId != null) {
-                    it.accessibilityElementId == matchedElementId
-                } else {
-                    it.accessibilityElementId == null &&
-                        overlapCoverage(it.bounds, item.bounds) >= MIN_OCR_OVERLAP
-                }
+            val alreadyRepresented = matchedElementId == null && regions.any {
+                it.accessibilityElementId == null &&
+                    overlapCoverage(it.bounds, item.bounds) >= MIN_OCR_OVERLAP
             }
             if (!alreadyRepresented) {
                 regions.add(
