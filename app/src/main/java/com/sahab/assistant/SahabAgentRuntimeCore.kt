@@ -257,47 +257,43 @@ internal class SahabAgentRuntimeCore(
         return try {
             val result = future.get(timeoutMillis, TimeUnit.MILLISECONDS)
             val finishedAt = System.currentTimeMillis()
-            if (result.agentId != agentId || result.summary.isBlank()) {
-                ExecutionReceipt(
-                    envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
-                    errorCode = "INVALID_AGENT_RESULT", startedAtMillis = startedAt,
-                    finishedAtMillis = finishedAt
+            resultReceipt(result, envelope, agentId, startedAt)
+        } catch (_: TimeoutException) {
+            if (context.hasSideEffectBeenDispatched()) {
+                awaitDispatchedResult(
+                    future, envelope, agentId, startedAt,
+                    "DEVICE_ACTION_OUTCOME_UNKNOWN_TIMEOUT"
                 )
             } else {
-                val state = when (result.outcome) {
-                    SahabAgentOutcome.COMPLETED -> SahabAgentTaskState.SUCCEEDED
-                    SahabAgentOutcome.NEEDS_USER_INPUT -> SahabAgentTaskState.NEEDS_USER_INPUT
-                    SahabAgentOutcome.BLOCKED -> SahabAgentTaskState.BLOCKED
-                    SahabAgentOutcome.FAILED -> SahabAgentTaskState.FAILED
-                    SahabAgentOutcome.UNSUPPORTED -> SahabAgentTaskState.REJECTED
-                }
+                context.cancel()
+                future.cancel(true)
                 ExecutionReceipt(
-                    envelope.taskId, envelope.correlationId, agentId, state,
-                    result = result, startedAtMillis = startedAt, finishedAtMillis = finishedAt
+                    envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
+                    errorCode = "EXECUTION_TIMEOUT", startedAtMillis = startedAt,
+                    finishedAtMillis = System.currentTimeMillis()
                 )
             }
-        } catch (_: TimeoutException) {
-            context.cancel()
-            future.cancel(true)
-            ExecutionReceipt(
-                envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
-                errorCode = "EXECUTION_TIMEOUT", startedAtMillis = startedAt,
-                finishedAtMillis = System.currentTimeMillis()
-            )
         } catch (_: InterruptedException) {
-            context.cancel()
-            future.cancel(true)
-            Thread.currentThread().interrupt()
-            ExecutionReceipt(
-                envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.CANCELLED,
-                errorCode = "CALLER_INTERRUPTED", startedAtMillis = startedAt,
-                finishedAtMillis = System.currentTimeMillis()
-            )
+            if (context.hasSideEffectBeenDispatched()) {
+                awaitDispatchedResult(
+                    future, envelope, agentId, startedAt,
+                    "DEVICE_ACTION_OUTCOME_UNKNOWN_CALLER_INTERRUPTED"
+                ).also { Thread.currentThread().interrupt() }
+            } else {
+                context.cancel()
+                future.cancel(true)
+                Thread.currentThread().interrupt()
+                ExecutionReceipt(
+                    envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.CANCELLED,
+                    errorCode = "CALLER_INTERRUPTED_BEFORE_DISPATCH", startedAtMillis = startedAt,
+                    finishedAtMillis = System.currentTimeMillis()
+                )
+            }
         } catch (error: ExecutionException) {
-            val cause = error.cause
             val code = when {
-                cause?.message == "AGENT_EXECUTION_CANCELLED" -> "AGENT_CANCELLED"
-                cause?.message == "AGENT_EXECUTION_DEADLINE_EXCEEDED" -> "EXECUTION_DEADLINE_EXCEEDED"
+                context.hasSideEffectBeenDispatched() -> "DEVICE_ACTION_OUTCOME_UNKNOWN_AGENT_FAILURE"
+                error.cause?.message == "AGENT_EXECUTION_CANCELLED" -> "AGENT_CANCELLED"
+                error.cause?.message == "AGENT_EXECUTION_DEADLINE_EXCEEDED" -> "EXECUTION_DEADLINE_EXCEEDED"
                 else -> "AGENT_EXECUTION_FAILED"
             }
             ExecutionReceipt(
@@ -306,19 +302,99 @@ internal class SahabAgentRuntimeCore(
                 finishedAtMillis = System.currentTimeMillis()
             )
         } catch (_: Exception) {
-            context.cancel()
-            future.cancel(true)
-            ExecutionReceipt(
+            if (context.hasSideEffectBeenDispatched()) {
+                ExecutionReceipt(
+                    envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
+                    errorCode = "DEVICE_ACTION_OUTCOME_UNKNOWN_EXECUTION_ERROR",
+                    startedAtMillis = startedAt, finishedAtMillis = System.currentTimeMillis()
+                )
+            } else {
+                context.cancel()
+                future.cancel(true)
+                ExecutionReceipt(
+                    envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
+                    errorCode = "EXECUTION_FAILED", startedAtMillis = startedAt,
+                    finishedAtMillis = System.currentTimeMillis()
+                )
+            }
+        }
+    }
+
+    private fun resultReceipt(
+        result: SahabAgentResult,
+        envelope: SahabAgentTaskEnvelope,
+        agentId: SahabAgentId,
+        startedAt: Long
+    ): ExecutionReceipt {
+        val finishedAt = System.currentTimeMillis()
+        if (result.agentId != agentId || result.summary.isBlank()) {
+            return ExecutionReceipt(
                 envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
-                errorCode = "EXECUTION_FAILED", startedAtMillis = startedAt,
+                errorCode = "INVALID_AGENT_RESULT", startedAtMillis = startedAt,
+                finishedAtMillis = finishedAt
+            )
+        }
+        val state = when (result.outcome) {
+            SahabAgentOutcome.COMPLETED -> SahabAgentTaskState.SUCCEEDED
+            SahabAgentOutcome.NEEDS_USER_INPUT -> SahabAgentTaskState.NEEDS_USER_INPUT
+            SahabAgentOutcome.BLOCKED -> SahabAgentTaskState.BLOCKED
+            SahabAgentOutcome.FAILED -> SahabAgentTaskState.FAILED
+            SahabAgentOutcome.UNSUPPORTED -> SahabAgentTaskState.REJECTED
+        }
+        return ExecutionReceipt(
+            envelope.taskId, envelope.correlationId, agentId, state,
+            result = result, startedAtMillis = startedAt, finishedAtMillis = finishedAt
+        )
+    }
+
+    private fun awaitDispatchedResult(
+        future: java.util.concurrent.Future<SahabAgentResult>,
+        envelope: SahabAgentTaskEnvelope,
+        agentId: SahabAgentId,
+        startedAt: Long,
+        unknownCode: String
+    ): ExecutionReceipt {
+        var interrupted = false
+        val deadline = System.currentTimeMillis() + POST_DISPATCH_SETTLE_TIMEOUT_MS
+        try {
+            while (true) {
+                val remaining = deadline - System.currentTimeMillis()
+                if (remaining <= 0L) break
+                try {
+                    return resultReceipt(
+                        future.get(remaining, TimeUnit.MILLISECONDS),
+                        envelope, agentId, startedAt
+                    )
+                } catch (_: InterruptedException) {
+                    interrupted = true
+                }
+            }
+            return ExecutionReceipt(
+                envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
+                errorCode = unknownCode, startedAtMillis = startedAt,
                 finishedAtMillis = System.currentTimeMillis()
             )
+        } catch (_: TimeoutException) {
+            return ExecutionReceipt(
+                envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
+                errorCode = unknownCode, startedAtMillis = startedAt,
+                finishedAtMillis = System.currentTimeMillis()
+            )
+        } catch (_: ExecutionException) {
+            return ExecutionReceipt(
+                envelope.taskId, envelope.correlationId, agentId, SahabAgentTaskState.FAILED,
+                errorCode = "DEVICE_ACTION_OUTCOME_UNKNOWN_AGENT_FAILURE",
+                startedAtMillis = startedAt, finishedAtMillis = System.currentTimeMillis()
+            )
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt()
         }
     }
 
     companion object {
         const val MIN_EXECUTION_TIMEOUT_MS = 100L
         const val MAX_EXECUTION_TIMEOUT_MS = 120_000L
+        private const val POST_DISPATCH_SETTLE_TIMEOUT_MS = 15_000L
     }
 
     /**
