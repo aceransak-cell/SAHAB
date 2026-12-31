@@ -29,9 +29,16 @@ internal class SahabDeviceAgent : SahabAgent {
                 "فعّل خدمة إمكانية الوصول في سحاب قبل تنفيذ أمر الجهاز."
             )
         }
+        val foregroundPackage = SahabAccessibilityService.currentPackage().orEmpty()
+        if (!SahabDeviceAgentPolicy.targetMatches(task.target, foregroundPackage)) {
+            return SahabAgentResult(
+                id, SahabAgentOutcome.BLOCKED,
+                "التطبيق الأمامي لا يطابق الحزمة المطلوبة؛ لم يتم تجهيز إجراء للتنفيذ."
+            )
+        }
         return SahabAgentResult(
             id, SahabAgentOutcome.COMPLETED,
-            "أمر جهاز واحد: ${SahabDeviceAgentPolicy.actionLabel(parsed.command)}. يتطلب موافقة صريحة، وسيُعاد التحقق من التطبيق والنافذة والجيل قبل الإرسال. لا توجد سلسلة أو إعادة محاولة تلقائية."
+            "التطبيق: ${foregroundPackage.ifBlank { "غير محدد" }}. الأمر: ${SahabDeviceAgentPolicy.actionLabel(parsed.command)}. يتطلب موافقة صريحة، وسيُعاد التحقق من التطبيق والنافذة والجيل قبل الإرسال. لا توجد سلسلة أو إعادة محاولة تلقائية."
         )
     }
 
@@ -213,16 +220,30 @@ internal object SahabDeviceAgentPolicy {
     fun isSupported(parsed: ParseResult): Boolean =
         parsed.source == ParseResult.Source.RULE &&
             parsed.confidence >= 0.75f &&
-            when (parsed.command) {
-                is SahabCommand.Tap,
-                SahabCommand.TapReference,
-                is SahabCommand.TapOrdinal,
-                is SahabCommand.LongPress,
-                is SahabCommand.Drag,
-                is SahabCommand.Scroll,
-                is SahabCommand.Navigate -> true
+            when (val command = parsed.command) {
+                is SahabCommand.Tap -> isSafeNamedTarget(command.target)
+                is SahabCommand.LongPress -> isSafeNamedTarget(command.target)
+                is SahabCommand.Drag ->
+                    isSafeNamedTarget(command.source) && isSafeNamedTarget(command.destination)
+                is SahabCommand.Scroll, is SahabCommand.Navigate -> true
+                // Ordinal/reference targets do not expose enough semantics for this agent's approval dialog.
+                SahabCommand.TapReference, is SahabCommand.TapOrdinal -> false
                 else -> false
             }
+
+    private fun isSafeNamedTarget(value: String): Boolean {
+        val normalized = ArabicTextNormalizer.forMatching(value).take(120)
+        if (normalized.isBlank()) return false
+        val sensitive = listOf(
+            "ارسال", "ابعث", "send", "submit", "delete", "remove", "حذف", "مسح", "الغاء الحساب",
+            "شراء", "اشتري", "دفع", "ادفع", "payment", "pay", "purchase", "checkout",
+            "تحويل", "transfer", "bank", "بطاقة", "card", "call", "اتصال", "اتصل",
+            "permission", "اذن", "صلاحية", "password", "كلمة المرور", "otp", "verification",
+            "تسجيل الخروج", "logout", "uninstall", "الغاء الاشتراك", "reset", "factory reset",
+            "اعادة ضبط", "اعادة تعيين", "clear data", "مسح البيانات", "حذف الرسائل"
+        )
+        return sensitive.none(normalized::contains)
+    }
 
     fun targetMatches(expectedPackage: String?, actualPackage: String): Boolean =
         actualPackage.isNotBlank() &&
@@ -246,11 +267,11 @@ internal object SahabDeviceAgentPolicy {
             beforeWindow == afterWindow
 
     fun actionLabel(command: SahabCommand): String = when (command) {
-        is SahabCommand.Tap -> "ضغط على عنصر مسمى"
+        is SahabCommand.Tap -> "ضغط على: ${command.target.take(120)}"
         SahabCommand.TapReference -> "ضغط على العنصر المشار إليه"
         is SahabCommand.TapOrdinal -> "ضغط على عنصر مرقم"
-        is SahabCommand.LongPress -> "ضغط مطول"
-        is SahabCommand.Drag -> "سحب عنصر"
+        is SahabCommand.LongPress -> "ضغط مطول على: ${command.target.take(120)}"
+        is SahabCommand.Drag -> "سحب ${command.source.take(80)} إلى ${command.destination.take(80)}"
         is SahabCommand.Scroll -> "تمرير الشاشة"
         is SahabCommand.Navigate -> "تنقل نظامي ${command.action}"
         else -> "أمر غير مدعوم"
