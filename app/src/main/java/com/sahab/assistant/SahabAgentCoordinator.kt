@@ -119,12 +119,13 @@ internal class SahabAgentCoordinator(context: Context) {
     /** Persists only an encrypted task record; execution remains an explicit caller action. */
     fun enqueue(plan: Plan): Boolean {
         val envelope = plan.envelope
+        if (envelope.task.upstreamEvidence.isNotEmpty()) return false
         return queue.enqueue(
             SahabAgentTaskQueueStore.Record(
                 taskId = envelope.taskId,
                 correlationId = envelope.correlationId,
                 idempotencyKey = envelope.idempotencyKey ?: envelope.taskId,
-                task = envelope.task.copy(upstreamEvidence = emptyList()),
+                task = envelope.task,
                 state = SahabAgentTaskState.QUEUED,
                 createdAtMillis = envelope.createdAtMillis,
                 expiresAtMillis = maxOf(
