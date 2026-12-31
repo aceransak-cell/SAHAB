@@ -195,19 +195,27 @@ class ArticleReaderActivity : Activity() {
         val bootstrap = runCatching {
             "(function(module) {\n" + readabilityScript +
                 "\n;window.__sahabReadability = Readability; return true;\n})(undefined);"
-        }.getOrElse {
-            failReading("تعذر تحميل محرك استخراج المقالات المضمّن.")
+        }.getOrNull()
+        if (bootstrap == null) {
+            status.text = "تعذر تحميل Readability؛ أتابع بمستخرج سحاب الاحتياطي..."
+            readPass(
+                generation,
+                pass = 0,
+                previousLength = -1,
+                previousHeight = -1,
+                stablePasses = 0
+            )
             return
         }
         webView.evaluateJavascript(bootstrap) { ready ->
             if (generation != extractionGeneration || isFinishing || isDestroyed) {
                 return@evaluateJavascript
             }
-            if (ready != "true" && ready != "\"true\"") {
-                failReading("تعذر تهيئة محرك استخراج المقالات؛ لم أبدأ التلخيص.")
-                return@evaluateJavascript
+            status.text = if (ready == "true" || ready == "\"true\"") {
+                "أقرأ متن المقالة بمحرك Readability مع تحقق سحاب..."
+            } else {
+                "تعذر تهيئة Readability؛ أتابع بمستخرج سحاب الاحتياطي..."
             }
-            status.text = "أقرأ متن المقالة وأنزل تدريجياً حتى نهايتها..."
             readPass(
                 generation,
                 pass = 0,
