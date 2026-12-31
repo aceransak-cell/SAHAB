@@ -1,0 +1,62 @@
+{
+  "name": "droidline",
+  "version": "0.1.14",
+  "description": "Android automation from Node.js: test your apps on real phones, script the tasks you repeat and run many phones at once. No ADB, no USB cable, no root.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && node --test build-test/test/client.test.js",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "android",
+    "android-automation",
+    "mobile-automation",
+    "ui-automation",
+    "test-automation",
+    "testing",
+    "appium",
+    "uiautomator",
+    "adb",
+    "accessibility",
+    "rpa",
+    "device-farm",
+    "mcp",
+    "typescript",
+    "droidline"
+  ],
+  "homepage": "https://droidline.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KnifeLemon/Droidline.git",
+    "directory": "sdk/node"
+  },
+  "bugs": {
+    "url": "https://github.com/KnifeLemon/Droidline/issues"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.0",
+    "typescript": "^5.9.3"
+  }
+}
