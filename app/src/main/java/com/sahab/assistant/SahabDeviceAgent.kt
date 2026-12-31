@@ -432,8 +432,8 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
                 if (latch.await(POLL_INTERVAL_MS, TimeUnit.MILLISECONDS)) {
                     return result.get()?.getOrNull()
                 }
-            } catch (_: InterruptedException) {
-                if (!context.hasSideEffectBeenDispatched()) throw
+            } catch (interrupted: InterruptedException) {
+                if (!context.hasSideEffectBeenDispatched()) throw interrupted
                 // A main-thread launch may already have happened; collect its result.
             }
         }
