@@ -130,7 +130,7 @@ internal class AgentDashboardActivity : Activity() {
                                 plan = plan,
                                 executor = agentExecutor,
                                 approvalGranted = approved,
-                                freshContextVerified = plan.specialist == SahabAgentId.VISION &&
+                                freshContextVerified = plan.envelope.task.kind == SahabAgentTaskKind.SCREEN_UNDERSTANDING &&
                                     SahabAccessibilityService.isEnabled()
                             )
                             runOnUiThread {
