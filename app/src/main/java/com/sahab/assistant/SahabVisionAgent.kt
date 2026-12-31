@@ -157,9 +157,7 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
         val result = AtomicReference<Bitmap?>()
         val lock = Any()
         var waitExpired = false
-        val accepted = SahabAccessibilityService.captureCurrentScreenBitmap(
-            windowId = snapshot.windows.firstOrNull()?.id
-        ) { bitmap ->
+        val accepted = SahabAccessibilityService.captureCurrentScreenBitmap { bitmap ->
             synchronized(lock) {
                 if (waitExpired) bitmap?.recycle() else result.set(bitmap)
                 latch.countDown()
