@@ -26,6 +26,9 @@ internal class AgentDashboardActivity : Activity() {
     private var latestStoryboard: ContentStoryboardBuilder.Project? = null
     private var latestNarrationPackage: SystemVoiceNarrationEngine.GeneratedPackage? = null
     private var latestExportedVideo: Media3ContentVideoExporter.ExportedVideo? = null
+    @Volatile private var activeSequenceCancellation: java.util.concurrent.atomic.AtomicBoolean? = null
+    @Volatile private var activeSequenceDialog: AlertDialog? = null
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -199,6 +202,9 @@ internal class AgentDashboardActivity : Activity() {
                     return@setOnClickListener
                 }
 
+                val cancellation = java.util.concurrent.atomic.AtomicBoolean(false)
+                activeSequenceCancellation?.set(true)
+                activeSequenceCancellation = cancellation
                 isEnabled = false
                 output.text = "جارٍ تخطيط جميع الخطوات قبل تنفيذ أي إجراء…"
                 worker.execute {
@@ -208,12 +214,17 @@ internal class AgentDashboardActivity : Activity() {
                             executor = agentExecutor,
                             approveStep = { stepIndex, totalSteps, plan ->
                                 val decision = java.util.concurrent.atomic.AtomicBoolean(false)
+                                val resolved = java.util.concurrent.atomic.AtomicBoolean(false)
                                 val latch = java.util.concurrent.CountDownLatch(1)
+                                if (cancellation.get() || Thread.currentThread().isInterrupted) {
+                                    return@executeDeviceSequence false
+                                }
                                 runOnUiThread {
-                                    if (isFinishing || isDestroyed) {
+                                    if (cancellation.get() || isFinishing || isDestroyed) {
+                                        resolved.set(true)
                                         latch.countDown()
                                     } else {
-                                        AlertDialog.Builder(this@AgentDashboardActivity)
+                                        val dialog = AlertDialog.Builder(this@AgentDashboardActivity)
                                             .setTitle("موافقة الخطوة $stepIndex من $totalSteps")
                                             .setMessage(
                                                 plan.description.summary +
@@ -221,39 +232,83 @@ internal class AgentDashboardActivity : Activity() {
                                                     "\n\nلن تُنفذ الخطوات التالية إلا بعد نجاح هذه الخطوة."
                                             )
                                             .setNegativeButton("إلغاء السلسلة") { _, _ ->
-                                                decision.set(false)
-                                                latch.countDown()
+                                                if (resolved.compareAndSet(false, true)) {
+                                                    decision.set(false)
+                                                    latch.countDown()
+                                                }
                                             }
                                             .setPositiveButton("موافقة على هذه الخطوة") { _, _ ->
-                                                decision.set(true)
-                                                latch.countDown()
+                                                if (!cancellation.get() && resolved.compareAndSet(false, true)) {
+                                                    decision.set(true)
+                                                    latch.countDown()
+                                                }
                                             }
-                                            .setOnCancelListener { latch.countDown() }
-                                            .show()
+                                            .setOnCancelListener {
+                                                if (resolved.compareAndSet(false, true)) latch.countDown()
+                                            }
+                                            .create()
+                                        activeSequenceDialog = dialog
+                                        dialog.setOnDismissListener {
+                                            if (activeSequenceDialog === dialog) activeSequenceDialog = null
+                                        }
+                                        if (cancellation.get()) {
+                                            resolved.set(true)
+                                            latch.countDown()
+                                        } else {
+                                            dialog.show()
+                                        }
                                     }
                                 }
-                                latch.await(45, java.util.concurrent.TimeUnit.SECONDS) &&
-                                    decision.get()
+                                val approved = try {
+                                    latch.await(45, java.util.concurrent.TimeUnit.SECONDS)
+                                } catch (_: InterruptedException) {
+                                    Thread.currentThread().interrupt()
+                                    false
+                                }
+                                if (!approved || cancellation.get()) {
+                                    resolved.set(true)
+                                    runOnUiThread {
+                                        activeSequenceDialog?.dismiss()
+                                        activeSequenceDialog = null
+                                    }
+                                    false
+                                } else {
+                                    decision.get() && !cancellation.get()
+                                }
                             },
                             verifyFreshContext = { _, _, _ ->
+                                if (cancellation.get() || Thread.currentThread().isInterrupted) {
+                                    return@executeDeviceSequence false
+                                }
                                 val fresh = java.util.concurrent.atomic.AtomicBoolean(false)
                                 val latch = java.util.concurrent.CountDownLatch(1)
                                 runOnUiThread {
                                     fresh.set(
-                                        !isFinishing && !isDestroyed &&
+                                        !cancellation.get() && !isFinishing && !isDestroyed &&
                                             SahabAccessibilityService.isEnabled() &&
                                             !SahabAccessibilityService.currentPackage().isNullOrBlank() &&
                                             SahabAccessibilityService.currentInteractionGeneration() >= 0L
                                     )
                                     latch.countDown()
                                 }
-                                latch.await(10, java.util.concurrent.TimeUnit.SECONDS) && fresh.get()
+                                try {
+                                    latch.await(10, java.util.concurrent.TimeUnit.SECONDS) &&
+                                        fresh.get() && !cancellation.get()
+                                } catch (_: InterruptedException) {
+                                    Thread.currentThread().interrupt()
+                                    false
+                                }
                             }
                         )
                     }
                     runOnUiThread {
-                        isEnabled = true
-                        output.text = receipt.fold(
+                        if (activeSequenceCancellation === cancellation) {
+                            activeSequenceCancellation = null
+                            activeSequenceDialog = null
+                        }
+                        if (!isFinishing && !isDestroyed) {
+                            isEnabled = true
+                            output.text = receipt.fold(
                             { result ->
                                 buildString {
                                     append("نتيجة سلسلة المهام").appendLine()
@@ -279,7 +334,8 @@ internal class AgentDashboardActivity : Activity() {
                             { error ->
                                 "تعذر تنفيذ سلسلة المهام: " + (error.message ?: "خطأ غير معروف")
                             }
-                        )
+                            )
+                        }
                     }
                 }
             }
@@ -753,5 +809,17 @@ internal class AgentDashboardActivity : Activity() {
         }.onFailure { output.text = "تعذرت مشاركة الملف: " + (it.message ?: "خطأ غير معروف") }
     }
 
-    override fun onDestroy() { videoExporter?.cancel(); videoExporter = null; narrationEngine?.cancel(); narrationEngine = null; worker.shutdownNow(); agentExecutor.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() {
+        activeSequenceCancellation?.set(true)
+        activeSequenceDialog?.dismiss()
+        activeSequenceDialog = null
+        activeSequenceCancellation = null
+        videoExporter?.cancel()
+        videoExporter = null
+        narrationEngine?.cancel()
+        narrationEngine = null
+        worker.shutdownNow()
+        agentExecutor.shutdownNow()
+        super.onDestroy()
+    }
 }
