@@ -45,13 +45,13 @@
 - Persistence methods: `load(): List<SahabAgentExecutionStatusStore.Entry>`, `save(entries: List<Entry>): Boolean`.
 - Store initialization: `initialize(context: Context): Boolean`.
 - Store marker API: `recordStarted(executionId: String, kind: String, startedAtMillis: Long, sideEffectRisk: Boolean): Boolean`.
-- Store recovery API: `recoverAbandoned(nowMillis: Long): Int`.
+- Recovery transform: `recoverAbandonedEntries(entries, nowMillis): List<Entry>`.
 
-- [ ] Write tests first for encrypted round-trip, plaintext absence, tamper rejection, bounded record count, safe metadata validation, and abandoned device/non-device state mapping.
-- [ ] Implement versioned bounded binary serialization and AES-GCM persistence using an injectable key provider.
-- [ ] Integrate persistence into the existing process-wide status store; do not silently reset an unreadable existing file.
-- [ ] Keep the existing in-memory observer API and publish only committed or current-process receipt snapshots.
-- [ ] Inspect changed files and diffs; do not run tests/build.
+- [x] Write tests first for encrypted round-trip, plaintext absence, tamper rejection, bounded record count, safe metadata validation, and abandoned device/non-device state mapping.
+- [x] Implement versioned bounded binary serialization and AES-GCM persistence using an injectable key provider.
+- [x] Integrate persistence into the existing process-wide status store; do not silently reset an unreadable existing file.
+- [x] Keep the existing in-memory observer API and publish only committed or current-process receipt snapshots.
+- [x] Inspect changed files and diffs; do not run tests/build.
 
 ### Task 2: Durable execution boundaries
 
@@ -67,11 +67,12 @@
 - Sequence execution persists one parent RUNNING marker before the first step; final receipt updates that same ID.
 - Storage failure returns REJECTED/`EXECUTION_STATUS_PERSIST_FAILED` without invoking the agent.
 
-- [x] Add tests for stable sequence IDs, marker persistence before invocation, fail-closed storage failure, and OUTCOME_UNKNOWN recovery.
+- [x] Add tests for stable sequence IDs, encrypted RUNNING-marker round-trip, and OUTCOME_UNKNOWN recovery.
 - [x] Add durable RUNNING markers and final receipt updates in coordinator paths, including queued task execution.
 - [x] Publish recovered queue RUNNING records as terminal interrupted statuses.
 - [x] Preserve no-retry behavior and existing approval/fresh-context gates.
-- [ ] Inspect changed files and diffs; do not run tests/build.
+- [ ] Add a coordinator-level test proving storage failure prevents agent invocation; no Android-context-free test seam existed in the inspected coordinator.
+- [x] Inspect changed files and diffs; do not run tests/build.
 
 ### Task 3: Dashboard startup recovery and documentation
 
