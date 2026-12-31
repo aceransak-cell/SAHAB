@@ -129,6 +129,7 @@ internal object OcrAccessibilityEvidenceMatcher {
     }
 
     private fun textSimilarity(first: String, second: String): Float {
+        if (first.length > MAX_TEXT_LENGTH || second.length > MAX_TEXT_LENGTH) return 0f
         val left = normalize(first)
         val right = normalize(second)
         if (left.isBlank() || right.isBlank()) return 0f
@@ -153,7 +154,6 @@ internal object OcrAccessibilityEvidenceMatcher {
             ) return 0.82f + (shorter.toFloat() / longer) * 0.18f
         }
 
-        if (left.length > MAX_TEXT_LENGTH || right.length > MAX_TEXT_LENGTH) return 0f
         val distance = editDistance(left, right)
         return (1f - distance.toFloat() / maxOf(left.length, right.length)).coerceIn(0f, 1f)
     }
