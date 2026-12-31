@@ -155,7 +155,7 @@ class OcrAccessibilityEvidenceMatcherTest {
             windowId = 7
         )
         val otherWindowAlternative = element(
-            "other-window", "Continue Now",
+            "other-window", "Continuem",
             ScreenElementBounds(10, 10, 70, 45),
             windowId = 8
         )
