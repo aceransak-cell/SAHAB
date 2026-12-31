@@ -193,8 +193,8 @@ class ArticleReaderActivity : Activity() {
         val generation = extractionGeneration
         status.text = "أجهّز محرك استخراج المقالات ثم أقرأ الصفحة تدريجياً..."
         val bootstrap = runCatching {
-            "(function() {\n" + readabilityScript +
-                "\n;window.__sahabReadability = Readability; return true;\n})();"
+            "(function(module) {\n" + readabilityScript +
+                "\n;window.__sahabReadability = Readability; return true;\n})(undefined);"
         }.getOrElse {
             failReading("تعذر تحميل محرك استخراج المقالات المضمّن.")
             return
