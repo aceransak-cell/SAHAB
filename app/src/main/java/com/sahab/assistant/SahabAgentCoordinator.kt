@@ -153,6 +153,10 @@ internal class SahabAgentCoordinator(context: Context) {
     ): SahabAgentRuntimeCore.ExecutionReceipt? {
         val record = queue.get(taskId) ?: return null
         if (record.state != SahabAgentTaskState.QUEUED) return null
+        if (record.attempts >= MAX_QUEUE_ATTEMPTS) {
+            queue.update(record.copy(state = SahabAgentTaskState.FAILED))
+            return null
+        }
         if (System.currentTimeMillis() >= record.expiresAtMillis) {
             queue.update(record.copy(state = SahabAgentTaskState.EXPIRED))
             return null
@@ -233,5 +237,6 @@ internal class SahabAgentCoordinator(context: Context) {
         private const val TASK_TTL_MS = 120_000L
         private const val EXECUTION_TIMEOUT_MS = 90_000L
         private const val QUEUED_TASK_TTL_MS = 24 * 60 * 60 * 1_000L
+        private const val MAX_QUEUE_ATTEMPTS = 5
     }
 }
