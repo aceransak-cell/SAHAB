@@ -125,14 +125,37 @@ internal class SahabAgentCoordinator(context: Context) {
             ).also { SahabAgentExecutionStatusStore.record(it) }
         }
         return try {
-            runtime.execute(
-                prepared = plan.prepared,
-                executor = executor,
-                nowMillis = nowMillis,
-                timeoutMillis = EXECUTION_TIMEOUT_MS,
-                approvalGranted = approvalGranted,
-                freshContextVerified = freshContextVerified
-            ).also { SahabAgentExecutionStatusStore.record(it) }
+            val receipt = try {
+                runtime.execute(
+                    prepared = plan.prepared,
+                    executor = executor,
+                    nowMillis = nowMillis,
+                    timeoutMillis = EXECUTION_TIMEOUT_MS,
+                    approvalGranted = approvalGranted,
+                    freshContextVerified = freshContextVerified
+                )
+            } catch (error: Exception) {
+                if (error is InterruptedException) Thread.currentThread().interrupt()
+                val errorCode = if (plan.specialist == SahabAgentId.DEVICE) {
+                    "DEVICE_ACTION_OUTCOME_UNKNOWN"
+                } else {
+                    "AGENT_EXECUTION_INTERRUPTED"
+                }
+                SahabAgentExecutionStatusStore.recordUnexpectedTaskFailure(
+                    plan.envelope.taskId, errorCode
+                )
+                return SahabAgentRuntimeCore.ExecutionReceipt(
+                    plan.envelope.taskId,
+                    plan.envelope.correlationId,
+                    plan.specialist,
+                    SahabAgentTaskState.FAILED,
+                    errorCode = errorCode,
+                    startedAtMillis = nowMillis,
+                    finishedAtMillis = System.currentTimeMillis()
+                )
+            }
+            SahabAgentExecutionStatusStore.record(receipt)
+            receipt
         } finally {
             inFlight.remove(plan.envelope.taskId, gate)
         }
@@ -403,13 +426,33 @@ internal class SahabAgentCoordinator(context: Context) {
                 finishedAtMillis = System.currentTimeMillis()
             ).also { SahabAgentExecutionStatusStore.record(it) }
         }
-        val receipt = runtime.execute(
-            prepared = prepared,
-            executor = executor,
-            nowMillis = startedAt,
-            timeoutMillis = EXECUTION_TIMEOUT_MS,
-            approvalGranted = approvalGranted
-        )
+        val receipt = try {
+            runtime.execute(
+                prepared = prepared,
+                executor = executor,
+                nowMillis = startedAt,
+                timeoutMillis = EXECUTION_TIMEOUT_MS,
+                approvalGranted = approvalGranted
+            )
+        } catch (error: Exception) {
+            if (error is InterruptedException) Thread.currentThread().interrupt()
+            val errorCode = if (prepared.agentId == SahabAgentId.DEVICE) {
+                "DEVICE_ACTION_OUTCOME_UNKNOWN"
+            } else {
+                "AGENT_EXECUTION_INTERRUPTED"
+            }
+            SahabAgentExecutionStatusStore.recordUnexpectedTaskFailure(record.taskId, errorCode)
+            queue.update(record.copy(state = SahabAgentTaskState.FAILED))
+            return SahabAgentRuntimeCore.ExecutionReceipt(
+                record.taskId,
+                record.correlationId,
+                prepared.agentId,
+                SahabAgentTaskState.FAILED,
+                errorCode = errorCode,
+                startedAtMillis = startedAt,
+                finishedAtMillis = System.currentTimeMillis()
+            )
+        }
         SahabAgentExecutionStatusStore.record(receipt)
         queue.update(record.copy(state = receipt.state, attempts = record.attempts.coerceAtLeast(1)))
         return receipt
