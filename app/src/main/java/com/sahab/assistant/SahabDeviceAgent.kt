@@ -343,7 +343,7 @@ internal object SahabDeviceAgentPolicy {
         is SahabCommand.TapOrdinal -> "ضغط على عنصر مرقم"
         is SahabCommand.LongPress -> "ضغط مطول على: ${command.target.take(120)}"
         is SahabCommand.Drag -> "سحب ${command.source.take(80)} إلى ${command.destination.take(80)}"
-        is SahabCommand.Scroll -> "تمرير الشاشة"
+        is SahabCommand.Scroll -> "تمرير ${command.direction} — ${command.steps} خطوة"
         is SahabCommand.Navigate -> "تنقل نظامي ${command.action}"
         else -> "أمر غير مدعوم"
     }
