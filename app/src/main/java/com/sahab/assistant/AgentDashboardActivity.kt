@@ -69,7 +69,7 @@ internal class AgentDashboardActivity : Activity() {
 
         content.addView(label("تشغيل الوكلاء عبر المنسق المركزي", 18f))
         content.addView(label(
-            "اكتب طلباً طبيعياً. البحث يستخدم مزود Gemini أو DeepSeek المحدد. إنتاج المحتوى يحتاج رابط RSS وموافقة صريحة. استرجاع المعرفة يحتاج معرف دفتر المعرفة.",
+            "اكتب طلباً طبيعياً. البحث يستخدم مزود Gemini أو DeepSeek المحدد. إنتاج المحتوى يستخدم RSS أو أدلة البحث ويتطلب موافقة صريحة. حفظ الأدلة في المعرفة يتطلب تحديد دفتر وموافقة.",
             12f
         ))
         val agentRequest = EditText(this).apply {
@@ -195,7 +195,6 @@ internal class AgentDashboardActivity : Activity() {
                                 output.text = "تعذر تجهيز المسودة بعد البحث. الحالة: " +
                                     research.state + " — " + (research.errorCode ?: research.result?.summary.orEmpty())
                             } else {
-                                val draftPlan = stage.draftPlan
                                 AlertDialog.Builder(this@AgentDashboardActivity)
                                     .setTitle("مراجعة الأدلة والعمليات التالية")
                                     .setMessage(
