@@ -172,7 +172,7 @@ internal object SahabAgentRuntimeFactory {
         if (context != null) agents += SahabKnowledgeAgent(context.applicationContext)
         if (context != null) agents += SahabDocumentAgent(context.applicationContext)
         if (context != null) agents += SahabVisionAgent(context.applicationContext)
-        if (context != null) agents += SahabDeviceAgent()
+        if (context != null) agents += SahabDeviceAgent(context.applicationContext)
         return SahabAgentRuntimeCore(SahabAgentRegistry(agents))
     }
 }
