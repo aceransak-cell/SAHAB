@@ -237,6 +237,36 @@ class ScreenPerceptionFusionTest {
     }
 
     @Test
+    fun doesNotGroundVisualCandidateToIndistinguishableNodesInOneWindow() {
+        val first = element(
+            "node-1", ScreenElementBounds(10, 10, 70, 45),
+            label = "Continue", windowId = 7
+        )
+        val second = element(
+            "node-2", ScreenElementBounds(10, 10, 70, 45),
+            label = "Continue", windowId = 7
+        )
+        val current = snapshot(
+            listOf(first, second),
+            listOf(ScreenWindowDescriptor(7, 1, 2, true, true, "example.app", "Main", 2, false))
+        )
+        val visual = ScreenVisualCandidate(
+            id = "visual-duplicate",
+            bounds = NormalizedScreenRect(0.1f, 0.1f, 0.7f, 0.45f),
+            role = ScreenVisualRole.BUTTON,
+            confidence = 0.9f,
+            source = ScreenPerceptionSource.VISUAL_MODEL
+        )
+
+        val regions = ScreenPerceptionFusion.fuse(current, null, listOf(visual), geometry)
+        val visualRegion = regions.single {
+            it.evidence.contains(ScreenPerceptionSource.VISUAL_MODEL)
+        }
+
+        assertEquals(null, visualRegion.accessibilityElementId)
+    }
+
+    @Test
     fun namespacesAccessibilityIdentityByOwningWindow() {
         val first = element(
             "n0.1", ScreenElementBounds(10, 10, 40, 35),
