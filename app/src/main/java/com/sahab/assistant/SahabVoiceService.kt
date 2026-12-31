@@ -472,8 +472,7 @@ class SahabVoiceService : Service() {
         if (command == SahabCommand.CancelTask && agentResearchRunning.get()) {
             activeAgentDispatch?.cancel(true)
             activeAgentDispatch = null
-            agentResearchRunning.set(false)
-            saveStatus("ألغيت مهمة البحث الجارية.")
+            saveStatus("ألغيت مهمة البحث الجارية؛ أنتظر إغلاق منفذ التنفيذ قبل قبول بحث جديد.")
             return
         }
         commandExecutor.execute(command, spoken)
