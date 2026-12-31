@@ -161,7 +161,11 @@ internal class AgentDashboardActivity : Activity() {
                             postAgentUiUpdate {
                                 output.text = buildString {
                                     append("الوكيل: ").append(plan.specialist).appendLine()
-                                    append("الحالة: ").append(receipt.state).appendLine()
+                                    append("الحالة: ").append(
+                                        if (receipt.errorCode == "DEVICE_ACTION_OUTCOME_UNKNOWN") {
+                                            "OUTCOME_UNKNOWN"
+                                        } else receipt.state
+                                    ).appendLine()
                                     append("المدة: ").append(receipt.durationMillis).append(" ms").appendLine()
                                     receipt.errorCode?.let { append("رمز الخطأ: ").append(it).appendLine() }
                                     receipt.result?.let { result ->
@@ -347,7 +351,11 @@ internal class AgentDashboardActivity : Activity() {
                                     result.receipts.forEachIndexed { index, step ->
                                         appendLine()
                                         append("الخطوة ").append(index + 1).append(": ")
-                                            .append(step.state)
+                                            .append(
+                                                if (step.errorCode == "DEVICE_ACTION_OUTCOME_UNKNOWN") {
+                                                    "OUTCOME_UNKNOWN"
+                                                } else step.state
+                                            )
                                         step.errorCode?.let { append(" — ").append(it) }
                                     }
                                 }
@@ -476,7 +484,10 @@ internal class AgentDashboardActivity : Activity() {
                                     )
                                     postAgentUiUpdate {
                                         output.text = receipt?.let {
-                                            "الحالة: " + it.state + "\n" +
+                                            "الحالة: " +
+                                                (if (it.errorCode == "DEVICE_ACTION_OUTCOME_UNKNOWN") {
+                                                    "OUTCOME_UNKNOWN"
+                                                } else it.state) + "\n" +
                                                 (it.result?.summary ?: it.errorCode.orEmpty())
                                         } ?: "تعذر تشغيل المهمة أو تغيرت حالتها."
                                     }
