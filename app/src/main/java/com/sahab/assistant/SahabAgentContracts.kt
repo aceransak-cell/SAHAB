@@ -35,8 +35,10 @@ internal data class SahabAgentCapability(
 ) { internal enum class State { AVAILABLE, PARTIAL, PLANNED } }
 
 /**
- * Cooperative cancellation and deadline context passed to every executable agent.
- * Agents must call ensureActive before and after blocking or expensive operations.
+ * Cooperative cancellation and deadline context passed to executable agents.
+ * Before dispatch, ensureActive enforces cancellation, interruption, and deadline.
+ * After the atomic dispatch transition, it intentionally permits bounded
+ * postcondition collection so teardown cannot erase an already-started action's receipt.
  */
 internal class SahabAgentExecutionContext(
     val taskId: String,
