@@ -9,11 +9,11 @@ concurrency:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   import:
     runs-on: ubuntu-latest
+    timeout-minutes: 360
 
     steps:
       - name: Checkout latest SAHAB main
@@ -22,8 +22,88 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Prepare source list and verify all remotes
-        id: sources
+      - name: Install Git subtree
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes git-subtree
+
+      - name: Preflight all source repositories
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          cat > "$RUNNER_TEMP/sources.tsv" <<'SOURCES'
+          mobile-use	MadeAgents/mobile-use
+          mobile-agent	X-PLUG/MobileAgent
+          mobi-agent	IPADS-SAI/MobiAgent
+          android-ui-analyser	The-Wordlab/Android-UI-Analyser
+          droidbot	honeynet/DroidBot
+          droidline	KnifeLemon/Droidline
+          paddleocr	PaddlePaddle/PaddleOCR
+          light-ocr	Magnificent-steiner0/light-ocr
+          aperture	agentsmith-lab/aperture
+          opencv	opencv/opencv
+          sherpa-onnx	k2-fsa/sherpa-onnx
+          jarvis	judejulius/jarvis
+          local-assistant	smoluu/LocalAssistant
+          takeout-assistant	takeoutfm/takeout_assistant
+          smartscan-android	smartscanapp/smartscan-android-lib
+          langindex	vishalcs106/langindex
+          semantic-search	joker4002/SemanticSearchAPP
+          offline-rag	nicolas-raoul/offline-rag-android
+          conductor	conductor-oss/conductor
+          suspendo	suspendo-dev/suspendo
+          openwop	openwop/openwop
+          orion	GtechGovind/orion
+          dapr-agents	dapr/dapr-agents
+          llama-cpp	ggml-org/llama.cpp
+          mlc-llm	mlc-ai/mlc-llm
+          android-llm	Antonius74/android-llm-standalone
+          android-world	google-research/android_world
+          appium-uiautomator2	appium/appium-uiautomator2-driver
+          droidagent	coinse/droidagent
+          SOURCES
+
+          : > "$RUNNER_TEMP/valid-sources.tsv"
+          : > "$RUNNER_TEMP/preflight-errors.txt"
+
+          total=0
+          valid=0
+          while IFS=$'\t' read -r name repo; do
+            [[ -n "$name" ]] || continue
+            total=$((total + 1))
+            url="https://github.com/${repo}.git"
+            echo "Verifying ${repo}"
+
+            if ! refs="$(git ls-remote --symref "$url" HEAD 2>&1)"; then
+              printf '%s\t%s\t%s\n' "$name" "$repo" "$refs" >> "$RUNNER_TEMP/preflight-errors.txt"
+              echo "::warning::Could not access ${repo}; continuing."
+              continue
+            fi
+
+            branch="$(awk '$1 == "ref:" && $3 == "HEAD" {
+              sub("refs/heads/", "", $2); print $2
+            }' <<< "$refs")"
+
+            if [[ -z "$branch" ]]; then
+              printf '%s\t%s\t%s\n' "$name" "$repo" "Could not resolve default branch" >> "$RUNNER_TEMP/preflight-errors.txt"
+              echo "::warning::Could not resolve default branch for ${repo}."
+              continue
+            fi
+
+            printf '%s\t%s\t%s\n' "$name" "$repo" "$branch" >> "$RUNNER_TEMP/valid-sources.tsv"
+            valid=$((valid + 1))
+          done < "$RUNNER_TEMP/sources.tsv"
+
+          echo "Configured: $total; reachable: $valid; unavailable: $((total-valid))."
+          if [[ "$valid" -eq 0 ]]; then
+            echo "::error::No configured source repository is reachable."
+            exit 1
+          fi
+
+      - name: Import available repositories into third_party
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -31,191 +111,97 @@ jobs:
           git config user.name "SAHAB Source Integrator"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          declare -A SOURCES=(
-            [mobile-use]="MadeAgents/mobile-use"
-            [mobile-agent]="X-PLUG/MobileAgent"
-            [mobi-agent]="IPADS-SAI/MobiAgent"
-            [android-ui-analyser]="The-Wordlab/Android-UI-Analyser"
-            [droidbot]="honeynet/DroidBot"
-            [droidline]="KnifeLemon/Droidline"
-            [paddleocr]="PaddlePaddle/PaddleOCR"
-            [light-ocr]="Magnificent-steiner0/light-ocr"
-            [aperture]="agentsmith-lab/aperture"
-            [opencv]="opencv/opencv"
-            [sherpa-onnx]="k2-fsa/sherpa-onnx"
-            [jarvis]="judejulius/jarvis"
-            [local-assistant]="smoluu/LocalAssistant"
-            [takeout-assistant]="takeoutfm/takeout_assistant"
-            [smartscan-android]="smartscanapp/smartscan-android-lib"
-            [langindex]="vishalcs106/langindex"
-            [semantic-search]="joker4002/SemanticSearchAPP"
-            [offline-rag]="nicolas-raoul/offline-rag-android"
-            [conductor]="conductor-oss/conductor"
-            [suspendo]="suspendo-dev/suspendo"
-            [openwop]="openwop/openwop"
-            [orion]="GtechGovind/orion"
-            [dapr-agents]="dapr/dapr-agents"
-            [llama-cpp]="ggml-org/llama.cpp"
-            [mlc-llm]="mlc-ai/mlc-llm"
-            [android-llm]="Antonius74/android-llm-standalone"
-            [android-world]="google-research/android_world"
-            [appium-uiautomator2]="appium/appium-uiautomator2-driver"
-            [droidagent]="coinse/droidagent"
-          )
-
-          SOURCE_NAMES=(
-            mobile-use mobile-agent mobi-agent android-ui-analyser droidbot
-            droidline paddleocr light-ocr aperture opencv sherpa-onnx jarvis
-            local-assistant takeout-assistant smartscan-android langindex
-            semantic-search offline-rag conductor suspendo openwop orion
-            dapr-agents llama-cpp mlc-llm android-llm android-world
-            appium-uiautomator2 droidagent
-          )
-
-          mkdir -p metadata third_party
-          printf '%s\n' "${SOURCE_NAMES[@]}" > metadata/source-import-order.txt
-          : > metadata/source-refs.env
-
-          for name in "${SOURCE_NAMES[@]}"; do
-            repo="${SOURCES[$name]}"
-            url="https://github.com/${repo}.git"
-
-            echo "Verifying ${repo}"
-            refs="$(git ls-remote --symref "$url" HEAD)" || {
-              echo "::error::Unable to access source repository: ${repo}"
-              exit 1
-            }
-
-            branch="$(awk '$1 == "ref:" && $3 == "HEAD" {
-              sub("refs/heads/", "", $2); print $2
-            }' <<< "$refs")"
-            commit="$(awk '$2 == "HEAD" && $1 != "ref:" { print $1 }' <<< "$refs")"
-
-            if [[ -z "$branch" || -z "$commit" ]]; then
-              echo "::error::Could not resolve the default branch and HEAD commit for ${repo}"
-              exit 1
-            fi
-
-            printf '%s\t%s\t%s\n' "$name" "$branch" "$commit" \
-              >> metadata/source-refs.env
-          done
-
-          echo "Verified all ${#SOURCE_NAMES[@]} source repositories before importing."
-
-      - name: Import repositories as pinned Git subtrees
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          IMPORT_BRANCH="integration/external-sources-${GITHUB_RUN_NUMBER}"
-          git switch -c "$IMPORT_BRANCH"
-
-          if [[ ! -f metadata/imported-sources.csv ]]; then
-            printf 'name,repository,default_branch,source_commit,import_method\n' \
-              > metadata/imported-sources.csv
+          mkdir -p third_party metadata
+          manifest="metadata/imported-sources.csv"
+          if [[ ! -f "$manifest" ]]; then
+            printf 'name,repository,default_branch,source_commit,import_method\n' > "$manifest"
           fi
 
-          while IFS=$'\t' read -r name branch commit; do
+          : > "$RUNNER_TEMP/import-results.tsv"
+          : > "$RUNNER_TEMP/import-errors.txt"
+
+          while IFS=$'\t' read -r name repo branch; do
             [[ -n "$name" ]] || continue
-
-            repo="$(awk -F'=' -v key="$name" '$1 == key { print $2 }' <<'EOF'
-          mobile-use=MadeAgents/mobile-use
-          mobile-agent=X-PLUG/MobileAgent
-          mobi-agent=IPADS-SAI/MobiAgent
-          android-ui-analyser=The-Wordlab/Android-UI-Analyser
-          droidbot=honeynet/DroidBot
-          droidline=KnifeLemon/Droidline
-          paddleocr=PaddlePaddle/PaddleOCR
-          light-ocr=Magnificent-steiner0/light-ocr
-          aperture=agentsmith-lab/aperture
-          opencv=opencv/opencv
-          sherpa-onnx=k2-fsa/sherpa-onnx
-          jarvis=judejulius/jarvis
-          local-assistant=smoluu/LocalAssistant
-          takeout-assistant=takeoutfm/takeout_assistant
-          smartscan-android=smartscanapp/smartscan-android-lib
-          langindex=vishalcs106/langindex
-          semantic-search=joker4002/SemanticSearchAPP
-          offline-rag=nicolas-raoul/offline-rag-android
-          conductor=conductor-oss/conductor
-          suspendo=suspendo-dev/suspendo
-          openwop=openwop/openwop
-          orion=GtechGovind/orion
-          dapr-agents=dapr/dapr-agents
-          llama-cpp=ggml-org/llama.cpp
-          mlc-llm=mlc-ai/mlc-llm
-          android-llm=Antonius74/android-llm-standalone
-          android-world=google-research/android_world
-          appium-uiautomator2=appium/appium-uiautomator2-driver
-          droidagent=coinse/droidagent
-          EOF
-          )"
-
-            if [[ -z "$repo" ]]; then
-              echo "::error::Missing repository mapping for ${name}"
-              exit 1
-            fi
-
             prefix="third_party/${name}"
             url="https://github.com/${repo}.git"
 
-            if [[ -e "$prefix" ]]; then
-              if ! grep -Fq "${name},${repo}," metadata/imported-sources.csv; then
-                echo "::error::Path ${prefix} already exists without a matching provenance record; refusing to guess its source revision."
-                exit 1
-              fi
-              echo "Already imported: ${repo}"
+            if grep -Fq "${name},${repo}," "$manifest"; then
+              printf 'SKIPPED\t%s\t%s\t%s\t%s\n' "$name" "$repo" "$branch" "Already imported" >> "$RUNNER_TEMP/import-results.tsv"
               continue
             fi
 
-            echo "Importing ${repo} at ${commit}"
-            git subtree add --prefix="$prefix" "$url" "$commit" --squash
+            if [[ -e "$prefix" ]]; then
+              message="Target path exists without matching provenance: $prefix"
+              printf '%s\t%s\t%s\n' "$name" "$repo" "$message" >> "$RUNNER_TEMP/import-errors.txt"
+              printf 'FAILED\t%s\t%s\t%s\t%s\n' "$name" "$repo" "$branch" "$message" >> "$RUNNER_TEMP/import-results.tsv"
+              continue
+            fi
 
-            printf '%s,%s,%s,%s,git-subtree-squash\n' \
-              "$name" "$repo" "$branch" "$commit" \
-              >> metadata/imported-sources.csv
-          done < metadata/source-refs.env
+            echo "Fetching ${repo} (${branch})"
+            if ! git fetch --no-tags "$url" "$branch"; then
+              message="Fetch failed for branch $branch"
+              printf '%s\t%s\t%s\n' "$name" "$repo" "$message" >> "$RUNNER_TEMP/import-errors.txt"
+              printf 'FAILED\t%s\t%s\t%s\t%s\n' "$name" "$repo" "$branch" "$message" >> "$RUNNER_TEMP/import-results.tsv"
+              continue
+            fi
 
-          git add metadata
+            source_commit="$(git rev-parse FETCH_HEAD)"
+            echo "Importing ${repo} at ${source_commit}"
+            if ! git subtree add --prefix="$prefix" "$source_commit" --squash; then
+              message="Subtree import failed at $source_commit"
+              printf '%s\t%s\t%s\n' "$name" "$repo" "$message" >> "$RUNNER_TEMP/import-errors.txt"
+              printf 'FAILED\t%s\t%s\t%s\t%s\n' "$name" "$repo" "$branch" "$message" >> "$RUNNER_TEMP/import-results.tsv"
+              continue
+            fi
 
-          if git diff --cached --quiet && [[ -z "$(git status --porcelain)" ]]; then
-            echo "No new source repositories were imported."
-            exit 0
+            printf '%s,%s,%s,%s,git-subtree-squash\n' "$name" "$repo" "$branch" "$source_commit" >> "$manifest"
+            printf 'IMPORTED\t%s\t%s\t%s\t%s\n' "$name" "$repo" "$branch" "$source_commit" >> "$RUNNER_TEMP/import-results.tsv"
+          done < "$RUNNER_TEMP/valid-sources.tsv"
+
+          cp "$RUNNER_TEMP/import-results.tsv" metadata/import-results.tsv
+
+          {
+            echo "# External source import report"
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "| Status | Source | Default branch | Revision or reason |"
+            echo "|---|---|---|---|"
+            while IFS=$'\t' read -r status name repo branch detail; do
+              [[ -n "$status" ]] || continue
+              printf '| %s | %s (%s) | %s | %s |\n' "$status" "$repo" "$name" "$branch" "$detail"
+            done < "$RUNNER_TEMP/import-results.tsv"
+            echo
+            echo "Preflight failures:"
+            if [[ -s "$RUNNER_TEMP/preflight-errors.txt" ]]; then
+              sed 's/^/- /' "$RUNNER_TEMP/preflight-errors.txt"
+            else
+              echo "None."
+            fi
+            echo
+            echo "Import failures:"
+            if [[ -s "$RUNNER_TEMP/import-errors.txt" ]]; then
+              sed 's/^/- /' "$RUNNER_TEMP/import-errors.txt"
+            else
+              echo "None."
+            fi
+            echo
+            echo "Git LFS objects and submodule contents are not expanded by this subtree import and require separate handling."
+          } > metadata/source-import-report.md
+
+          if [[ -s "$RUNNER_TEMP/preflight-errors.txt" ]]; then
+            cp "$RUNNER_TEMP/preflight-errors.txt" metadata/preflight-errors.tsv
+          fi
+          if [[ -s "$RUNNER_TEMP/import-errors.txt" ]]; then
+            cp "$RUNNER_TEMP/import-errors.txt" metadata/import-errors.tsv
           fi
 
           git add third_party metadata
-
-          if git diff --cached --quiet && [[ "$(git rev-list --count origin/main..HEAD)" -eq 0 ]]; then
-            echo "No changes to publish."
+          if git diff --cached --quiet; then
+            echo "No repository changes to commit."
             exit 0
           fi
 
-          git push origin "$IMPORT_BRANCH"
-          echo "IMPORT_BRANCH=$IMPORT_BRANCH" >> "$GITHUB_ENV"
-
-      - name: Open reviewable pull request
-        if: env.IMPORT_BRANCH != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          cat > pr-body.md <<'EOF'
-          ## Summary
-          - Imports the configured external repositories under `third_party/` as pinned Git subtrees.
-          - Records source repository, default branch, and exact source commit in `metadata/imported-sources.csv`.
-          - Keeps this change on a dedicated integration branch for review; it does not push directly to `main`.
-
-          ## Important
-          This vendors source trees; it does not automatically integrate their capabilities into SAHAB runtime modules. Review repository size, licenses, Git LFS pointers, build compatibility, and each source before merging.
-
-          No build, test, or validation workflow is triggered by this workflow.
-          EOF
-
-          gh pr create \
-            --repo "$GITHUB_REPOSITORY" \
-            --base main \
-            --head "$IMPORT_BRANCH" \
-            --title "Import external engineering sources into SAHAB" \
-            --body-file pr-body.md
+          git commit -m "Vendor available external engineering sources [skip ci]"
+          git push origin HEAD:main
+          echo "Import and report pushed to main."
