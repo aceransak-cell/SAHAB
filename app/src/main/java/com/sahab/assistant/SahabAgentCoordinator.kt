@@ -28,8 +28,7 @@ internal class SahabAgentCoordinator(context: Context) {
         data class Rejected(val reason: String) : PlanningResult()
     }
 
-    private val appContext = context.applicationContext
-    private val runtime = SahabAgentRuntimeFactory.create(appContext)
+    private val runtime = SahabAgentRuntimeFactory.create(context.applicationContext)
     private val inFlight = ConcurrentHashMap<String, AtomicBoolean>()
 
     fun plan(
@@ -40,6 +39,11 @@ internal class SahabAgentCoordinator(context: Context) {
         val cleanRequest = request.trim().take(MAX_REQUEST_CHARS)
         if (cleanRequest.isBlank()) return PlanningResult.Rejected("أدخل وصف المهمة أولاً.")
         val kind = classify(cleanRequest)
+        if (kind == SahabAgentTaskKind.WEB_RESEARCH &&
+            SahabBrain.interpret(cleanRequest).requiresClarification
+        ) {
+            return PlanningResult.Rejected("حدد موضوع البحث أو المصادر المطلوبة قبل تشغيل وكيل البحث.")
+        }
         if (kind == SahabAgentTaskKind.UNKNOWN) {
             return PlanningResult.Rejected(
                 "لم أتعرف على نوع المهمة. وضح هل تريد البحث أو إنتاج محتوى أو استرجاع المعرفة."
