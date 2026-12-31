@@ -78,18 +78,21 @@ All proposals must follow these rules:
 
 The engineering guardrails and roadmap take precedence over a contributor's preferred architecture or an AI-generated suggestion.
 
-## How to submit work for maintainer integration
+## Branch-based phase workflow and external contributions
 
-The project maintainer is the integration owner. **The maintainer alone decides what enters the main branch and performs the integration.**
+The project maintainer owns integration decisions. For work explicitly assigned to the maintainer's AI development workflow, use an isolated branch and a pull request rather than editing main directly:
 
-To keep the repository's history and architecture controlled:
+- Fetch and inspect the latest main head before starting each phase or independently reviewable batch.
+- Create one focused branch from that exact main head. Use a descriptive name such as phase-01/batch-15-screen-understanding.
+- Keep unrelated changes separate; commit focused changes to the working branch.
+- Open a pull request targeting main. Include scope, changed files, external source files actually inspected, migration decisions, verification performed, and unresolved limitations.
+- Merge only after the complete diff has been reviewed, conflicts and known defects are resolved, and all required and authorized checks pass. The project maintainer has authorized merging successful phase branches that meet this gate.
+- If relevant tests or other required checks cannot be run, do not claim success or merge; leave the pull request open and report the blocker.
+- Tests, builds, lint, APK creation, GitHub Actions, deployment, installation, and device checks still require explicit user authorization. Do not trigger Actions or enable automatic builds.
+- After merge, verify main and remove the completed branch when safe. Start the next phase from the updated main head.
+- Never force-push or rewrite main history. If branch/PR/merge permissions or branch protection block the workflow, stop and report the blocker; do not fall back to direct edits on main.
 
-- Do not push directly to the upstream repository.
-- Do not merge anything into main.
-- Do not create branches or pull requests in the upstream repository.
-- Submit a focused GitHub Issue or discussion with your findings and proposed patch.
-- For code changes, include a unified diff/patch or a link to a reviewable public fork/commit. The maintainer will inspect and, if accepted, apply the change to main.
-- Do not assume that a proposal has been accepted until the maintainer confirms it.
+External contributors who are not explicitly authorized to work in the upstream repository must not push or merge there. They should submit a focused issue, discussion, patch, or reviewable fork/commit for maintainer consideration. Do not assume a contribution is accepted until the maintainer confirms it.
 
 A useful bug report or patch should include:
 
@@ -128,7 +131,7 @@ If you are interested in helping, open an issue titled **"Contributor introducti
 
 مرحباً بك في مشروع سحاب. نرحب بالمبرمجين الذين يستخدمون ChatGPT أو Claude للمساعدة في فهم الكود، اكتشاف الأخطاء، كتابة الاختبارات، واقتراح التحسينات.
 
-**صاحب المشروع هو المسؤول الوحيد عن دمج التغييرات في الفرع main.** دور المساهم هو الفحص والاقتراح وتقديم إصلاح صغير قابل للمراجعة؛ لا ترفع تعديلات مباشرة إلى المستودع ولا تدمج شيئاً بنفسك.
+**آلية تطوير المراحل:** لا تُنفّذ أعمال المراحل مباشرة على main. ابدأ كل مرحلة أو دفعة مستقلة بفرع جديد من أحدث main، ثم نفّذ التعديلات وارفع Pull Request إلى main. بعد مراجعة الفرق كاملاً وحل التعارضات والأخطاء واجتياز جميع الفحوص المطلوبة والمصرح بها، يُدمج الفرع الناجح؛ وقد فوّض صاحب المشروع سير العمل المكلّف به لإجراء هذا الدمج عند تحقق شروط النجاح. إذا تعذر تشغيل اختبار مطلوب أو بقي خطر جوهري، فلا تدمج الفرع ولا تدّعِ نجاحه. الاختبارات والبناء وLint وAPK وGitHub Actions وفحوص الجهاز ما زالت تتطلب إذناً صريحاً، ولا يجوز تشغيل Actions أو تفعيل بناء تلقائي. أما المساهمون الخارجيون غير المفوضين فلا يرفعون مباشرة إلى المستودع ولا يدمجون شيئاً؛ يقدمون اقتراحاتهم أو فروعهم للمراجعة.
 
 وقبل استخدام أي مهارة (Skill) متاحة أو مثبتة ومرتبطة بالمهمة:
 - حدّد جميع المهارات ذات الصلة واقرأ ملف التعليمات الكامل `skill.md` لكل مهارة باستخدام `skills__read` قبل استخدام أدواتها أو بدء سير عملها.
