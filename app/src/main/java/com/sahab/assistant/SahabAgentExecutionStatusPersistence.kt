@@ -39,13 +39,14 @@ internal class SahabAgentExecutionStatusPersistence(
     fun save(entries: List<SahabAgentExecutionStatusStore.Entry>): Boolean = runCatching {
         validateEntries(entries)
         val plain = encode(entries)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
-        val encrypted = cipher.doFinal(plain)
-        val parent = file.parentFile ?: error("STATUS_JOURNAL_PARENT_MISSING")
-        check(parent.exists() || parent.mkdirs()) { "STATUS_JOURNAL_DIRECTORY_FAILED" }
-        val temporary = File(parent, file.name + ".tmp")
+        var encrypted: ByteArray? = null
+        val temporary = File(file.parentFile ?: error("STATUS_JOURNAL_PARENT_MISSING"), file.name + ".tmp")
         try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
+            encrypted = cipher.doFinal(plain)
+            val parent = file.parentFile ?: error("STATUS_JOURNAL_PARENT_MISSING")
+            check(parent.exists() || parent.mkdirs()) { "STATUS_JOURNAL_DIRECTORY_FAILED" }
             FileOutputStream(temporary).use { output ->
                 output.write(MAGIC)
                 output.write(cipher.iv.size)
@@ -58,7 +59,7 @@ internal class SahabAgentExecutionStatusPersistence(
         } finally {
             temporary.delete()
             plain.fill(0)
-            encrypted.fill(0)
+            encrypted?.fill(0)
         }
     }.isSuccess
 
@@ -74,9 +75,11 @@ internal class SahabAgentExecutionStatusPersistence(
             val encrypted = ByteArray(input.available())
             input.readFully(encrypted)
             require(encrypted.size >= 17) { "STATUS_JOURNAL_TRUNCATED" }
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, keyProvider(), GCMParameterSpec(128, iv))
-            cipher.doFinal(encrypted).also {
+            try {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, keyProvider(), GCMParameterSpec(128, iv))
+                cipher.doFinal(encrypted)
+            } finally {
                 iv.fill(0)
                 encrypted.fill(0)
             }
@@ -165,9 +168,10 @@ internal class SahabAgentExecutionStatusPersistence(
         private val MAGIC = byteArrayOf(0x53, 0x41, 0x48, 0x41, 0x42, 0x53, 0x54, 0x31)
         private val ID_PATTERN = Regex("[a-fA-F0-9-]{36}")
         private val ERROR_PATTERN = Regex("[A-Z0-9_:-]{1,96}")
-        private val STEP_PATTERN = Regex("(SUCCEEDED|FAILED|REJECTED|EXPIRED|CANCELLED|BLOCKED|RUNNING|INTERRUPTED|OUTCOME_UNKNOWN)(:[A-Z0-9_:-]{1,96})?")
+        private val STEP_PATTERN = Regex("(CREATED|QUEUED|PLANNED|WAITING_FOR_APPROVAL|SUCCEEDED|FAILED|REJECTED|EXPIRED|CANCELLED|BLOCKED|RUNNING|INTERRUPTED|OUTCOME_UNKNOWN|NEEDS_USER_INPUT)(:[A-Z0-9_:-]{1,96})?")
         private val ALLOWED_KINDS = setOf("TASK", "DEVICE_SEQUENCE")
         private val ALLOWED_STATES = setOf(
+            "CREATED", "QUEUED", "PLANNED", "WAITING_FOR_APPROVAL",
             "RUNNING", "SUCCEEDED", "FAILED", "BLOCKED", "CANCELLED",
             "EXPIRED", "REJECTED", "NEEDS_USER_INPUT", "STOPPED",
             "INTERRUPTED", "OUTCOME_UNKNOWN"
