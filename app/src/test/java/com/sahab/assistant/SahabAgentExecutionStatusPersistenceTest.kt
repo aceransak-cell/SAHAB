@@ -75,6 +75,25 @@ class SahabAgentExecutionStatusPersistenceTest {
     }
 
 
+
+    @Test fun sequenceAwaitingApprovalIsInterruptedUntilRiskBoundaryIsPersisted() {
+        val waiting = entry(
+            id = "8f5f4b52-2f4d-4c0a-a4a1-84e6e3d8d1c3",
+            sideEffectRisk = false
+        ).copy(kind = "DEVICE_SEQUENCE")
+        val dispatched = waiting.copy(sideEffectRisk = true)
+
+        val beforeDispatch = SahabAgentExecutionStatusPersistence.recoverAbandonedEntries(
+            listOf(waiting), nowMillis = 600L
+        ).single()
+        val afterDispatch = SahabAgentExecutionStatusPersistence.recoverAbandonedEntries(
+            listOf(dispatched), nowMillis = 700L
+        ).single()
+
+        assertEquals("INTERRUPTED", beforeDispatch.state)
+        assertEquals("OUTCOME_UNKNOWN", afterDispatch.state)
+    }
+
     @Test fun recoveredOutcomeSurvivesASecondProcessLoad() = withPersistence { store, _ ->
         assertTrue(store.save(listOf(entry())))
         val recovered = SahabAgentExecutionStatusPersistence.recoverAbandonedEntries(
