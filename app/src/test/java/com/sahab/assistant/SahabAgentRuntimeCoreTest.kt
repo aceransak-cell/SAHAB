@@ -128,10 +128,10 @@ class SahabAgentRuntimeCoreTest {
     }
 
     @Test fun executionRequiresFreshContextForVisionAndDeviceTasks() {
-        val agent = ExecutableAgent(SahabAgentId.VISION, setOf(SahabAgentTaskKind.IMAGE_UNDERSTANDING))
+        val agent = ExecutableAgent(SahabAgentId.VISION, setOf(SahabAgentTaskKind.SCREEN_UNDERSTANDING))
         val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
         val prepared = core.prepare(
-            envelope(SahabAgentTaskKind.IMAGE_UNDERSTANDING), System.currentTimeMillis()
+            envelope(SahabAgentTaskKind.SCREEN_UNDERSTANDING), System.currentTimeMillis()
         ) as SahabAgentRuntimeCore.Preparation.Ready
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
