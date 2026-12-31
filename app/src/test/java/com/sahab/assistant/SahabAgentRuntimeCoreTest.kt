@@ -66,6 +66,15 @@ class SahabAgentRuntimeCoreTest {
         assertTrue(core.prepare(envelope(), nowMillis = 101L) is SahabAgentRuntimeCore.Preparation.Rejected)
     }
 
+    @Test fun unsupportedSchemaVersionIsRejected() {
+        val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(
+            StubAgent(SahabAgentId.RESEARCH, setOf(SahabAgentTaskKind.WEB_RESEARCH))
+        )))
+        val unsupported = envelope().copy(schemaVersion = SahabAgentTaskEnvelope.SCHEMA_VERSION + 1)
+        assertEquals(setOf(SahabAgentRuntimeCore.Rejection.INVALID_ENVELOPE),
+            (core.prepare(unsupported, nowMillis = 101L) as SahabAgentRuntimeCore.Preparation.Rejected).issues)
+    }
+
     @Test fun malformedEnvelopeIsRejected() {
         val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(
             StubAgent(SahabAgentId.RESEARCH, setOf(SahabAgentTaskKind.WEB_RESEARCH))
