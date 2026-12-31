@@ -71,7 +71,7 @@
 - [x] Add durable RUNNING markers and final receipt updates in coordinator paths, including queued task execution.
 - [x] Publish recovered queue RUNNING records as terminal interrupted statuses.
 - [x] Preserve no-retry behavior and existing approval/fresh-context gates.
-- [ ] Add a coordinator-level test proving storage failure prevents agent invocation; no Android-context-free test seam existed in the inspected coordinator.
+- [x] Add an Android-context-free execution-start gate and tests proving a failed/throwing marker callback prevents the execution callback from being invoked. The coordinator uses this gate for direct and queued tasks.
 - [x] Inspect changed files and diffs; do not run tests/build.
 
 ### Task 3: Dashboard startup recovery and documentation
@@ -91,3 +91,11 @@
 ## Verification status
 
 Test source was added before the production implementation. Test execution is intentionally withheld because the repository instructions require explicit user authorization to run tests/builds. The TDD RED/GREEN execution gates therefore remain unverified; do not mark the test suite or build as passing.
+
+
+### Follow-up: Phase 01 Batch 13
+
+- Added `SahabAgentExecutionStartGate` to centralize the durable-marker-before-execution rule.
+- Routed direct and queued task execution through the gate.
+- Added tests for false marker writes, marker callback exceptions, and the successful marker path.
+- Test/build execution remains withheld pending explicit user authorization; RED/GREEN is not verified.
