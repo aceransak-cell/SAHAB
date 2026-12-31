@@ -127,7 +127,21 @@ jobs:
           git diff --cached --check -- metadata/imported-sources/paddleocr.md
 
           git commit -m "Vendor complete PaddleOCR source snapshot [skip ci]"
-          git push origin HEAD:main
+
+          pushed=0
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            if ! git rebase origin/main; then
+              echo "::error::Could not rebase the verified PaddleOCR snapshot onto the latest main."
+              exit 1
+            fi
+            if git push origin HEAD:main; then
+              pushed=1
+              break
+            fi
+            echo "Push raced with another main update; retrying (attempt $attempt/5)."
+          done
+          test "$pushed" = "1"
 
       - name: Verify pushed snapshot
         shell: bash
