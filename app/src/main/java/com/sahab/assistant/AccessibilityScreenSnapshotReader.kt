@@ -30,7 +30,9 @@ internal object AccessibilityScreenSnapshotReader {
             .filter { isApplicationWindow(it.type) }
             .mapNotNull { window ->
                 val root = runCatching { window.root }.getOrNull() ?: return@mapNotNull null
-                val windowBounds = Rect().also { window.getBoundsInScreen(it) }
+                val windowBounds = runCatching {
+                    Rect().also { window.getBoundsInScreen(it) }
+                }.getOrNull()
                 val snapshot = capture(
                     root = root,
                     metrics = metrics,
