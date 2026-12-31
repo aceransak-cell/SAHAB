@@ -122,7 +122,7 @@ internal class SahabAgentCoordinator(context: Context) {
                 errorCode = "EXECUTION_STATUS_PERSIST_FAILED",
                 startedAtMillis = nowMillis,
                 finishedAtMillis = System.currentTimeMillis()
-            )
+            ).also(SahabAgentExecutionStatusStore::record)
         }
         return try {
             runtime.execute(
@@ -352,7 +352,7 @@ internal class SahabAgentCoordinator(context: Context) {
                     SahabAgentOrchestrator.route(record.task)?.specialist ?: SahabAgentId.COORDINATOR,
                     state, errorCode = result.issues.joinToString(),
                     startedAtMillis = record.createdAtMillis, finishedAtMillis = System.currentTimeMillis()
-                )
+                ).also(SahabAgentExecutionStatusStore::record)
             }
         }
         val startedAt = System.currentTimeMillis()
