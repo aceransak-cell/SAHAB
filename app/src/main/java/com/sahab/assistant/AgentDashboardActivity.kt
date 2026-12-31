@@ -125,17 +125,18 @@ internal class AgentDashboardActivity : Activity() {
                 } else {
                     val executeApproved: (Boolean) -> Unit = { approved ->
                         output.text = "جارٍ تنفيذ المهمة عبر المنسق…"
+                        val freshContextVerified = plan.envelope.task.kind in setOf(
+                            SahabAgentTaskKind.SCREEN_UNDERSTANDING,
+                            SahabAgentTaskKind.DEVICE_TASK
+                        ) && SahabAccessibilityService.isEnabled() &&
+                            !SahabAccessibilityService.currentPackage().isNullOrBlank() &&
+                            SahabAccessibilityService.currentInteractionGeneration() >= 0L
                         worker.execute {
                             val receipt = agentCoordinator.execute(
                                 plan = plan,
                                 executor = agentExecutor,
                                 approvalGranted = approved,
-                                freshContextVerified = plan.envelope.task.kind in setOf(
-                                    SahabAgentTaskKind.SCREEN_UNDERSTANDING,
-                                    SahabAgentTaskKind.DEVICE_TASK
-                                ) && SahabAccessibilityService.isEnabled() &&
-                                    !SahabAccessibilityService.currentPackage().isNullOrBlank() &&
-                                    SahabAccessibilityService.currentInteractionGeneration() >= 0L
+                                freshContextVerified = freshContextVerified
                             )
                             runOnUiThread {
                                 output.text = buildString {
