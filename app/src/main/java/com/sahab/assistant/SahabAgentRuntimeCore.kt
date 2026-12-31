@@ -1,10 +1,10 @@
+package com.sahab.assistant
+
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-
-package com.sahab.assistant
 
 /**
  * Versioned request envelope shared by the coordinator and specialist agents.
