@@ -36,7 +36,7 @@ internal object SahabAgentOrchestrator {
             listOf("pdf", "ملف", "مستند", "اقرا الملف", "اقرأ الملف").any(text::contains) -> SahabAgentTaskKind.DOCUMENT_READING
             listOf("دفتر المعرفة", "معلومة محفوظة", "ذاكرتك", "المعرفة المحلية", "احفظ في دفتر", "save to knowledge", "store in notebook").any(text::contains) -> SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL
             listOf("ابحث", "بحث", "مصادر", "مواقع", "على الانترنت", "على الإنترنت", "search", "look up", "find sources", "research").any(text::contains) -> SahabAgentTaskKind.WEB_RESEARCH
-            listOf("افتح", "اضغط", "انقر", "انتقل", "اكتب", "شغل التطبيق", "اسحب", "مرر", "تمرير", "ضغط مطول", "اضغط مطول", "ارجع", "رجوع", "الشاشة الرئيسية", "التطبيقات الأخيرة", "التطبيقات الاخيرة", "open", "tap", "click", "navigate", "type", "drag", "scroll", "swipe", "long press", "back", "home", "recent apps").any(text::contains) -> SahabAgentTaskKind.DEVICE_TASK
+            listOf("افتح", "اضغط", "انقر", "انتقل", "اكتب", "شغل التطبيق", "اسحب", "مرر", "تمرير", "ضغط مطول", "اضغط مطول", "ارجع", "رجوع", "الشاشة الرئيسية", "التطبيقات الأخيرة", "التطبيقات الاخيرة", "open", "launch", "tap", "click", "navigate", "type", "drag", "scroll", "swipe", "long press", "back", "home", "recent apps").any(text::contains) -> SahabAgentTaskKind.DEVICE_TASK
             else -> SahabAgentTaskKind.UNKNOWN
         }
     }
