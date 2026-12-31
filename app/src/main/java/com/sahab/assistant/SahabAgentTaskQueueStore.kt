@@ -64,11 +64,14 @@ internal class SahabAgentTaskQueueStore(context: Context) {
 
     @Synchronized
     fun claimNext(nowMillis: Long = System.currentTimeMillis()): Record? {
-        val next = listRecords().firstOrNull { it.state == SahabAgentTaskState.QUEUED } ?: return null
-        if (nowMillis >= next.expiresAtMillis) {
-            update(next.copy(state = SahabAgentTaskState.EXPIRED))
-            return null
+        val queued = listRecords().filter { it.state == SahabAgentTaskState.QUEUED }
+        queued.filter { nowMillis >= it.expiresAtMillis }.forEach {
+            update(it.copy(state = SahabAgentTaskState.EXPIRED))
         }
+        val next = queued.firstOrNull {
+            nowMillis < it.expiresAtMillis &&
+                SahabAgentOrchestrator.route(it.task)?.requiresUserApproval != true
+        } ?: return null
         if (!SahabAgentTaskLifecycle.canTransition(next.state, SahabAgentTaskState.RUNNING)) return null
         val claimed = next.copy(state = SahabAgentTaskState.RUNNING, attempts = next.attempts + 1)
         return if (update(claimed)) claimed else null
