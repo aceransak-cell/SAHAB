@@ -8,7 +8,12 @@ internal class SahabContentDraftAgent : SahabAgent {
         kind == SahabAgentTaskKind.CONTENT_PRODUCTION
 
     override fun describe(task: SahabAgentTask): SahabAgentResult =
-        if (task.target.isNullOrBlank()) {
+        if (task.upstreamEvidence.isNotEmpty()) {
+            SahabAgentResult(
+                id, SahabAgentOutcome.COMPLETED,
+                "سيتم إعداد مسودة من ${task.upstreamEvidence.size} أدلة واردة من وكيل البحث، مع الاحتفاظ بروابط المصادر."
+            )
+        } else if (task.target.isNullOrBlank()) {
             SahabAgentResult(
                 id, SahabAgentOutcome.NEEDS_USER_INPUT,
                 "يلزم رابط RSS أو Atom حتى يكون السيناريو مرتبطاً بمصادر."
