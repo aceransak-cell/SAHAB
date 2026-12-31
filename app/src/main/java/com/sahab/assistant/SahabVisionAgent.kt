@@ -61,6 +61,8 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
 
         context.ensureActive()
         val bitmap = captureScreenshot(context)
+        val capturedImageWidth = bitmap?.width ?: snapshot.screenWidth
+        val capturedImageHeight = bitmap?.height ?: snapshot.screenHeight
         var bitmapOwnershipTransferred = false
         try {
             context.ensureActive()
@@ -93,8 +95,8 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
 
             context.ensureActive()
         val geometry = ScreenImageGeometry(
-            imageWidth = bitmap?.width ?: snapshot.screenWidth,
-            imageHeight = bitmap?.height ?: snapshot.screenHeight,
+            imageWidth = capturedImageWidth,
+            imageHeight = capturedImageHeight,
             displayWidth = snapshot.screenWidth,
             displayHeight = snapshot.screenHeight
         )
