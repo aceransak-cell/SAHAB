@@ -113,7 +113,7 @@ jobs:
           - Git LFS: source root .gitattributes contains no LFS rules.
           - License: MIT; original LICENSE file is preserved in the imported tree.
           EOF
-            printf '%s\n' "- Source branch: $source_branch" "- Source commit: `$source_commit`" "- Destination: `$destination/`" "- Source tracked files: $source_count" "- Imported tracked files: $imported_count"
+            printf '%s\n' "- Source branch: $source_branch" "- Source commit: $source_commit" "- Destination: $destination/" "- Source tracked files: $source_count" "- Imported tracked files: $imported_count"
           } > metadata/imported-sources/mobile-agent.md
           if [[ -f "$marker" ]]; then
             rm "$marker"
