@@ -298,7 +298,8 @@ internal class AgentDashboardActivity : Activity() {
                                     Thread.currentThread().interrupt()
                                     false
                                 }
-                            }
+                            },
+                            isCancelled = { cancellation.get() || Thread.currentThread().isInterrupted }
                         )
                     }
                     runOnUiThread {
