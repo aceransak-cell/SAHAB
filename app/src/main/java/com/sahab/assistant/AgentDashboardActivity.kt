@@ -141,7 +141,8 @@ internal class AgentDashboardActivity : Activity() {
                                 approvalGranted = approved,
                                 freshContextVerified = freshContextVerified
                             )
-                            runOnUiThread {
+                            SahabAgentExecutionStatusStore.record(receipt)
+                            postAgentUiUpdate {
                                 output.text = buildString {
                                     append("الوكيل: ").append(plan.specialist).appendLine()
                                     append("الحالة: ").append(receipt.state).appendLine()
@@ -302,7 +303,9 @@ internal class AgentDashboardActivity : Activity() {
                             isCancelled = { cancellation.get() || Thread.currentThread().isInterrupted }
                         )
                     }
-                    runOnUiThread {
+                    receipt.onSuccess { SahabAgentExecutionStatusStore.record(it) }
+                        .onFailure { SahabAgentExecutionStatusStore.recordSequenceFailure("SEQUENCE_EXECUTION_FAILED") }
+                    postAgentUiUpdate {
                         if (activeSequenceCancellation === cancellation) {
                             activeSequenceCancellation = null
                             activeSequenceDialog = null
@@ -791,6 +794,31 @@ internal class AgentDashboardActivity : Activity() {
         })
         content.addView(Button(this).apply { text = "إغلاق"; setOnClickListener { finish() } })
         setContentView(ScrollView(this).apply { addView(content) })
+        restoreRecentAgentStatuses()
+    }
+
+    private fun postAgentUiUpdate(update: () -> Unit) {
+        runOnUiThread {
+            if (isFinishing || isDestroyed || !::output.isInitialized || !output.isAttachedToWindow) {
+                return@runOnUiThread
+            }
+            update()
+        }
+    }
+
+    private fun restoreRecentAgentStatuses() {
+        val recent = SahabAgentExecutionStatusStore.snapshot().take(5)
+        if (recent.isEmpty()) return
+        output.append("\\n\\nنتائج تنفيذ سابقة (بيانات الحالة فقط):")
+        recent.forEach { entry ->
+            output.append(
+                "\\n• " + entry.kind + ": " + entry.state +
+                    (entry.errorCode?.let { " — " + it } ?: "") +
+                    (entry.stepStates.takeIf { it.isNotEmpty() }?.joinToString(
+                        prefix = "\\n  الخطوات: ", separator = "، "
+                    ) ?: "")
+            )
+        }
     }
 
     private fun shareOutputFile(file: java.io.File?, mimeType: String, title: String) {
