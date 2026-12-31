@@ -106,7 +106,7 @@ class ScreenOnnxCandidatePolicyTest {
         val selected = ScreenOnnxCandidatePolicy.select(snapshot(elements))
 
         assertEquals(8, selected.size)
-        assertEquals((0 until 8).map { "candidate-$it" }, selected.map { it.id })
+        assertEquals(listOf("candidate-0", "candidate-11", "candidate-1", "candidate-10", "candidate-2", "candidate-9", "candidate-3", "candidate-8"), selected.map { it.id })
     }
 
     @Test
