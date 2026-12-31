@@ -62,7 +62,7 @@ internal class SahabAgentTaskQueueStore(context: Context) {
                 try { runCatching { decode(bytes) }.getOrNull() } finally { bytes.fill(0) }
             }
             ?.sortedBy { it.createdAtMillis }
-            ?.take(MAX_RECORDS)
+            ?.take(MAX_ACTIVE_RECORDS + MAX_RETAINED_TERMINAL_RECORDS)
             ?.toList()
             .orEmpty()
 
