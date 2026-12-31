@@ -13,7 +13,17 @@ internal class SahabKnowledgeAgent(context: Context) : SahabAgent {
         kind == SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL
 
     override fun describe(task: SahabAgentTask): SahabAgentResult =
-        if (task.target.isNullOrBlank()) {
+        if (task.upstreamEvidence.isNotEmpty() && task.target.isNullOrBlank()) {
+            SahabAgentResult(
+                id, SahabAgentOutcome.NEEDS_USER_INPUT,
+                "حدد دفتر المعرفة المستهدف قبل حفظ أدلة البحث."
+            )
+        } else if (task.upstreamEvidence.isNotEmpty()) {
+            SahabAgentResult(
+                id, SahabAgentOutcome.NEEDS_USER_INPUT,
+                "سيتم عرض أدلة البحث للتحقق ثم حفظها محلياً بعد موافقتك الصريحة."
+            )
+        } else if (task.target.isNullOrBlank()) {
             SahabAgentResult(
                 id, SahabAgentOutcome.NEEDS_USER_INPUT,
                 "حدد دفتر المعرفة الذي تريد البحث داخله."
@@ -35,6 +45,33 @@ internal class SahabKnowledgeAgent(context: Context) : SahabAgent {
                 id, SahabAgentOutcome.NEEDS_USER_INPUT,
                 "حدد معرف دفتر المعرفة المطلوب."
             )
+        if (task.upstreamEvidence.isNotEmpty()) {
+            val notebook = store.getNotebook(notebookId)
+                ?: return SahabAgentResult(id, SahabAgentOutcome.NEEDS_USER_INPUT, "لم يتم العثور على دفتر المعرفة المحدد.")
+            val saved = task.upstreamEvidence.asSequence()
+                .filter { it.sourceUri?.startsWith("https://", ignoreCase = true) == true }
+                .take(MAX_INGEST_ITEMS)
+                .mapNotNull { item ->
+                    val title = item.description.trim().take(120).ifBlank { "مصدر بحث" }
+                    val body = buildString {
+                        append(item.description.trim().take(MAX_INGEST_CHARS))
+                        item.sourceUri?.let { appendLine().append("المصدر: ").append(it) }
+                    }.take(MAX_INGEST_CHARS)
+                    store.addTextSource(notebook.id, title, body, kind = "agent_research_evidence")
+                }
+                .toList()
+            context.ensureActive()
+            return SahabAgentResult(
+                agentId = id,
+                outcome = if (saved.isEmpty()) SahabAgentOutcome.FAILED else SahabAgentOutcome.COMPLETED,
+                summary = "حُفظت ${saved.size} من أدلة البحث داخل دفتر المعرفة ${notebook.title}.",
+                evidence = saved.map { source ->
+                    SahabAgentEvidence(source.id, observedAtMillis = source.createdAtMillis,
+                        description = source.title)
+                },
+                nextAction = "راجع المصادر المحفوظة داخل دفتر المعرفة."
+            )
+        }
         val notebook = store.getNotebook(notebookId)
             ?: return SahabAgentResult(
                 id, SahabAgentOutcome.NEEDS_USER_INPUT,
@@ -104,6 +141,8 @@ internal class SahabKnowledgeAgent(context: Context) : SahabAgent {
     }
 
     companion object {
+        private const val MAX_INGEST_ITEMS = 20
+        private const val MAX_INGEST_CHARS = 1_500
         private const val MAX_RESULTS = 5
         private const val MAX_EXCERPT_CHARS = 700
         private const val MAX_OCCURRENCES_PER_TERM = 5
