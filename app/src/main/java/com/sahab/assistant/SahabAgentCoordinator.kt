@@ -153,6 +153,10 @@ internal class SahabAgentCoordinator(context: Context) {
     ): SahabAgentRuntimeCore.ExecutionReceipt? {
         val record = queue.get(taskId) ?: return null
         if (record.state != SahabAgentTaskState.QUEUED) return null
+        if (System.currentTimeMillis() >= record.expiresAtMillis) {
+            queue.update(record.copy(state = SahabAgentTaskState.EXPIRED))
+            return null
+        }
         val requiresApproval = SahabAgentOrchestrator.route(record.task)?.requiresUserApproval == true
         if (requiresApproval && !approvalGranted) return null
         if (!requiresApproval && approvalGranted) return null
