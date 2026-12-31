@@ -56,6 +56,27 @@ class SahabAgentOrchestratorTest {
         )
     }
 
+    @Test fun researchEvidenceIngestionIntoKnowledgeRequiresApproval() {
+        val task = SahabAgentTask(
+            SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL,
+            "احفظ في دفتر المعرفة أدلة البحث",
+            target = "notebook-id",
+            upstreamEvidence = listOf(
+                SahabAgentEvidence("source-1", "https://news.example/a", 100L, "Source")
+            )
+        )
+        assertTrue(SahabAgentOrchestrator.route(task)?.requiresUserApproval ?: false)
+    }
+
+    @Test fun ordinaryLocalKnowledgeRetrievalDoesNotRequireWriteApproval() {
+        val task = SahabAgentTask(
+            SahabAgentTaskKind.KNOWLEDGE_RETRIEVAL,
+            "ابحث في دفتر المعرفة",
+            target = "notebook-id"
+        )
+        assertFalse(SahabAgentOrchestrator.route(task)?.requiresUserApproval ?: true)
+    }
+
     @Test fun modelResultNeverAuthorizesAndroidAction() {
         val result = SahabAgentResult(SahabAgentId.DEVICE, SahabAgentOutcome.COMPLETED, "done")
         assertFalse(SahabAgentSafetyBoundary.mayExecuteAndroidAction(result))
