@@ -29,6 +29,8 @@ class SahabDeviceAgentTest {
             SahabCommand.Tap("إرسال"),
             SahabCommand.Tap("حذف الحساب"),
             SahabCommand.Tap("Pay now"),
+            SahabCommand.Tap("Confirm purchase"),
+            SahabCommand.Tap("Share"),
             SahabCommand.LongPress("حذف الرسائل"),
             SahabCommand.Drag("ملف", "سلة المحذوفات")
         )
