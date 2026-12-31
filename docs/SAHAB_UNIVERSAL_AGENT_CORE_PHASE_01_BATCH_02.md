@@ -35,7 +35,7 @@
 - Added `SahabRssResearchAgent`, a real executable adapter over existing `RssResearchAgent` and `ResearchEvidenceLedger`. It accepts an HTTPS RSS/Atom feed URL in `SahabAgentTask.target`, fetches bounded feed data, validates source records and returns source-linked evidence.
 - Added `SahabAgentRuntimeFactory` with the research adapter currently registered as the first executable specialist.
 - Updated the capability catalog to distinguish the executable RSS adapter from other partial specialist capabilities.
-- Added unit-test source for execution success, approval enforcement, fresh-context enforcement, forged prepared-task resistance, expiry after preparation, timeout cancellation and missing RSS URL behavior.
+- Added unit-test source for execution success, approval enforcement, fresh-context enforcement, forged prepared-task resistance, expiry after preparation, timeout cancellation, route anti-forgery, expiry-after-preparation, descriptive-only rejection, factory registration, missing RSS URL behavior and content-draft preconditions.
 
 ## Current execution coverage
 
@@ -58,7 +58,7 @@ The research adapter requires a feed URL in `task.target`. General web search pr
 - The execution engine does not create its own thread pool. The caller owns and must shut down the supplied `ExecutorService`.
 - A timeout interrupts the worker and signals cooperative cancellation. Blocking network calls may still take until their own connect/read timeout or interruption handling completes; timeout is not a guarantee that every underlying socket operation stops instantly.
 - No automatic device action, publishing, file deletion, purchase, or other privileged side effect is authorized by an agent result.
-- The runtime factory currently registers only the RSS research specialist; it does not claim that every catalog agent is executable.
+- The runtime factory registers RSS research and content-draft adapters by default. It registers local knowledge retrieval only when supplied an Android Context. It does not claim that every catalog agent is executable.
 
 ## Verification
 
