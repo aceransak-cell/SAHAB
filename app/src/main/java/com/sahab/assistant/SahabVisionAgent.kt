@@ -61,41 +61,37 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
 
         context.ensureActive()
         val bitmap = captureScreenshot(context)
-        context.ensureActive()
-        val afterGeneration = SahabAccessibilityService.currentInteractionGeneration()
-        if (!SahabVisionAgentPolicy.sameGeneration(beforeGeneration, afterGeneration)) {
-            bitmap?.recycle()
-            return SahabAgentResult(
-                id, SahabAgentOutcome.BLOCKED,
-                "تغيرت الشاشة أثناء الالتقاط؛ أعد الطلب للحصول على لقطة متزامنة وحديثة."
-            )
-        }
+        var bitmapOwnershipTransferred = false
+        try {
+            context.ensureActive()
+            val afterGeneration = SahabAccessibilityService.currentInteractionGeneration()
+            if (!SahabVisionAgentPolicy.sameGeneration(beforeGeneration, afterGeneration)) {
+                return SahabAgentResult(
+                    id, SahabAgentOutcome.BLOCKED,
+                    "تغيرت الشاشة أثناء الالتقاط؛ أعد الطلب للحصول على لقطة متزامنة وحديثة."
+                )
+            }
 
-        var ocr: OcrResult? = null
-        var modelCandidates: List<ScreenVisualCandidate> = emptyList()
-        var modelStatus = "مصنف NAV_001 غير مثبت؛ لم تُجرَ مطابقة بصرية للنموذج."
-        if (bitmap != null) {
-            try {
+            var ocr: OcrResult? = null
+            var modelCandidates: List<ScreenVisualCandidate> = emptyList()
+            var modelStatus = "مصنف NAV_001 غير مثبت؛ لم تُجرَ مطابقة بصرية للنموذج."
+            if (bitmap != null) {
                 context.ensureActive()
                 if (ScreenOnnxUiClassifier.isModelInstalled(appContext)) {
                     val classification = ScreenOnnxUiClassifier.classify(appContext, bitmap, snapshot)
                     modelCandidates = classification.candidates
                     modelStatus = if (classification.available) {
-                        "مصنف NAV_001 المحلي متاح؛ المرشحات: \${modelCandidates.size}."
+                        "مصنف NAV_001 المحلي متاح؛ المرشحات: ${modelCandidates.size}."
                     } else {
                         classification.failureMessage ?: "تعذر تشغيل مصنف NAV_001."
                     }
                 }
                 context.ensureActive()
+                bitmapOwnershipTransferred = true
                 ocr = recognizeWithBoundedWait(bitmap, context)
-            } finally {
-                // OCR owns the bitmap until its asynchronous callback completes.
-                // recognizeWithBoundedWait arranges deferred release on timeout.
-                if (ocr == null) Unit
             }
-        }
 
-        context.ensureActive()
+            context.ensureActive()
         val geometry = ScreenImageGeometry(
             imageWidth = bitmap?.width ?: snapshot.screenWidth,
             imageHeight = bitmap?.height ?: snapshot.screenHeight,
@@ -122,8 +118,8 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
                 when {
                     bitmap == null -> "غير متاح على هذا الجهاز أو تعذر التقاط الشاشة."
                     ocr == null -> "لم تكتمل عملية OCR ضمن المهلة."
-                    ocr.failureMessage != null -> "تعذر: \${ocr.failureMessage.take(240)}"
-                    else -> "ثقة متوسطة \${ocr.meanConfidence}%."
+                    ocr.failureMessage != null -> "تعذر: ${ocr.failureMessage.take(240)}"
+                    else -> "ثقة متوسطة ${ocr.meanConfidence}%."
                 }
             ).append("\n\n")
             if (ocrText.isNotBlank()) {
@@ -133,19 +129,22 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
             if (snapshot.truncated) append("\n\nتنبيه: خريطة العناصر بلغت حد الالتقاط.")
         }.take(MAX_RESULT_CHARS)
 
-        return SahabAgentResult(
-            agentId = id,
-            outcome = SahabAgentOutcome.COMPLETED,
-            summary = summary,
-            evidence = listOf(
-                SahabAgentEvidence(
-                    sourceId = "live-screen-\${snapshot.capturedAtMillis}",
-                    observedAtMillis = snapshot.capturedAtMillis,
-                    description = "ملاحظة مؤقتة من الشاشة الأمامية للحزمة \${snapshot.packageName}؛ لا تحتوي على رابط خارجي."
-                )
-            ),
-            nextAction = "يمكنك طلب شرح عنصر محدد أو قراءة النص الظاهر. لا تُنفّذ الأفعال اعتماداً على هذا التحليل وحده."
-        )
+            return SahabAgentResult(
+                agentId = id,
+                outcome = SahabAgentOutcome.COMPLETED,
+                summary = summary,
+                evidence = listOf(
+                    SahabAgentEvidence(
+                        sourceId = "live-screen-${snapshot.capturedAtMillis}",
+                        observedAtMillis = snapshot.capturedAtMillis,
+                        description = "ملاحظة مؤقتة من الشاشة الأمامية للحزمة ${snapshot.packageName}؛ لا تحتوي على رابط خارجي."
+                    )
+                ),
+                nextAction = "يمكنك طلب شرح عنصر محدد أو قراءة النص الظاهر. لا تُنفّذ الأفعال اعتماداً على هذا التحليل وحده."
+            )
+        } finally {
+            if (!bitmapOwnershipTransferred && bitmap != null && !bitmap.isRecycled) bitmap.recycle()
+        }
     }
 
     private fun captureScreenshot(context: SahabAgentExecutionContext): Bitmap? {
@@ -160,7 +159,15 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
             }
         }
         if (!accepted) return null
-        val completed = await(latch, CAPTURE_TIMEOUT_MS, context)
+        val completed = try {
+            await(latch, CAPTURE_TIMEOUT_MS, context)
+        } catch (error: Exception) {
+            synchronized(lock) {
+                waitExpired = true
+                result.getAndSet(null)?.recycle()
+            }
+            throw error
+        }
         if (!completed) {
             synchronized(lock) {
                 waitExpired = true
@@ -180,15 +187,28 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
         val lock = Any()
         var callbackCompleted = false
         var releaseRequested = false
-        ScreenOcrEngine.recognize(appContext, bitmap) { value ->
-            synchronized(lock) {
-                result.set(value)
-                callbackCompleted = true
-                if (releaseRequested && !bitmap.isRecycled) bitmap.recycle()
-                latch.countDown()
+        try {
+            ScreenOcrEngine.recognize(appContext, bitmap) { value ->
+                synchronized(lock) {
+                    result.set(value)
+                    callbackCompleted = true
+                    if (releaseRequested && !bitmap.isRecycled) bitmap.recycle()
+                    latch.countDown()
+                }
             }
+        } catch (error: Exception) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            throw error
         }
-        val completed = await(latch, OCR_TIMEOUT_MS, context)
+        val completed = try {
+            await(latch, OCR_TIMEOUT_MS, context)
+        } catch (error: Exception) {
+            synchronized(lock) {
+                releaseRequested = true
+                if (callbackCompleted && !bitmap.isRecycled) bitmap.recycle()
+            }
+            throw error
+        }
         synchronized(lock) {
             releaseRequested = true
             if (callbackCompleted && !bitmap.isRecycled) bitmap.recycle()
