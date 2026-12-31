@@ -41,6 +41,29 @@ internal object ResearchEvidenceLedger {
         return Brief(cleanTopic, nowMillis, sources)
     }
 
+    /** Converts typed upstream agent evidence into the same validated source ledger. */
+    fun fromAgentEvidence(
+        topic: String,
+        evidence: List<SahabAgentEvidence>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Brief {
+        val sources = evidence.mapNotNull { item ->
+            val uri = safeHttps(item.sourceUri ?: return@mapNotNull null) ?: return@mapNotNull null
+            val title = item.description.trim().take(300)
+            if (title.isBlank()) return@mapNotNull null
+            SourceRecord(
+                id = digest(uri),
+                title = title,
+                uri = uri,
+                publisher = runCatching { URI(uri).host.orEmpty() }.getOrDefault(""),
+                publishedAt = null,
+                capturedAtMillis = item.observedAtMillis.coerceAtMost(nowMillis),
+                excerpt = item.description.trim().take(1_200)
+            )
+        }.distinctBy { it.uri }.take(30)
+        return Brief(topic.trim().take(240), nowMillis, sources)
+    }
+
     fun validate(brief: Brief): Boolean =
         brief.topic.isNotBlank() && brief.sources.size <= 30 &&
             brief.sources.all { source ->
