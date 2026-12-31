@@ -3,9 +3,9 @@ package com.sahab.assistant
 /**
  * Combines model regions, OCR word geometry and the live accessibility snapshot.
  *
- * OCR is attached to an Accessibility element only after text, geometry and
- * owning application-window identity agree. Visual/OCR-only evidence never
- * becomes an actionable target.
+ * The fusion layer preserves provenance and never upgrades a visual/OCR-only region
+ * into an actionable target. Accessibility identity is attached only after geometric
+ * overlap with a fresh, visible node has been established.
  */
 internal object ScreenPerceptionFusion {
     private const val MAX_REGIONS = 500
@@ -21,17 +21,8 @@ internal object ScreenPerceptionFusion {
     ): List<ScreenPerceptionRegion> {
         if (!geometry.isValid) return emptyList()
 
-        val trustedWindowIds = snapshot.windows.asSequence()
-            .filter {
-                it.id >= 0 && it.packageName == snapshot.packageName &&
-                    (it.active || it.focused)
-            }
-            .map { it.id }
-            .toSet()
-
         val accessibility = snapshot.elements.asSequence()
             .filter { it.visible && it.bounds.isValid }
-            .filter { snapshot.windows.isEmpty() || it.windowId in trustedWindowIds }
             .mapNotNull { element ->
                 val normalized = geometry.toNormalized(element.bounds) ?: return@mapNotNull null
                 AccessibilityEvidence(element, normalized)
@@ -39,8 +30,7 @@ internal object ScreenPerceptionFusion {
             .toList()
 
         val ocrImage = ocr?.takeIf {
-            it.failureMessage == null && it.imageWidth == geometry.imageWidth &&
-                it.imageHeight == geometry.imageHeight
+            it.failureMessage == null && it.imageWidth > 0 && it.imageHeight > 0
         }
         val ocrLines = ocrImage?.let { source ->
             OcrLineGrouper.group(source.words).mapNotNull { line ->
@@ -52,18 +42,8 @@ internal object ScreenPerceptionFusion {
                     line.bounds.bottom.toFloat() / source.imageHeight
                 ).clamp() ?: return@mapNotNull null
                 OcrEvidence(line, normalized)
-            }.take(MAX_REGIONS)
+            }
         }.orEmpty()
-
-        val ocrAccessibilityMatches = ocrLines.mapIndexedNotNull { index, item ->
-            val match = OcrAccessibilityEvidenceMatcher.match(
-                line = item.line,
-                lineBounds = item.bounds,
-                snapshot = snapshot,
-                geometry = geometry
-            ) ?: return@mapIndexedNotNull null
-            index to match
-        }.toMap()
 
         val usedAccessibilityIds = mutableSetOf<String>()
         val usedOcrIndices = mutableSetOf<Int>()
@@ -84,13 +64,6 @@ internal object ScreenPerceptionFusion {
 
                 val ocrMatch = ocrLines.mapIndexedNotNull { index, line ->
                     if (index in usedOcrIndices) return@mapIndexedNotNull null
-                    val accessibilityMatch = ocrAccessibilityMatches[index]
-                    if (accessibleMatch != null &&
-                        accessibilityMatch?.elementId != accessibleMatch.element.id
-                    ) return@mapIndexedNotNull null
-                    if (accessibleMatch == null && accessibilityMatch != null) {
-                        return@mapIndexedNotNull null
-                    }
                     val coverage = overlapCoverage(candidate.bounds, line.bounds)
                     if (coverage >= MIN_OCR_OVERLAP) index to (line to coverage) else null
                 }.maxByOrNull { it.second.second }
@@ -130,24 +103,13 @@ internal object ScreenPerceptionFusion {
 
         accessibility.forEach { item ->
             if (item.element.id in usedAccessibilityIds || regions.size >= MAX_REGIONS) return@forEach
-            val matchedOcr = ocrAccessibilityMatches.entries
-                .asSequence()
-                .filter { it.value.elementId == item.element.id && it.key !in usedOcrIndices }
-                .maxByOrNull { it.value.score }
-            val evidence = linkedSetOf(ScreenPerceptionSource.ACCESSIBILITY)
-            val ocrLine = matchedOcr?.let { match ->
-                usedOcrIndices.add(match.key)
-                evidence.add(ScreenPerceptionSource.OCR)
-                ocrLines[match.key].line.text
-            }
-            val label = bestLabel(item.element).ifBlank { ocrLine.orEmpty() }
             regions.add(
                 ScreenPerceptionRegion(
                     bounds = item.bounds,
                     role = roleFrom(item.element.role + " " + item.element.className),
-                    caption = label.take(512),
+                    caption = bestLabel(item.element).take(512),
                     confidence = 1f,
-                    evidence = evidence,
+                    evidence = setOf(ScreenPerceptionSource.ACCESSIBILITY),
                     accessibilityElementId = item.element.id,
                     accessibilityActionable = item.element.actionable
                 )
@@ -156,13 +118,8 @@ internal object ScreenPerceptionFusion {
 
         ocrLines.forEachIndexed { index, item ->
             if (index in usedOcrIndices || regions.size >= MAX_REGIONS) return@forEachIndexed
-            val matchedElementId = ocrAccessibilityMatches[index]?.elementId
             val alreadyRepresented = regions.any {
-                if (matchedElementId != null) {
-                    it.accessibilityElementId == matchedElementId
-                } else {
-                    overlapCoverage(it.bounds, item.bounds) >= MIN_OCR_OVERLAP
-                }
+                overlapCoverage(it.bounds, item.bounds) >= MIN_OCR_OVERLAP
             }
             if (!alreadyRepresented) {
                 regions.add(
