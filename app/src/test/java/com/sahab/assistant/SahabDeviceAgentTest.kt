@@ -4,6 +4,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SahabDeviceAgentTest {
+    @Test fun deviceAgentOwnsOnlyDeviceTaskKind() {
+        val agent = SahabDeviceAgent()
+        assertTrue(agent.supports(SahabAgentTaskKind.DEVICE_TASK))
+        assertFalse(agent.supports(SahabAgentTaskKind.SCREEN_UNDERSTANDING))
+        assertFalse(agent.supports(SahabAgentTaskKind.WEB_RESEARCH))
+    }
+
+    @Test fun approvalDescriptionNamesTheSpecificTargetAndScrollDirection() {
+        assertTrue(
+            SahabDeviceAgentPolicy.actionLabel(SahabCommand.Tap("الإعدادات"))
+                .contains("الإعدادات")
+        )
+        assertTrue(
+            SahabDeviceAgentPolicy.actionLabel(
+                SahabCommand.Scroll(SahabCommand.Direction.DOWN, 2)
+            ).contains("DOWN")
+        )
+    }
+
     @Test fun onlyExplicitRuleBasedAccessibilityActionsAreAccepted() {
         val accepted = listOf(
             SahabCommand.Tap("الإعدادات"),
