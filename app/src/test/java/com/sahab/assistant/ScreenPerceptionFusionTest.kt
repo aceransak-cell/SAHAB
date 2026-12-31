@@ -223,6 +223,39 @@ class ScreenPerceptionFusionTest {
     }
 
     @Test
+    fun preservesAdditionalOcrLinesInsideOneAccessibilityContainer() {
+        val target = element(
+            "node-1",
+            ScreenElementBounds(10, 10, 70, 65),
+            label = "Continue More",
+            windowId = 7
+        )
+        val current = snapshot(
+            listOf(target),
+            listOf(ScreenWindowDescriptor(7, 1, 2, true, true, "example.app", "Main", 1, false))
+        )
+        val ocr = OcrResult(
+            text = "Continue\\nMore",
+            words = listOf(
+                OcrWord("Continue", OcrBounds(20, 20, 60, 35), 92f),
+                OcrWord("More", OcrBounds(20, 40, 60, 55), 92f)
+            ),
+            meanConfidence = 92,
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        val regions = ScreenPerceptionFusion.fuse(current, ocr, emptyList(), geometry)
+
+        assertTrue(regions.any { it.accessibilityElementId == "node-1" })
+        assertTrue(regions.any {
+            it.accessibilityElementId == null &&
+                it.caption == "More" &&
+                it.evidence == setOf(ScreenPerceptionSource.OCR)
+        })
+    }
+
+    @Test
     fun unmatchedVisualRegionRemainsNonActionable() {
         val visual = ScreenVisualCandidate(
             id = "visual-only",
