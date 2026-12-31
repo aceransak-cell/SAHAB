@@ -25,15 +25,18 @@ internal class SahabContentDraftAgent : SahabAgent {
         context: SahabAgentExecutionContext
     ): SahabAgentResult {
         context.ensureActive()
-        val feedUrl = task.target?.trim()?.takeIf { it.isNotBlank() }
-            ?: return SahabAgentResult(
-                id, SahabAgentOutcome.NEEDS_USER_INPUT,
-                "أرسل رابط RSS أو Atom بصيغة HTTPS لإنشاء مسودة موثقة."
-            )
-
-        val feed = RssResearchAgent.fetch(feedUrl)
-        context.ensureActive()
-        val brief = ResearchEvidenceLedger.fromRss(task.objective, feed)
+        val brief = if (task.upstreamEvidence.isNotEmpty()) {
+            ResearchEvidenceLedger.fromAgentEvidence(task.objective, task.upstreamEvidence)
+        } else {
+            val feedUrl = task.target?.trim()?.takeIf { it.isNotBlank() }
+                ?: return SahabAgentResult(
+                    id, SahabAgentOutcome.NEEDS_USER_INPUT,
+                    "أرسل رابط RSS أو مرر أدلة موثقة من وكيل البحث لإنشاء مسودة."
+                )
+            val feed = RssResearchAgent.fetch(feedUrl)
+            context.ensureActive()
+            ResearchEvidenceLedger.fromRss(task.objective, feed)
+        }
         if (!ResearchEvidenceLedger.validate(brief) || brief.sources.isEmpty()) {
             return SahabAgentResult(
                 id, SahabAgentOutcome.FAILED,
