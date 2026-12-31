@@ -16,6 +16,21 @@ class ResearchEvidenceLedgerTest {
         assertEquals("Verified excerpt A", brief.sources.single().excerpt)
     }
 
+    @Test fun typedAgentEvidenceIsRevalidatedBeforeContentDrafting() {
+        val evidence = listOf(
+            SahabAgentEvidence("ignored-id", "https://news.example/a", 100L, "Source title — Source-backed excerpt."),
+            SahabAgentEvidence("unsafe", "http://news.example/b", 100L, "Unsafe source must be rejected."),
+            SahabAgentEvidence("missing-url", null, 100L, "No URL must be rejected.")
+        )
+        val brief = ResearchEvidenceLedger.fromAgentEvidence("Topic", evidence, 200L)
+        assertEquals(1, brief.sources.size)
+        assertTrue(ResearchEvidenceLedger.validate(brief))
+        val draft = SourceGroundedScriptAgent.draft(brief)
+        assertNotNull(draft)
+        assertEquals("https://news.example/a", draft!!.scenes.single().sourceUrls.single())
+        assertTrue(draft.scenes.single().narration.contains("Source-backed excerpt"))
+    }
+
     @Test fun invalidBriefCannotProduceScript() {
         val brief = ResearchEvidenceLedger.Brief("Topic", 100L, emptyList())
         assertNull(SourceGroundedScriptAgent.draft(brief))
