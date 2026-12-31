@@ -186,6 +186,7 @@ internal class SahabDeviceAgent : SahabAgent {
 
         val dispatch = Runnable {
             try {
+                context.ensureActive()
                 when (command) {
                     is SahabCommand.Tap -> SahabAccessibilityService.clickScreenElementVerifiedResult(
                         target = command.target,
