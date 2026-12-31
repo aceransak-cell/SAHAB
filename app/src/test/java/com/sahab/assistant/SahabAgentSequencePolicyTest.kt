@@ -225,3 +225,76 @@ class SahabDeviceSequenceRunnerTest {
         assertNull(result.stopReason)
     }
 }
+
+
+class SahabDeviceSequencePlannerTest {
+    @Test fun cancellationBeforePlanningReturnsNoPlans() {
+        var prepared = 0
+        val result = SahabDeviceSequencePlanner.prepareAll(
+            inputs = listOf("one", "two"),
+            isCancelled = { true }
+        ) { input, _, _ ->
+            prepared++
+            SahabDeviceSequencePlanner.StepPlan.Ready(input)
+        }
+        assertTrue(result.plans.isEmpty())
+        assertEquals(0, prepared)
+        assertEquals(1, result.stoppedAtStep)
+        assertEquals("SEQUENCE_CANCELLED_DURING_PLANNING", result.stopReason)
+    }
+
+    @Test fun cancellationDuringPlanningDiscardsPartialPlansAndStops() {
+        var cancelled = false
+        val prepared = mutableListOf<String>()
+        val result = SahabDeviceSequencePlanner.prepareAll(
+            inputs = listOf("one", "two", "three"),
+            isCancelled = { cancelled }
+        ) { input, _, _ ->
+            prepared += input
+            if (input == "two") cancelled = true
+            SahabDeviceSequencePlanner.StepPlan.Ready(input)
+        }
+        assertEquals(listOf("one", "two"), prepared)
+        assertTrue(result.plans.isEmpty())
+        assertEquals(2, result.stoppedAtStep)
+        assertEquals("SEQUENCE_CANCELLED_DURING_PLANNING", result.stopReason)
+    }
+
+    @Test fun planningRejectionDiscardsEarlierPlans() {
+        val result = SahabDeviceSequencePlanner.prepareAll(
+            inputs = listOf("one", "bad", "three")
+        ) { input, _, _ ->
+            if (input == "bad") SahabDeviceSequencePlanner.StepPlan.Rejected("invalid")
+            else SahabDeviceSequencePlanner.StepPlan.Ready(input)
+        }
+        assertTrue(result.plans.isEmpty())
+        assertEquals(2, result.stoppedAtStep)
+        assertEquals("STEP_2_PLAN_REJECTED: invalid", result.stopReason)
+    }
+
+    @Test fun planningExceptionFailsClosedWithoutPartialPlans() {
+        val result = SahabDeviceSequencePlanner.prepareAll(
+            inputs = listOf("one", "two")
+        ) { input, _, _ ->
+            if (input == "two") throw IllegalStateException("planner failed")
+            SahabDeviceSequencePlanner.StepPlan.Ready(input)
+        }
+        assertTrue(result.plans.isEmpty())
+        assertEquals(2, result.stoppedAtStep)
+        assertEquals("STEP_PLAN_EXCEPTION", result.stopReason)
+    }
+
+    @Test fun cancellationProbeExceptionFailsClosed() {
+        var prepared = 0
+        val result = SahabDeviceSequencePlanner.prepareAll(
+            inputs = listOf("one"),
+            isCancelled = { throw IllegalStateException("lifecycle unavailable") }
+        ) { input, _, _ ->
+            prepared++
+            SahabDeviceSequencePlanner.StepPlan.Ready(input)
+        }
+        assertEquals(0, prepared)
+        assertTrue(result.plans.isEmpty())
+        assertEquals("SEQUENCE_CANCELLED_DURING_PLANNING", result.stopReason)
+    }
+}
