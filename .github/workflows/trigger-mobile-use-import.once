@@ -1,2 +1,2 @@
 Execute the pinned MobileUse snapshot import exactly once; remove this marker after completion.
-Retry after correcting import-scope validation.
+Retry after validating the already-copied destination.
