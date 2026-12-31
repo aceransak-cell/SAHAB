@@ -812,8 +812,9 @@ internal class AgentDashboardActivity : Activity() {
         content.addView(Button(this).apply { text = "إغلاق"; setOnClickListener { finish() } })
         setContentView(ScrollView(this).apply { addView(content) })
         renderAgentStatuses(SahabAgentExecutionStatusStore.snapshot())
+        val coordinator = agentCoordinator
         worker.execute {
-            agentCoordinator.recoverInterruptedQueueTasks()
+            coordinator.recoverInterruptedQueueTasks()
         }
     }
 
