@@ -25,7 +25,7 @@ Harden the final OCR-to-Accessibility mapping boundary. The current mapper keys 
 ## Design
 Add pure Kotlin `OcrClickableTargetPolicy.selectContainingCenter(candidates, x, y)`. It accepts at most 400 candidates, filters blank identity, invalid bounds, invisible/disabled/password targets, and candidates not containing the point. It chooses the smallest containing rectangle only if exactly one candidate has that area. Conflicting duplicate identities or equal-area ambiguity return null.
 
-The Android mapper assigns each node a root-to-child-index path during traversal. It validates display width/height and density, rejects OCR mean confidence outside 35..100 and line confidence outside finite 72..100, computes centers using overflow-safe arithmetic, and rejects centers outside the display. If traversal exceeds the candidate cap, resolution fails closed. Buckets are keyed by node path; final live-node package/visibility/enabled/password/bounds checks remain in place.
+The Android mapper assigns each node a root-to-child-index path during traversal. It validates display width/height and density, rejects OCR mean confidence outside 35..100 and line confidence outside finite 72..100, computes centers using overflow-safe arithmetic, and rejects centers outside the display. Traversal is bounded to 400 clickable nodes, 2,000 visited nodes, and depth 30; exceeding any limit fails closed. Buckets are keyed by node path; final live-node package/visibility/enabled/password/bounds checks remain in place.
 
 ## Constraints
 - Kotlin 2.0.21 and Android APIs already used by SAHAB.
