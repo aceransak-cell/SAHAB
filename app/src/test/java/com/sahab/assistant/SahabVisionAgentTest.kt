@@ -13,6 +13,17 @@ class SahabVisionAgentTest {
         )
     }
 
+    @Test fun externalImageRequestsRemainDistinctFromLiveScreenRequests() {
+        assertEquals(
+            SahabAgentTaskKind.IMAGE_UNDERSTANDING,
+            SahabAgentOrchestrator.classify("حلل الصورة")
+        )
+        assertEquals(
+            SahabAgentTaskKind.SCREEN_UNDERSTANDING,
+            SahabAgentOrchestrator.classify("اقرأ الشاشة الحالية")
+        )
+    }
+
     @Test fun optionalPackageTargetMustMatchForegroundPackage() {
         assertTrue(SahabVisionAgentPolicy.targetMatches(null, "com.example.app"))
         assertTrue(SahabVisionAgentPolicy.targetMatches("", "com.example.app"))
