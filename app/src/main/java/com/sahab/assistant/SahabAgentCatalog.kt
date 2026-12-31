@@ -7,7 +7,7 @@ internal object SahabAgentCatalog {
             "تصنيف الهدف وتوجيه المهمة إلى الوكيل المختص.", SahabAgentCapability.State.AVAILABLE,
             listOf("SahabBrain", "SahabTaskPlanner", "SahabAgentCoordinator", "SahabAgentRuntimeCore", "SahabAgentWorkflowEngine", "SahabAgentTaskQueueStore", "VoiceInputRouter")),
         SahabAgentCapability(SahabAgentId.DEVICE, "وكيل الهاتف",
-            "تنفيذ أمر Accessibility واحد بعد موافقة صريحة، مع فحص الهدف والتحقق من النتيجة؛ فتح التطبيقات والكتابة والإرسال وسلاسل الأوامر ليست ضمن هذا الوكيل بعد.", SahabAgentCapability.State.PARTIAL,
+            "تنفيذ إجراء Accessibility واحد أو فتح تطبيق مثبت بالاسم بعد موافقة صريحة؛ يتحقق من هوية السياق وظهور التطبيق في المقدمة، ويرفض المطابقة الملتبسة ولا يفتح المتصفح بديلاً.", SahabAgentCapability.State.PARTIAL,
             listOf("SahabDeviceAgent", "VoiceCommandParser", "SahabAccessibilityService", "AccessibilityInteractionController", "AccessibilityActionVerifier", "VoiceTaskActionVerifier")),
         SahabAgentCapability(SahabAgentId.RESEARCH, "وكيل البحث",
             "البحث الموثق وRSS وقراءة صفحات الويب.", SahabAgentCapability.State.PARTIAL,
