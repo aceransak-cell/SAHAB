@@ -135,6 +135,8 @@ These are valuable for design comparison and controlled evaluation, not librarie
 4. Keep photo/object labels separate from UI-action labels. A recognized object must never become an Android tap target.
 5. Keep every model as a versioned optional asset with license, SHA-256, byte length, runtime, ABI and memory metadata.
 
+**Implementation status (Phase 01 / Batch 06):** the live foreground-screen path now has an executable read-only agent composed from the existing Accessibility snapshot, Android screenshot API, fused OCR, and optional NAV_001 ONNX candidate classifier. This is screen understanding only; general gallery-photo/object understanding remains a separate pending capability. See `docs/SAHAB_UNIVERSAL_AGENT_CORE_PHASE_01_BATCH_06.md`.
+
 ### Phase 2 — Reading and research
 1. Compare the current article extractor with Mozilla Readability on Arabic and English pages.
 2. Add source-grounded RSS and web-source adapters without trusting model-created citations.
