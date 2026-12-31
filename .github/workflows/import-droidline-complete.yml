@@ -2,6 +2,9 @@ name: Import Droidline into SAHAB
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/trigger-droidline-import.once'
 
 concurrency:
   group: sahab-droidline-import
