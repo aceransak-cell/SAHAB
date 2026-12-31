@@ -34,7 +34,13 @@ jobs:
           set -Eeuo pipefail
           test "$(git branch --show-current)" = "main"
           test -z "$(git status --porcelain)"
-          test ! -e third_party/mobile-use
+          if [[ -e third_party/mobile-use ]]; then
+            test -f metadata/imported-sources/mobile-use.md
+            grep -Fq "f3e6cd29cb4d7a77369ecc689e294d687810fe92" metadata/imported-sources/mobile-use.md
+            git diff --quiet -- third_party/mobile-use metadata/imported-sources/mobile-use.md
+          else
+            test ! -e metadata/imported-sources/mobile-use.md
+          fi
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
             test -f .github/workflows/trigger-mobile-use-import.once
           fi
@@ -91,9 +97,14 @@ jobs:
         run: |
           set -Eeuo pipefail
           source_dir="$RUNNER_TEMP/mobile-use"
-          mkdir -p third_party
-          test ! -e third_party/mobile-use
+          mkdir -p third_party/mobile-use
           rsync -a --exclude='.git' "$source_dir/" third_party/mobile-use/
+
+          # Diagnose ignore rules, but preserve and force-add the upstream snapshot verbatim.
+          echo "=== Ignore rules affecting vendored source ==="
+          while IFS= read -r -d '' path; do
+            git check-ignore -v --no-index "$path" || true
+          done < <(find third_party/mobile-use -type f -print0)
 
           # The import is flattened: nested repositories become ordinary files.
           test -f third_party/mobile-use/.gitmodules
@@ -179,7 +190,13 @@ jobs:
             git rm -- "$marker"
           fi
 
-          git add -- third_party/mobile-use metadata/imported-sources/mobile-use.md
+          git add -f -- third_party/mobile-use
+          git add -- metadata/imported-sources/mobile-use.md
+          staged_file_count="$(git ls-files third_party/mobile-use | wc -l | tr -d ' ')"
+          imported_file_count="$(find third_party/mobile-use -type d -name .git -prune -o -type f ! -name .git -print | wc -l | tr -d ' ')"
+          echo "Staged regular files: $staged_file_count"
+          echo "Imported regular files: $imported_file_count"
+          test "$staged_file_count" = "$imported_file_count"
           git diff --cached --check -- metadata/imported-sources/mobile-use.md
           git diff --cached --stat
 
@@ -199,5 +216,8 @@ jobs:
           test -d third_party/mobile-use/third_party/android_env
           test -d third_party/mobile-use/third_party/android_lab
           test -d third_party/mobile-use/third_party/android_world
+          remote_file_count="$(git ls-tree -r --name-only origin/main -- third_party/mobile-use | wc -l | tr -d ' ')"
+          test "$remote_file_count" = "1023"
+          test ! -e .github/workflows/trigger-mobile-use-import.once
           echo "Verified pushed commit: $remote_head"
-          echo "Verified imported file count: $(find third_party/mobile-use -type f ! -name .git | wc -l | tr -d ' ')"
+          echo "Verified committed source files: $remote_file_count"
