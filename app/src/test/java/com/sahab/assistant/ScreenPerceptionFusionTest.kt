@@ -256,6 +256,27 @@ class ScreenPerceptionFusionTest {
     }
 
     @Test
+    fun rejectsNonFiniteConfidenceAndOutOfFrameOcrGeometry() {
+        val ocr = OcrResult(
+            text = "Unsafe",
+            words = listOf(
+                OcrWord("NaN", OcrBounds(20, 20, 60, 35), Float.NaN),
+                OcrWord("Outside", OcrBounds(-5, 20, 60, 35), 92f),
+                OcrWord("Beyond", OcrBounds(20, 20, 105, 35), 92f)
+            ),
+            meanConfidence = 92,
+            imageWidth = 100,
+            imageHeight = 100
+        )
+
+        val regions = ScreenPerceptionFusion.fuse(
+            snapshot(emptyList()), ocr, emptyList(), geometry
+        )
+
+        assertTrue(regions.isEmpty())
+    }
+
+    @Test
     fun unmatchedVisualRegionRemainsNonActionable() {
         val visual = ScreenVisualCandidate(
             id = "visual-only",
