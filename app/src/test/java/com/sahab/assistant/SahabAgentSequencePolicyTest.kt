@@ -53,3 +53,87 @@ class SahabAgentSequencePolicyTest {
         assertEquals(listOf("ارجع للخلف", "افتح تطبيق الإعدادات"), result.requests)
     }
 }
+
+
+class SahabDeviceSequenceRunnerTest {
+    private data class Step(
+        val approvalRequired: Boolean = true,
+        val freshRequired: Boolean = true
+    )
+    private data class Receipt(val successful: Boolean, val error: String? = null)
+
+    private val steps = listOf(Step(), Step(), Step())
+
+    private fun run(
+        approve: (Int) -> Boolean = { true },
+        fresh: (Int) -> Boolean = { true },
+        execute: (Int) -> Receipt = { Receipt(true) }
+    ) = SahabDeviceSequenceRunner.run(
+        steps = steps,
+        requiresApproval = { it.approvalRequired },
+        requiresFreshContext = { it.freshRequired },
+        approve = { index, _, _ -> approve(index) },
+        verifyFreshContext = { index, _, _ -> fresh(index) },
+        execute = { _, _ -> execute(executed.size + 1) },
+        isSuccessful = { it.successful },
+        failureReason = { it.error }
+    )
+
+    private val executed = mutableListOf<Int>()
+
+    @Test fun approvalDeclinePreventsCurrentAndLaterDispatch() {
+        executed.clear()
+        val result = run(approve = { it != 2 })
+        assertEquals(listOf(Receipt(true)), result.receipts)
+        assertEquals(listOf(1), executed)
+        assertEquals(2, result.stoppedAtStep)
+        assertEquals("STEP_APPROVAL_DECLINED", result.stopReason)
+    }
+
+    @Test fun freshContextFailurePreventsDispatchAndLaterSteps() {
+        executed.clear()
+        val result = run(fresh = { it != 2 })
+        assertEquals(listOf(Receipt(true)), result.receipts)
+        assertEquals(listOf(1), executed)
+        assertEquals(2, result.stoppedAtStep)
+        assertEquals("STEP_FRESH_CONTEXT_NOT_VERIFIED", result.stopReason)
+    }
+
+    @Test fun nonSuccessfulReceiptStopsSequence() {
+        executed.clear()
+        val result = run(execute = {
+            if (it == 2) Receipt(false, "AMBIGUOUS_POSTCONDITION") else Receipt(true)
+        })
+        assertEquals(2, result.receipts.size)
+        assertEquals(listOf(1, 2), executed)
+        assertEquals(2, result.stoppedAtStep)
+        assertEquals("AMBIGUOUS_POSTCONDITION", result.stopReason)
+    }
+
+    @Test fun callbackExceptionsFailClosed() {
+        executed.clear()
+        val result = SahabDeviceSequenceRunner.run(
+            steps = steps,
+            requiresApproval = { it.approvalRequired },
+            requiresFreshContext = { it.freshRequired },
+            approve = { _, _, _ -> throw IllegalStateException("approval callback failed") },
+            verifyFreshContext = { _, _, _ -> true },
+            execute = { _, _ -> executed += 1; Receipt(true) },
+            isSuccessful = { it.successful },
+            failureReason = { it.error }
+        )
+        assertTrue(result.receipts.isEmpty())
+        assertTrue(executed.isEmpty())
+        assertEquals(1, result.stoppedAtStep)
+        assertEquals("STEP_APPROVAL_DECLINED", result.stopReason)
+    }
+
+    @Test fun successfulSequenceExecutesEveryStepInOrder() {
+        executed.clear()
+        val result = run()
+        assertEquals(3, result.receipts.size)
+        assertEquals(listOf(1, 2, 3), executed)
+        assertNull(result.stoppedAtStep)
+        assertNull(result.stopReason)
+    }
+}
