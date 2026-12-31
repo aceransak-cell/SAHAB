@@ -190,3 +190,161 @@ A mathematical capability is not complete merely because an equation or algorith
 5. An independent safety/authorization boundary where actions are involved.
 6. Reproducible evaluation with suitable baselines and disclosed limitations.
 7. Updated documentation and verification status.
+
+## Advanced mathematical specification — 10/10 target standard
+
+This section raises the skill from a broad capability map to a rigorous mathematical engineering standard. It is a target specification, not a claim that SAHAB already implements or validates every method below. A domain is considered mature only when its model, assumptions, derivations, implementation, and empirical evidence are all reviewable.
+
+### A. Mathematical foundations and proof discipline
+
+For every non-trivial mathematical component:
+
+- Define the objects, domains, codomains, units, parameter ranges, and admissible inputs before defining an algorithm.
+- State assumptions explicitly and distinguish axioms, environmental assumptions, empirical estimates, and implementation approximations.
+- State the proposition or property being relied upon. Supply a proof, a proof sketch with clearly bounded scope, or an executable proof obligation appropriate to the risk.
+- Identify counterexamples and boundary cases; do not generalize a result beyond its hypotheses.
+- Distinguish soundness (no invalid result is accepted under stated assumptions), completeness (all valid cases in scope are found), and termination. Do not claim all three without evidence.
+- For randomized algorithms, state the probability space, source of randomness, success/failure probability, and reproducibility strategy.
+- For learned models, distinguish statistical generalization evidence from mathematical guarantees; empirical accuracy is not a proof of correctness.
+
+Use the lightest rigorous method that fits the risk: algebraic derivation, invariant proof, interval bound, property-based testing, model checking, theorem prover, or independent differential oracle. Avoid decorative formalism.
+
+### B. Core mathematical disciplines to cover
+
+1. **Real analysis and calculus:** limits, continuity, differentiability, integration, convergence, approximation, sensitivity, gradients, Jacobians, Hessians, constrained extrema, and conditions under which local approximations are valid.
+2. **Discrete mathematics and logic:** propositional/first-order logic, relations, induction, recurrence relations, combinatorics, graph invariants, automata, and temporal properties.
+3. **Linear and multilinear algebra:** vector spaces, rank, conditioning, decompositions, least squares, projections, eigenstructure, singular values, tensor representations where justified, and stable matrix algorithms.
+4. **Abstract algebra and number theory:** groups, rings, fields, modular arithmetic, divisibility, exact integer reasoning, and algebraic structures only where they support parsing, symbolic computation, identifiers, or secure protocols.
+5. **Probability and measure-aware statistics:** random variables, distributions, conditional probability, dependence, expectation, variance, concentration, estimation, hypothesis testing, Bayesian inference, multiple comparisons, and uncertainty intervals.
+6. **Numerical analysis:** floating-point models, forward/backward error, conditioning versus stability, cancellation, truncation/discretization error, iterative convergence, compensated arithmetic, interval arithmetic, and validated numerical results.
+7. **Optimization and operations research:** linear, integer, nonlinear, convex, robust, stochastic, and multi-objective optimization; duality, constraint qualification, feasibility, optimality gaps, and termination criteria.
+8. **Information theory and signal processing:** entropy, mutual information, coding, sampling, aliasing, filtering, spectral analysis, noise models, and information-loss bounds.
+9. **Graph algorithms and planning theory:** shortest paths, flow, matching, scheduling, dependency resolution, heuristic search, admissibility/consistency, and online replanning.
+10. **Control and dynamical systems:** state-space models, stability, observability, controllability, feedback, discrete-time systems, bounded disturbances, and safe stopping.
+11. **Causal inference and decision science:** causal graphs, confounding, interventions, counterfactual limits, expected utility, value of information, and risk-sensitive decisions. Correlation must never be presented as causation.
+12. **Machine learning mathematics:** empirical risk, regularization, generalization, calibration, distribution shift, ranking losses, representation geometry, uncertainty estimation, and evaluation leakage.
+13. **Reliability and queueing mathematics:** failure probabilities, fault trees, series/parallel reliability, retry amplification, queue stability, service-time distributions, tail latency, and capacity bounds.
+14. **Formal verification and semantics:** contracts, refinement, invariants, temporal logic, state-space exploration, abstraction, equivalence, and proof-carrying evidence where proportionate.
+
+These disciplines are a coverage framework, not a mandate to add all of them to the Android runtime. Use domain-specific modules only where a demonstrated SAHAB requirement benefits from them.
+
+### C. Required model forms for high-impact SAHAB decisions
+
+**1. Evidence and target selection**
+
+Represent each observation as a typed record with source, timestamp, coordinate frame if applicable, provenance, validity interval, and uncertainty. A candidate target score may be used for ordering only; eligibility must be a separate Boolean policy predicate:
+
+`eligible(a,s) = identityVerified(a,s) \land preconditions(a,s) \land policyAllows(a,s) \land approvalSatisfied(a,s)`
+
+If any required term is unknown, stale, or contradictory, eligibility is false. Do not turn a weighted score into authorization.
+
+**2. Numerical computation**
+
+For a computed quantity `y = f(x)`, document the input domain, exact or floating representation, rounding mode, overflow behavior, and an error bound or explicit reason why a bound is unavailable. Where possible, distinguish:
+- conditioning of the mathematical problem;
+- stability of the chosen algorithm;
+- accumulated implementation/rounding error.
+
+Use exact integer/rational/decimal arithmetic when the domain requires exactness. Use interval bounds or conservative tolerances when uncertainty must be propagated. Never hide a failed bound behind a formatted decimal.
+
+**3. Probabilistic confidence**
+
+For every confidence-producing model, define the event being estimated, reference population, label policy, calibration split, and operational threshold. Report calibration and discrimination separately. Include reliability diagrams or equivalent calibration summaries, Brier score/log loss, confidence intervals, subgroup results, and shift/abstention behavior where sample size permits. Do not compare confidence values from different models unless they are calibrated to a compatible event and population.
+
+**4. Planning and optimization**
+
+Formulate a planner as a constrained problem, for example:
+
+`minimize  J(trajectory) = Σ_t [taskCost_t + resourceCost_t + riskCost_t]`
+
+subject to state-transition constraints, hard policy constraints, user-intent constraints, resource/time bounds, and required terminal conditions. Safety and authorization constraints are hard constraints, never finite penalty terms. State whether the solver returns a feasible solution, an optimum, an approximation, or no result; expose optimality gaps and timeout outcomes where available.
+
+**5. Feedback and control**
+
+Use an explicit state-transition model:
+
+`x_(t+1) = F(x_t, u_t, w_t)`
+
+where `x_t` is the estimated state, `u_t` the proposed action, and `w_t` bounded/unmodeled disturbance. Specify observation function, freshness, action delay, uncertainty, invariants, and safe terminal states. A controller must stop when the state is not sufficiently observable or its safety envelope cannot be established.
+
+**6. Causal claims and learning**
+
+Before attributing an outcome to an intervention, specify the causal question, treatment, outcome, confounders, selection mechanism, and identification assumptions. If those assumptions are not defensible, report association only. Prevent train/test contamination by separating users, sessions, devices, or time windows as appropriate; never train on private screen/message content.
+
+### D. Numerical and algorithmic assurance checklist
+
+For every critical calculation or algorithm, review:
+
+- Input validity, dimensional consistency, and domain boundaries.
+- Integer overflow, floating overflow/underflow, NaN/infinity, cancellation, and precision loss.
+- Worst-case and amortized time/space complexity, recursion depth, and allocation pressure.
+- Convergence criteria, termination proof or timeout, and behavior on non-convergence.
+- Sensitivity to input perturbation and uncertainty propagation.
+- Determinism, reproducibility, concurrency assumptions, and cancellation behavior.
+- Adversarial/pathological inputs, malformed structures, and resource-exhaustion limits.
+- Independent oracle, reference implementation, or analytically derived expected values.
+- Graceful abstention/error semantics; no silent coercion to a plausible answer.
+
+### E. Evidence ladder and validation protocol
+
+Classify every claim with one of these evidence levels:
+
+- **E0 — Concept:** idea or proposed equation only.
+- **E1 — Derived:** assumptions and derivation reviewed; no implementation claim.
+- **E2 — Implemented:** source implementation exists and has been statically inspected.
+- **E3 — Unit/property verified:** specified tests were executed and results inspected.
+- **E4 — Comparative:** independent oracle/baseline and representative datasets were used.
+- **E5 — Operational:** representative device/workload evaluation, failure analysis, and regression evidence exist.
+
+Never promote an item to a higher level based on documentation alone. Record environment, versions, dataset provenance, sample counts, confidence intervals, exclusions, and known gaps. If a check was not run, say so explicitly.
+
+For evaluation:
+- Pre-register the target metric, denominator, success condition, and failure categories.
+- Separate development, calibration, validation, and final test data.
+- Use paired comparisons where possible and report effect sizes, not only p-values.
+- Include baseline algorithms and ablations to show which component contributes value.
+- Use confidence intervals and adequate sample sizes; disclose low-powered results.
+- Test edge cases, distribution shifts, adversarial inputs, timeouts, and resource pressure.
+- Report false-success and unsafe-action rates separately; aggregate success must not conceal safety failures.
+- Preserve privacy through synthetic, public, consented, or irreversibly redacted fixtures.
+
+### F. Mathematical component design record
+
+Every significant component must have a concise design record containing:
+
+1. Problem statement and non-goals.
+2. Mathematical definitions, assumptions, units, and domain.
+3. Derivation, theorem/property, and proof obligation.
+4. Algorithm and data structures.
+5. Complexity, numerical stability, and error/uncertainty bounds.
+6. Preconditions, postconditions, invariants, and failure/abstention behavior.
+7. Safety and authorization boundary, if actions are involved.
+8. Baselines, datasets, metrics, and evaluation protocol.
+9. Evidence level (E0–E5), observed results, and limitations.
+10. Versioning and compatibility impact.
+
+### G. 10/10 acceptance rubric
+
+A mathematical capability may be called **10/10 mature** only when all applicable gates pass:
+
+- **Model rigor:** definitions, assumptions, derivations, and validity conditions are explicit.
+- **Correctness:** proof obligations or strong independent verification cover the critical properties.
+- **Numerical reliability:** conditioning, stability, precision, and error behavior are understood.
+- **Algorithmic quality:** complexity and worst-case/resource behavior are bounded and appropriate.
+- **Uncertainty quality:** calibration, dependence, shift, and abstention are addressed where relevant.
+- **Decision quality:** constraints and objective functions are justified; hard safety constraints are never traded away.
+- **Implementation quality:** integrated with existing SAHAB responsibilities without duplicate engines or hidden coupling.
+- **Evaluation quality:** representative, reproducible, comparative evidence with disclosed uncertainty and failure modes.
+- **Operational quality:** cancellation, timeouts, stale evidence, concurrency, and recovery are handled safely.
+- **Scientific honesty:** claims never exceed the evidence level; unknowns and limitations remain visible.
+
+A failed applicable gate means the capability is not 10/10, regardless of how sophisticated the mathematics appears. The rubric rates demonstrated capability, not ambition or document length.
+
+### H. Scope and implementation discipline
+
+- Do not implement advanced mathematics solely to satisfy this document. First establish a real use case and compare against a simpler baseline.
+- Do not introduce a general-purpose symbolic algebra, theorem-proving, optimization, or ML dependency without a documented capability gap, platform/resource analysis, license review, and maintenance plan.
+- Keep heavyweight experimentation offline or in development tooling when on-device execution is unnecessary.
+- Keep runtime decisions deterministic where possible and bounded under Android resource constraints.
+- Maintain a clear separation between mathematical recommendation, policy authorization, user confirmation, Android execution, and postcondition verification.
+- The skill's 10/10 target does not imply that SAHAB's current mathematical implementation is 10/10. Current implementation maturity must be assessed separately with evidence.
