@@ -124,6 +124,49 @@ class ScreenElementCandidateResolverTest {
         })
     }
 
+
+    @Test
+    fun nearEqualLabelAndHintEvidenceRemainsAmbiguous() {
+        val labelMatch = element(id = "label", label = "الإعدادات")
+        val hintMatch = element(id = "hint", label = "خيارات", hint = "الإعدادات")
+
+        val result = ScreenElementCandidateResolver.resolve(
+            snapshot(listOf(labelMatch, hintMatch)),
+            "الإعدادات"
+        )
+
+        assertEquals(ScreenCandidateResolutionStatus.AMBIGUOUS, result.status)
+        assertNull(result.selected)
+    }
+
+    @Test
+    fun hiddenNonActionableAndInvalidBoundsElementsAreExcluded() {
+        val hidden = element(id = "hidden", label = "الإعدادات").copy(visible = false)
+        val nonActionable = element(id = "static", label = "الإعدادات")
+            .copy(clickable = false, actions = emptyList())
+        val invalidBounds = element(id = "invalid", label = "الإعدادات")
+            .copy(bounds = ScreenElementBounds(20, 30, 20, 90))
+
+        val result = ScreenElementCandidateResolver.resolve(
+            snapshot(listOf(hidden, nonActionable, invalidBounds)),
+            "الإعدادات"
+        )
+
+        assertEquals(ScreenCandidateResolutionStatus.NOT_FOUND, result.status)
+        assertTrue(result.candidates.isEmpty())
+    }
+
+    @Test
+    fun blankQueryDoesNotReturnCandidates() {
+        val result = ScreenElementCandidateResolver.resolve(
+            snapshot(listOf(element(id = "settings", label = "الإعدادات"))),
+            "   "
+        )
+
+        assertEquals(ScreenCandidateResolutionStatus.NOT_FOUND, result.status)
+        assertTrue(result.candidates.isEmpty())
+    }
+
     private fun snapshot(
         elements: List<ScreenElementSnapshot>,
         truncated: Boolean = false
@@ -143,7 +186,8 @@ class ScreenElementCandidateResolverTest {
         label: String,
         resourceId: String = "",
         enabled: Boolean = true,
-        password: Boolean = false
+        password: Boolean = false,
+        hint: String = ""
     ) = ScreenElementSnapshot(
         id = id,
         parentId = "root",
@@ -151,7 +195,7 @@ class ScreenElementCandidateResolverTest {
         className = "android.widget.ImageButton",
         role = "زر صورة",
         label = label,
-        hint = "",
+        hint = hint,
         stateDescription = "",
         resourceId = resourceId,
         bounds = ScreenElementBounds(20, 30, 80, 90),
