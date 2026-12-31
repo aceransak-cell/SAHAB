@@ -65,6 +65,12 @@ internal class SahabRssResearchAgent : SahabAgent {
 
 /** Creates the executable agents currently backed by real SAHAB subsystems. */
 internal object SahabAgentRuntimeFactory {
-    fun create(): SahabAgentRuntimeCore =
-        SahabAgentRuntimeCore(SahabAgentRegistry(listOf(SahabRssResearchAgent(), SahabContentDraftAgent())))
+    fun create(context: android.content.Context? = null): SahabAgentRuntimeCore {
+        val agents = mutableListOf<SahabAgent>(
+            SahabRssResearchAgent(),
+            SahabContentDraftAgent()
+        )
+        if (context != null) agents += SahabKnowledgeAgent(context.applicationContext)
+        return SahabAgentRuntimeCore(SahabAgentRegistry(agents))
+    }
 }
