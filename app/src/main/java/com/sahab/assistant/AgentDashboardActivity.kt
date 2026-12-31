@@ -828,14 +828,37 @@ internal class AgentDashboardActivity : Activity() {
     }
 
     private fun renderAgentStatuses(entries: List<SahabAgentExecutionStatusStore.Entry>) {
+        if (!SahabAgentExecutionStatusStore.isStorageHealthy()) {
+            agentStatusOutput.text =
+                "سجل التنفيذ المشفر غير متاح؛ لن يبدأ أي وكيل دون حفظ علامة التنفيذ أولاً."
+            return
+        }
         val recent = entries.take(5)
         agentStatusOutput.text = if (recent.isEmpty()) {
-            "لا توجد نتائج تنفيذ سابقة في هذه الجلسة."
+            "لا توجد نتائج تنفيذ سابقة."
         } else {
             buildString {
                 appendLine("حالات التنفيذ الأخيرة (بيانات الحالة فقط):")
                 recent.forEach { entry ->
-                    append(entry.kind).append(": ").append(entry.state)
+                    append(
+                        if (entry.kind == "DEVICE_SEQUENCE") "سلسلة الجهاز" else "مهمة"
+                    ).append(": ")
+                    append(
+                        when (entry.state) {
+                            "OUTCOME_UNKNOWN" -> "نتيجة الإجراء غير معروفة — لن يعاد التنفيذ تلقائياً"
+                            "INTERRUPTED" -> "توقفت المهمة عند إعادة تشغيل التطبيق"
+                            "RUNNING" -> "قيد التنفيذ"
+                            "SUCCEEDED" -> "اكتملت"
+                            "FAILED" -> "فشلت"
+                            "STOPPED" -> "توقفت"
+                            "REJECTED" -> "مرفوضة"
+                            "EXPIRED" -> "انتهت صلاحيتها"
+                            "CANCELLED" -> "أُلغيت"
+                            "BLOCKED" -> "محظورة"
+                            "NEEDS_USER_INPUT" -> "تحتاج إلى إدخال المستخدم"
+                            else -> entry.state
+                        }
+                    )
                     entry.errorCode?.let { append(" — ").append(it) }
                     if (entry.stepStates.isNotEmpty()) {
                         appendLine()
