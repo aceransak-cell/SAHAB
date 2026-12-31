@@ -43,8 +43,22 @@ internal object ScreenPerceptionFusion {
                 it.imageHeight == geometry.imageHeight
         }
         val ocrLines = ocrImage?.let { source ->
-            OcrLineGrouper.group(source.words).mapNotNull { line ->
-                if (line.confidence < MIN_OCR_CONFIDENCE) return@mapNotNull null
+            val safeWords = source.words.asSequence()
+                .take(OcrResult.MAX_WORDS)
+                .filter { word ->
+                    val bounds = word.bounds
+                    word.hasUsableGeometry &&
+                        bounds.left >= 0 && bounds.top >= 0 &&
+                        bounds.right <= source.imageWidth &&
+                        bounds.bottom <= source.imageHeight &&
+                        word.confidence.isFinite() &&
+                        word.confidence in 0f..100f
+                }
+                .toList()
+            OcrLineGrouper.group(safeWords).mapNotNull { line ->
+                if (!line.confidence.isFinite() || line.confidence < MIN_OCR_CONFIDENCE) {
+                    return@mapNotNull null
+                }
                 val normalized = NormalizedScreenRect(
                     line.bounds.left.toFloat() / source.imageWidth,
                     line.bounds.top.toFloat() / source.imageHeight,
