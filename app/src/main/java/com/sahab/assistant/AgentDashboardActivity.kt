@@ -20,6 +20,16 @@ internal class AgentDashboardActivity : Activity() {
     private val agentExecutor = Executors.newSingleThreadExecutor()
     private val agentCoordinator by lazy(LazyThreadSafetyMode.NONE) { SahabAgentCoordinator(this) }
     private lateinit var output: TextView
+    private lateinit var agentStatusOutput: TextView
+    private val agentStatusListener: (List<SahabAgentExecutionStatusStore.Entry>) -> Unit = { entries ->
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed &&
+                ::agentStatusOutput.isInitialized && agentStatusOutput.isAttachedToWindow
+            ) {
+                renderAgentStatuses(entries)
+            }
+        }
+    }
     private var latestImageCandidates: List<CommonsImageSearchAgent.LicensedImage> = emptyList()
     private var narrationEngine: SystemVoiceNarrationEngine? = null
     private var videoExporter: Media3ContentVideoExporter? = null
@@ -69,6 +79,8 @@ internal class AgentDashboardActivity : Activity() {
         content.addView(feedInput)
         output = label("النتائج ستظهر هنا.")
         content.addView(output)
+        agentStatusOutput = label("لا توجد نتائج تنفيذ سابقة في هذه الجلسة.", 12f)
+        content.addView(agentStatusOutput)
 
         content.addView(label("تشغيل الوكلاء عبر المنسق المركزي", 18f))
         content.addView(label(
@@ -795,7 +807,7 @@ internal class AgentDashboardActivity : Activity() {
         })
         content.addView(Button(this).apply { text = "إغلاق"; setOnClickListener { finish() } })
         setContentView(ScrollView(this).apply { addView(content) })
-        restoreRecentAgentStatuses()
+        renderAgentStatuses(SahabAgentExecutionStatusStore.snapshot())
     }
 
     private fun postAgentUiUpdate(update: () -> Unit) {
@@ -807,18 +819,23 @@ internal class AgentDashboardActivity : Activity() {
         }
     }
 
-    private fun restoreRecentAgentStatuses() {
-        val recent = SahabAgentExecutionStatusStore.snapshot().take(5)
-        if (recent.isEmpty()) return
-        output.append("\n\nنتائج تنفيذ سابقة (بيانات الحالة فقط):")
-        recent.forEach { entry ->
-            output.append(
-                "\n• " + entry.kind + ": " + entry.state +
-                    (entry.errorCode?.let { " — " + it } ?: "") +
-                    (entry.stepStates.takeIf { it.isNotEmpty() }?.joinToString(
-                        prefix = "\n  الخطوات: ", separator = "، "
-                    ) ?: "")
-            )
+    private fun renderAgentStatuses(entries: List<SahabAgentExecutionStatusStore.Entry>) {
+        val recent = entries.take(5)
+        agentStatusOutput.text = if (recent.isEmpty()) {
+            "لا توجد نتائج تنفيذ سابقة في هذه الجلسة."
+        } else {
+            buildString {
+                appendLine("حالات التنفيذ الأخيرة (بيانات الحالة فقط):")
+                recent.forEach { entry ->
+                    append(entry.kind).append(": ").append(entry.state)
+                    entry.errorCode?.let { append(" — ").append(it) }
+                    if (entry.stepStates.isNotEmpty()) {
+                        appendLine()
+                        append("الخطوات: ").append(entry.stepStates.joinToString("، "))
+                    }
+                    appendLine()
+                }
+            }.trim()
         }
     }
 
@@ -839,7 +856,13 @@ internal class AgentDashboardActivity : Activity() {
         }.onFailure { output.text = "تعذرت مشاركة الملف: " + (it.message ?: "خطأ غير معروف") }
     }
 
+    override fun onStart() {
+        super.onStart()
+        SahabAgentExecutionStatusStore.addListener(agentStatusListener)
+    }
+
     override fun onStop() {
+        SahabAgentExecutionStatusStore.removeListener(agentStatusListener)
         activeSequenceCancellation?.set(true)
         activeSequenceDialog?.dismiss()
         activeSequenceDialog = null
@@ -847,6 +870,7 @@ internal class AgentDashboardActivity : Activity() {
     }
 
     override fun onDestroy() {
+        SahabAgentExecutionStatusStore.removeListener(agentStatusListener)
         activeSequenceCancellation?.set(true)
         activeSequenceDialog?.dismiss()
         activeSequenceDialog = null
