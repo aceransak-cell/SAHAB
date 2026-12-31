@@ -37,11 +37,11 @@
 - `OcrEngineResultFusion.combine(multilingual: OcrResult, latin: OcrResult, imageWidth: Int, imageHeight: Int): OcrResult`
 - `ScreenOcrEngine` captures the bitmap dimensions before dispatch and delegates the two completed results to this policy.
 
-- [ ] Step 1: Add focused tests for dimension scaling, clipping, invalid confidence, duplicate overlap, repeated distinct labels, different overlapping text, output cap, successful fallback, both-engine failure, and confidence fallback when geometry is absent.
-- [ ] Step 2: Run tests and confirm they fail because the policy is absent.
-- [ ] Step 3: Implement the pure fusion policy and wire `ScreenOcrEngine` to it.
-- [ ] Step 4: Run focused Kotlin/JDK harness and existing OCR tests.
-- [ ] Step 5: Review complete diff and document external-source adaptation and verification limits.
+- [x] Step 1: Add focused tests for dimension scaling, clipping, invalid confidence, duplicate overlap, repeated distinct labels, different overlapping text, output cap, successful fallback, both-engine failure, and confidence fallback when geometry is absent.
+- [x] Step 2: Run tests and confirm they fail because the policy is absent.
+- [x] Step 3: Implement the pure fusion policy and wire `ScreenOcrEngine` to it.
+- [x] Step 4: Run focused Kotlin/JDK harness and compile the ScreenOcrEngine wiring with stubs.
+- [x] Step 5: Review complete diff and document external-source adaptation and verification limits.
 - [ ] Step 6: Commit and open a PR against main.
 
 ## Verification
