@@ -94,42 +94,42 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
             }
 
             context.ensureActive()
-        val geometry = ScreenImageGeometry(
-            imageWidth = capturedImageWidth,
-            imageHeight = capturedImageHeight,
-            displayWidth = snapshot.screenWidth,
-            displayHeight = snapshot.screenHeight
-        )
-        val regions = ScreenPerceptionFusion.fuse(
-            snapshot = snapshot,
-            ocr = ocr,
-            visualCandidates = modelCandidates,
-            geometry = geometry
-        )
-        val readable = snapshot.toReadableText(maxElements = 100).take(MAX_SNAPSHOT_CHARS)
-        val ocrText = ocr?.text?.trim()?.take(MAX_OCR_CHARS).orEmpty()
-        val summary = buildString {
-            append("تحليل الشاشة المحلية\n")
-            append("التطبيق: ").append(snapshot.packageName).append('\n')
-            append("النافذة: ").append(snapshot.windowClass).append('\n')
-            append("وقت الالتقاط: ").append(snapshot.capturedAtMillis).append('\n')
-            append("العناصر الدلالية: ").append(snapshot.elements.size).append('\n')
-            append("المناطق المدمجة: ").append(regions.size).append('\n')
-            append(modelStatus).append('\n')
-            append("OCR: ").append(
-                when {
-                    bitmap == null -> "غير متاح على هذا الجهاز أو تعذر التقاط الشاشة."
-                    ocr == null -> "لم تكتمل عملية OCR ضمن المهلة."
-                    ocr.failureMessage != null -> "تعذر: ${ocr.failureMessage.take(240)}"
-                    else -> "ثقة متوسطة ${ocr.meanConfidence}%."
+            val geometry = ScreenImageGeometry(
+                imageWidth = capturedImageWidth,
+                imageHeight = capturedImageHeight,
+                displayWidth = snapshot.screenWidth,
+                displayHeight = snapshot.screenHeight
+            )
+            val regions = ScreenPerceptionFusion.fuse(
+                snapshot = snapshot,
+                ocr = ocr,
+                visualCandidates = modelCandidates,
+                geometry = geometry
+            )
+            val readable = snapshot.toReadableText(maxElements = 100).take(MAX_SNAPSHOT_CHARS)
+            val ocrText = ocr?.text?.trim()?.take(MAX_OCR_CHARS).orEmpty()
+            val summary = buildString {
+                append("تحليل الشاشة المحلية\n")
+                append("التطبيق: ").append(snapshot.packageName).append('\n')
+                append("النافذة: ").append(snapshot.windowClass).append('\n')
+                append("وقت الالتقاط: ").append(snapshot.capturedAtMillis).append('\n')
+                append("العناصر الدلالية: ").append(snapshot.elements.size).append('\n')
+                append("المناطق المدمجة: ").append(regions.size).append('\n')
+                append(modelStatus).append('\n')
+                append("OCR: ").append(
+                    when {
+                        bitmap == null -> "غير متاح على هذا الجهاز أو تعذر التقاط الشاشة."
+                        ocr == null -> "لم تكتمل عملية OCR ضمن المهلة."
+                        ocr.failureMessage != null -> "تعذر: ${ocr.failureMessage.take(240)}"
+                        else -> "ثقة متوسطة ${ocr.meanConfidence}%."
+                    }
+                ).append("\n\n")
+                if (ocrText.isNotBlank()) {
+                    append("النص المرئي المستخرج:\n").append(ocrText).append("\n\n")
                 }
-            ).append("\n\n")
-            if (ocrText.isNotBlank()) {
-                append("النص المرئي المستخرج:\n").append(ocrText).append("\n\n")
-            }
-            append("خريطة Accessibility:\n").append(readable)
-            if (snapshot.truncated) append("\n\nتنبيه: خريطة العناصر بلغت حد الالتقاط.")
-        }.take(MAX_RESULT_CHARS)
+                append("خريطة Accessibility:\n").append(readable)
+                if (snapshot.truncated) append("\n\nتنبيه: خريطة العناصر بلغت حد الالتقاط.")
+            }.take(MAX_RESULT_CHARS)
 
             return SahabAgentResult(
                 agentId = id,
