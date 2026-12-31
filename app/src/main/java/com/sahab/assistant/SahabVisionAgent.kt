@@ -94,6 +94,13 @@ internal class SahabVisionAgent(context: Context) : SahabAgent {
             }
 
             context.ensureActive()
+            val finalGeneration = SahabAccessibilityService.currentInteractionGeneration()
+            if (!SahabVisionAgentPolicy.sameGeneration(beforeGeneration, finalGeneration)) {
+                return SahabAgentResult(
+                    id, SahabAgentOutcome.BLOCKED,
+                    "تغيرت الشاشة أثناء التحليل؛ لم أعرض نتيجة مبنية على لقطة قديمة."
+                )
+            }
             val geometry = ScreenImageGeometry(
                 imageWidth = capturedImageWidth,
                 imageHeight = capturedImageHeight,
