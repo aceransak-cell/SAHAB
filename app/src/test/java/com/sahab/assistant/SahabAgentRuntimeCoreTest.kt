@@ -127,7 +127,7 @@ class SahabAgentRuntimeCoreTest {
         }
     }
 
-    @Test fun executionRequiresFreshContextForVisionAndDeviceTasks() {
+    @Test fun executionRequiresFreshContextForScreenAndDeviceTasks() {
         val agent = ExecutableAgent(SahabAgentId.VISION, setOf(SahabAgentTaskKind.SCREEN_UNDERSTANDING))
         val core = SahabAgentRuntimeCore(SahabAgentRegistry(listOf(agent)))
         val prepared = core.prepare(
