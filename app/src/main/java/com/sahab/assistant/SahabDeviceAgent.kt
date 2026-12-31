@@ -17,7 +17,8 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
     private data class AppLaunchAttempt(
         val app: InstalledSahabApp?,
         val ambiguousLabels: List<String> = emptyList(),
-        val blocked: Boolean = false
+        val blocked: Boolean = false,
+        val cancelledBeforeDispatch: Boolean = false
     )
 
     private data class DevicePreflight(
@@ -208,12 +209,20 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
                         null, ambiguousLabels = matches.take(5).map { it.label }
                     )
                     matches.isEmpty() -> AppLaunchAttempt(null)
-                    else -> AppLaunchAttempt(AppCatalog.launch(appContext, matches.single()))
+                    else -> if (context.markSideEffectDispatched()) {
+                        AppLaunchAttempt(AppCatalog.launch(appContext, matches.single()))
+                    } else {
+                        AppLaunchAttempt(null, cancelledBeforeDispatch = true)
+                    }
                 }
             }
         } ?: return SahabAgentResult(
             id, SahabAgentOutcome.NEEDS_USER_INPUT,
             "تعذر تجهيز فتح التطبيق على خيط Android الرئيسي؛ لم أرسل طلب تشغيل."
+        )
+        if (attempt.cancelledBeforeDispatch) return SahabAgentResult(
+            id, SahabAgentOutcome.BLOCKED,
+            "أُلغي الطلب قبل إرسال تشغيل التطبيق؛ لم يتم إرسال أي إجراء."
         )
         if (attempt.blocked) return SahabAgentResult(
             id, SahabAgentOutcome.BLOCKED,
@@ -303,6 +312,17 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
                             action = SahabDeviceAgentPolicy.actionKind(command)
                         )
                     )
+                } else if (!context.markSideEffectDispatched()) {
+                    callback(
+                        VoiceTaskActionVerifier.classify(
+                            actionAccepted = false,
+                            postconditionVerified = null,
+                            evidenceFresh = false,
+                            evidenceSource = ActionEvidenceSource.NONE,
+                            reasonCode = "DEVICE_AGENT_CANCELLED_BEFORE_DISPATCH",
+                            action = SahabDeviceAgentPolicy.actionKind(command)
+                        )
+                    )
                 } else {
                     when (command) {
                         is SahabCommand.Tap -> SahabAccessibilityService.clickScreenElementVerifiedResult(
@@ -333,13 +353,18 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
                     }
                 }
             } catch (_: Exception) {
+                val dispatched = context.hasSideEffectBeenDispatched()
                 callback(
                     VoiceTaskActionVerifier.classify(
-                        actionAccepted = false,
+                        actionAccepted = dispatched,
                         postconditionVerified = null,
                         evidenceFresh = false,
                         evidenceSource = ActionEvidenceSource.NONE,
-                        reasonCode = "DEVICE_AGENT_DISPATCH_EXCEPTION",
+                        reasonCode = if (dispatched) {
+                            "DEVICE_AGENT_DISPATCH_EXCEPTION_OUTCOME_UNKNOWN"
+                        } else {
+                            "DEVICE_AGENT_DISPATCH_EXCEPTION_BEFORE_ACTION"
+                        },
                         action = SahabDeviceAgentPolicy.actionKind(command)
                     )
                 )
@@ -363,12 +388,22 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
         }
 
         val deadline = System.currentTimeMillis() + ACTION_TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            context.ensureActive()
-            if (latch.await(POLL_INTERVAL_MS, TimeUnit.MILLISECONDS)) return result.get()
+        var interrupted = false
+        try {
+            while (System.currentTimeMillis() < deadline) {
+                context.ensureActive()
+                try {
+                    if (latch.await(POLL_INTERVAL_MS, TimeUnit.MILLISECONDS)) return result.get()
+                } catch (_: InterruptedException) {
+                    // Dispatch already crossed its atomic boundary. Keep waiting
+                    // for the bounded callback instead of abandoning its receipt.
+                    interrupted = true
+                }
+            }
+            return result.get()
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt()
         }
-        context.ensureActive()
-        return result.get()
     }
 
     private fun <T> runOnMain(
@@ -379,7 +414,10 @@ internal class SahabDeviceAgent(private val appContext: android.content.Context?
         val latch = CountDownLatch(1)
         val result = AtomicReference<Result<T>?>()
         if (!mainHandler.post {
-                result.set(runCatching(block))
+                result.set(runCatching {
+                    context.ensureActive()
+                    block()
+                })
                 latch.countDown()
             }
         ) return null
