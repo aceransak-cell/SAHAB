@@ -3,7 +3,7 @@ package com.sahab.assistant
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal enum class SahabAgentId { COORDINATOR, DEVICE, RESEARCH, VISION, KNOWLEDGE, DOCUMENTS, CONTENT }
-internal enum class SahabAgentTaskKind { DEVICE_TASK, WEB_RESEARCH, IMAGE_UNDERSTANDING, KNOWLEDGE_RETRIEVAL, DOCUMENT_READING, CONTENT_PRODUCTION, UNKNOWN }
+internal enum class SahabAgentTaskKind { DEVICE_TASK, WEB_RESEARCH, IMAGE_UNDERSTANDING, SCREEN_UNDERSTANDING, KNOWLEDGE_RETRIEVAL, DOCUMENT_READING, CONTENT_PRODUCTION, UNKNOWN }
 internal enum class SahabAgentOutcome { COMPLETED, NEEDS_USER_INPUT, UNSUPPORTED, FAILED, BLOCKED }
 
 internal data class SahabAgentTask(
