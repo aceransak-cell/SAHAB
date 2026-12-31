@@ -19,6 +19,7 @@ internal object OcrReadingOrderPolicy {
     private const val TALL_WORD_HEIGHT_MULTIPLIER = 1.8f
     private const val AMBIGUOUS_ROW_SCORE_MARGIN = 0.06f
     private const val MIN_PIXEL_GAP = 12f
+    private val WHITESPACE_REGEX = Regex("\\s+")
 
     fun group(words: List<OcrWord>): List<OcrLine> {
         if (words.isEmpty()) return emptyList()
@@ -35,7 +36,7 @@ internal object OcrReadingOrderPolicy {
         if (unique.isEmpty()) return emptyList()
 
         val medianHeight = median(unique.map { height(it.bounds).toFloat() })
-        val rows = mutableListOf<MutableList<OcrWord>>()
+        val rows = mutableListOf<Row>()
         val isolatedWords = mutableListOf<OcrWord>()
         unique.forEach { word ->
             val wordHeight = height(word.bounds).toFloat()
@@ -53,21 +54,41 @@ internal object OcrReadingOrderPolicy {
             if (best == null ||
                 (second != null && best.second - second.second <= AMBIGUOUS_ROW_SCORE_MARGIN)
             ) {
-                rows.add(mutableListOf(word))
+                rows.add(Row(word))
             } else {
                 best.first.add(word)
             }
         }
 
-        isolatedWords.forEach { rows.add(mutableListOf(it)) }
+        isolatedWords.forEach { rows.add(Row(it)) }
         val pageRtl = isRightToLeft(unique.joinToString(" ") { it.text })
-        return rows.map(::toLine)
+        return rows.map { toLine(it.words) }
             .sortedWith { first, second ->
                 val vertical = first.bounds.top.compareTo(second.bounds.top)
                 if (vertical != 0) vertical
                 else if (pageRtl) second.bounds.right.compareTo(first.bounds.right)
                 else first.bounds.left.compareTo(second.bounds.left)
             }
+    }
+
+    private class Row(first: OcrWord) {
+        val words = mutableListOf(first)
+        private var centerYTotal = centerY(first.bounds)
+        private var heightTotal = height(first.bounds).toFloat()
+        var left: Int = first.bounds.left
+            private set
+        var right: Int = first.bounds.right
+            private set
+        val centerY: Float get() = centerYTotal / words.size
+        val height: Float get() = heightTotal / words.size
+
+        fun add(word: OcrWord) {
+            words.add(word)
+            centerYTotal += centerY(word.bounds)
+            heightTotal += height(word.bounds).toFloat()
+            left = min(left, word.bounds.left)
+            right = max(right, word.bounds.right)
+        }
     }
 
     private fun isUsable(word: OcrWord): Boolean =
@@ -88,16 +109,16 @@ internal object OcrReadingOrderPolicy {
             compareByDescending<OcrWord> { it.confidence }.then(wordGeometryComparator)
         )
         val kept = mutableListOf<OcrWord>()
-        val normalizedByWord = mutableListOf<String>()
+        val boxesByNormalizedText = mutableMapOf<String, MutableList<OcrBounds>>()
         confidenceFirst.forEach { candidate ->
             val normalized = normalizeForDuplicateCheck(candidate.text)
-            val duplicate = kept.indices.any { index ->
-                normalizedByWord[index] == normalized &&
-                    smallerBoxCoverage(candidate.bounds, kept[index].bounds) >= MIN_DUPLICATE_OVERLAP
-            }
+            val matchingBoxes = boxesByNormalizedText[normalized]
+            val duplicate = matchingBoxes?.any { bounds ->
+                smallerBoxCoverage(candidate.bounds, bounds) >= MIN_DUPLICATE_OVERLAP
+            } == true
             if (!duplicate) {
                 kept.add(candidate)
-                normalizedByWord.add(normalized)
+                boxesByNormalizedText.getOrPut(normalized) { mutableListOf() }.add(candidate.bounds)
             }
         }
         return kept.sortedWith(wordGeometryComparator)
@@ -107,11 +128,11 @@ internal object OcrReadingOrderPolicy {
         Normalizer.normalize(value, Normalizer.Form.NFKC)
             .lowercase(Locale.ROOT)
             .trim()
-            .replace(Regex("\\s+"), " ")
+            .replace(WHITESPACE_REGEX, " ")
 
-    private fun rowScore(word: OcrWord, row: List<OcrWord>): Float? {
-        val rowCenter = median(row.map { centerY(it.bounds) })
-        val rowHeight = median(row.map { height(it.bounds).toFloat() })
+    private fun rowScore(word: OcrWord, row: Row): Float? {
+        val rowCenter = row.centerY
+        val rowHeight = row.height
         val wordCenter = centerY(word.bounds)
         val wordHeight = height(word.bounds).toFloat()
         val allowedCenterDelta = max(2f, max(rowHeight, wordHeight) * 0.55f)
@@ -126,8 +147,8 @@ internal object OcrReadingOrderPolicy {
         )
         if (overlap < MIN_VERTICAL_OVERLAP) return null
 
-        val rowLeft = row.minOf { it.bounds.left }
-        val rowRight = row.maxOf { it.bounds.right }
+        val rowLeft = row.left
+        val rowRight = row.right
         val horizontalGap = max(
             0f,
             max(
