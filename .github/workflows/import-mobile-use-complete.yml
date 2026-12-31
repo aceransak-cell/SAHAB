@@ -156,7 +156,8 @@ jobs:
           git fetch origin main
           git pull --ff-only origin main
           test "$(git branch --show-current)" = "main"
-          test ! -e third_party/mobile-use
+          test -d third_party/mobile-use
+          test -f metadata/imported-sources/mobile-use.md
           git diff --quiet
 
           unexpected_changes=0
