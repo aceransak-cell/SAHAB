@@ -79,8 +79,18 @@ class ScreenPerceptionFusionTest {
             imageHeight = 100
         )
 
+        val current = snapshot(
+            listOf(
+                element(
+                    "node-1",
+                    ScreenElementBounds(10, 10, 50, 40),
+                    windowId = 7
+                )
+            ),
+            listOf(ScreenWindowDescriptor(7, 1, 2, true, true, "example.app", "Main", 1, false))
+        )
         val regions = ScreenPerceptionFusion.fuse(
-            snapshot(listOf(element("node-1", ScreenElementBounds(10, 10, 50, 40)))),
+            current,
             ocr,
             listOf(visual),
             geometry
@@ -88,7 +98,7 @@ class ScreenPerceptionFusionTest {
 
         assertEquals(1, regions.size)
         val region = regions.single()
-        assertEquals("node-1", region.accessibilityElementId)
+        assertEquals("7/node-1", region.accessibilityElementId)
         assertEquals("Settings", region.caption)
         assertTrue(region.evidence.containsAll(setOf(
             ScreenPerceptionSource.VISUAL_MODEL,
