@@ -1,9 +1,6 @@
 name: Import LocalAssistant into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-local-assistant-import.once"
   workflow_dispatch:
 
 concurrency:
