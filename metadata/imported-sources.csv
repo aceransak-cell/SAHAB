@@ -3,11 +3,11 @@ android-llm,Antonius74/android-llm-standalone,main,52c69f6cdf1fc73447553bb74f6cc
 android-ui-analyser,The-Wordlab/Android-UI-Analyser,main,ad5b6f436ce2964b0ef71fd2bda3b3c7001d1853,per-source-provenance-note
 android-world,google-research/android_world,main,2482603679e6e0f021b71885a39cd22fb4676550,per-source-provenance-note
 aperture,agentsmith-lab/aperture,main,3fc8652e5b4aa65ed7b4e9c9144683ff8c06b353,per-source-provenance-note
-appium-uiautomator2-driver,appium/appium-uiautomator2-driver,master,fb6a73686e9fb38a3cc00ce74359250ef2e37db6,per-source-provenance-note
+appium-uiautomator2,appium/appium-uiautomator2-driver,master,fb6a73686e9fb38a3cc00ce74359250ef2e37db6,per-source-provenance-note
 conductor,conductor-oss/conductor,main,67aad074bde7159e3d668a609d30258cb6a55029,per-source-provenance-note
 dapr-agents,dapr/dapr-agents,main,30c5b60e6f8424be2ae6f87a601afe67474b1902,per-source-provenance-note
 droidagent,coinse/droidagent,,d893fe6e1eaaf410eade8ed2ab1f829a6f162e0e,per-source-provenance-note
-droidbot,honeynet/droidbot,master,cc4cc93cc53941ccc188c59ef45ab173e2347113,per-source-provenance-note
+droidbot,honeynet/DroidBot,master,cc4cc93cc53941ccc188c59ef45ab173e2347113,per-source-provenance-note
 droidline,KnifeLemon/Droidline,main,ef3e66a2cafddfef7dc749c3585a9227ea7c29c5,per-source-provenance-note
 jarvis,judejulius/jarvis,master,855bdd08be349218248a878b9124d2a02f5cbc4e,per-source-provenance-note
 langindex,vishalcs106/langindex,main,29780b972b3482863b4739a1cd4ca0186c2313e5,per-source-provenance-note
