@@ -78,21 +78,17 @@ All proposals must follow these rules:
 
 The engineering guardrails and roadmap take precedence over a contributor's preferred architecture or an AI-generated suggestion.
 
-## Branch-based phase workflow and external contributions
+## Main-only SAHAB maintainer workflow
 
-The project maintainer owns integration decisions. For work explicitly assigned to the maintainer's AI development workflow, use an isolated branch and a pull request rather than editing main directly:
+All work explicitly assigned to the SAHAB maintainer's AI development workflow is performed directly on the current `main` branch:
 
-- Fetch and inspect the latest main head before starting each phase or independently reviewable batch.
-- Create one focused branch from that exact main head. Use a descriptive name such as phase-01/batch-15-screen-understanding.
-- Keep unrelated changes separate; commit focused changes to the working branch.
-- Open a pull request targeting main. Include scope, changed files, external source files actually inspected, migration decisions, verification performed, and unresolved limitations.
-- Merge only after the complete diff has been reviewed, conflicts and known defects are resolved, and all required and authorized checks pass. The project maintainer has authorized merging successful phase branches that meet this gate.
-- If relevant tests or other required checks cannot be run, do not claim success or merge; leave the pull request open and report the blocker.
-- Tests, builds, lint, APK creation, GitHub Actions, deployment, installation, and device checks still require explicit user authorization. Do not trigger Actions or enable automatic builds.
-- After merge, verify main and remove the completed branch when safe. Start the next phase from the updated main head.
-- Never force-push or rewrite main history. If branch/PR/merge permissions or branch protection block the workflow, stop and report the blocker; do not fall back to direct edits on main.
-
-External contributors who are not explicitly authorized to work in the upstream repository must not push or merge there. They should submit a focused issue, discussion, patch, or reviewable fork/commit for maintainer consideration. Do not assume a contribution is accepted until the maintainer confirms it.
+- Fetch and inspect the latest `main` head before each change.
+- Do not create feature, fix, phase or batch branches, and do not open pull requests or merge branches.
+- Make focused, reviewable commits; prefer one file per commit and keep unrelated work separate.
+- Never force-push, reset or rewrite shared `main` history.
+- Tests, builds, lint, APK creation, GitHub Actions, deployment, installation and device checks require explicit user authorization. Do not trigger Actions or enable automatic builds.
+- After every write, verify the resulting commit, current `main` head and exact changed files. If the head changes concurrently, stop and reconcile before retrying.
+- External contributors who are not explicitly authorized to work in the upstream repository must not push or merge there. They should submit a focused issue, discussion, patch or reviewable fork/commit for maintainer consideration.
 
 A useful bug report or patch should include:
 
@@ -131,7 +127,7 @@ If you are interested in helping, open an issue titled **"Contributor introducti
 
 مرحباً بك في مشروع سحاب. نرحب بالمبرمجين الذين يستخدمون ChatGPT أو Claude للمساعدة في فهم الكود، اكتشاف الأخطاء، كتابة الاختبارات، واقتراح التحسينات.
 
-**آلية تطوير المراحل:** لا تُنفّذ أعمال المراحل مباشرة على main. ابدأ كل مرحلة أو دفعة مستقلة بفرع جديد من أحدث main، ثم نفّذ التعديلات وارفع Pull Request إلى main. بعد مراجعة الفرق كاملاً وحل التعارضات والأخطاء واجتياز جميع الفحوص المطلوبة والمصرح بها، يُدمج الفرع الناجح؛ وقد فوّض صاحب المشروع سير العمل المكلّف به لإجراء هذا الدمج عند تحقق شروط النجاح. إذا تعذر تشغيل اختبار مطلوب أو بقي خطر جوهري، فلا تدمج الفرع ولا تدّعِ نجاحه. الاختبارات والبناء وLint وAPK وGitHub Actions وفحوص الجهاز ما زالت تتطلب إذناً صريحاً، ولا يجوز تشغيل Actions أو تفعيل بناء تلقائي. أما المساهمون الخارجيون غير المفوضين فلا يرفعون مباشرة إلى المستودع ولا يدمجون شيئاً؛ يقدمون اقتراحاتهم أو فروعهم للمراجعة.
+**آلية تطوير المراحل:** جميع تعديلات SAHAB المفوضة لسير عمل المالك تُنفّذ مباشرة على الفرع main فقط. لا تُنشأ فروع تطوير أو إصلاح أو مراحل، ولا تُفتح Pull Requests ولا تُجرى عمليات دمج فروع. افحص أحدث main قبل كل تعديل، واجعل كل commit محدوداً وقابلاً للمراجعة، وفضّل ملفاً واحداً لكل commit. لا تعِد كتابة سجل main أو تستخدم force-push. الاختبارات والبناء وLint وAPK وGitHub Actions وفحوص الجهاز والتثبيت والنشر تتطلب إذناً صريحاً، ولا يجوز تشغيل Actions أو تفعيل بناء تلقائي. بعد كل كتابة تحقّق من commit وHEAD والملفات المعدّلة؛ وإذا تغير HEAD بالتزامن فتوقف وأعد الفحص قبل المحاولة. أما المساهمون الخارجيون غير المفوضين فلا يرفعون مباشرة إلى المستودع ولا يدمجون شيئاً؛ يقدمون اقتراحاتهم أو patches للمراجعة.
 
 وقبل استخدام أي مهارة (Skill) متاحة أو مثبتة ومرتبطة بالمهمة:
 - حدّد جميع المهارات ذات الصلة واقرأ ملف التعليمات الكامل `skill.md` لكل مهارة باستخدام `skills__read` قبل استخدام أدواتها أو بدء سير عملها.
