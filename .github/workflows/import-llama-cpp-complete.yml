@@ -1,9 +1,6 @@
 name: Import llama.cpp into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-llama-cpp-import.once"
   workflow_dispatch:
 
 concurrency:
