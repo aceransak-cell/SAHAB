@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import {describe, it, beforeEach, afterEach} from 'node:test';
+
+import sinon from 'sinon';
+
+import {AndroidUiautomator2Driver} from '../../../lib/driver.js';
+
+describe('Actions commands', function () {
+  let driver: AndroidUiautomator2Driver;
+  let command: sinon.SinonStub;
+
+  beforeEach(function () {
+    driver = new AndroidUiautomator2Driver();
+    command = sinon.stub().resolves(undefined);
+    driver.uiautomator2 = {jwproxy: {command}} as any;
+    sinon.stub(driver.log, 'debug');
+  });
+
+  afterEach(function () {
+    sinon.restore();
+  });
+
+  describe('performActions', function () {
+    it('should force the touch pointer type on pointer actions only', async function () {
+      const keyAction = {type: 'key', id: 'k', actions: []};
+      const pointerAction = {type: 'pointer', id: 'p', parameters: {pointerType: 'mouse'}, actions: []};
+      await driver.performActions([keyAction, pointerAction]);
+      const [endpoint, method, payload] = command.firstCall.args;
+      assert.equal(endpoint, '/actions');
+      assert.equal(method, 'POST');
+      assert.deepEqual(payload.actions, [keyAction, {...pointerAction, parameters: {pointerType: 'touch'}}]);
+    });
+
+    it('should not modify the actions of the caller', async function () {
+      const pointerAction = {type: 'pointer', id: 'p', parameters: {pointerType: 'mouse'}, actions: []};
+      await driver.performActions([pointerAction]);
+      assert.equal(pointerAction.parameters.pointerType, 'mouse');
+    });
+  });
+
+  it('should release touches on the session server', async function () {
+    driver.uiautomator2 = {jwproxy: {command}, supportsTouchRelease: true} as any;
+    await driver.releaseActions();
+    sinon.assert.calledOnceWithExactly(command, '/actions', 'DELETE');
+  });
+
+  it('should propagate touch release failures', async function () {
+    driver.uiautomator2 = {jwproxy: {command}, supportsTouchRelease: true} as any;
+    command.rejects(new Error('Could not lift pointer'));
+    await assert.rejects(driver.releaseActions(), /Could not lift pointer/);
+  });
+
+  it('should skip release on legacy servers', async function () {
+    await driver.releaseActions();
+    sinon.assert.notCalled(command);
+  });
+
+  describe('scheduled actions', function () {
+    it('should send all the schedule options', async function () {
+      const steps = [{type: 'pointer'}];
+      await driver.mobileScheduleAction('a', steps, 1, 2, 3, 4, 5);
+      sinon.assert.calledOnceWithExactly(command, '/appium/schedule_action', 'POST', {
+        name: 'a',
+        steps,
+        maxPass: 1,
+        maxFail: 2,
+        times: 3,
+        intervalMs: 4,
+        maxHistoryItems: 5,
+      });
+    });
+
+    it('should read the history and unschedule by name', async function () {
+      await driver.mobileGetActionHistory('a');
+      await driver.mobileUnscheduleAction('a');
+      assert.deepEqual(command.firstCall.args, ['/appium/action_history', 'POST', {name: 'a'}]);
+      assert.deepEqual(command.secondCall.args, ['/appium/unschedule_action', 'POST', {name: 'a'}]);
+    });
+  });
+});
