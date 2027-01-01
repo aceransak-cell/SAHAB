@@ -1,19 +1,15 @@
 # SAHAB Repository Working Instructions
 
-## Branch-based phase workflow — mandatory
+## Main-only project workflow — mandatory
 
-- `main` is the protected integration branch. Do not implement routine phase or batch work directly on `main`.
-- Before each phase or independently reviewable batch, fetch and inspect the current `main` head and create a dedicated working branch from that exact current head.
-- Use descriptive branch names such as `phase-01/batch-15-screen-understanding` or `fix/accessibility-window-clipping`. Keep unrelated work out of the same branch.
-- Keep one active branch per coherent phase/batch. Separate genuinely independent work into separate branches only when their file ownership and dependencies do not conflict.
-- Commit focused, reviewable changes to the working branch. Do not force-push or rewrite shared branch history.
-- Open a pull request from the working branch into `main` after implementation and source-level review. The pull request must describe scope, files changed, external source files actually read, migration decisions, verification performed, and known limitations.
-- Merge only after the branch meets its acceptance criteria: inspect the complete diff, resolve all identified defects and conflicts, and confirm every required and authorized verification check passed. The project owner has authorized merging successful phase branches; do not request redundant approval for an ordinary merge that satisfies this gate.
-- Do not merge when required checks failed, relevant tests could not be run, the diff is incomplete, conflicts remain, or material risks are unresolved. Keep the branch/PR open and report the blocker instead.
-- Tests, builds, lint, APK creation, GitHub Actions execution, installation, and device checks still require explicit user authorization. A branch or pull request is not permission to run them. If a relevant test is not authorized or the environment cannot run it, do not claim success or merge a branch whose acceptance depends on that test.
-- Never enable automatic builds, workflows, deployments, or release automation. Do not trigger GitHub Actions.
-- After a successful merge, verify the resulting `main` head and changed files, then close/delete the completed working branch when safe. Start the next phase from the updated `main` head.
-- If branch creation, pull-request creation, required checks, or merging is blocked by repository permissions or branch protection, stop and report the exact blocker. Do not silently fall back to direct edits on `main`.
+- All SAHAB repository edits for this project are made directly on the current `main` branch. Do not create feature, fix, phase, or batch branches; do not create pull requests or merge branches.
+- Before every change, fetch and inspect the latest `main` head, confirm the target files and current content, and ensure the update is based on that exact head.
+- Keep each change focused and reviewable. Prefer one file per commit; do not combine unrelated changes.
+- Never force-push, reset, rewrite, or otherwise discard existing `main` history.
+- Do not trigger GitHub Actions, builds, tests, lint, APK creation, installation, deployment, or device checks unless the project owner explicitly authorizes that specific validation.
+- Do not enable automatic builds, workflows, deployments, or release automation.
+- After each write, verify the resulting commit, current `main` head, and exact changed file. Never claim a change or validation succeeded without reading the resulting evidence.
+- If the remote head changes during an operation, or a write conflicts with another update, stop and re-fetch/reconcile before retrying. Never overwrite an unseen concurrent change.
 
 ## Mandatory skill-instructions prerequisite
 
