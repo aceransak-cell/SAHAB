@@ -38,6 +38,10 @@
 - `docs/SOURCE_INVENTORY.md` — 29 upstream source mappings and current review states.
 - `docs/ARCHITECTURE_RULES.md` — governance and dependency-boundary rules.
 - `docs/SAHAB_MASTER_ARCHITECTURE.md` — master architecture summary.
+- `docs/DEPENDENCY_COMPATIBILITY_MATRIX.md` — declared dependency baseline and unresolved checks.
+- `docs/MODULE_DEPENDENCY_GRAPH.md` — current single-module and proposed logical dependency graph.
+- `docs/CODE_COLLISION_REGISTER.md` — initial overlap/conflict candidates.
+- `docs/SAHAB_MASTER_ARCHITECTURE.md` — master architecture summary.
 - `AGENTS.md` and `CONTRIBUTING.md` — aligned with the main-only project workflow.
 
 These are documentation commits only. No application source or runtime behavior was changed.
