@@ -1,9 +1,6 @@
 name: Import Offline RAG Android into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-offline-rag-android-import.once"
   workflow_dispatch:
 
 concurrency:
