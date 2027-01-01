@@ -1,0 +1,56 @@
+name: Flutter CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Install Flutter
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          channel: stable
+          cache: true
+
+      # 3. Check Flutter installation
+      - name: Flutter doctor
+        run: flutter doctor -v
+
+      # 4. Install dependencies
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      # 5. Check Dart code
+      - name: Analyze Flutter project
+        run: flutter analyze
+
+      # 6. Run tests
+      - name: Run Flutter tests
+        run: flutter test
+
+      # 7. Build Android release APK
+      - name: Build release APK
+        run: flutter build apk --release --target-platform android-arm64
+
+      # 8. Upload release APK as GitHub Actions artifact
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: light-ocr-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk

@@ -1,0 +1,106 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+
+# Flutter generated files
+**/generated_plugin_registrant.dart
+
+# Android
+android/.gradle/
+android/local.properties
+android/.idea/
+android/captures/
+android/.cxx/
+android/app/build/
+android/build/
+android/app/.cxx/
+
+# Android generated files
+*.apk
+*.aab
+*.apks
+
+# Kotlin
+*.class
+
+# Gradle
+.gradle/
+gradlew.bat
+gradle-app.setting
+
+# iOS
+ios/.symlinks/
+ios/Flutter/ephemeral/
+ios/Pods/
+ios/.idea/
+ios/Runner.xcworkspace/xcuserdata/
+ios/Runner.xcodeproj/xcuserdata/
+
+# macOS
+macos/Flutter/ephemeral/
+macos/Pods/
+macos/.idea/
+
+# Linux
+linux/flutter/ephemeral/
+
+# Windows
+windows/flutter/ephemeral/
+
+# Web
+web/.dart_tool/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local model/cache files
+cache/
+caches/
+tmp/
+temp/
+
+# Generated OCR/model output
+outputs/
+results/
+
+# Local APK/output directories
+dist/
+release/
+
+# Personal/local configuration
+local.properties
