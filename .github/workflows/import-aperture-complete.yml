@@ -1,0 +1,116 @@
+name: Import Aperture into SAHAB
+
+on:
+  push:
+    paths:
+      - ".github/workflows/trigger-aperture-import.once"
+  workflow_dispatch:
+
+concurrency:
+  group: sahab-aperture-import
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Import complete pinned source snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          source_url="https://github.com/agentsmith-lab/aperture.git"
+          source_commit="3fc8652e5b4aa65ed7b4e9c9144683ff8c06b353"
+          destination="third_party/aperture"
+          marker=".github/workflows/trigger-aperture-import.once"
+
+          test "$(git branch --show-current)" = "main"
+          if [[ -e "$destination" ]]; then
+            echo "::error::Destination already exists: $destination"
+            exit 1
+          fi
+
+          git fetch --no-tags "$source_url" "$source_commit"
+          resolved="$(git rev-parse FETCH_HEAD)"
+          test "$resolved" = "$source_commit"
+          git ls-tree -r "$source_commit" > "$RUNNER_TEMP/source-tree.txt"
+          source_count="$(wc -l < "$RUNNER_TEMP/source-tree.txt" | tr -d ' ')"
+          test "$source_count" = "26"
+
+          if awk '$2 == "commit" { found=1 } END { exit !found }' "$RUNNER_TEMP/source-tree.txt"; then
+            echo "::error::Source contains gitlinks/submodules."
+            exit 1
+          fi
+          if git grep -I -l 'version https://git-lfs.github.com/spec/v1' "$source_commit" -- >/dev/null; then
+            echo "::error::Source tree contains a Git LFS pointer."
+            exit 1
+          fi
+          while IFS= read -r entry; do
+            size="$(awk '{print $4}' <<< "$entry")"
+            if [[ "$size" =~ ^[0-9]+$ ]] && (( size > 95 * 1024 * 1024 )); then
+              echo "::error::Source file exceeds safe size threshold: $entry"
+              exit 1
+            fi
+          done < <(git ls-tree -rl "$source_commit")
+
+          mkdir -p "$destination"
+          git archive "$source_commit" | tar -x -C "$destination"
+          imported_count="$(find "$destination" -type f | wc -l | tr -d ' ')"
+          test "$source_count" = "$imported_count"
+
+          git ls-tree -r "$source_commit" | awk '{print $3}' | sort > "$RUNNER_TEMP/source-blobs.txt"
+          while IFS= read -r -d '' file; do git hash-object "$file"; done < <(find "$destination" -type f -print0) | sort > "$RUNNER_TEMP/imported-blobs.txt"
+          diff -u "$RUNNER_TEMP/source-blobs.txt" "$RUNNER_TEMP/imported-blobs.txt"
+
+          mkdir -p metadata/imported-sources
+          {
+            cat <<'EOF'
+          # Aperture source snapshot
+
+          - Source: https://github.com/agentsmith-lab/aperture
+          - License: MIT; upstream LICENSE preserved unchanged.
+          - Purpose: Android CameraX application demonstrating on-device ML Kit object detection and OCR with Jetpack Compose.
+          - Integration note: imported as a reference implementation only; no SAHAB application code was changed and no Android build was run.
+          EOF
+            printf '%s\n' "- Source branch: main" "- Source commit: $source_commit" "- Destination: $destination/" "- Source tracked files: $source_count" "- Imported tracked files: $imported_count" "- Blob SHA comparison: exact match"
+          } > metadata/imported-sources/aperture.md
+
+          rm -f "$marker"
+          git add -A -- "$marker"
+          git add -f -- "$destination"
+          git add -- metadata/imported-sources/aperture.md
+          test "$(git ls-files "$destination" | wc -l | tr -d ' ')" = "$source_count"
+          git diff --cached --check -- metadata/imported-sources/aperture.md
+
+          git config user.name "SAHAB Source Integrator"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Vendor complete Aperture source snapshot [skip ci]"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then break; fi
+            if [[ "$attempt" -eq 5 ]]; then exit 1; fi
+          done
+
+      - name: Verify pushed snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          test -d third_party/aperture
+          test -f metadata/imported-sources/aperture.md
+          test ! -e .github/workflows/trigger-aperture-import.once
+          count="$(git ls-tree -r --name-only origin/main -- third_party/aperture | wc -l | tr -d ' ')"
+          test "$count" = "26"
+          echo "Verified Aperture source snapshot: $count files"
+          echo "Verified pushed commit: $(git rev-parse origin/main)"
