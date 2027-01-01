@@ -1,0 +1,250 @@
+// This file is part of OpenCV project.
+// It is subject to the license terms in the LICENSE file found in the top-level directory
+// of this distribution and at http://opencv.org/license.html.
+// Copyright (C) 2026, BigVision LLC, all rights reserved.
+// Third party copyrights are property of their respective owners.
+
+#ifndef OPENCV_CORE_PRIVATE_ACCEL_BACKEND_HPP
+#define OPENCV_CORE_PRIVATE_ACCEL_BACKEND_HPP
+
+#ifndef __OPENCV_BUILD
+#  error this is a private header which should not be used from outside of the OpenCV library
+#endif
+
+#include "opencv2/core/accel.hpp"
+#include <utility>
+
+/*
+Interface of the accelerator backends built into OpenCV (CUDA, ...). It is not installed: backends
+are built with OpenCV.
+
+A backend provides device memory, copies, streams and events, and one operations interface per
+module (CoreOps, ...). OpenCV keeps the UMat bookkeeping. Backends report errors by throwing
+cv::Exception.
+*/
+
+namespace cv { namespace accel {
+
+/** @brief A point in a stream. It completes when the work queued before it has finished. */
+class CV_EXPORTS Event
+{
+public:
+    virtual ~Event();
+    //! true when completed; throws the error of failed device work
+    virtual bool query() = 0;
+    //! blocks until completed; throws the error of failed device work
+    virtual void wait() = 0;
+};
+
+/** @brief An in-order queue of device work. OpenCV creates one per device and CPU thread
+(Device::threadStream()). */
+class CV_EXPORTS Stream
+{
+public:
+    Stream();
+    //! waits for the work that uses buffers kept by retain(), then releases them
+    virtual ~Stream();
+
+    //! an event that completes when the work queued so far has finished
+    virtual Ptr<Event> record() = 0;
+    //! blocks until all queued work has finished; throws the error of failed device work
+    virtual void synchronize() = 0;
+
+    /** @brief Keeps the buffers of @p arrays alive until the work queued so far has finished.
+
+    An operation calls it after queueing its work, so that the caller may release the UMats at
+    once. Buffers kept for finished work are released here and by releaseFinished(). */
+    void retain(const std::vector<UMat>& arrays);
+    //! releases the buffers kept for work that has finished
+    void releaseFinished();
+
+    Stream(const Stream&) = delete;
+    Stream& operator=(const Stream&) = delete;
+
+private:
+    struct Impl;
+    Impl* p_;
+};
+
+enum CopyKind
+{
+    COPY_HOST_TO_DEVICE = 0,
+    COPY_DEVICE_TO_HOST = 1,
+    COPY_DEVICE_TO_DEVICE = 2   //!< within one device
+};
+
+/** @brief Where bytes are: memory from Backend::allocate() and an offset into it, or host memory
+on the host side of a copy. A handle is not necessarily an address, so the offset is kept apart. */
+struct DeviceRef
+{
+    DeviceRef() : handle(0), offset(0) {}
+    explicit DeviceRef(void* h, size_t o = 0) : handle(h), offset(o) {}
+    explicit DeviceRef(const void* h, size_t o = 0) : handle(const_cast<void*>(h)), offset(o) {}
+
+    void* handle;
+    size_t offset;
+};
+
+//! base of the per-module operation interfaces
+class CV_EXPORTS Ops
+{
+public:
+    virtual ~Ops();
+};
+
+/** @brief Operations of the core module.
+
+Arguments are UMats on the device of @p stream, outputs already have their final size and type.
+An operation takes the memory of its arguments with UMat::handle() (ACCESS_WRITE for outputs),
+queues its work on @p stream and passes the arguments to Stream::retain(). It returns false,
+before queueing anything, when it cannot run that call, for example while the CPU holds a Mat view
+of an argument; the CPU then runs it. An output may be the input itself (an in-place call), and
+each operation handles that as suits it. */
+class CV_EXPORTS CoreOps : public Ops
+{
+public:
+    //! cv::flip: @p flipCode 0 flips around the x axis, > 0 around the y axis, < 0 both
+    virtual bool flip(const UMat& src, UMat& dst, int flipCode, Stream& stream);
+    //! cv::transpose of a 2-D UMat
+    virtual bool transpose(const UMat& src, UMat& dst, Stream& stream);
+};
+
+/** @brief Operations of the imgproc module, under the rules of CoreOps. */
+class CV_EXPORTS ImgprocOps : public Ops
+{
+public:
+    /** @brief cv::GaussianBlur with its prepared taps. For CV_8U they are CV_16U with 8 fractional
+    bits. For CV_16U they are CV_32U with 16 fractional bits. For other supported depths they are
+    CV_32F. The taps are valid for the duration of the call. @p borderType may carry BORDER_ISOLATED. */
+    virtual bool gaussianBlur(const UMat& src, UMat& dst, const Mat& kernelX, const Mat& kernelY,
+                              int borderType, Stream& stream);
+    /** @brief cv::warpAffine with the destination-to-source 2-by-3 matrix in row-major order and
+    the resolved interpolation mode. @p M is valid for the duration of the call. */
+    virtual bool warpAffine(const UMat& src, UMat& dst, const double M[6], int interpolation,
+                            int borderType, const Scalar& borderValue, Stream& stream);
+    /** @brief cv::boxFilter into @p dst of the depth the caller created it with, with its arguments as given.
+    A negative @p anchor coordinate means the window's center. @p borderType may carry BORDER_ISOLATED; with it
+    and @p normalize, an input of one row or column takes a window of 1 along it, as cv::boxFilter does. */
+    virtual bool boxFilter(const UMat& src, UMat& dst, Size ksize, Point anchor, bool normalize, int borderType,
+                           Stream& stream);
+    /** @brief cv::bilateralFilter with its arguments as given: the radius is @p d / 2, or
+    cvRound(1.5 * @p sigmaSpace) when @p d <= 0, and at least 1. The operation declines unless @p sigmaColor and
+    @p sigmaSpace are both above 1e-6; the CPU handles the identity copy for small sigmas. @p borderType may carry
+    BORDER_ISOLATED. */
+    virtual bool bilateralFilter(const UMat& src, UMat& dst, int d, double sigmaColor, double sigmaSpace,
+                                 int borderType, Stream& stream);
+    /** @brief cv::resize with the classic parameters to the size of @p dst, with the scales and interpolation
+    cv::resize resolved from its own: @p inv_scale_x is dst/src along x, INTER_LINEAR_EXACT stays only for
+    integer depths. As on the CPU, INTER_LINEAR at an exact 2x decimation whose blocks stay inside the image
+    averages 2x2 blocks as INTER_AREA does, INTER_AREA that enlarges along either axis is bilinear with
+    INTER_AREA's source coordinates, and an equal size is a copy. */
+    virtual bool resize(const UMat& src, UMat& dst, double inv_scale_x, double inv_scale_y, int interpolation,
+                        Stream& stream);
+};
+
+/** @brief For the hooks of cv:: functions: whether the output @p dst of size @p size and type
+@p type may be created on @p device. A region or fixed-size array elsewhere stays where it is and
+the CPU writes it; one of the wrong size or type is left to the CPU code, which reports it. */
+inline bool outputUsable(OutputArray dst, const Device& device, Size size, int type)
+{
+    const UMat& u = dst.getUMatRef();
+    if ((dst.fixedSize() && u.size() != size) || (dst.fixedType() && u.type() != type))
+        return false;
+    return getDevice(u) == device || !(dst.fixedSize() || u.isSubmatrix());
+}
+
+/** @brief An accelerator runtime: its devices, their memory, streams and operations.
+
+OpenCV calls a backend from any thread, so its methods must be thread-safe. */
+class CV_EXPORTS Backend
+{
+public:
+    virtual ~Backend();
+
+    //! short lowercase name used in device names, "cuda"
+    virtual String name() const = 0;
+    virtual int deviceCount() const = 0;
+    virtual String deviceDescription(int device) const = 0;
+
+    //! @p size bytes of memory on @p device, or NULL when the device is out of memory
+    virtual void* allocate(int device, size_t size) = 0;
+    //! frees memory from allocate(); OpenCV calls it once the work using the memory has finished
+    virtual void deallocate(int device, void* handle) = 0;
+    /** @brief The CPU address of memory from allocate(), or NULL (the default) when the CPU
+    reaches it only through copy(). Memory the CPU addresses, such as an integrated GPU's, is
+    used in place by UMat::getMat(). */
+    virtual void* hostAddress(int device, void* handle);
+    /** @brief Memory for data only kernels use, such as an operation's temporaries: UMat::createOn()
+    with USAGE_ALLOCATE_DEVICE_MEMORY. The CPU reaches it only through copy(), so a device whose
+    memory the CPU addresses may give memory that costs less to allocate. NULL when the device is
+    out of memory; the default is allocate(). */
+    virtual void* allocateDeviceOnly(int device, size_t size);
+    //! frees memory from allocateDeviceOnly(), as deallocate() does; the default is deallocate()
+    virtual void deallocateDeviceOnly(int device, void* handle);
+
+    /** @brief Queues the copy of @p rows rows of @p widthBytes bytes on @p stream, after the
+    work queued there before. A copy between host and device memory has finished when this
+    returns; a device-to-device copy may still be running. */
+    virtual void copy(int device, CopyKind kind, DeviceRef dst, size_t dstStep,
+                      DeviceRef src, size_t srcStep, size_t widthBytes, size_t rows,
+                      Stream& stream) = 0;
+
+    virtual Ptr<Stream> createStream(int device) = 0;
+
+    //! the operations of @p module ("core", ...), or NULL (the default) when the backend has none
+    virtual Ops* ops(const char* module);
+};
+
+/** @brief Adds a backend: its devices appear in Device::enumerate().
+The built-in CUDA and HIP backends register themselves. Backends stay registered for the life of the process. */
+CV_EXPORTS void registerBackend(const Ptr<Backend>& backend);
+
+namespace detail {
+template<typename F> struct OpsOf;
+template<typename O, typename... A> struct OpsOf<bool (O::*)(A...)> { typedef O type; };
+}
+
+/** @brief What a hook (CV_ACCEL_RUN) does: when @p src is a 2-D UMat on a device, creates the output
+@p dst there as @p size x @p type and calls @p op of the device's @p module operations with the input,
+the output, @p args and the stream of this thread. False, for the CPU to run the function, when the
+device has no such operation or it declines; the output then stays on the device. An output that is the
+input itself and changes shape gets a new buffer only when the operation runs, so the CPU still finds
+the input there when it declines. */
+template<typename F, typename... Args>
+bool run(F op, const char* module, InputArray src, OutputArray dst, Size size, int type, Args&&... args)
+{
+    typedef typename detail::OpsOf<F>::type ModuleOps;
+    if (!src.isUMat() || !dst.isUMat() || src.empty() || src.dims() > 2)
+        return false;
+    const UMat usrc = src.getUMat();
+    const Device device = getDevice(usrc);
+    if (device.empty() || !outputUsable(dst, device, size, type))
+        return false;
+    UMat& udst = dst.getUMatRef();
+    ModuleOps* ops = device.ops<ModuleOps>(module);
+    if (src.getObj() == dst.getObj() && (usrc.size() != size || usrc.type() != type))
+    {
+        if (!ops)
+            return false;
+        UMat out;
+        out.createOn(device, size, type);
+        if (!(ops->*op)(usrc, out, std::forward<Args>(args)..., device.threadStream()))
+            return false;
+        udst = out;
+        return true;
+    }
+    udst.createOn(device, size, type);
+    return ops && (ops->*op)(usrc, udst, std::forward<Args>(args)..., device.threadStream());
+}
+
+}} // namespace cv::accel
+
+/** @brief The hook of a cv:: function, as CV_OCL_RUN: returns from the function when @p condition
+holds and @p func, usually cv::accel::run(), ran it on a device. */
+#define CV_ACCEL_RUN(condition, func) \
+    { \
+        if ((condition) && (func)) \
+            return; \
+    }
+
+#endif // OPENCV_CORE_PRIVATE_ACCEL_BACKEND_HPP
