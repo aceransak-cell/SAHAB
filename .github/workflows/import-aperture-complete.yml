@@ -1,9 +1,6 @@
 name: Import Aperture into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-aperture-import.once"
   workflow_dispatch:
 
 concurrency:
