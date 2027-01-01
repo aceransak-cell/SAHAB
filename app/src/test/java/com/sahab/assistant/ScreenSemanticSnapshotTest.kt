@@ -144,6 +144,84 @@ class ScreenSemanticSnapshotTest {
         assertFalse(readable.contains("حوار إذن أو صلاحية محتمل"))
     }
 
+    @Test
+    fun foldsNonInteractiveDescendantLabelsIntoEmptyClickableParent() {
+        val parent = element(
+            id = "n0.1",
+            role = "زر",
+            label = "",
+            clickable = true
+        ).copy(parentId = "n0", windowId = 7)
+        val child = element(
+            id = "n0.1.0",
+            role = "نص",
+            label = "الشبكة والإنترنت"
+        ).copy(parentId = "n0.1", depth = 2, windowId = 7)
+
+        val folded = ScreenSemanticLabelFolder.apply(listOf(parent, child))
+
+        assertEquals("الشبكة والإنترنت", folded.first().label)
+    }
+
+    @Test
+    fun doesNotFoldInteractiveEditableOrProtectedDescendantLabels() {
+        val parent = element(
+            id = "n0.1",
+            role = "زر",
+            label = "",
+            clickable = true
+        ).copy(parentId = "n0", windowId = 7)
+        val clickableChild = element(
+            id = "n0.1.0",
+            role = "زر",
+            label = "تسجيل الدخول",
+            clickable = true
+        ).copy(parentId = "n0.1", depth = 2, windowId = 7)
+        val editableChild = element(
+            id = "n0.1.1",
+            role = "حقل إدخال",
+            label = "",
+            hint = "رمز التحقق",
+            editable = true
+        ).copy(parentId = "n0.1", depth = 2, windowId = 7)
+        val protectedChild = element(
+            id = "n0.1.2",
+            role = "حقل محمي",
+            label = "محتوى سري",
+            password = true
+        ).copy(parentId = "n0.1", depth = 2, windowId = 7)
+
+        val folded = ScreenSemanticLabelFolder.apply(
+            listOf(parent, clickableChild, editableChild, protectedChild)
+        )
+
+        assertEquals("", folded.first().label)
+    }
+
+    @Test
+    fun doesNotFoldHiddenOrCrossWindowDescendantLabels() {
+        val parent = element(
+            id = "n0.1",
+            role = "زر",
+            label = "",
+            clickable = true
+        ).copy(parentId = "n0", windowId = 7)
+        val hiddenChild = element(
+            id = "n0.1.0",
+            role = "نص",
+            label = "محتوى مخفي"
+        ).copy(parentId = "n0.1", depth = 2, visible = false, windowId = 7)
+        val otherWindowChild = element(
+            id = "n0.1.1",
+            role = "نص",
+            label = "محتوى نافذة أخرى"
+        ).copy(parentId = "n0.1", depth = 2, windowId = 8)
+
+        val folded = ScreenSemanticLabelFolder.apply(listOf(parent, hiddenChild, otherWindowChild))
+
+        assertEquals("", folded.first().label)
+    }
+
     private fun snapshot(elements: List<ScreenElementSnapshot>) =
         ScreenSemanticSnapshot(
             packageName = "example.app",

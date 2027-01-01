@@ -241,7 +241,7 @@ internal object AccessibilityScreenSnapshotReader {
             screenWidth = screenWidth,
             screenHeight = screenHeight,
             density = metrics.density.coerceAtLeast(0.1f),
-            elements = elements,
+            elements = ScreenSemanticLabelFolder.apply(elements),
             truncated = truncated
         )
     }
