@@ -1,9 +1,6 @@
 name: Import SemanticSearchAPP into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-semantic-search-app-import.once"
   workflow_dispatch:
 
 concurrency:
