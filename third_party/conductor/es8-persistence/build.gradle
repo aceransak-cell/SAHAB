@@ -1,0 +1,62 @@
+plugins {
+    id 'com.gradleup.shadow' version '9.6.1'
+    id 'java'
+}
+
+configurations {
+    // Prevent shaded dependencies from being published, while keeping them available to tests
+    shadow.extendsFrom compileOnly
+    testRuntimeClasspath.extendsFrom compileOnly
+}
+
+// ES8 must not depend on the deprecated High Level REST Client (HLRC).
+configurations.configureEach {
+    exclude group: 'org.elasticsearch.client', module: 'elasticsearch-rest-high-level-client'
+}
+
+// ES8 uses the Java API client.
+ext['elasticsearch.version'] = revElasticSearch8
+
+dependencies {
+
+    implementation project(':conductor-common')
+    implementation project(':conductor-core')
+    implementation project(':conductor-common-persistence')
+
+    compileOnly 'org.springframework.boot:spring-boot-starter'
+
+    implementation "commons-io:commons-io:${revCommonsIo}"
+    implementation "org.apache.commons:commons-lang3"
+    implementation "com.google.guava:guava:${revGuava}"
+
+    implementation "tools.jackson.core:jackson-databind"
+    implementation "tools.jackson.core:jackson-core"
+    implementation "com.fasterxml.jackson.core:jackson-databind"
+
+    implementation "org.elasticsearch.client:elasticsearch-rest-client:${revElasticSearch8}"
+    implementation "co.elastic.clients:elasticsearch-java:${revElasticSearch8}"
+
+    testImplementation "net.java.dev.jna:jna:5.7.0"
+    testImplementation "org.awaitility:awaitility"
+    testImplementation "org.testcontainers:elasticsearch:${revTestContainer}"
+    testImplementation rootProject.project(':conductor-test-util').sourceSets.test.output
+
+}
+
+// Drop the classifier and delete jar task actions to replace the regular jar artifact with the shadow artifact
+shadowJar {
+    configurations = [project.configurations.shadow]
+    archiveClassifier = ''
+
+    // Shadow 9 excludes duplicates before transformers; retain mergeable provider/metadata files.
+    filesMatching(['META-INF/services/**', 'META-INF/*.kotlin_module']) {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+
+    // Service files are not included by default.
+    mergeServiceFiles {
+        include 'META-INF/services/*'
+        include 'META-INF/maven/*'
+    }
+}
+jar.dependsOn shadowJar

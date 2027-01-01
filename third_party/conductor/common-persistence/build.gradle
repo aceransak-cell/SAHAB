@@ -1,0 +1,15 @@
+dependencies {
+
+    implementation project(':conductor-common')
+    implementation project(':conductor-core')
+
+    implementation "tools.jackson.core:jackson-databind"
+    implementation "tools.jackson.core:jackson-core"
+    implementation "org.apache.commons:commons-lang3"
+
+}
+
+test {
+    // This module supplies abstract DAO contract tests; persistence modules execute concrete suites.
+    failOnNoDiscoveredTests = false
+}

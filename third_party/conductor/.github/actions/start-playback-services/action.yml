@@ -1,0 +1,21 @@
+name: Start playback services
+description: Start and check the authenticated HTTP and MCP fixtures used by SDK playback.
+inputs:
+  work-directory:
+    description: Directory for fixture logs and PID files.
+    default: tmp/agent-playback
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install MCP test service
+      shell: bash
+      # Pin mcp: the recordings hold the tool schemas this version serves.
+      run: pip install mcp-testkit==1.1.0 mcp==2.4.0 mcp-types==2.4.0
+    - name: Start and check HTTP and MCP services
+      shell: bash
+      env:
+        CONDUCTOR_PLAYBACK_WORK_DIR: ${{ inputs.work-directory }}
+      run: bash "$GITHUB_ACTION_PATH/start-services.sh"
