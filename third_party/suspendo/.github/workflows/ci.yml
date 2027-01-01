@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request branch supersedes the run in
+# progress; builds of main are never cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Ubuntu runners have Docker, so this job demands the Postgres specs really
+    # ran: without the variable a Docker-less environment skips them silently
+    # (the build-side guard lands with the Docker-guard issue #187).
+    env:
+      SUSPENDO_REQUIRE_DOCKER: "true"
+    steps:
+      # Actions are pinned to release commit SHAs and bumped by hand from the
+      # release tag; the nightly run audits the pins (heavy.yml, action-pin-audit).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: Build, test, detekt, coverage gate
+        run: ./gradlew build jacocoTestReport --no-daemon
+      - name: Upload coverage reports
+        # Every module's XML and HTML report, not only suspendo-core's.
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-report
+          path: |
+            suspendo-*/build/reports/jacoco/test/jacocoTestReport.xml
+            suspendo-*/build/reports/jacoco/test/html/**
+          if-no-files-found: error

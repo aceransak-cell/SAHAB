@@ -1,0 +1,45 @@
+name: Release
+
+# Publishes every published module to Maven Central on a release tag.
+# Cut a tag like `v0.1.0` (matching the version the release task set in the
+# root build.gradle.kts) — the workflow runs the heavy checks against the tag
+# and then builds and pushes the deployment with automatic release. The heavy
+# checks (mutation floors, JDK/OS matrix, flake repeater) are the release gate
+# (AGENTS.md, "CI policy"); they never run on a pull request. Secret names are
+# documented in AGENTS.md ("Release secrets"); the owner fills them in the
+# repository settings.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  heavy:
+    # Reusable workflow on the tagged commit: a failed mutation floor or a
+    # failed required matrix entry blocks the publication below.
+    uses: ./.github/workflows/heavy.yml
+
+  publish:
+    needs: heavy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Actions are pinned to release commit SHAs and bumped by hand from the
+      # release tag; the nightly run audits the pins (heavy.yml, action-pin-audit).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: Publish to Maven Central (and release the deployment)
+        run: ./gradlew publishAndReleaseToMavenCentral --no-daemon
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralUsername }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralPassword }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKey }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyPassword }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyId }}

@@ -1,0 +1,12 @@
+suspendo:
+  active: true
+  NonDeterministicCallInWorkflow:
+    active: true
+    ignoredCalls: []
+  BlockingCallInWorkflow:
+    active: true
+    ignoredCalls: []
+  PrintlnInWorkflow:
+    active: true
+    ignoredCalls: []
+    flagsSystemStreams: true
