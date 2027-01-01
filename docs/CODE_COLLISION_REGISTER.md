@@ -11,6 +11,8 @@
 | COL-004 | Image preprocessing | Existing Bitmap/geometry policies | Imported OpenCV may duplicate preprocessing helpers | LOW (unconfirmed) | SOURCE_REVIEW_PENDING | Add only if measured OCR/vision gains justify the native dependency |
 | COL-005 | Speech runtime | Android SpeechRecognizer/TextToSpeech | Imported sherpa-onnx or other speech engines overlap the speech path | HIGH under current repository guardrail | BLOCKED | Do not integrate third-party speech engines unless the project owner explicitly revises the guardrail |
 | COL-006 | Workflow orchestration | `SahabAgentRuntimeCore`, `SahabAgentOrchestrator`, `VoiceTaskPlanExecutor` | Imported Conductor/Dapr/workflow systems may duplicate routing, task state and orchestration | HIGH if introduced as a second runtime owner; unconfirmed | SOURCE_REVIEW_PENDING | Do not add a workflow framework before a concrete scale/use-case gap and resource model are established |
+| COL-007 | Third-party licensing | 29 imported source roots and nested assets | Several sources have missing/unclear grants, GPL/AGPL terms, or separately licensed models/assets | HIGH for public redistribution; not a runtime collision | BLOCKS RELEASE | Keep affected sources research-only; use `THIRD_PARTY_LICENSES.md` and require file-level approval before reuse |
+| COL-008 | Source import manifest | `.github/workflows/import-external-sources.yml` and `metadata/imported-sources.csv` | The workflow had no aggregate CSV and would fail to recognize already imported source trees on a future manual run | MEDIUM | RESOLVED IN METADATA | Added 29-row manifest and verified exact ID/repository match against all 29 workflow entries; workflow was not run |
 
 ## Severity definitions
 
