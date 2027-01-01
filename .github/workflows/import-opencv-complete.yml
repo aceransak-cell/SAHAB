@@ -1,9 +1,6 @@
 name: Import OpenCV into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-opencv-import.once"
   workflow_dispatch:
 
 concurrency:
