@@ -1,9 +1,6 @@
 name: Import LangIndex into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-langindex-import.once"
   workflow_dispatch:
 
 concurrency:
