@@ -8,12 +8,12 @@
 | Phase | Name | State | Evidence / blocker |
 |---:|---|---|---|
 | 00 | Baseline & Repository Integrity | PARTIAL | `BASELINE_SNAPSHOT.md` records current main, Android/Gradle configuration, 29 third-party roots, app tree and inspected execution owners. Full dependency resolution, complete reference scan and local working-tree status remain open. |
-| 01 | Source Intelligence | PARTIAL | `SOURCE_INVENTORY.md` maps all 29 configured upstream repositories to their imported paths. Exact source revisions, full license audit and representative implementation review remain incomplete for most sources. |
-| 02 | Architecture Governance | PARTIAL | `ARCHITECTURE_RULES.md` establishes current owners, authority boundaries, dependency direction, failure containment and integration status definitions. Full component-by-component mapping remains in progress. |
+| 01 | Source Intelligence | PARTIAL | 29 source roots are mapped; per-source provenance notes exist under `metadata/imported-sources/`. Exact pins/license obligations and representative source implementation review remain incomplete for most repositories. |
+| 02 | Architecture Governance | PARTIAL | Rules, source catalog and initial critical-owner map are documented. Full component mapping and production call-site inventory remain incomplete. |
 | 03 | Dependency & Conflict Engineering | NOT STARTED | Direct dependency declarations recorded in baseline; resolved graph and native/transitive conflict audit not run. |
 | 04 | Unified Contracts | NOT STARTED | Existing contracts identified; unified versioned cross-plane schema and compatibility policy not yet approved. |
 | 05 | Perception Integration | NOT STARTED | Existing Accessibility/OCR/visual fusion owners must be fully mapped before any changes. |
-| 06 | Planning & Reasoning | NOT STARTED | Existing planner/runner call-site scan is incomplete; no replacement decision made. |
+| 06 | Planning & Reasoning | PARTIAL | `SEQUENCE_ENGINE_OWNERSHIP_REVIEW.md` reads the generic sequence helpers and current voice task executor. Complete production call-site scan is still incomplete; no replacement decision made. |
 | 07 | Execution Integration | NOT STARTED | Existing execution boundary is preserved; no integration change made. |
 | 08 | Verification & Recovery | NOT STARTED | Existing postcondition and durable status owners require end-to-end mapping. |
 | 09 | AI Runtime Integration | NOT STARTED | Existing providers and imported local runtimes require isolation/resource/licensing review. |
@@ -45,4 +45,4 @@
 - `docs/SAHAB_MASTER_ARCHITECTURE.md` — master architecture summary.
 - `AGENTS.md` and `CONTRIBUTING.md` — aligned with the main-only project workflow.
 
-These are documentation commits only. No application source or runtime behavior was changed.
+These are documentation-only commits. No application source or runtime behavior was changed. No build, test, lint, dependency resolution, APK generation, GitHub Actions workflow or device check was run.
