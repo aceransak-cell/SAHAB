@@ -1,9 +1,6 @@
 name: Import Appium UiAutomator2 Driver into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-appium-uiautomator2-import.once"
   workflow_dispatch:
 
 concurrency:
