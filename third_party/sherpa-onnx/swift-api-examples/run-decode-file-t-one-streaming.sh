@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+
+set -ex
+
+source ./setup.sh
+
+if [ ! -d ./sherpa-onnx-streaming-t-one-russian-2025-09-08 ]; then
+  echo "Downloading the pre-trained model for testing."
+
+  curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-t-one-russian-2025-09-08.tar.bz2
+  tar xvf sherpa-onnx-streaming-t-one-russian-2025-09-08.tar.bz2
+  rm sherpa-onnx-streaming-t-one-russian-2025-09-08.tar.bz2
+fi
+
+if [ ! -e ./decode-file-t-one-streaming ] || [ "$sherpa_onnx_library" -nt ./decode-file-t-one-streaming ]; then
+  swiftc \
+    "${sherpa_onnx_link_flags[@]}" \
+    -I "$sherpa_onnx_install_dir/include" \
+    -import-objc-header ./SherpaOnnx-Bridging-Header.h \
+    ./decode-file-t-one-streaming.swift ./SherpaOnnx.swift \
+    -L "$sherpa_onnx_install_dir/lib" \
+    -l sherpa-onnx-c-api \
+    -l onnxruntime \
+    -o decode-file-t-one-streaming
+else
+  echo "./decode-file-t-one-streaming exists - skip building"
+fi
+
+./decode-file-t-one-streaming
