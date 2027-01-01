@@ -87,7 +87,7 @@ The following current documents were read:
 
 The roadmap already requires typed plans, separation of planning from Android side effects, fresh evidence, fail-closed behavior, privacy-minimized diagnostics, and evidence-based verification. These requirements remain binding.
 
-The current `AGENTS.md` and `CONTRIBUTING.md` still contain branch/PR workflow text that conflicts with the project owner's explicit current instruction to make SAHAB changes directly on `main` only. This documentation inconsistency is recorded for correction in the Architecture Governance stage; no branch was created.
+`AGENTS.md` and `CONTRIBUTING.md` were subsequently updated to require direct changes on `main` only, with no feature branches or pull requests. The current policy is verified in those files.
 
 ## 6. Verification limits
 
