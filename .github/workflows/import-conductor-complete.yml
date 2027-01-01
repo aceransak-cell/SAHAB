@@ -1,9 +1,6 @@
 name: Import Conductor into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-conductor-import.once"
   workflow_dispatch:
 
 concurrency:
