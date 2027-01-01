@@ -1,9 +1,6 @@
 name: Import SmartScan Android Library into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-smartscan-android-lib-import.once"
   workflow_dispatch:
 
 concurrency:
