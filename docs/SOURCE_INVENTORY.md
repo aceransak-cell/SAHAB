@@ -13,7 +13,7 @@
 - `SOURCE_REVIEWED` is assigned only when the exact relevant implementation files have been read and a decision is documented.
 - `ADAPTED`, `INTEGRATED`, `VERIFIED`, `QUALIFIED` and `RELEASED` are separate states and must never be inferred from import status.
 - Before adapting a source, record its exact upstream URL, pinned commit, license files, relevant source paths, transitive/native dependencies, data/model rights, SAHAB counterpart, proposed adapter boundary and rejection rationale for unsafe or redundant code.
-- The authoritative import configuration currently lives in `.github/workflows/import-external-sources.yml`. It defines 29 upstream repositories. Per-source provenance notes are stored under `metadata/imported-sources/` where present; a single aggregate CSV was not found at the checked path.
+- The authoritative import configuration lives in `.github/workflows/import-external-sources.yml` and defines 29 upstream repositories. All 29 per-source provenance notes are present under `metadata/imported-sources/`. The aggregate `metadata/imported-sources.csv` has now been created from those notes and reconciled against the workflow's 29 source IDs and repository strings; the comparison reports zero mismatches. See `THIRD_PARTY_PROVENANCE.md` and `THIRD_PARTY_LICENSES.md`.
 
 ## Configured source repositories
 
