@@ -1,9 +1,6 @@
 name: Import Dapr Agents into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-dapr-agents-import.once"
   workflow_dispatch:
 
 concurrency:
