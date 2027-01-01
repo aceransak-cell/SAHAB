@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openwop.dev/spec/v2/run-options.schema.json",
+  "title": "RunOptions",
+  "description": "Per-run parameter overlay supplied by the caller in `POST /runs`; runs.md §Run options states its semantics. `configurable` is `configurable.schema.json`, closed, nested and versioned: an unknown root key, an unknown key inside a section, or a dotted key MUST be rejected with `400 validation_error` (runs.md §Run options, \"Validation and persistence\"). RFC 0094 §A: this schema is an `allOf` branch of the composed `createRun` request body in `api/v2/openapi.yaml`, so it is OPEN at its own root and carries no `additionalProperties` keyword at all. `false` would reject the body's own `workflowId`; `true` would mark every property evaluated and so switch the composed closure off. The closure (`unevaluatedProperties: false`) lives at that composition site, the only place JSON Schema 2020-12 can express closure over an `allOf`. Validated on its own, this schema accepts unknown root keys; validate the composed request body.",
+  "type": "object",
+  "properties": {
+    "configurable": {
+      "$ref": "configurable.schema.json"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "maxItems": 100,
+      "uniqueItems": false,
+      "description": "Free-form caller tags for filtering/correlation. A host MUST NOT reject a tag on format and MUST answer 400 validation_error over maxItems=100 or per-tag maxLength=256 (runs.md §Run options)."
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Free-form caller metadata. Persisted on the run doc; surfaces back via `RunSnapshot.metadata`. Server MAY enforce a serialized-size limit (recommended: 50KB).",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "Configurable": {
+      "type": "object",
+      "description": "Not the wire shape: no schema references this flat key set, and `RunOptions.configurable` is `configurable.schema.json` (closed, nested in sections; an unknown or dotted key MUST be rejected with `400 validation_error`, runs.md §Run options, \"Validation and persistence\"). It is kept only as the home of `$defs/MockProvider`, the informative mock-provider catalog.",
+      "properties": {
+        "recursionLimit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Override the per-run node-execution ceiling. Server clamps to `Capabilities.limits.maxNodeExecutions`."
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Override the AI model for nodes that consume `ctx.config.configurable.model`. Examples: `gpt-4`, `claude-opus-4-7`, `gemini-2.5-pro`."
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Override AI temperature. Server SHOULD enforce 0..2 range."
+        },
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Override AI max-tokens cap."
+        },
+        "promptOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Per-prompt-ID variant override. Map of canonical prompt ID -> override text."
+        },
+        "mockProvider": {
+          "$ref": "#/$defs/MockProvider"
+        }
+      },
+      "additionalProperties": false
+    },
+    "MockProvider": {
+      "type": "object",
+      "description": "Routes AI activity calls through a deterministic mock provider instead of real LLM APIs. Test-keys-only — server returns 403 mock_provider_forbidden on production keys (runs.md §`ai` section).",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Selects a mock provider from the server's catalog (advertised via `Capabilities.testing.mockProviders`). The spec-canonical baseline `stream-text` MUST be supported for OpenWOP v1.0 conformance; other providers (`tool-calls`, `error`, `usage-only`) are recommended but not required.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "config": {
+          "type": "object",
+          "description": "Per-provider parameter shape. Each provider documents its own keys. Common shapes of the canonical catalog (re-homed from v1 `run-options.md` §Canonical mock provider catalog by RFC 0266) (informative — not enforced at this schema level since providers are pluggable):\n\n  - stream-text: { tokens: string[], delayMsPerToken?: integer, finishReason?: string, usage?: object, model?: string }\n  - tool-calls: { toolCalls: object[], delayMsPerToken?: integer }\n  - error: { code: string, message: string, retryable?: boolean, failAfterMs?: integer }\n  - usage-only: { usage: object }",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

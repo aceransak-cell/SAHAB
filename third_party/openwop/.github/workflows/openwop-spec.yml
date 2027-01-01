@@ -1,0 +1,81 @@
+name: openwop Spec
+
+on:
+  push:
+    branches: [main, 'release/**']
+    paths-ignore:
+      - 'CODE_OF_CONDUCT.md'
+      - 'GOVERNANCE.md'
+      - 'ROADMAP.md'
+      - 'NOTICE'
+      - 'LICENSE'
+      - 'LICENSE-DOCS'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+  # No paths-ignore on pull_request: `Validate spec corpus (server-free)` is a
+  # REQUIRED check, and a workflow that path-filters itself out never reports it,
+  # so a PR touching only these prose files (e.g. ROADMAP.md, #1909) could never
+  # merge without an admin bypass. A same-named stub workflow was rejected: on a
+  # PR touching both prose and spec files, two runs report one check name and a
+  # stub's success can mask the real result. Pushes keep the filter (no gate there).
+  pull_request:
+    branches: [main, 'release/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+
+# Least privilege: every job here only reads the repo. A job that needs more
+# declares it on the job (job-level permissions replace these, not add to them).
+permissions:
+  contents: read
+
+jobs:
+  # Validates the spec corpus is internally consistent: schemas compile,
+  # OpenAPI/AsyncAPI lint, fixtures validate, prose docs carry status tags.
+  # Server-free — runs without any deployed openwop server.
+  validate:
+    name: Validate spec corpus (server-free)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          # scripts/generate-v1-eos-clock.mjs derives the v1 end-of-support
+          # anchor from the FIRST-PARENT HISTORY OF MAIN over
+          # evidence/v2-host-bundles/ (overview.md §v1 end-of-support). A
+          # shallow clone has no main history, and the synthetic PR merge
+          # commit's timestamp is not a date anyone committed — so the check
+          # was unsatisfiable on the first non-vacuous bundle (2026-09-05).
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      # scripts/derive-v2-api.py (stage 10) reads the v2 API
+      # documents with PyYAML — the corpus has no Node YAML parser and the outputs
+      # are committed, so a runner without PyYAML must fail loudly, not skip.
+      - name: Install PyYAML (stage 10 derive-v2-api --check)
+        run: python3 -m pip install --quiet --user pyyaml
+      - name: Full server-free release gate
+        run: npm run openwop:check
+
+      # Spec-prose pack claims (README/ROADMAP/RFCS/CHANGELOG) must match real
+      # registry state. Validated against the live registry at packs.openwop.dev
+      # (the catalog lives in openwop-registry now). Kept out of openwop:check
+      # itself because it needs network; this step previously lived in the
+      # examples.yml workflow that moved to the openwop-examples repo.
+      - name: Spec-prose pack claims (live registry)
+        run: node scripts/check-doc-pack-claims.mjs --registry https://packs.openwop.dev

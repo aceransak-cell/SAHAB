@@ -1,0 +1,62 @@
+{
+  "name": "@openwop/openwop-conformance",
+  "version": "2.51.8",
+  "description": "Black-box conformance suite for OpenWOP hosts at protocol major 2. The last release that measures major 1 is 2.49.16.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openwop/openwop.git",
+    "directory": "conformance"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "openwop-conformance": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "fixtures",
+    "fixtures.md",
+    "coverage.md",
+    "requirements.json",
+    "requirement-aliases.json",
+    "scenario-majors.json",
+    "major-1-retired.json",
+    "schemas",
+    "vectors",
+    "vitest.config.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "!src/lib/*.test.ts",
+    "!src/coherence"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:strict": "vitest run --no-file-parallelism",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "build:cli": "tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+    "cli": "tsx src/cli.ts",
+    "prepack": "bash scripts/pack-vendor.sh",
+    "postpack": "rm -rf schemas",
+    "test:coherence": "vitest run --config vitest.coherence.config.ts",
+    "test:self": "vitest run --config vitest.selftest.config.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ajv": "^8.17.0",
+    "ajv-formats": "^3.0.1",
+    "vitest": "^4.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "@types/node": "^22.0.1",
+    "@openwop/spec-artifacts": "file:../spec-artifacts"
+  },
+  "peerDependencies": {
+    "@openwop/spec-artifacts": "2.51.8"
+  }
+}

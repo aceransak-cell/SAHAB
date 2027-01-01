@@ -1,0 +1,58 @@
+{
+  "$comment": "RFC 0247 — the limits facets, hand-decided from the v1 seed with the nine seeded shapes unchanged, plus maxStreamAgeSec (bounded close of an opted-in event stream; events.md §Bounded close). RFC 0255 §C removed schemaRounds and envelopesPerTurn with the AI Envelope and added the OPTIONAL maxToolRounds and maxRepairRounds.",
+  "properties": {
+    "clarificationRounds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum total clarification rounds per task before the engine forces the model to proceed. RFC 0256 §E: a tool loop in a run that needs human input MUST be able to raise a `clarification` interrupt through a tool, bounded by this limit; no tool name is reserved. The ask ends the turn: earlier calls in the round finish first, and a held approval escalates before the ask. A provider or model with no tool support MUST receive a typed failure, not a guess. The interrupt maps to MCP `input_required` under `mcp.mrtr`."
+    },
+    "maxToolRounds": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "RFC 0255 §C. Optional. The most model rounds that end in tool calls a host runs in one model turn before it stops the loop. Hosts that advertise it MUST enforce it."
+    },
+    "maxRepairRounds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "RFC 0255 §C. Optional. The most times a host re-asks the model to repair output that failed its structured-output schema before the node fails. Hosts that advertise it MUST enforce it."
+    },
+    "maxNodeExecutions": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Engine-side ceiling on total node executions per run. Acts as the upper bound for `RunOptions.configurable.recursionLimit`. Optional in v1; hosts that advertise it MUST enforce it."
+    },
+    "maxRunDurationMs": {
+      "type": "integer",
+      "minimum": 1000,
+      "description": "RFC 0058. Engine-side wall-clock ceiling per run (milliseconds). Upper bound for `RunOptions.configurable.runTimeoutMs`. Breach emits `cap.breached { kind: 'run-duration' }` + error `run_timeout`. Optional; hosts that advertise it MUST enforce it."
+    },
+    "maxLoopIterations": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "RFC 0058. Authoritative engine-side ceiling on agent-loop iterations. Upper bound for `RunOptions.configurable.maxLoopIterations`. Breach emits `cap.breached { kind: 'loop-iterations' }` + error `loop_limit_exceeded`. Optional; hosts that advertise it MUST enforce it."
+    },
+    "maxBudgetTokens": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "RFC 0084. Engine-side ceiling clamping `RunOptions.configurable.budget.maxTokens` (`min(requested, ceiling)`). Optional; only meaningful with `capabilities.budget`."
+    },
+    "maxBudgetCostUsd": {
+      "type": "number",
+      "minimum": 0,
+      "description": "RFC 0084. Engine-side cost ceiling clamping `RunOptions.configurable.budget.maxCostUsd`. Optional; only meaningful with `capabilities.budget`."
+    },
+    "maxRequestBodyBytes": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "RFC 0094 §H. Maximum REST request body size (bytes) the host accepts. Optional v1 field per `capabilities.md` §3 (previously documented as reserved — the closed `limits` object made advertising it a schema-validation failure). Hosts that advertise it MUST enforce it."
+    },
+    "maxStreamAgeSec": {
+      "type": "integer",
+      "minimum": 15,
+      "description": "RFC 0247. The longest, in seconds, this host holds a live `streamRunEvents` or `streamHostEvents` stream that the consumer opened with `resumable=true`. Only for such a stream, a host advertising this facet MAY end it before the run's terminal event (a bounded close) once it has been open 15 seconds, and MUST end it by this age. It MUST end at a frame boundary, MUST flush any pending batch first, and SHOULD first send an SSE `retry:` field (milliseconds). A host MUST NOT end an opted-in stream early unless it advertises this facet, and MUST NOT end a stream opened without `resumable=true` early whatever it advertises (events.md §Resuming with `Last-Event-ID`). A bounded close is never a terminal signal; only the terminal event is. A consumer that sent `resumable=true` MUST treat any close without the terminal event (a bounded close, a network drop, an intermediary's timeout) as non-terminal, and MUST reconnect with `resumable=true` and `Last-Event-ID` set to the last `id:` it received (no header if it received none). It SHOULD wait the `retry:` delay, or its own default of about one second, and SHOULD back off when reconnects fail or close without a frame. A consumer MUST handle such a close whether or not this facet is advertised. On `hostEvents` the consumer resumes from the last durable event's `id:`; ephemeral events missed in the gap are not redelivered (events.md §Host events)."
+    }
+  },
+  "required": [
+    "clarificationRounds"
+  ]
+}
