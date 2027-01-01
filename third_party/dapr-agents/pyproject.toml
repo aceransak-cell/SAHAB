@@ -1,0 +1,223 @@
+#
+# Copyright 2026 The Dapr Authors
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#     http://www.apache.org/licenses/LICENSE-2.0
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+[build-system]
+requires = ["setuptools>=61.0", "setuptools_scm"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dapr-agents"
+dynamic = ["version"]
+description = "Agentic Workflows Made Simple"
+keywords = ["dapr", "agents", "workflows"]
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+license = {file = "LICENSE"}
+authors = [
+    {name = "Dapr Authors", email = "dapr@dapr.io"}
+]
+dependencies = [
+    "dapr[fastapi,workflow]>=1.19.1,<1.20.0",
+    "pydantic>=2.11.3,<3.0.0",
+    "jinja2>=3.1.0,<4.0.0",
+    "pyyaml>=6.0.1,<7.0.0",
+    "requests>=2.32.4,<3.0.0",
+    "openapi-pydantic>=0.5.0,<0.6.0",
+    "rich>=13.9.4,<15.0.0",
+    "openai>=1.75.0,<4.0.0",
+    "azure-identity>=1.21.0,<2.0.0",
+    "huggingface_hub>=0.33.4,<2.0.0",
+    "colorama>=0.4.6,<1.0.0",
+    "regex>=2024.0.0,<2027.0.0",
+    "fastapi>=0.110.0,<1.0.0",
+    "uvicorn>=0.27.0,<1.0.0",
+    "aiohttp>=3.9.0,<4.0.0",
+    "httpx>=0.27.0,<1.0.0",
+    "cloudevents>=1.11.0,<3.0.0",
+    "numpy>=2.2.2,<3.0.0",
+    "mcp>=1.26.0,<2.0.0",
+    "websockets>=15.0.0,<17.0.0",
+    "posthog<8.0.0",
+    "protobuf>=6.33.5,<8.0.0",
+    "docker>=7.1.0",
+    "toolbox-core>=0.5.3",
+    "opentelemetry-api>=1.35.0,<1.46.0",
+    "opentelemetry-exporter-otlp>=1.35.0,<1.46.0",
+    "opentelemetry-proto>=1.35.0,<1.46.0",
+    "opentelemetry-sdk>=1.35.0,<1.46.0",
+    "tiktoken>=0.9.0",
+    "cachetools>=6.1.0,<8.0.0",
+    "wrapt>=1.14.0,<3.0.0",
+    "openinference-instrumentation>=0.1.0,<1.0.0",
+    "openinference-semantic-conventions>=0.1.0,<1.0.0",
+    "mistralai>=2.9.2",
+    "anthropic>=0.98.0,<2.0.0",
+    "opentelemetry-instrumentation-grpc>=0.60b1,<1.0.0",
+    "opentelemetry-exporter-zipkin-json>=1.36.0,<1.46.0",
+    "opentelemetry-instrumentation-httpx>=0.60b1,<1.0.0",
+    "opentelemetry-semantic-conventions>=0.60b1,<1.0.0",
+    "litellm>=1.80,<1.109",
+]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+[project.optional-dependencies]
+drasi = [
+    "dapr-agents-ext-drasi>=0.1.0,<1.0.0",
+]
+# Claude Agent SDK executor (ClaudeAgentExecutor). The wheels bundle the
+# Claude Code CLI (~100 MB); there is no musllinux wheel, so Alpine images
+# need the ``claude`` CLI on PATH.
+claude = [
+    "claude-agent-sdk>=0.2.159,<0.3.0",
+]
+vectorstore = [
+    "torch>=2.7.0",
+    "sentence-transformers>=4.1.0,<7.0.0",
+    "chromadb>=0.4.22,<2.0.0",
+    "nltk>=3.9.3,<4.0.0",
+    "redisvl>=0.4.0,<1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.15.0,<3.0.0",
+    "pip-tools>=7.4.1,<8.0.0",
+    "flake8>=7.3.0",
+    "ruff>=0.14.11",
+    "pre-commit>=4.0.0,<5.0.0",
+]
+test = [
+    "pytest>=8.0.0,<10.0.0",
+    "pytest-asyncio>=0.23.0,<2.0.0",
+    "pytest-cov>=4.1.0,<8.0.0",
+    "pytest-mock>=3.12.0,<4.0.0",
+    "pytest-xdist>=3.0.0,<4.0.0",  # For parallel test execution on quickstart tests
+    "pytest-timeout>=2.3.0,<3.0.0",
+    "docker>=7.0.0,<8.0.0",
+    "pytest-rerunfailures>=14.0,<17.0",
+]
+vectorstore = [
+    "torch>=2.7.0",
+    "sentence-transformers>=4.1.0,<7.0.0",
+    "chromadb>=0.4.22,<2.0.0",
+    "nltk>=3.8.0,<4.0.0",
+    "redisvl>=0.4.0,<1.0.0",
+]
+
+[tool.uv.dependency-groups]
+vectorstore = {requires-python = ">=3.11,<3.14"}
+
+[tool.uv]
+exclude-newer = "7 days"
+# Use setuptools' compat editable mode (generating static .pth entries) to prevent
+# setuptools from generating a sys.path_hooks namespace finder in dapr-agents-ext-drasi
+# that shadows the root dapr_agents package when imported from outside the repo root (#938).
+# Revisit if the extension moves under an independent top-level namespace or setuptools
+# resolves editable namespace finder precedence.
+config-settings = { editable_mode = "compat" }
+
+[tool.uv.exclude-newer-package]
+# Explicit UTC timestamps — bare dates would otherwise be evaluated in the
+# local timezone, producing different timestamps on developer machines vs. CI.
+# Admit dapr 1.19.1 for PropagationScope.START_EVENT_ONLY; remove after
+# 2026-12-21T22:00:00Z, when it is older than the seven-day cooldown.
+dapr = "2026-12-14T22:00:00Z"
+anthropic = "2026-08-23T00:00:00Z"
+# Admit the published router contract only; remove after 2026-10-17T00:40:00Z,
+# when 0.1.0a1 is older than the repository's seven-day cooldown.
+drasi-agent-router-contracts = "2026-10-10T00:40:00Z"
+# pypdf 6.21.2 and nltk 3.10.4 fix high-severity advisories but are newer than
+# the cooldown. Remove both after 2026-10-29T00:00:00Z, when they fall under the
+# repo-wide cooldown.
+pypdf = "2026-10-22T00:00:00Z"
+nltk = "2026-10-22T00:00:00Z"
+
+[project.urls]
+Documentation = "https://github.com/dapr/docs"
+Source = "https://github.com/dapr/python-sdk"
+
+[tool.setuptools.packages.find]
+include = ["dapr_agents", "dapr_agents.*"]
+exclude = ["tests"]
+
+[tool.setuptools.package-data]
+dapr_agents = ["py.typed"]
+
+[tool.setuptools_scm]
+version_scheme = "guess-next-dev"
+local_scheme = "node-and-date"
+fallback_version = "0.0.0.dev0"
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib"]
+# ext/ runs in its own session (`pytest ext`): sharing one with tests/ hides the
+# installed extension and silently skips its tests.
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+asyncio_mode = "auto"
+markers = [
+    "integration: marks tests as integration tests (deselect with '-m \"not integration\"')",
+    "schema: marks tests that validate the agent metadata JSON schema golden files",
+    "ollama: marks tests compatible with Ollama (local LLM, no API key needed)",
+]
+# Show logs during test execution (INFO level and above for now)
+log_cli = true
+log_cli_level = "INFO"
+log_cli_format = "%(asctime)s [%(levelname)8s] %(name)s: %(message)s"
+log_cli_date_format = "%Y-%m-%d %H:%M:%S"
+
+[tool.uv.workspace]
+members = [
+    "quickstarts",
+    "examples/01-llm-call-anthropic",
+    "examples/01-llm-call-dapr",
+    "examples/01-llm-call-elevenlabs",
+    "examples/01-llm-call-hugging-face",
+    "examples/01-llm-call-nvidia",
+    "examples/01-llm-call-open-ai",
+    "examples/02-durable-agent-tool-call",
+    "examples/02-standalone-agent-tool-call",
+    "examples/03-agent-based-workflows",
+    "examples/03-llm-based-workflows",
+    "examples/03-message-router-workflow",
+    "examples/04-multi-agent-workflow-k8s",
+    "examples/04-multi-agent-workflows",
+    "examples/05-document-agent-chainlit",
+    "examples/06-agent-mcp-client-stdio",
+    "examples/06-agent-mcp-client-sse",
+    "examples/06-agent-mcp-client-streamablehttp",
+    "examples/06-agent-mcp-dapr-workflow",
+    "examples/07-data-agent-mcp-chainlit",
+    "examples/08-agents-as-activities-observability",
+    "examples/09-agents-as-tools",
+    "examples/10-mcpserver",
+    "examples/11-expert-agent-tavily",
+    "examples/13-agent-executor-claude",
+    "examples/14-durable-deep-agent",
+    "examples/ext-drasi-change-driven-agents-k8s",
+    "ext/*",
+]
+
+[tool.uv.sources]
+dapr-agents-ext-drasi = { workspace = true, editable = true }

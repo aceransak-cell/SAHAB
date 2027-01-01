@@ -1,0 +1,275 @@
+#
+# Copyright 2026 The Dapr Authors
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#     http://www.apache.org/licenses/LICENSE-2.0
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+name: Integration Tests
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    # Allow manual trigger for testing
+
+
+permissions:
+  contents: read
+
+jobs:
+  integration-tests:
+    runs-on: ubuntu-latest
+    # pulls.get needs pull-requests:read; checkout needs contents:read.
+    # No GITHUB_TOKEN writes in this job.
+    permissions:
+      contents: read
+      pull-requests: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python_ver: ["3.10", "3.11", "3.12", "3.13"]
+    # Only run if comment contains "/ok-to-test" and is on a PR
+    # Team membership will be verified for issue_comment events only
+    if: |
+      (github.event_name == 'issue_comment' &&
+       contains(github.event.comment.body, '/ok-to-test')) ||
+      github.event_name == 'workflow_dispatch'
+    steps:
+    - name: Simple check to verify user is authorized
+      if: github.event_name == 'issue_comment'
+      run: |
+        username="${{ github.event.comment.user.login }}"
+        allowed_users=("sicoyle" "yaron2" "Cyb3rWard0g")
+
+        if [[ ! " ${allowed_users[@]} " =~ " ${username} " ]]; then
+          echo "User ${username} is not authorized to run this workflow."
+          echo "Must be one of: sicoyle, yaron2, Cyb3rWard0g"
+          exit 1
+        fi
+
+        echo "User ${username} is authorized to run this workflow."
+
+    - name: Get PR details
+      if: github.event_name == 'issue_comment'
+      id: pr
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      with:
+        script: |
+          const pr = context.payload.issue.pull_request;
+          if (!pr) {
+            core.setFailed('Not a pull request');
+            return;
+          }
+          const { data } = await github.rest.pulls.get({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            pull_number: context.payload.issue.number,
+          });
+          core.setOutput('head_sha', data.head.sha);
+          core.setOutput('head_ref', data.head.ref);
+          core.setOutput('head_repo', data.head.repo.full_name);
+
+    - name: Checkout PR
+      if: github.event_name == 'issue_comment'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ steps.pr.outputs.head_sha }}
+        repository: ${{ steps.pr.outputs.head_repo }}
+
+    - name: Checkout
+      if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Set up Python ${{ matrix.python_ver }}
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ matrix.python_ver }}
+
+    # Kept inline rather than using ./.github/actions/dapr-reserve-ports:
+    # this workflow runs on issue_comment, so its file comes from main but the
+    # workspace is the PR head. A local action would be loaded from the PR
+    # checkout, and would be missing on branches older than the action.
+    # Keep in sync with .github/actions/dapr-reserve-ports/action.yml.
+    - name: Reserve Dapr host ports
+      # Host ports published by `dapr init` on Linux, from the dapr CLI's
+      # pkg/standalone/standalone.go: placement 50005 (health 58080, metrics
+      # 59090) and scheduler 50006 (health 58081, metrics 59091). Redis 6379,
+      # Zipkin 9411 and scheduler etcd 2379 are below the ephemeral range.
+      run: |
+        ports="50005,50006,58080,58081,59090,59091"
+        current="$(sysctl -n net.ipv4.ip_local_reserved_ports)"
+        sudo sysctl -w net.ipv4.ip_local_reserved_ports="${current:+$current,}$ports"
+
+    - name: Set up Docker
+      uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
+
+    - name: Install Dapr CLI
+      run: |
+        wget -q https://raw.githubusercontent.com/dapr/cli/master/install/install.sh -O - | /bin/bash
+
+    # Inline for the same reason as "Reserve Dapr host ports" above.
+    # Keep in sync with .github/actions/dapr-init/action.yml.
+    - name: Initialize Dapr
+      shell: bash
+      run: |
+        log="$(mktemp)"
+        trap 'rm -f "$log"' EXIT
+        for attempt in 1 2 3; do
+          if dapr init 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          if ! grep -qiE 'address already in use|port is already allocated' "$log"; then
+            echo "::error::dapr init failed"
+            exit 1
+          fi
+          if [ "$attempt" -eq 3 ]; then
+            echo "::error::dapr init failed after 3 attempts: a host port stayed in use"
+            exit 1
+          fi
+          echo "dapr init hit a port conflict (attempt $attempt/3); retrying"
+          dapr uninstall --all || true
+          sleep 5
+        done
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      with:
+        version: "latest"
+
+    - name: Install dependencies
+      run: |
+        uv venv
+        source .venv/bin/activate
+        uv pip install -e .
+        uv pip install -e ".[test]"
+
+    - name: Free up disk space
+      run: |
+        echo "=== Disk space before cleanup ==="
+        df -h
+        sudo apt-get clean || true=
+        find quickstarts -type d -name "ephemeral_test_venv" -exec rm -rf {} + 2>/dev/null || true
+        echo "=== Disk space after cleanup ==="
+        df -h
+
+    - name: Run Integration Tests
+      env:
+        OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      run: |
+        source .venv/bin/activate
+        pytest -m integration -v tests/integration/quickstarts
+        # TODO: In future, run all integration tests in parallel (one file per quickstart directory)
+        # -n auto uses all available CPUs, or specify -n 4 for fixed number
+        # pytest -m integration -v -n auto tests/integration/quickstarts/
+
+  # Summary job that runs after all matrix jobs complete and comments on PR
+  comment-summary:
+    needs: integration-tests
+    runs-on: ubuntu-latest
+    if: always() && needs.integration-tests.result != 'skipped' && github.event_name == 'issue_comment'
+    permissions:
+      pull-requests: write
+      actions: read
+    steps:
+    - name: Comment PR with test results summary
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      with:
+        script: |
+          const prNumber = context.payload.issue.number;
+          if (!context.payload.issue.pull_request) {
+            core.setFailed('This is not a pull request');
+            return;
+          }
+          const { data: jobs } = await github.rest.actions.listJobsForWorkflowRun({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            run_id: context.runId,
+          });
+
+          // Get all integration test jobs (matrix jobs have names like "integration-tests (3.10)")
+          const testJobs = jobs.jobs.filter(job =>
+            job.name === 'integration-tests' || job.name.startsWith('integration-tests (')
+          );
+
+          // Build summary table
+          let summary = '## Integration Tests Summary\n\n';
+          summary += '| Python Version | Status |\n';
+          summary += '|----------------|--------|\n';
+
+          let allPassed = true;
+          const pythonVersions = ['3.10', '3.11', '3.12', '3.13'];
+
+          // Find jobs by Python version
+          for (const pythonVer of pythonVersions) {
+            // Try to find job by name first (matrix jobs: "integration-tests (3.10)")
+            let job = testJobs.find(j => j.name === `integration-tests (${pythonVer})`);
+
+            // Fallback: find by Python version in steps
+            if (!job) {
+              job = testJobs.find(j =>
+                j.steps.some(step => step.name && step.name.includes(pythonVer))
+              );
+            }
+
+            // Last fallback: use index
+            if (!job && testJobs.length > pythonVersions.indexOf(pythonVer)) {
+              job = testJobs[pythonVersions.indexOf(pythonVer)];
+            }
+
+            if (job) {
+              const isSuccess = job.conclusion === 'success';
+              const status = isSuccess ? '✅ PASSED' : '❌ FAILED';
+              const jobUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}/job/${job.id}`;
+              summary += `| ${pythonVer} | [${status}](${jobUrl}) |\n`;
+              if (!isSuccess) {
+                allPassed = false;
+              }
+            } else {
+              // Job not found - mark as failed
+              summary += `| ${pythonVer} | ❌ NOT FOUND |\n`;
+              allPassed = false;
+            }
+          }
+
+          summary += `\n**Overall Status:** ${allPassed ? '✅ All tests passed' : '❌ Some tests failed'}\n`;
+          summary += `**Workflow:** [View run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})\n`;
+
+          // Find existing comment or create new one
+          const { data: comments } = await github.rest.issues.listComments({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            issue_number: prNumber,
+          });
+
+          const existingComment = comments.find(c =>
+            c.user.type === 'Bot' &&
+            c.body.includes('## Integration Tests Summary')
+          );
+
+          if (existingComment) {
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: existingComment.id,
+              body: summary,
+            });
+          } else {
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              body: summary,
+            });
+          }
+
+          // Fail the job if any tests failed
+          if (!allPassed) {
+            core.setFailed('Integration tests failed');
+          }
