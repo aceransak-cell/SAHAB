@@ -1,0 +1,43 @@
+# SAHAB Integration Status
+
+**Updated:** 2027-01-01  
+**Current main HEAD at status creation:** `4fcd8bf42b38aad59a2c0cd8a04851fe4d288f30`
+
+## Phase status
+
+| Phase | Name | State | Evidence / blocker |
+|---:|---|---|---|
+| 00 | Baseline & Repository Integrity | PARTIAL | `BASELINE_SNAPSHOT.md` records current main, Android/Gradle configuration, 29 third-party roots, app tree and inspected execution owners. Full dependency resolution, complete reference scan and local working-tree status remain open. |
+| 01 | Source Intelligence | PARTIAL | `SOURCE_INVENTORY.md` maps all 29 configured upstream repositories to their imported paths. Exact source revisions, full license audit and representative implementation review remain incomplete for most sources. |
+| 02 | Architecture Governance | PARTIAL | `ARCHITECTURE_RULES.md` establishes current owners, authority boundaries, dependency direction, failure containment and integration status definitions. Full component-by-component mapping remains in progress. |
+| 03 | Dependency & Conflict Engineering | NOT STARTED | Direct dependency declarations recorded in baseline; resolved graph and native/transitive conflict audit not run. |
+| 04 | Unified Contracts | NOT STARTED | Existing contracts identified; unified versioned cross-plane schema and compatibility policy not yet approved. |
+| 05 | Perception Integration | NOT STARTED | Existing Accessibility/OCR/visual fusion owners must be fully mapped before any changes. |
+| 06 | Planning & Reasoning | NOT STARTED | Existing planner/runner call-site scan is incomplete; no replacement decision made. |
+| 07 | Execution Integration | NOT STARTED | Existing execution boundary is preserved; no integration change made. |
+| 08 | Verification & Recovery | NOT STARTED | Existing postcondition and durable status owners require end-to-end mapping. |
+| 09 | AI Runtime Integration | NOT STARTED | Existing providers and imported local runtimes require isolation/resource/licensing review. |
+| 10 | Knowledge & Memory | NOT STARTED | Existing notebook, retrieval and learning owners require provenance/privacy mapping. |
+| 11 | Android Compatibility | NOT STARTED | Current manifest and app catalog need full API/OEM/lifecycle mapping. |
+| 12 | System Integration & Optimization | NOT STARTED | Depends on accepted owners and measured bottlenecks; no module split or deletion authorized. |
+| 13 | Stability Qualification | NOT STARTED | No tests/build/lint/device checks run in this pass; explicit user authorization is required. |
+| 14 | Legal & Public Release | NOT STARTED | Repository has no declared license; third-party and asset rights audit remains open. |
+
+## Gate status
+
+| Gate | State | Reason |
+|---|---|---|
+| G0 | PARTIAL | Snapshot committed; full integrity and reference inventory still open. |
+| G1 | PARTIAL | 29 repositories inventoried; most relevant source implementations not yet reviewed. |
+| G2 | PARTIAL | Architecture ownership and boundaries documented; full file mapping and conflict register remain open. |
+| G3–G8 | NOT STARTED | Depend on later phases and their required evidence. |
+
+## Verified repository changes in this pass
+
+- `docs/BASELINE_SNAPSHOT.md` — baseline record.
+- `docs/SOURCE_INVENTORY.md` — 29 upstream source mappings and current review states.
+- `docs/ARCHITECTURE_RULES.md` — governance and dependency-boundary rules.
+- `docs/SAHAB_MASTER_ARCHITECTURE.md` — master architecture summary.
+- `AGENTS.md` and `CONTRIBUTING.md` — aligned with the main-only project workflow.
+
+These are documentation commits only. No application source or runtime behavior was changed.
