@@ -1,9 +1,6 @@
 name: Import sherpa-onnx into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-sherpa-onnx-import.once"
   workflow_dispatch:
 
 concurrency:
