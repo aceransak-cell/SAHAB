@@ -8,7 +8,7 @@
 | Phase | Name | State | Evidence / blocker |
 |---:|---|---|---|
 | 00 | Baseline & Repository Integrity | PARTIAL | `BASELINE_SNAPSHOT.md` records current main, Android/Gradle configuration, 29 third-party roots, app tree and inspected execution owners. Full dependency resolution, complete reference scan and local working-tree status remain open. |
-| 01 | Source Intelligence | PARTIAL | 29 source roots are mapped; per-source provenance notes exist under `metadata/imported-sources/`. Exact pins/license obligations and representative source implementation review remain incomplete for most repositories. |
+| 01 | Source Intelligence | PARTIAL | All 29 per-source notes read; aggregate manifest reconciled with 29 workflow entries; exact pins recorded in `THIRD_PARTY_PROVENANCE.md`; source-code review remains complete only for selected mobile-use/mobi-agent files, so implementation review is still pending for 27 sources. |
 | 02 | Architecture Governance | PARTIAL | Rules, source catalog and initial critical-owner map are documented. Full component mapping and production call-site inventory remain incomplete. |
 | 03 | Dependency & Conflict Engineering | NOT STARTED | Direct dependency declarations recorded in baseline; resolved graph and native/transitive conflict audit not run. |
 | 04 | Unified Contracts | NOT STARTED | Existing contracts identified; unified versioned cross-plane schema and compatibility policy not yet approved. |
@@ -21,7 +21,7 @@
 | 11 | Android Compatibility | NOT STARTED | Current manifest and app catalog need full API/OEM/lifecycle mapping. |
 | 12 | System Integration & Optimization | NOT STARTED | Depends on accepted owners and measured bottlenecks; no module split or deletion authorized. |
 | 13 | Stability Qualification | NOT STARTED | No tests/build/lint/device checks run in this pass; explicit user authorization is required. |
-| 14 | Legal & Public Release | NOT STARTED | Repository has no declared license; third-party and asset rights audit remains open. |
+| 14 | Legal & Public Release | PARTIAL | `THIRD_PARTY_LICENSES.md` records source-level triage and blocking unknown/GPL/AGPL/model-asset issues. File-level reuse approval and SAHAB license selection remain open. |
 
 ## Gate status
 
@@ -40,7 +40,7 @@
 - `docs/SAHAB_MASTER_ARCHITECTURE.md` — master architecture summary.
 - `docs/DEPENDENCY_COMPATIBILITY_MATRIX.md` — declared dependency baseline and unresolved checks.
 - `docs/MODULE_DEPENDENCY_GRAPH.md` — current single-module and proposed logical dependency graph.
-- `docs/CODE_COLLISION_REGISTER.md` — initial overlap/conflict candidates.
+- `docs/CODE_COLLISION_REGISTER.md` — overlap candidates plus provenance/licensing blockers and resolved manifest mismatch.
 - `docs/SOURCE_CODE_MAPPING.md` — initial mapping of inspected critical-path owners; full 236-file map remains open.
 - `docs/SAHAB_MASTER_ARCHITECTURE.md` — master architecture summary.
 - `AGENTS.md` and `CONTRIBUTING.md` — aligned with the main-only project workflow.
