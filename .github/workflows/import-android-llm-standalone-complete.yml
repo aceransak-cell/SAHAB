@@ -1,9 +1,6 @@
 name: Import Android LLM Standalone into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-android-llm-standalone-import.once"
   workflow_dispatch:
 
 concurrency:
