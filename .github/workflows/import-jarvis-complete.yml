@@ -1,9 +1,6 @@
 name: Import Jarvis into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-jarvis-import.once"
   workflow_dispatch:
 
 concurrency:
