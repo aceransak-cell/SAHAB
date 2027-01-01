@@ -41,6 +41,7 @@
 - `docs/DEPENDENCY_COMPATIBILITY_MATRIX.md` — declared dependency baseline and unresolved checks.
 - `docs/MODULE_DEPENDENCY_GRAPH.md` — current single-module and proposed logical dependency graph.
 - `docs/CODE_COLLISION_REGISTER.md` — initial overlap/conflict candidates.
+- `docs/SOURCE_CODE_MAPPING.md` — initial mapping of inspected critical-path owners; full 236-file map remains open.
 - `docs/SAHAB_MASTER_ARCHITECTURE.md` — master architecture summary.
 - `AGENTS.md` and `CONTRIBUTING.md` — aligned with the main-only project workflow.
 
