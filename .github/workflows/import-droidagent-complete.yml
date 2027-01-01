@@ -1,0 +1,146 @@
+name: Import DroidAgent and its DroidBot submodule into SAHAB
+
+on:
+  push:
+    paths:
+      - ".github/workflows/trigger-droidagent-import.once"
+  workflow_dispatch:
+
+concurrency:
+  group: sahab-droidagent-import
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Import pinned DroidAgent and recursive DroidBot source
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          destination="third_party/droidagent"
+          marker=".github/workflows/trigger-droidagent-import.once"
+
+          test "$(git branch --show-current)" = "main"
+          if [[ -e "$destination" ]]; then
+            echo "::error::Destination already exists: $destination"
+            exit 1
+          fi
+
+          import_tree() {
+            local repo="$1"
+            local sha="$2"
+            local dest="$3"
+            local expected_blobs="$4"
+            local expected_gitlinks="$5"
+            local replaced_gitlink="${6:-}"
+            local source_url="https://github.com/${repo}.git"
+
+            echo "::group::Import ${repo}@${sha} -> ${dest}"
+            git fetch --no-tags "$source_url" "$sha"
+            test "$(git rev-parse FETCH_HEAD)" = "$sha"
+            git ls-tree -r "$sha" > "$RUNNER_TEMP/source-tree.txt"
+            local blob_count gitlink_count
+            blob_count="$(awk '$2 == "blob" { n++ } END { print n+0 }' "$RUNNER_TEMP/source-tree.txt")"
+            gitlink_count="$(awk '$2 == "commit" { n++ } END { print n+0 }' "$RUNNER_TEMP/source-tree.txt")"
+            test "$blob_count" = "$expected_blobs"
+            test "$gitlink_count" = "$expected_gitlinks"
+
+            if git grep -I -l 'version https://git-lfs.github.com/spec/v1' "$sha" -- >/dev/null; then
+              echo "::error::Git LFS pointer found in ${repo}@${sha}"
+              exit 1
+            fi
+            while IFS= read -r entry; do
+              local size
+              size="$(awk '{print $4}' <<< "$entry")"
+              if [[ "$size" =~ ^[0-9]+$ ]] && (( size > 95 * 1024 * 1024 )); then
+                echo "::error::Source file exceeds safe size threshold: ${repo}: $entry"
+                exit 1
+              fi
+            done < <(git ls-tree -rl "$sha")
+
+            if [[ -n "$replaced_gitlink" ]]; then
+              git update-index --force-remove "$replaced_gitlink"
+            fi
+            git read-tree --prefix="$dest/" "$sha"
+            git ls-tree -r "$sha" | awk '$2 == "blob" {print $3}' | sort > "$RUNNER_TEMP/source-blobs.txt"
+            git ls-files -s -- "$dest/" | awk '$1 != "160000" {print $2}' | sort > "$RUNNER_TEMP/imported-blobs.txt"
+            diff -u "$RUNNER_TEMP/source-blobs.txt" "$RUNNER_TEMP/imported-blobs.txt"
+            echo "Verified ${blob_count} source blobs."
+            echo "::endgroup::"
+          }
+
+          import_tree "coinse/droidagent" "d893fe6e1eaaf410eade8ed2ab1f829a6f162e0e" "$destination" 348 1
+          import_tree "coinse/droidbot" "20bca911ac05d6e354f9638292ea23f9f9b3dfda" "$destination/droidbot" 276 0 "$destination/droidbot"
+
+          if git ls-files -s -- "$destination/" | awk '$1 == "160000" { found=1 } END { exit !found }'; then
+            echo "::error::Unresolved gitlink remains in imported DroidAgent tree."
+            exit 1
+          fi
+          git checkout-index --all --force
+
+          total_count="$(git ls-files -- "$destination/" | wc -l | tr -d ' ')"
+          test "$total_count" = "624"
+          test -f "$destination/README.md"
+          test -f "$destination/droidbot/LICENSE"
+          test -f "$destination/resources/droidbot/androcov-1.0.jar"
+
+          mkdir -p metadata/imported-sources
+          cat > metadata/imported-sources/droidagent.md <<'EOF'
+          # DroidAgent source snapshot
+
+          - Source: https://github.com/coinse/droidagent
+          - Main source commit: d893fe6e1eaaf410eade8ed2ab1f829a6f162e0e
+          - Main repository licensing: no root LICENSE file or explicit license grant was found in the pinned DroidAgent tree. Do not reuse, modify, or redistribute its main-project code until licensing is clarified.
+          - Included DroidBot submodule: coinse/droidbot at 20bca911ac05d6e354f9638292ea23f9f9b3dfda; MIT license preserved at droidbot/LICENSE.
+          - Purpose: intent-driven Android GUI testing framework that uses LLM agents to explore applications, generate high-level test scenarios and replayable UIAutomator2 scripts, and create execution reports.
+          - Asset note: bundled APKs, JARs, media samples, and benchmark applications may carry separate rights; preserve them as source snapshot assets but do not reuse or redistribute until audited.
+          - Integration note: imported as a research/evaluation reference only. It requires Python, ADB, Android device/emulator, external model API configuration, and a modified DroidBot fork. Generated scripts may be flaky and are not guaranteed reproducible. No SAHAB application code was changed and no tests/build were run.
+          - Total imported tracked files: 624.
+          - Blob verification: exact source blob SHA sets verified independently for DroidAgent and the pinned DroidBot submodule.
+          EOF
+
+          rm -f "$marker"
+          git rm -f -- "$marker"
+          git add -f -- "$destination"
+          git add -- metadata/imported-sources/droidagent.md
+          git diff --cached --check -- metadata/imported-sources/droidagent.md
+
+          git config user.name "SAHAB Source Integrator"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Vendor DroidAgent and pinned DroidBot source snapshot [skip ci]"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then break; fi
+            if [[ "$attempt" -eq 5 ]]; then exit 1; fi
+          done
+
+      - name: Verify pushed recursive source snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          test -d third_party/droidagent
+          test -f third_party/droidagent/droidbot/LICENSE
+          test -f metadata/imported-sources/droidagent.md
+          test ! -e .github/workflows/trigger-droidagent-import.once
+          count="$(git ls-tree -r --name-only origin/main -- third_party/droidagent | wc -l | tr -d ' ')"
+          test "$count" = "624"
+          if git ls-tree -r origin/main -- third_party/droidagent | awk '$2 == "commit" { found=1 } END { exit !found }'; then
+            echo "::error::A gitlink remains in the pushed DroidAgent tree."
+            exit 1
+          fi
+          echo "Verified DroidAgent source snapshot: $count files, no gitlinks"
+          echo "Verified pushed commit: $(git rev-parse origin/main)"
