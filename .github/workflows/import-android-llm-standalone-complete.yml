@@ -1,0 +1,123 @@
+name: Import Android LLM Standalone into SAHAB
+
+on:
+  push:
+    paths:
+      - ".github/workflows/trigger-android-llm-standalone-import.once"
+  workflow_dispatch:
+
+concurrency:
+  group: sahab-android-llm-standalone-import
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Import complete pinned source snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          source_url="https://github.com/Antonius74/android-llm-standalone.git"
+          source_commit="52c69f6cdf1fc73447553bb74f6cc4ee17e813f2"
+          destination="third_party/android-llm-standalone"
+          marker=".github/workflows/trigger-android-llm-standalone-import.once"
+
+          test "$(git branch --show-current)" = "main"
+          if [[ -e "$destination" ]]; then
+            echo "::error::Destination already exists: $destination"
+            exit 1
+          fi
+
+          git fetch --no-tags "$source_url" "$source_commit"
+          resolved="$(git rev-parse FETCH_HEAD)"
+          test "$resolved" = "$source_commit"
+
+          git ls-tree -r "$source_commit" > "$RUNNER_TEMP/source-tree.txt"
+          source_count="$(awk '$2 == "blob" { n++ } END { print n+0 }' "$RUNNER_TEMP/source-tree.txt")"
+          test "$source_count" = "25"
+
+          if awk '$2 == "commit" { found=1 } END { exit !found }' "$RUNNER_TEMP/source-tree.txt"; then
+            echo "::error::Source contains gitlinks/submodules."
+            exit 1
+          fi
+          if git grep -I -l 'version https://git-lfs.github.com/spec/v1' "$source_commit" -- >/dev/null; then
+            echo "::error::Source tree contains a Git LFS pointer."
+            exit 1
+          fi
+          while IFS= read -r entry; do
+            size="$(awk '{print $4}' <<< "$entry")"
+            if [[ "$size" =~ ^[0-9]+$ ]] && (( size > 95 * 1024 * 1024 )); then
+              echo "::error::Source file exceeds safe size threshold: $entry"
+              exit 1
+            fi
+          done < <(git ls-tree -rl "$source_commit")
+
+          mkdir -p "$destination"
+          rmdir "$destination"
+          git read-tree --prefix="$destination/" "$source_commit"
+          git checkout-index --all --force
+
+          git ls-tree -r "$source_commit" | awk '$2 == "blob" {print $3}' | sort > "$RUNNER_TEMP/source-blobs.txt"
+          git ls-files -s -- "$destination" | awk '$1 != "160000" {print $2}' | sort > "$RUNNER_TEMP/imported-blobs.txt"
+          diff -u "$RUNNER_TEMP/source-blobs.txt" "$RUNNER_TEMP/imported-blobs.txt"
+          imported_count="$(wc -l < "$RUNNER_TEMP/imported-blobs.txt" | tr -d ' ')"
+          test "$source_count" = "$imported_count"
+
+          mkdir -p metadata/imported-sources
+          {
+            cat <<'EOF'
+          # Android LLM Standalone source snapshot
+
+          - Source: https://github.com/Antonius74/android-llm-standalone
+          - License declaration: upstream README permits use under MIT unless otherwise noted, but no standalone LICENSE file exists in the pinned tree. Confirm the license grant before redistribution.
+          - Purpose: small native Android proof of concept using Kotlin, Jetpack Compose, JNI/C++, and llama.cpp for fully local GGUF inference.
+          - Dependency note: CMake FetchContent references llama.cpp tag b3561; that dependency is not vendored in this repository snapshot. Review/pin its exact commit and preserve its MIT license when integrating.
+          - Model note: no model weights are bundled. Gemma weights are subject to Google Gemma Terms of Use; model licensing is separate from the app code.
+          - Integration note: imported as a reference implementation only. README describes CPU-first inference, a 2,048-token context, greedy sampling, and in-memory single-turn chat; assess those constraints before adopting the code in SAHAB. No SAHAB application code was changed and no Android build was run.
+          EOF
+            printf '%s\n' "- Source branch: main" "- Source commit: $source_commit" "- Destination: $destination/" "- Source tracked files: $source_count" "- Imported tracked files: $imported_count" "- Blob SHA comparison: exact match"
+          } > metadata/imported-sources/android-llm-standalone.md
+
+          test -f "$destination/README.md"
+          test -f "$destination/app/src/main/cpp/CMakeLists.txt"
+          rm -f "$marker"
+          git rm -f -- "$marker"
+          git add -- metadata/imported-sources/android-llm-standalone.md
+          git diff --cached --check -- metadata/imported-sources/android-llm-standalone.md
+
+          git config user.name "SAHAB Source Integrator"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Vendor Android LLM standalone source snapshot [skip ci]"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then break; fi
+            if [[ "$attempt" -eq 5 ]]; then exit 1; fi
+          done
+
+      - name: Verify pushed snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          test -d third_party/android-llm-standalone
+          test -f third_party/android-llm-standalone/README.md
+          test -f third_party/android-llm-standalone/app/src/main/cpp/CMakeLists.txt
+          test -f metadata/imported-sources/android-llm-standalone.md
+          test ! -e .github/workflows/trigger-android-llm-standalone-import.once
+          count="$(git ls-tree -r --name-only origin/main -- third_party/android-llm-standalone | wc -l | tr -d ' ')"
+          test "$count" = "25"
+          echo "Verified Android LLM Standalone source snapshot: $count files"
+          echo "Verified pushed commit: $(git rev-parse origin/main)"
