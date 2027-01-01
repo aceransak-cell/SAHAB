@@ -1,9 +1,6 @@
 name: Import light-ocr into SAHAB
 
 on:
-  push:
-    paths:
-      - ".github/workflows/trigger-light-ocr-import.once"
   workflow_dispatch:
 
 concurrency:
