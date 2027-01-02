@@ -112,7 +112,10 @@ internal object ModelAssetTransferPolicy {
         val parsed = parseContentRange(response.contentRange)
             ?: return reject("INVALID_CONTENT_RANGE")
         if (parsed.start != requestedOffset) {
-            return Result(Decision.RESTART_FROM_ZERO, "CONTENT_RANGE_START_CHANGED")
+            // A server that answers 206 with a different start has not honoured the
+            // requested range. That is malformed metadata, handled like an unparsable
+            // range rather than retried as a fresh full download.
+            return reject("CONTENT_RANGE_START_MISMATCH")
         }
         if (parsed.total != expectedTotalBytes || parsed.end >= expectedTotalBytes) {
             return Result(Decision.RESTART_FROM_ZERO, "REMOTE_TOTAL_SIZE_CHANGED")
