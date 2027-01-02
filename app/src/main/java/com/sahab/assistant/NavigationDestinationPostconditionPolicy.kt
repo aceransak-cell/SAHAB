@@ -41,6 +41,11 @@ internal object NavigationDestinationPostconditionPolicy {
                     !expectedRecentsPackage.isNullOrBlank() &&
                     after.packageName == expectedRecentsPackage &&
                     after.windowType == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+                    // The overview surface has its own screen signature. If the
+                    // signature is unchanged we have no evidence that the recents
+                    // destination was actually reached rather than merely
+                    // announced by an overlay in the previous screen.
+                    before.screenSignature != after.screenSignature &&
                     hasDestinationChanged(before, after)
         }
     }
