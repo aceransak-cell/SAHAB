@@ -685,7 +685,7 @@ internal class AgentDashboardActivity : Activity() {
             }
         })
         content.addView(label(
-            "الأصول المحفوظة محلياً: " + ContentAssetRegistry.load(this).size +
+            "الأصول المحفوظة محلياً: " + ContentAssetRegistry.load(this@AgentDashboardActivity).size +
                 " — تحفظ الروابط والبيانات الوصفية والإسناد فقط؛ لا يتم تنزيل ملفات الصور.",
             11f
         ))
@@ -710,7 +710,7 @@ internal class AgentDashboardActivity : Activity() {
                         val brief = ResearchEvidenceLedger.fromRss(topic, feed)
                         val draft = SourceGroundedScriptAgent.draft(brief)
                             ?: error("لا توجد أدلة صالحة لإنشاء مشاهد.")
-                        ContentStoryboardBuilder.build(draft, ContentAssetRegistry.load(this))
+                        ContentStoryboardBuilder.build(draft, ContentAssetRegistry.load(this@AgentDashboardActivity))
                             ?: error("تعذر بناء مخطط مشاهد صالح.")
                     }
                     runOnUiThread {
