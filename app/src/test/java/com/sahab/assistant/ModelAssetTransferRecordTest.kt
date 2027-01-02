@@ -54,9 +54,12 @@ class ModelAssetTransferRecordTest {
         val downloading = record()
             .transitionTo(ModelAssetTransferRecord.State.PROBING, 1L)
             .transitionTo(ModelAssetTransferRecord.State.DOWNLOADING, 2L)
-        assertEquals(500L, downloading.recordProgress(500L, 3L).downloadedBytes)
+        val advanced = downloading.recordProgress(500L, 3L)
+        assertEquals(500L, advanced.downloadedBytes)
+        // recordProgress returns a new record; the monotonicity check must run
+        // against the record that already carries the advanced progress.
         assertThrows(IllegalArgumentException::class.java) {
-            downloading.recordProgress(400L, 3L)
+            advanced.recordProgress(400L, 3L)
         }
         assertThrows(IllegalArgumentException::class.java) {
             downloading.recordProgress(1_001L, 3L)
