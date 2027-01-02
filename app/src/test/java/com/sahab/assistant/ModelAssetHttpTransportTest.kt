@@ -244,7 +244,7 @@ class ModelAssetHttpTransportTest {
         current = transfer(expectedBytes = 5L)
         val connection = FakeConnection(
             code = 200,
-            headers = mapOf("Content-Length" to "5", "ETag" to "\\"model-v1\\""),
+            headers = mapOf("Content-Length" to "5", "ETag" to "\"model-v1\""),
             payload = byteArrayOf(1, 2, 3)
         )
         val result = transport(FakeFactory(connection))
