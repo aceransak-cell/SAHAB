@@ -15,11 +15,25 @@ internal data class ScrollPositionSnapshot(
     val top: Int,
     val right: Int,
     val bottom: Int,
-    val scrollX: Int,
-    val scrollY: Int
+    val anchors: List<ScrollAnchor>
+)
+
+/**
+ * One visible descendant of the scroll container, described only by its class
+ * and screen position. Accessibility does not expose scroll offsets, so
+ * movement is proven by comparing where the same kind of child actually sits
+ * before and after the gesture.
+ */
+internal data class ScrollAnchor(
+    val className: String,
+    val top: Int,
+    val left: Int
 )
 
 internal object AccessibilityScrollPostconditionPolicy {
+    /** Sub-pixel noise must never be reported as a verified scroll. */
+    private const val MIN_ANCHOR_DELTA_PX = 4
+
     fun hasMoved(
         before: ScrollPositionSnapshot,
         after: ScrollPositionSnapshot?,
@@ -40,7 +54,17 @@ internal object AccessibilityScrollPostconditionPolicy {
         }
         if (!sameIdentity) return false
 
-        return if (horizontal) before.scrollX != after.scrollX
-        else before.scrollY != after.scrollY
+        val comparable = minOf(before.anchors.size, after.anchors.size)
+        if (comparable == 0) return false
+        var movedAnchors = 0
+        for (index in 0 until comparable) {
+            val previous = before.anchors[index]
+            val current = after.anchors[index]
+            if (previous.className != current.className) continue
+            val delta = if (horizontal) current.left - previous.left
+            else current.top - previous.top
+            if (kotlin.math.abs(delta) >= MIN_ANCHOR_DELTA_PX) movedAnchors++
+        }
+        return movedAnchors > 0
     }
 }
