@@ -151,8 +151,8 @@ internal class Media3ContentVideoExporter(context: Context) {
         val audioItems = narration.audioFiles.map { file ->
             EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(file))).build()
         }
-        val videoSequence = EditedMediaItemSequence.withVideoFrom(imageItems)
-        val audioSequence = EditedMediaItemSequence.withAudioFrom(audioItems)
+        val videoSequence = EditedMediaItemSequence(imageItems)
+        val audioSequence = EditedMediaItemSequence(audioItems)
         val composition = Composition.Builder(videoSequence, audioSequence).build()
 
         val output = File(narration.directory, "final-video.mp4").canonicalFile
