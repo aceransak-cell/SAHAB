@@ -56,7 +56,7 @@ internal class QuestionImageChatHandoff(
                     }
                     return
                 }
-                if (!SahabAccessibilityService.typeIntoMessageField(prompt)) {
+                if (!SahabAccessibilityService.typeIntoMessageField(prompt, CHATGPT_PACKAGE)) {
                     if (attempts < maxAttempts) {
                         handler.postDelayed(this, 700L)
                     } else {
