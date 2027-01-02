@@ -394,8 +394,11 @@ class TypedActionVerificationResultTest {
             actionAccepted = true,
             postconditionVerified = true,
             evidenceFresh = true,
-            evidenceSource = ActionEvidenceSource.ACCESSIBILITY_SCREEN_CHANGE,
-            reasonCode = "TARGET_CLICK_SCREEN_CHANGED",
+            // A click's postcondition is its own target state; the evidence
+            // contract rejects a generic screen change for it, as asserted by
+            // ActionPostconditionContractPolicyTest.
+            evidenceSource = ActionEvidenceSource.TARGET_STATE,
+            reasonCode = "TARGET_CLICK_STATE_CHANGED",
             action = UniversalInteractionAction.CLICK
         )
         assertEquals(ActionOutcome.VERIFIED_SUCCESS, click.outcome)

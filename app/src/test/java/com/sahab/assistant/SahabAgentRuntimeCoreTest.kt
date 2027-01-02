@@ -160,7 +160,9 @@ class SahabAgentRuntimeCoreTest {
             }
         }.apply { start() }
         try {
-            assertTrue(started.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            // execute() is what drives the agent, so the dispatch latch cannot be
+            // awaited before it is called. Await the receipt instead: it must block
+            // until the in-flight result arrives, which the releaser provides.
             val receipt = core.execute(
                 prepared.prepared, executor, System.currentTimeMillis(), 100L,
                 approvalGranted = true, freshContextVerified = true
