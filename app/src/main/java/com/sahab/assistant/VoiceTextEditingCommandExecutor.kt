@@ -210,7 +210,10 @@ internal class VoiceTextEditingCommandExecutor(
                 val result = if (dictation) {
                     SahabAccessibilityService.appendTextTransaction(command.text)
                 } else {
-                    SahabAccessibilityService.typeTextTransaction(command.text)
+                    SahabAccessibilityService.typeTextTransaction(
+                        command.text,
+                        SahabAccessibilityService.currentPackage().orEmpty()
+                    )
                 }
                 reportTransaction(
                     if (dictation) "DICTATION_APPEND" else "TYPE_TEXT",
