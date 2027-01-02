@@ -46,12 +46,22 @@ class NavigationKnowledgeSummaryTest {
         assertTrue(summary.contains("يجب تعلمها من الجهاز والتحقق منها"))
     }
 
+    private val nowMillis = java.time.Instant.parse("2027-01-02T00:00:00Z").toEpochMilli()
+    private val freshTimestamp = java.time.Instant.ofEpochMilli(nowMillis).toString()
+    private val staleTimestamp = java.time.Instant.ofEpochMilli(nowMillis - 400L * 24 * 60 * 60 * 1000).toString()
+
     @Test
     fun recipePromotionRequiresRepeatedVerifiedSuccesses() {
-        assertEquals("candidate", NavigationRecipePolicy.status(1, 0))
-        assertEquals("candidate", NavigationRecipePolicy.status(3, 2))
-        assertEquals("verified", NavigationRecipePolicy.status(5, 0))
-        assertEquals("verified", NavigationRecipePolicy.status(4, 1))
+        assertEquals("candidate", NavigationRecipePolicy.status(1, 0, freshTimestamp, nowMillis))
+        assertEquals("candidate", NavigationRecipePolicy.status(3, 2, freshTimestamp, nowMillis))
+        assertEquals("verified", NavigationRecipePolicy.status(5, 0, freshTimestamp, nowMillis))
+        assertEquals("verified", NavigationRecipePolicy.status(4, 1, freshTimestamp, nowMillis))
+    }
+
+    @Test
+    fun verifiedRecipeDemotesWhenEvidenceIsStale() {
+        assertEquals("candidate", NavigationRecipePolicy.status(5, 0, staleTimestamp, nowMillis))
+        assertEquals("candidate", NavigationRecipePolicy.status(5, 0, null, nowMillis))
     }
 
     @Test
