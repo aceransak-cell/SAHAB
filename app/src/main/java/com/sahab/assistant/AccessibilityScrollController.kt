@@ -19,13 +19,47 @@ internal object ScrollCompletionPolicy {
  * scroll-forward action cannot reliably distinguish horizontal from vertical.
  */
 internal class AccessibilityScrollController(
-    private val service: AccessibilityService,
+    private val service: SahabAccessibilityService,
     private val handler: Handler,
     private val isServiceActive: () -> Boolean
 ) {
     // Only one verified scroll may own the controller at a time. This also
     // gives service teardown a way to complete the outstanding callback.
     private var activeCancellation: (() -> Unit)? = null
+
+    private companion object {
+        const val MAX_SCROLL_ANCHORS = 24
+        const val MAX_SCROLL_ANCHOR_DEPTH = 6
+    }
+
+    /**
+     * Captures the on-screen position of a bounded number of visible
+     * descendants. Text is deliberately excluded: movement evidence must not
+     * retain screen content.
+     */
+    private fun captureScrollAnchors(target: AccessibilityNodeInfo): List<ScrollAnchor> {
+        val anchors = ArrayList<ScrollAnchor>(MAX_SCROLL_ANCHORS)
+        fun collect(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > MAX_SCROLL_ANCHOR_DEPTH || anchors.size >= MAX_SCROLL_ANCHORS) return
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (bounds.width() > 0 && bounds.height() > 0) {
+                anchors.add(
+                    ScrollAnchor(
+                        className = node.className?.toString().orEmpty(),
+                        top = bounds.top,
+                        left = bounds.left
+                    )
+                )
+            }
+            for (index in 0 until node.childCount) {
+                collect(node.getChild(index), depth + 1)
+                if (anchors.size >= MAX_SCROLL_ANCHORS) return
+            }
+        }
+        collect(target, 0)
+        return anchors
+    }
 
     fun cancelActiveOperation() {
         activeCancellation?.invoke()
@@ -49,8 +83,7 @@ internal class AccessibilityScrollController(
             top = bounds.top,
             right = bounds.right,
             bottom = bounds.bottom,
-            scrollX = target.scrollX,
-            scrollY = target.scrollY
+            anchors = captureScrollAnchors(target)
         )
     }
 
