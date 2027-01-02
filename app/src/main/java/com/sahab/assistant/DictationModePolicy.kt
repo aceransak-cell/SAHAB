@@ -16,7 +16,10 @@ object DictationModePolicy {
      */
     fun commandInput(raw: String, dictationActive: Boolean): String {
         val stripped = stripWakePrefix(raw)
-        return if (dictationActive && stripped.isBlank()) raw.trim() else stripped
+        // A wake-only utterance must never collapse into an empty command input.
+        // Outside dictation that empty string would be dispatched as an empty
+        // objective; during dictation it would drop the user's words.
+        return if (stripped.isBlank() && raw.isNotBlank()) raw.trim() else stripped
     }
 
     fun hasExplicitWakePrefix(raw: String): Boolean = wakePrefix.containsMatchIn(raw)
