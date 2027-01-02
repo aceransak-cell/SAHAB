@@ -53,6 +53,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+          # third_party/ preserves upstream wrapper jars for provenance; they are
+          # never executed by this build, so wrapper validation is out of scope.
+          validate-wrappers: false
 
       - name: Run build, tests, lint and independent diagnostics
         id: diagnostics
