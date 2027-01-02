@@ -485,7 +485,10 @@ internal object SahabDeviceAgentPolicy {
             "password", "كلمة المرور", "otp", "verification", "تسجيل الخروج", "logout",
             "uninstall", "install", "subscribe", "unsubscribe", "اشتراك", "اشترك",
             "share", "publish", "post", "الغاء الاشتراك", "reset", "factory reset",
-            "اعادة ضبط", "اعادة تعيين", "clear data", "مسح البيانات", "حذف الرسائل", "متابعة"
+            "اعادة ضبط", "اعادة تعيين", "clear data", "مسح البيانات", "حذف الرسائل", "متابعة",
+            // Discarding a file is destructive even though the Arabic word for
+            // the trash folder does not contain a literal "حذف" substring.
+            "سلة المحذوفات", "المهملات", "trash", "recycle"
         )
         return sensitive.none(normalized::contains)
     }
