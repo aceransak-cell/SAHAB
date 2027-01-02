@@ -14,7 +14,8 @@ internal class ContentStoryboardBuilderTest {
             SourceGroundedScriptAgent.Scene(
                 2, "تفاصيل إضافية.", listOf("source-2"), listOf("https://example.org/b")
             )
-        ) = SourceGroundedScriptAgent.Draft("موضوع تجريبي", "ar", scenes, emptyList())
+        )
+    ) = SourceGroundedScriptAgent.Draft("موضوع تجريبي", "ar", scenes, emptyList())
 
     @Test fun buildsOrderedScenesWithoutUnreviewedAssets() {
         val project = ContentStoryboardBuilder.build(draft(), emptyList())
