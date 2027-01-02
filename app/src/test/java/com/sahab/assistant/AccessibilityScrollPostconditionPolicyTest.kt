@@ -5,9 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccessibilityScrollPostconditionPolicyTest {
+    private fun anchors(vararg positions: Pair<Int, Int>): List<ScrollAnchor> =
+        positions.map { (top, left) ->
+            ScrollAnchor("android.widget.TextView", top = top, left = left)
+        }
+
     private fun snapshot(
-        scrollX: Int = 0,
-        scrollY: Int = 0,
+        anchors: List<ScrollAnchor> = anchors(100 to 0, 300 to 0),
         packageName: String = "example.app",
         windowId: Int = 7,
         viewId: String? = "example.app:id/list",
@@ -18,55 +22,83 @@ class AccessibilityScrollPostconditionPolicyTest {
         bottom: Int = 2100
     ) = ScrollPositionSnapshot(
         packageName, windowId, viewId, className,
-        left, top, right, bottom, scrollX, scrollY
+        left, top, right, bottom, anchors
     )
 
     @Test
     fun verifiesVerticalMovementOnTheSameContainer() {
         assertTrue(AccessibilityScrollPostconditionPolicy.hasMoved(
-            snapshot(scrollY = 100), snapshot(scrollY = 420), horizontal = false
+            snapshot(anchors = anchors(100 to 0, 300 to 0)),
+            snapshot(anchors = anchors(60 to 0, 260 to 0)),
+            horizontal = false
         ))
     }
 
     @Test
     fun verifiesHorizontalMovementOnTheSameContainer() {
         assertTrue(AccessibilityScrollPostconditionPolicy.hasMoved(
-            snapshot(scrollX = 0), snapshot(scrollX = 240), horizontal = true
+            snapshot(anchors = anchors(100 to 0, 300 to 0)),
+            snapshot(anchors = anchors(100 to 240, 300 to 120)),
+            horizontal = true
         ))
     }
 
     @Test
-    fun rejectsScreenOnlyChangesAndUnchangedScrollPosition() {
+    fun rejectsUnchangedPositionsAndSubPixelNoise() {
         assertFalse(AccessibilityScrollPostconditionPolicy.hasMoved(
-            snapshot(scrollY = 10), snapshot(scrollY = 10), horizontal = false
+            snapshot(), snapshot(), horizontal = false
         ))
         assertFalse(AccessibilityScrollPostconditionPolicy.hasMoved(
-            snapshot(scrollY = 10), snapshot(scrollY = 20, className = "android.widget.FrameLayout"),
+            snapshot(anchors = anchors(100 to 0)),
+            snapshot(anchors = anchors(102 to 0)),
+            horizontal = false
+        ))
+    }
+
+    @Test
+    fun rejectsMovementOnADifferentContainerClass() {
+        assertFalse(AccessibilityScrollPostconditionPolicy.hasMoved(
+            snapshot(anchors = anchors(100 to 0)),
+            snapshot(
+                anchors = anchors(160 to 0),
+                className = "android.widget.FrameLayout"
+            ),
             horizontal = false
         ))
     }
 
     @Test
     fun rejectsPackageWindowAndTargetIdentityChanges() {
-        val before = snapshot(scrollY = 10)
+        val before = snapshot(anchors = anchors(100 to 0))
+        val moved = anchors(40 to 0)
         assertFalse(AccessibilityScrollPostconditionPolicy.hasMoved(
-            before, snapshot(scrollY = 20, packageName = "other.app"), false
+            before, snapshot(anchors = moved, packageName = "other.app"), false
         ))
         assertFalse(AccessibilityScrollPostconditionPolicy.hasMoved(
-            before, snapshot(scrollY = 20, windowId = 8), false
+            before, snapshot(anchors = moved, windowId = 8), false
         ))
         assertFalse(AccessibilityScrollPostconditionPolicy.hasMoved(
-            before, snapshot(scrollY = 20, viewId = "example.app:id/other"), false
+            before, snapshot(anchors = moved, viewId = "example.app:id/other"), false
         ))
     }
 
     @Test
     fun fallsBackToStableBoundsWhenViewIdIsUnavailable() {
-        val before = snapshot(scrollY = 0, viewId = null)
-        val after = snapshot(scrollY = 180, viewId = null)
+        val before = snapshot(anchors = anchors(100 to 0), viewId = null)
+        val after = snapshot(anchors = anchors(20 to 0), viewId = null)
         assertTrue(AccessibilityScrollPostconditionPolicy.hasMoved(before, after, false))
         assertFalse(AccessibilityScrollPostconditionPolicy.hasMoved(
-            before, snapshot(scrollY = 180, viewId = null, left = 20), false
+            before, snapshot(anchors = anchors(20 to 0), viewId = null, left = 20), false
+        ))
+    }
+
+    @Test
+    fun rejectsMovementWithoutComparableAnchors() {
+        assertFalse(AccessibilityScrollPostconditionPolicy.hasMoved(
+            snapshot(anchors = emptyList()), snapshot(anchors = emptyList()), false
+        ))
+        assertFalse(AccessibilityScrollPostconditionPolicy.hasMoved(
+            snapshot(anchors = emptyList()), snapshot(anchors = anchors(20 to 0)), false
         ))
     }
 
