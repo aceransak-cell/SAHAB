@@ -34,7 +34,8 @@ internal object AppSearchRankingPolicy {
             normalizedLabel.contains(normalizedQuery) -> 82
             normalizedPackage.endsWith(" $normalizedQuery") -> 78
             normalizedPackage.contains(normalizedQuery) -> if (normalizedQuery.length >= 4) 68 else 0
-            normalizedQuery.length >= 4 && compactLabel.contains(compactQuery) -> 62
+            queryTokens.size == 1 && normalizedQuery.length >= 4 &&
+                compactLabel.contains(compactQuery) -> 62
             else -> 0
         }
         if (deterministic > 0) return deterministic
