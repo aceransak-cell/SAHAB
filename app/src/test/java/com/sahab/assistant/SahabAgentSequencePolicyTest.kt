@@ -200,13 +200,19 @@ class SahabDeviceSequenceRunnerTest {
 
     @Test fun executionExceptionReportsUnknownDispatchOutcomeAndStops() {
         executed.clear()
+        // Explicit type keeps the receipt contract visible even though this
+        // dispatch always fails before producing one.
+        val failingDispatch: (Step, Boolean) -> Receipt = { _, _ ->
+            executed += 1
+            throw IllegalStateException("dispatch outcome unknown")
+        }
         val result = SahabDeviceSequenceRunner.run(
             steps = steps,
             requiresApproval = { true },
             requiresFreshContext = { true },
             approve = { _, _, _ -> true },
             verifyFreshContext = { _, _, _ -> true },
-            execute = { _, _ -> executed += 1; throw IllegalStateException("dispatch outcome unknown") },
+            execute = failingDispatch,
             isSuccessful = { it.successful },
             failureReason = { it.error }
         )
