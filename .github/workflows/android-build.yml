@@ -1,12 +1,10 @@
 name: SAHAB Android Build
 
-# Every push to main builds the app automatically. The concurrency group keeps
-# exactly one run per branch alive: a newly started build cancels the older one
-# so the newest commit is always the one being validated.
+# Manual builds only: this workflow never starts on its own. It runs when
+# triggered from the Actions tab or the API. The concurrency group still keeps
+# exactly one run per branch alive, so a newly started manual build cancels any
+# older one that is still running.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       build_type:
