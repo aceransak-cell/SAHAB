@@ -12,7 +12,9 @@ import java.util.concurrent.atomic.AtomicReference
  * interprets model-generated action payloads or retries ambiguous dispatches.
  */
 internal class SahabDeviceAgent(private val appContext: android.content.Context? = null) : SahabAgent {
-    private val mainHandler = Handler(Looper.getMainLooper())
+    // Created on first dispatch rather than at construction: declaring which task
+    // kinds this agent owns must not require a live Android main looper.
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     private data class AppLaunchAttempt(
         val app: InstalledSahabApp?,
