@@ -335,7 +335,10 @@ internal class AccessibilityInteractionController(
     }
 
     fun typeIntoSearchField(value: String): Boolean =
-        typeIntoSearchFieldTransaction(value).isVerifiedSuccess
+        typeIntoSearchFieldTransaction(
+            value,
+            service.currentApplicationRoot()?.packageName?.toString().orEmpty()
+        ).isVerifiedSuccess
 
     fun dragBetweenLabels(source: String, destination: String): Boolean {
         val root = service.currentApplicationRoot() ?: return false
