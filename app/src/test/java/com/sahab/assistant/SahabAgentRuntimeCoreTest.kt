@@ -100,7 +100,7 @@ class SahabAgentRuntimeCoreTest {
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
             val receipt = core.execute(
-                prepared, executor, System.currentTimeMillis(), 2_000L,
+                prepared.prepared, executor, System.currentTimeMillis(), 2_000L,
                 approvalGranted = true, freshContextVerified = true
             )
             assertEquals(SahabAgentTaskState.SUCCEEDED, receipt.state)
@@ -162,7 +162,7 @@ class SahabAgentRuntimeCoreTest {
         try {
             assertTrue(started.await(2, java.util.concurrent.TimeUnit.SECONDS))
             val receipt = core.execute(
-                prepared, executor, System.currentTimeMillis(), 100L,
+                prepared.prepared, executor, System.currentTimeMillis(), 100L,
                 approvalGranted = true, freshContextVerified = true
             )
             assertEquals(SahabAgentTaskState.SUCCEEDED, receipt.state)
@@ -205,7 +205,7 @@ class SahabAgentRuntimeCoreTest {
         val callerDone = java.util.concurrent.CountDownLatch(1)
         val caller = Thread {
             receipt.set(core.execute(
-                prepared, executor, System.currentTimeMillis(), 10_000L,
+                prepared.prepared, executor, System.currentTimeMillis(), 10_000L,
                 approvalGranted = true, freshContextVerified = true
             ))
             interruptedAfterReturn.set(Thread.currentThread().isInterrupted)
@@ -237,7 +237,7 @@ class SahabAgentRuntimeCoreTest {
         ) as SahabAgentRuntimeCore.Preparation.Ready
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
-            val receipt = core.execute(prepared, executor, System.currentTimeMillis(), 1_000L)
+            val receipt = core.execute(prepared.prepared, executor, System.currentTimeMillis(), 1_000L)
             assertEquals(SahabAgentTaskState.WAITING_FOR_APPROVAL, receipt.state)
             assertEquals("APPROVAL_REQUIRED", receipt.errorCode)
         } finally {
@@ -254,7 +254,7 @@ class SahabAgentRuntimeCoreTest {
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
             val receipt = core.execute(
-                prepared, executor, System.currentTimeMillis(), 1_000L,
+                prepared.prepared, executor, System.currentTimeMillis(), 1_000L,
                 approvalGranted = true, freshContextVerified = false
             )
             assertEquals(SahabAgentTaskState.BLOCKED, receipt.state)
@@ -274,7 +274,7 @@ class SahabAgentRuntimeCoreTest {
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
             val receipt = core.execute(
-                prepared, executor, System.currentTimeMillis(), 100L,
+                prepared.prepared, executor, System.currentTimeMillis(), 100L,
                 approvalGranted = true, freshContextVerified = true
             )
             assertEquals(SahabAgentTaskState.FAILED, receipt.state)
@@ -290,7 +290,7 @@ class SahabAgentRuntimeCoreTest {
         val prepared = core.prepare(
             envelope(SahabAgentTaskKind.DEVICE_TASK), System.currentTimeMillis()
         ) as SahabAgentRuntimeCore.Preparation.Ready
-        val forged = prepared.copy(requiresUserApproval = false, requiresFreshContext = false)
+        val forged = prepared.prepared.copy(requiresUserApproval = false, requiresFreshContext = false)
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
             val receipt = core.execute(forged, executor, System.currentTimeMillis(), 1_000L)
@@ -310,7 +310,7 @@ class SahabAgentRuntimeCoreTest {
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
             val receipt = core.execute(
-                prepared, executor, expiry + 1L, 1_000L,
+                prepared.prepared, executor, expiry + 1L, 1_000L,
                 approvalGranted = true, freshContextVerified = true
             )
             assertEquals(SahabAgentTaskState.EXPIRED, receipt.state)
@@ -336,7 +336,7 @@ class SahabAgentRuntimeCoreTest {
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
             val receipt = core.execute(
-                prepared, executor, System.currentTimeMillis(), 1_000L,
+                prepared.prepared, executor, System.currentTimeMillis(), 1_000L,
                 approvalGranted = true, freshContextVerified = true
             )
             assertEquals(SahabAgentTaskState.REJECTED, receipt.state)
