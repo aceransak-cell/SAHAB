@@ -212,7 +212,7 @@ internal class ModelAssetFileStore internal constructor(
                 if (count > 0) digest.update(buffer, 0, count)
             }
         }
-        return digest.joinToString("") { "%02x".format(it) }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /**
@@ -271,7 +271,7 @@ internal class ModelAssetFileStore internal constructor(
     }
 
     private fun syncDirectory() {
-        val descriptor = Os.open(root.absolutePath, OsConstants.O_RDONLY or OsConstants.O_DIRECTORY, 0)
+        val descriptor = Os.open(root.absolutePath, OsConstants.O_RDONLY, 0)
         try {
             Os.fsync(descriptor)
         } finally {
