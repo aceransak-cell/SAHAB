@@ -11,7 +11,13 @@ internal enum class TextTargetRejection {
     NO_EDITABLE_FIELD,
     ONLY_SENSITIVE_FIELDS,
     INVALID_FIELD_GEOMETRY,
-    AMBIGUOUS_EDITABLE_FIELDS
+    AMBIGUOUS_EDITABLE_FIELDS,
+
+    /** The chosen field was no longer present or usable when focus was applied. */
+    TARGET_DISAPPEARED,
+
+    /** The system refused the focus request, or focus landed on another target. */
+    FOCUS_REFUSED
 }
 
 /**

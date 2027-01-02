@@ -6,6 +6,9 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 
+/** Prefix of the root element identifier produced by AccessibilityScreenSnapshotReader. */
+private const val ROOT_SNAPSHOT_ID = "n0"
+
 /**
  * Owns safe, verified editing of focused external text fields.
  * Text policy and undo history remain delegated to their dedicated domain classes.
@@ -41,6 +44,119 @@ internal class AccessibilityTextEditingController(
         return focusedAfter.isFocused &&
             rootBefore.packageName?.toString() == rootAfter.packageName?.toString() &&
             targetBefore.identifiesSameTarget(targetAfter)
+    }
+
+    /**
+     * Prepares the field a text write should target, focusing it when necessary.
+     *
+     * Before this existed, every write path required the user to have focused a
+     * field already, so writing only worked if they had tapped the field first.
+     * The decision of which field to use belongs to
+     * [TextTargetPreparationPolicy]; this method supplies the screen, applies the
+     * focus request, and verifies that focus actually landed on the intended
+     * target.
+     *
+     * A returned [TextTargetPreparation.Ready] with `requiresFocus = false` means
+     * the field is focused and the existing focused-field write path may run. Any
+     * rejection is returned as-is so the caller can report a specific reason
+     * instead of failing silently.
+     */
+    fun prepareTextTarget(targetHint: String? = null): TextTargetPreparation {
+        val snapshot = runCatching {
+            AccessibilityScreenSnapshotReader.capture(service)
+        }.getOrNull() ?: return TextTargetPreparation.Rejected(
+            TextTargetRejection.NO_EDITABLE_FIELD, 0
+        )
+        return prepareTextTarget(snapshot, targetHint)
+    }
+
+    /** Applies [TextTargetPreparationPolicy] to an already captured screen. */
+    fun prepareTextTarget(
+        snapshot: ScreenSemanticSnapshot,
+        targetHint: String? = null
+    ): TextTargetPreparation {
+        val decision = TextTargetPreparationPolicy.prepare(
+            elements = snapshot.elements,
+            screenWidth = snapshot.screenWidth,
+            screenHeight = snapshot.screenHeight,
+            targetHint = targetHint
+        )
+        if (decision !is TextTargetPreparation.Ready) return decision
+        // An already focused field needs no focus request and no verification.
+        if (!decision.requiresFocus) return decision
+
+        val root = service.currentApplicationRoot() ?: return TextTargetPreparation.Rejected(
+            TextTargetRejection.TARGET_DISAPPEARED, decision.candidateCount
+        )
+        // The snapshot is not authoritative by the time we act: the screen may have
+        // changed between capture and focus. Resolving the node again and rechecking
+        // its state keeps us from focusing something that is no longer there.
+        val node = resolveNodeBySnapshotId(root, decision.elementId)
+            ?: return TextTargetPreparation.Rejected(
+                TextTargetRejection.TARGET_DISAPPEARED, decision.candidateCount
+            )
+        if (!node.isVisibleToUser || !node.isEnabled || !node.isEditable) {
+            return TextTargetPreparation.Rejected(
+                TextTargetRejection.TARGET_DISAPPEARED, decision.candidateCount
+            )
+        }
+        val targetBefore = snapshotFor(node, root) ?: return TextTargetPreparation.Rejected(
+            TextTargetRejection.TARGET_DISAPPEARED, decision.candidateCount
+        )
+        if (!node.isFocused &&
+            !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        ) {
+            return TextTargetPreparation.Rejected(
+                TextTargetRejection.FOCUS_REFUSED, decision.candidateCount
+            )
+        }
+
+        val (rootAfter, focusedAfter) = service.focusedEditableApplicationTarget()
+            ?: return TextTargetPreparation.Rejected(
+                TextTargetRejection.FOCUS_REFUSED, decision.candidateCount
+            )
+        val targetAfter = snapshotFor(focusedAfter, rootAfter)
+            ?: return TextTargetPreparation.Rejected(
+                TextTargetRejection.FOCUS_REFUSED, decision.candidateCount
+            )
+        val focusLanded = focusedAfter.isFocused &&
+            root.packageName?.toString() == rootAfter.packageName?.toString() &&
+            targetBefore.identifiesSameTarget(targetAfter)
+        if (!focusLanded) {
+            return TextTargetPreparation.Rejected(
+                TextTargetRejection.FOCUS_REFUSED, decision.candidateCount
+            )
+        }
+        return TextTargetPreparation.Ready(
+            elementId = decision.elementId,
+            requiresFocus = false,
+            candidateCount = decision.candidateCount
+        )
+    }
+
+    /**
+     * Resolves a snapshot element back to a live node.
+     *
+     * [AccessibilityScreenSnapshotReader] identifies elements by their position in
+     * the tree ("n0" then ".<childIndex>" per level), so the identifier is a
+     * reproducible path rather than an opaque handle. Returns null when the tree
+     * no longer has that path.
+     */
+    private fun resolveNodeBySnapshotId(
+        root: AccessibilityNodeInfo,
+        elementId: String
+    ): AccessibilityNodeInfo? {
+        if (!elementId.startsWith(ROOT_SNAPSHOT_ID)) return null
+        val segments = elementId.removePrefix(ROOT_SNAPSHOT_ID)
+        if (segments.isEmpty()) return root
+        var node = root
+        for (segment in segments.split('.')) {
+            if (segment.isEmpty()) return null
+            val index = segment.toIntOrNull() ?: return null
+            if (index !in 0 until node.childCount) return null
+            node = node.getChild(index) ?: return null
+        }
+        return node
     }
 
     /**
