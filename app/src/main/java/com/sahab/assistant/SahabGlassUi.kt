@@ -73,9 +73,9 @@ internal object SahabGlassUi {
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
             setVerticalScrollBarEnabled(false)
-            addView(content, ScrollView.LayoutParams(
-                ScrollView.LayoutParams.MATCH_PARENT,
-                ScrollView.LayoutParams.WRAP_CONTENT
+            addView(content, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
             ))
             background = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
         }
