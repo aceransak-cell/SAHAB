@@ -24,7 +24,7 @@ internal object AccessibilityWindowRootPolicy {
         windowType == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
 }
 
-class SahabAccessibilityService : AccessibilityService() {
+internal class SahabAccessibilityService : AccessibilityService() {
     private val scrollHandler = Handler(Looper.getMainLooper())
     private val pendingTargetWaitCancellations = java.util.concurrent.ConcurrentHashMap.newKeySet<() -> Unit>()
     private val interactionGenerationTracker = InteractionGenerationTracker()
@@ -635,7 +635,10 @@ class SahabAccessibilityService : AccessibilityService() {
             checked = node.isChecked,
             focused = node.isFocused,
             accessibilityFocused = node.isAccessibilityFocused,
-            expanded = node.isExpanded,
+            // Accessibility does not expose an expansion state flag. A node that
+            // offers ACTION_COLLAPSE is currently expanded; one that offers
+            // ACTION_EXPAND is collapsed. Both are real, observable signals.
+            expanded = node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_COLLAPSE },
             contextClickable = node.isContextClickable
         )
     }
@@ -1212,7 +1215,7 @@ class SahabAccessibilityService : AccessibilityService() {
         // automatically, then let AccessibilityOcrTargetMapper bind the text
         // to one live clickable node. OCR coordinates alone never authorize
         // a tap; the mapper rechecks the current node bounds and uniqueness.
-        screenReader.readWithOcr {
+        screenReader.readWithOcr(callback = {
             if (instance !== this) {
                 callback(false, false)
                 return@readWithOcr
@@ -1231,7 +1234,7 @@ class SahabAccessibilityService : AccessibilityService() {
             } else {
                 callback(false, false)
             }
-        }
+        })
     }
 
     private fun completeVerifiedTap(
