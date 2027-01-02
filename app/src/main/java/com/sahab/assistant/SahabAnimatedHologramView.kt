@@ -34,6 +34,8 @@ internal abstract class SahabAnimatedHologramView(context: Context) : View(conte
         private set
     protected var inputLevel = 0f
         private set
+    private var rawInputLevel = 0f
+    private var peakLevel = 0f
     protected var mode = SahabHologramView.Mode.IDLE
         private set
 
